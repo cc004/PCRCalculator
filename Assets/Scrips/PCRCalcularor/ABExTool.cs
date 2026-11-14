@@ -1,14 +1,17 @@
-﻿using AssetsTools.NET.Extra;
+using AssetsTools.NET.Extra;
 using Mono.Data.Sqlite;
 using Org.BouncyCastle.Utilities;
 using PCRApi;
 using System;
+using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -24,15 +27,25 @@ namespace PCRCaculator
 
     public class ABExTool
     {
-        public static string DMMpath = "C:/Users/user/AppData/LocalLow/Cygames/PrincessConnectReDive/";
+        public static readonly string DMMpath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Cygames");
         //const string OUTpath = "F:/apk/DMMOut/"; 
-        public static string OUTpath = "D:/PCRCalculator/PCRCalculator/PCRCalculator/Assets/StreamingAssets/AB/";
-        private static SHA1CryptoServiceProvider sha1 = null;
-        private static UTF8Encoding utf8 = null;
+        public static string OUTpath = ""; // 由 GetDmmOutPath() 决定
 
         static Dictionary<string, string> ABNameDic = new Dictionary<string, string>();
         public static Dictionary<string, AssetBundle> AssetBundleDic = new Dictionary<string, AssetBundle>();
         static Dictionary<string, Sprite> spriteDic = new Dictionary<string, Sprite>();
+
+        private sealed class VerifiedBundleCacheFile
+        {
+            public string Md5;
+            public long ExpectedSize;
+            public long Length;
+            public long LastWriteTimeUtcTicks;
+        }
+
+        private static readonly ConcurrentDictionary<string, VerifiedBundleCacheFile>
+            verifiedBundleCacheFiles = new ConcurrentDictionary<string, VerifiedBundleCacheFile>(StringComparer.Ordinal);
 
 /*#if UNITY_EDITOR
         [MenuItem("PCRTools/DMM/从DMM客户端导出所有角色的.unity3d资源")]
@@ -332,91 +345,136 @@ namespace PCRCaculator
             }
             CopyAndRename(oldPath,callBack);
         }
-        static void CopyAndRename(List<string> vs,Action<string> callBack = null)
+        static void CopyAndRename(List<string> vs, Action<string> callBack = null)
         {
-            int i = 0;
+            int copied = 0;
+            int missing = 0;
+            var roots = GetDmmRoots();
+            string outPath = GetDmmOutPath();
+
+            if (roots.Count == 0)
+            {
+                callBack?.Invoke("没有找到 DMM 数据目录，请在设置里填写 DMM 路径");
+                return;
+            }
+
             foreach (string path in vs)
             {
-                string[] path_all = path.Split('/');
+                string[] path_all = path.Replace('\\', '/').Split('/');
                 if (path_all.Length < 2)
-                    return;
-                string path0 = ComputeSHA1(path_all[1]);
-                string oldPath0 = DMMpath + path_all[0] + "/" + path0;
-                string newPath = OUTpath + path0;
-                string newPath2 = OUTpath + path_all[1];
-                if (File.Exists(oldPath0))//ABNameDic.ContainsKey(path0))
-                {
-                    File.Copy(oldPath0, newPath, true);
-                    if (!File.Exists(newPath2))
-                        File.Move(newPath, newPath2);
-                    else
-                    {
-                        File.Delete(newPath2);
-                        File.Move(newPath, newPath2);
+                    continue;
 
+                string group = path_all[0];
+                string name = path_all[path_all.Length - 1];
+                string sha1Name = ComputeSHA1(name);
+
+                string source = null;
+                foreach (var root in roots)
+                {
+                    // DMM 客户端把 bundle 存成 <root>/<class>/<sha1(文件名)>，也兼容已改回原名的副本
+                    foreach (var candidate in new[]
+                    {
+                        Path.Combine(root, group, sha1Name),
+                        Path.Combine(root, group, name),
+                        Path.Combine(root, name)
+                    })
+                    {
+                        if (!File.Exists(candidate))
+                            continue;
+                        source = candidate;
+                        break;
                     }
-                    i++;
+
+                    if (source != null)
+                        break;
+                }
+
+                if (source == null)
+                {
+                    missing++;
+                    continue;
+                }
+
+                try
+                {
+                    Directory.CreateDirectory(outPath);
+                    File.Copy(source, Path.Combine(outPath, name), true);
+                    copied++;
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"copy bundle {source} -> {name} failed: {ex.Message}");
                 }
             }
-            callBack?.Invoke("成功移动" + i + "个文件！");
+
+            string message = "成功移动" + copied + "个文件！" +
+                             (missing > 0 ? $"（{missing} 个在 DMM 目录里没找到）" : string.Empty);
+            callBack?.Invoke(message);
 #if UNITY_EDITOR
-            Debug.Log("成功移动" + i + "个文件！");
+            Debug.Log(message);
 #endif
         }
 
-        /*static void CreateNameDic()
+        // 「bundle 名 → DMM 客户端里的文件名（SHA1）」映射。
+        // 原来读客户端 manifest.db 的 t 表，但那个库往往不存在；当前 manifest 本身就带全部名字。
+        public static void CreateNameDic()
         {
             ABNameDic.Clear();
-            string conn = "manifest.db";
-            SQLiteHelper sql = new SQLiteHelper(conn);
-            SqliteDataReader reader = sql.ReadFullTable("t");
-
-            while (reader.Read())
+            foreach (var mgr in new[] { mgrCharacter, mgrDataJP })
             {
-                string orName = reader.GetString(reader.GetOrdinal("k"));
-                string hashName = reader.GetString(reader.GetOrdinal("v"));
-                ABNameDic.Add(orName, hashName);
-            }
-            sql.CloseConnection();
+                if (mgr == null || mgr.registries == null)
+                    continue;
 
-        }*/
+                foreach (var key in mgr.registries.Keys)
+                {
+                    if (string.IsNullOrEmpty(key) || !key.StartsWith("a/", StringComparison.Ordinal))
+                        continue;
+
+                    var name = key.Substring(2);
+                    if (ABNameDic.ContainsKey(name))
+                        continue;
+
+                    ABNameDic[name] = ComputeSHA1(name);
+                }
+            }
+
+            Debug.Log($"DMM name dic rebuilt from manifest, {ABNameDic.Count} bundles");
+        }
         public static string ComputeSHA1(string fileName)
         {
-            if (sha1 == null)
-                sha1 = new SHA1CryptoServiceProvider();
-            if (utf8 == null)
-                utf8 = new UTF8Encoding();
             if (string.IsNullOrEmpty(fileName))
-                return "";
-            byte[] bytes = utf8.GetBytes(fileName);
-            byte[] hash = sha1.ComputeHash(bytes);
-            StringBuilder stringBuilder = new StringBuilder();
-            int length = hash.Length;
-            for (int index = 0; index < length; ++index)
-                stringBuilder.Append(Convert.ToString(hash[index], 16).PadLeft(2, '0'));
-            sha1.Initialize();
-            return stringBuilder.ToString();
+                return string.Empty;
+            using var sha1 = SHA1.Create();
+            return BitConverter.ToString(sha1.ComputeHash(Encoding.UTF8.GetBytes(fileName)))
+                .Replace("-", "").ToLowerInvariant();
         }
         public static int FindAll(string containStr, string[] removeStrs, out List<int> listInt, out List<string> listStr)
         {
             int count = 0;
             listInt = new List<int>();
             listStr = new List<string>();
+
+            // 以前 CreateNameDic 被注释掉，ABNameDic 恒为空，6/9/10/11 类永远找不到文件
+            if (ABNameDic.Count == 0)
+                CreateNameDic();
+
             foreach (string key in ABNameDic.Keys)
             {
-                if (key.Contains(containStr))
+                if (!key.Contains(containStr))
+                    continue;
+
+                listStr.Add(key);
+                if (removeStrs != null && removeStrs.Length >= 2)
                 {
-                    listStr.Add(key);
-                    if (removeStrs != null)
-                    {
-                        string s0 = key.Replace(removeStrs[0], "");
-                        string s1 = s0.Replace(removeStrs[1], "");
-                        int k = int.Parse(s1);
-                        listInt.Add(k);
-                    }
-                    count++;                    
+                    string s0 = key.Replace(removeStrs[0], "");
+                    string s1 = s0.Replace(removeStrs[1], "");
+                    int k;
+                    listInt.Add(int.TryParse(s1, out k) ? k : -1);
                 }
+
+                count++;
             }
+
             return count;
         }
 
@@ -620,13 +678,65 @@ namespace PCRCaculator
             }
         }
 
+        /// <summary>
+        /// 战斗资源下载进度。下载线程原地更新，UI 线程只读，字段用 Interlocked/Volatile 保护。
+        /// Total 会随依赖发现而增长，所以 Done/Total 比纯比例更可信。
+        /// </summary>
+        public sealed class BattleResourcePrepareProgress
+        {
+            private int done;
+            private int total;
+            private string current;
+
+            public int Done => Volatile.Read(ref done);
+
+            public int Total => Volatile.Read(ref total);
+
+            /// <summary>最近处理的 bundle 名，用于给用户看「正在下载什么」。</summary>
+            public string Current => Volatile.Read(ref current);
+
+            public double Fraction => Total > 0 ? Math.Min(1d, (double)Done / Total) : 0d;
+
+            internal void AddTotal(int value)
+            {
+                if (value > 0)
+                    Interlocked.Add(ref total, value);
+            }
+
+            internal void Advance(string bundleName)
+            {
+                if (!string.IsNullOrEmpty(bundleName))
+                    Volatile.Write(ref current, bundleName);
+                Interlocked.Increment(ref done);
+            }
+        }
+
+        /// <summary>同步版：阻塞调用线程直到全部资源就绪。新代码请用 <see cref="PrepareBattleUnitResourcesAsync"/>。</summary>
         public static BattleResourcePrepareSummary PrepareBattleUnitResources(IEnumerable<int> unitIds)
+            => PrepareBattleUnitResourcesAsync(unitIds).GetAwaiter().GetResult();
+
+        /// <summary>
+        /// 并发预下载战斗资源（含依赖），不阻塞主线程。
+        /// 按「依赖波次」推进：同一波内并发下载，波与波的依赖解析在协调线程上串行进行，
+        /// 所以 visited/summary 只有协调线程会改，不需要加锁。
+        /// </summary>
+        public static Task<BattleResourcePrepareSummary> PrepareBattleUnitResourcesAsync(
+            IEnumerable<int> unitIds,
+            BattleResourcePrepareProgress progress = null,
+            CancellationToken cancellationToken = default)
+            => Task.Run(() => PrepareBattleUnitResourcesCoreAsync(unitIds, progress, cancellationToken), cancellationToken);
+
+        private static async Task<BattleResourcePrepareSummary> PrepareBattleUnitResourcesCoreAsync(
+            IEnumerable<int> unitIds,
+            BattleResourcePrepareProgress progress,
+            CancellationToken cancellationToken)
         {
             var summary = new BattleResourcePrepareSummary();
             var stopwatch = Stopwatch.StartNew();
             try
             {
                 var bundleNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                var optionalNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var unitId in unitIds ?? Enumerable.Empty<int>())
                 {
                     if (unitId <= 0)
@@ -634,12 +744,124 @@ namespace PCRCaculator
 
                     foreach (var bundleName in GetRequiredBattleUnitBundleNames(unitId))
                         bundleNames.Add(bundleName);
+
+                    // spine 系列不在 prefab 依赖里，运行期由 SpineCreator / Cysp2Skel / modechange
+                    // 第一次用到时在主线程同步下载（就是卡死的那一下），这里提前取好。
+                    // 名字猜错只会被 manifest 过滤掉，不影响正确性。
+                    var prefabId = GetPrefabId(unitId);
+                    AddOptionalBundleNames(optionalNames, bundleNames, GetSpineBundleNames(prefabId));
+                    AddOptionalBundleNames(optionalNames, bundleNames, GetIconBundleNames(prefabId));
+
+                    // 召唤物：技能里的 SUMMON 动作会在战斗中才 new 出来，prefab 依赖里没有，
+                    // 不预取就会在放技能那一帧卡主线程。这里顺着技能表把召唤物 id 找出来。
+                    foreach (var summonId in CollectSummonUnitIdsForPrepare(prefabId))
+                    {
+                        var summonPrefabId = GetPrefabId(summonId);
+                        if (summonPrefabId <= 0)
+                            continue;
+
+                        AddOptionalBundleNames(optionalNames, bundleNames, new[]
+                        {
+                            $"all_battleunit_{summonPrefabId}.unity3d",
+                            $"all_battleunitprefab_{summonPrefabId}.unity3d",
+                        });
+                        AddOptionalBundleNames(optionalNames, bundleNames, GetSpineBundleNames(summonPrefabId));
+                        AddOptionalBundleNames(optionalNames, bundleNames, GetIconBundleNames(summonPrefabId));
+                    }
                 }
 
-                summary.RequestedBundleCount = bundleNames.Count;
+                summary.RequestedBundleCount = bundleNames.Count + optionalNames.Count;
+
                 var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var bundleName in bundleNames)
-                    EnsureBundleAndDependenciesCachedStrict(bundleName, mgrCharacter, true, visited, summary);
+                var pending = bundleNames.Select(name => new PendingBundle(name, true))
+                    .Concat(optionalNames.Select(name => new PendingBundle(name, false)))
+                    .ToList();
+                progress?.AddTotal(pending.Count);
+
+                while (pending.Count > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    // 1) 先在协调线程上过滤：已访问、manifest 缺失的都出局
+                    var wave = new List<PendingBundle>(pending.Count);
+                    foreach (var item in pending)
+                    {
+                        if (!visited.Add(item.Name))
+                            continue;
+
+                        if (!TryGetManifestContent(item.Name, mgrCharacter, out _))
+                        {
+                            if (item.Required)
+                            {
+                                summary.SkippedManifestMissingCount++;
+                                Debug.LogWarning(
+                                    $"asset bundle {item.Name} has no manifest entry during battle resource prepare; " +
+                                    "skipping cache precheck because resource version ownership is outside prepare");
+                            }
+                            else
+                            {
+                                summary.OptionalDependencyMissingCount++;
+                                // 预取名单里带了不少「猜的」运行期资源名，缺失属正常情况，用 Log 以免刷屏
+                                Debug.Log(
+                                    $"optional asset bundle {item.Name} has no manifest entry during battle resource prepare; " +
+                                    "keeping legacy on-demand behavior");
+                            }
+
+                            progress?.Advance(item.Name);
+                            continue;
+                        }
+
+                        wave.Add(item);
+                    }
+
+                    pending = new List<PendingBundle>();
+                    if (wave.Count == 0)
+                        continue;
+
+                    // 2) 同一波并发下载（每个 bundle 在线程池线程上做校验/复用/下载/写盘）
+                    var results = await AssetDownloadUtil.RunBoundedAsync(
+                            wave,
+                            item => Task.Run(() => FetchBundleForPrepare(item), cancellationToken),
+                            AssetDownloadUtil.DefaultConcurrency,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+
+                    // 3) 依赖解析与计数再回到协调线程，保持单线程语义
+                    foreach (var result in results)
+                    {
+                        progress?.Advance(result.Name);
+
+                        if (result.Error != null || result.Bytes == null)
+                        {
+                            summary.AddFailure(
+                                result.Required
+                                    ? BattleResourcePrepareStatus.CacheUnavailable
+                                    : BattleResourcePrepareStatus.DependencyUnavailable,
+                                result.Name,
+                                "cache",
+                                result.Error != null
+                                    ? "download/cache validation failed"
+                                    : "download/cache validation returned no bytes",
+                                result.Error);
+                            continue;
+                        }
+
+                        summary.EnsuredBundleCount++;
+
+                        foreach (var depName in GetBundleDependencyNames(result.Name, result.Bytes, summary))
+                        {
+                            if (visited.Contains(depName))
+                                continue;
+
+                            pending.Add(new PendingBundle(depName, false));
+                            progress?.AddTotal(1);
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -660,6 +882,91 @@ namespace PCRCaculator
             return summary;
         }
 
+        private readonly struct PendingBundle
+        {
+            public PendingBundle(string name, bool required)
+            {
+                Name = name;
+                Required = required;
+            }
+
+            public string Name { get; }
+            public bool Required { get; }
+        }
+
+        private sealed class BundleFetchResult
+        {
+            public string Name;
+            public bool Required;
+            public byte[] Bytes;
+            public Exception Error;
+        }
+
+        /// <summary>在工作线程上执行：读本地缓存 / 复用其它版本 / 从池下载，最后写入缓存。</summary>
+        private static BundleFetchResult FetchBundleForPrepare(PendingBundle item)
+        {
+            var result = new BundleFetchResult { Name = item.Name, Required = item.Required };
+            try
+            {
+                result.Bytes = ReadOrRepairBundleCacheFile(item.Name, mgrCharacter);
+            }
+            catch (Exception ex)
+            {
+                result.Error = ex;
+            }
+
+            return result;
+        }
+
+#if UNITY_5_3_OR_NEWER
+        /// <summary>解析 bundle 的依赖名（只解析，不递归下载）。调用方需保证在单线程上顺序调用。</summary>
+        private static List<string> GetBundleDependencyNames(
+            string fullname,
+            byte[] raw,
+            BattleResourcePrepareSummary summary)
+        {
+            var dependencies = new List<string>();
+            if (raw == null)
+                return dependencies;
+
+            try
+            {
+                using var ms = new MemoryStream(raw);
+                var ab = am.LoadBundleFile(ms, fullname);
+                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
+                var info = am.GetBaseField(assetsFileInstance,
+                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
+
+                foreach (var val in info["m_Dependencies"]["Array"])
+                {
+                    var depName = val.AsString;
+                    if (string.IsNullOrEmpty(depName))
+                        continue;
+
+                    Debug.Log($"preparing asset bundle dependency: {fullname} => {depName}");
+                    dependencies.Add(depName);
+                }
+            }
+            catch (Exception ex)
+            {
+                summary.AddFailure(
+                    BattleResourcePrepareStatus.DependencyParseFailed,
+                    fullname,
+                    "dependency-parse",
+                    "failed to read bundle dependency list",
+                    ex);
+            }
+
+            return dependencies;
+        }
+#else
+        private static List<string> GetBundleDependencyNames(
+            string fullname,
+            byte[] raw,
+            BattleResourcePrepareSummary summary)
+            => new List<string>();
+#endif
+
         private static IEnumerable<string> GetRequiredBattleUnitBundleNames(int unitid)
         {
             var prefabId = GetPrefabId(unitid);
@@ -667,6 +974,151 @@ namespace PCRCaculator
             if (!string.IsNullOrEmpty(battleunitBundleName))
                 yield return battleunitBundleName;
             yield return "all_battleunitprefab_" + prefabId + ".unity3d";
+        }
+
+        /// <summary>
+        /// 运行期其它地方会按需同步下载的 spine 资源（SpineCreator 的贴图/atlas、
+        /// Cysp2Skel 的 chara_base/battle/common_battle、modechange 立绘）。
+        /// 这些都是可选的：manifest 里没有就跳过，不会让 prepare 失败。
+        /// </summary>
+        private static IEnumerable<string> GetSpineBundleNames(int prefabId)
+        {
+            if (prefabId <= 0)
+                yield break;
+
+            yield return $"spine_{prefabId:D6}_battle.cysp.unity3d";
+            yield return $"spine_{prefabId:D6}_chara_base.cysp.unity3d";
+            yield return "spine_000000_chara_base.cysp.unity3d";
+            yield return $"spine_sdnormal_{prefabId}.unity3d";
+
+            // 角色皮肤：UnitUtility.GetSkinId 对人物用 unitId + 10（★0-2）/ +30（★3-5），
+            // 敌人与召唤物直接用 unitId。三种 skin 都列出来，manifest 里没有的会自动跳过。
+            yield return $"spine_sdnormal_{prefabId + 10}.unity3d";
+            yield return $"spine_sdnormal_{prefabId + 30}.unity3d";
+            yield return $"spine_sdmodechange_{prefabId}_1.unity3d";
+            yield return $"spine_sdmodechange_{prefabId + 10}_1.unity3d";
+            yield return $"spine_sdmodechange_{prefabId + 30}_1.unity3d";
+
+            var motionType = ResolveMotionTypeForPrepare(prefabId);
+            yield return $"spine_{(motionType == 0 ? prefabId : motionType):D2}_common_battle.cysp.unity3d";
+        }
+
+        private static int ResolveMotionTypeForPrepare(int prefabId)
+        {
+#if UNITY_5_3_OR_NEWER
+            try
+            {
+                var main = MainManager.Instance;
+                if (main != null)
+                    return main.GetMotionType(prefabId, prefabId);
+            }
+            catch (Exception ex)
+            {
+                Debug.Log($"prepare could not resolve motionType for {prefabId}: {ex.Message}");
+            }
+#endif
+            return 0;
+        }
+
+        /// <summary>图标（角色头像/名牌）也是运行期同步下载的，顺手一起取。</summary>
+        private static IEnumerable<string> GetIconBundleNames(int prefabId)
+        {
+            if (prefabId <= 0)
+                yield break;
+
+            yield return $"unit_icon_unit_{prefabId}.unity3d";
+            yield return $"unit_icon_unit_{prefabId + 10}.unity3d";
+            yield return $"unit_icon_unit_{prefabId + 30}.unity3d";
+        }
+
+        private static void AddOptionalBundleNames(
+            ISet<string> optionalNames,
+            ISet<string> requiredNames,
+            IEnumerable<string> names)
+        {
+            if (optionalNames == null || names == null)
+                return;
+
+            foreach (var name in names)
+            {
+                if (string.IsNullOrEmpty(name))
+                    continue;
+                if (requiredNames != null && requiredNames.Contains(name))
+                    continue;
+                optionalNames.Add(name);
+            }
+        }
+
+        /// <summary>
+        /// 顺着技能表找出该单位会召唤出来的 unitId（SUMMON 动作的 ActionDetail2）。
+        /// 召唤物不在 tempData 的 prefab 列表里，所以以前只能在战斗中临时下载。
+        /// </summary>
+        private const int SummonActionTypeId = 15; // Elements.eActionType.SUMMON
+        private const int DivisionActionTypeId = 52; // Elements.eActionType.DIVISION（分身也是召出来的单位）
+
+        private static IEnumerable<int> CollectSummonUnitIdsForPrepare(int prefabId)
+        {
+#if UNITY_5_3_OR_NEWER
+            var main = MainManager.Instance;
+            if (main == null || prefabId <= 0)
+                yield break;
+
+            var skillIds = new List<int>();
+            try
+            {
+                if (main.TryGetEnemyParameter(prefabId, out var enemyData) && enemyData?.skillData != null)
+                {
+                    skillIds.Add(enemyData.skillData.UB);
+                    if (enemyData.skillData.MainSkills != null)
+                        skillIds.AddRange(enemyData.skillData.MainSkills);
+                }
+                else if (main.UnitRarityDic != null && main.UnitRarityDic.TryGetValue(prefabId, out var rarity)
+                         && rarity?.skillData != null)
+                {
+                    var list = rarity.skillData.GetSkillList();
+                    if (list != null)
+                        skillIds.AddRange(list);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.Log($"prepare could not collect skills for {prefabId}: {ex.Message}");
+                yield break;
+            }
+
+            var seen = new HashSet<int>();
+            foreach (var skillId in skillIds)
+            {
+                if (skillId <= 0)
+                    continue;
+                if (main.SkillDataDic == null || !main.SkillDataDic.TryGetValue(skillId, out var skill) || skill?.skillactions == null)
+                    continue;
+
+                foreach (var actionId in skill.skillactions)
+                {
+                    if (actionId <= 0)
+                        continue;
+                    if (main.SkillActionDic == null || !main.SkillActionDic.TryGetValue(actionId, out var action) || action?.details == null)
+                        continue;
+                    if (action.type != SummonActionTypeId && action.type != DivisionActionTypeId)
+                        continue;
+                    if (action.details.Length < 2)
+                        continue;
+
+                    var summonId = action.type == SummonActionTypeId
+                        ? action.details[1]                                   // SummonAction: SummonId = ActionDetail2
+                        : action.type == DivisionActionTypeId
+                            ? action.details[0]                               // DivisionAction: DivisionId = ActionDetail1（分身）
+                            : 0;
+                    if (summonId > 0 && seen.Add(summonId))
+                        yield return summonId;
+                }
+            }
+#else
+            // server 工程不定义 UNITY_5_3_OR_NEWER，也没有 MainManager：这里给一个空序列，
+            // 让迭代器方法在两条编译路径下都有合法实现。
+            yield break;
+#endif
         }
 
         private static string GetBattleunitBundleName(int prefabId)
@@ -881,20 +1333,73 @@ namespace PCRCaculator
         {
             reason = null;
             var fileInfo = new FileInfo(file);
+            fileInfo.Refresh();
+            if (!fileInfo.Exists)
+            {
+                reason = "cache file does not exist";
+                return false;
+            }
+
             if (content.size > 0 && fileInfo.Length != content.size)
             {
                 reason = $"size mismatch, expected {content.size}, actual {fileInfo.Length}";
                 return false;
             }
 
+            string verificationKey = Path.GetFullPath(file);
+            long length = fileInfo.Length;
+            long lastWriteTimeUtcTicks = fileInfo.LastWriteTimeUtc.Ticks;
+            if (verifiedBundleCacheFiles.TryGetValue(verificationKey, out var verified)
+                && string.Equals(verified.Md5, content.md5, StringComparison.OrdinalIgnoreCase)
+                && verified.ExpectedSize == content.size
+                && verified.Length == length
+                && verified.LastWriteTimeUtcTicks == lastWriteTimeUtcTicks)
+            {
+                return true;
+            }
+
             var actualMd5 = CalcFileMd5(file);
             if (!string.Equals(actualMd5, content.md5, StringComparison.OrdinalIgnoreCase))
             {
+                verifiedBundleCacheFiles.TryRemove(verificationKey, out _);
                 reason = $"md5 mismatch, expected {content.md5}, actual {actualMd5}";
                 return false;
             }
 
+            fileInfo.Refresh();
+            if (!fileInfo.Exists || fileInfo.Length != length
+                || fileInfo.LastWriteTimeUtc.Ticks != lastWriteTimeUtcTicks)
+            {
+                verifiedBundleCacheFiles.TryRemove(verificationKey, out _);
+                reason = "cache file changed while its checksum was being verified";
+                return false;
+            }
+
+            RememberVerifiedBundleCacheFile(file, content, fileInfo);
+
             return true;
+        }
+
+        private static void RememberVerifiedBundleCacheFile(
+            string file,
+            Content content,
+            FileInfo fileInfo = null)
+        {
+            if (content == null)
+                return;
+
+            fileInfo ??= new FileInfo(file);
+            fileInfo.Refresh();
+            if (!fileInfo.Exists)
+                return;
+
+            verifiedBundleCacheFiles[Path.GetFullPath(file)] = new VerifiedBundleCacheFile
+            {
+                Md5 = content.md5,
+                ExpectedSize = content.size,
+                Length = fileInfo.Length,
+                LastWriteTimeUtcTicks = fileInfo.LastWriteTimeUtc.Ticks,
+            };
         }
 
         private static string CalcFileMd5(string file)
@@ -908,6 +1413,7 @@ namespace PCRCaculator
         {
             try
             {
+                verifiedBundleCacheFiles.TryRemove(Path.GetFullPath(file), out _);
                 if (!File.Exists(file)) return true;
 
                 var cacheDir = Path.GetDirectoryName(file);
@@ -958,6 +1464,8 @@ namespace PCRCaculator
                 if (File.Exists(file))
                     File.Delete(file);
                 File.Move(temp, file);
+                if (TryGetManifestContent(fullname, mgr, out var content))
+                    RememberVerifiedBundleCacheFile(file, content);
                 return true;
             }
             catch (Exception ex)
@@ -988,14 +1496,43 @@ namespace PCRCaculator
 
             if (File.Exists(file))
             {
-                var existingBytes = File.ReadAllBytes(file);
-                if (IsExpectedBundleBytes(fullname, existingBytes, mgr, file))
-                    return existingBytes;
+                if (TryGetManifestContent(fullname, mgr, out var content))
+                {
+                    if (IsExpectedBundleFile(file, fullname, content, out _))
+                        return File.ReadAllBytes(file);
+                }
+                else
+                {
+                    var existingBytes = File.ReadAllBytes(file);
+                    if (IsExpectedBundleBytes(fullname, existingBytes, mgr, file))
+                        return existingBytes;
+                }
 
                 if (!QuarantineCorruptBundleFile(file, fullname))
                     return null;
             }
 
+            // 本地来源按代价从低到高尝试，最后才联网
+            var reusedBytes = TryReadFromDmmPath(fullname, mgr, file);
+            if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
+                return reusedBytes;
+            }
+
+            reusedBytes = TryReuseBundleFromOtherVersion(fullname, mgr, file);
+            if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
+                return reusedBytes;
+            }
+
+            reusedBytes = TryReuseFromPool(fullname, mgr, file);
+            if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
+                return reusedBytes;
+            }
             var resolvedBytes = ResolveVerifiedBundleBytes(fullname, mgr);
             if (resolvedBytes == null)
                 return null;
@@ -1003,29 +1540,387 @@ namespace PCRCaculator
             return TryWriteBundleCacheFile(file, fullname, resolvedBytes, mgr) ? resolvedBytes : null;
         }
 
+        private static void RememberCurrentBundleCacheFile(string file, string fullname, AssetManager mgr)
+        {
+            if (TryGetManifestContent(fullname, mgr, out var content))
+                RememberVerifiedBundleCacheFile(file, content);
+        }
+
+        private static bool EnsureBundleCacheFile(string fullname, AssetManager mgr)
+        {
+            var file = GetBundleCachePath(fullname, mgr);
+            if (File.Exists(file)
+                && TryGetManifestContent(fullname, mgr, out var content)
+                && IsExpectedBundleFile(file, fullname, content, out _))
+            {
+                return true;
+            }
+
+            return ReadOrRepairBundleCacheFile(fullname, mgr) != null;
+        }
+
+        // ------------------------------------------------------------------
+        // 本地来源优先级（勾选「使用DMM路径」时生效）：
+        //   1. DMM 客户端目录 <root>/<class>/<SHA1(文件名)>（不用再手动点「更新AB」）
+        //   2. 其它 jp{Ver} 版本缓存目录（硬链接，同卷零额外空间）
+        //   3. Pool 内容寻址缓存（按 md5 存，换版本后内容没变就直接复用）
+        //   4. 都没有才联网下载
+        // ------------------------------------------------------------------
+        private static bool IsDmmSourceEnabled()
+        {
+            try
+            {
+                var setting = MainManager.Instance == null ? null : MainManager.Instance.PlayerSetting;
+                return setting == null || setting.useDMMpath;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // DMM 客户端数据根目录（不带结尾分隔符）
+        public static string GetDmmRoot()
+        {
+            try
+            {
+                var setting = MainManager.Instance == null ? null : MainManager.Instance.PlayerSetting;
+                if (setting != null && !string.IsNullOrEmpty(setting.dmmPath))
+                    return setting.dmmPath.TrimEnd('/', '\\');
+            }
+            catch (Exception)
+            {
+            }
+
+            return (DMMpath ?? string.Empty).TrimEnd('/', '\\');
+        }
+
+        // 候选 DMM 根目录（按优先级，去重、只保留存在的）
+
+        public static List<string> GetDmmRoots()
+        {
+            var roots = new List<string>();
+
+            void Add(string path)
+            {
+                if (string.IsNullOrEmpty(path)) return;
+                var trimmed = path.TrimEnd('/', '\\');
+                if (trimmed.Length == 0) return;
+
+                // 允许把路径配置到 LocalLow\Cygames 这一级或更上一层，实际数据目录是它下面的
+                // PrincessConnectReDive 子目录；两种都接受，按配置原样优先。
+                foreach (var candidate in new[]
+                {
+                    trimmed,
+                    Path.Combine(trimmed, "PrincessConnectReDive")
+                })
+                {
+                    if (!Directory.Exists(candidate)) continue;
+                    if (roots.Exists(r => string.Equals(r, candidate, StringComparison.OrdinalIgnoreCase))) continue;
+                    roots.Add(candidate);
+                }
+            }
+
+            try
+            {
+                var setting = MainManager.Instance == null ? null : MainManager.Instance.PlayerSetting;
+                if (setting != null && setting.useDMMpath)
+                    Add(setting.dmmPath);
+            }
+            catch (Exception)
+            {
+            }
+
+            Add(DMMpath);
+            return roots;
+        }
+
+        // 「更新AB」输出目录：优先 StreamingAssets/AB，不可写时退到 persistentDataPath/AB
+        public static string GetDmmOutPath()
+        {
+            if (!string.IsNullOrEmpty(OUTpath))
+                return OUTpath;
+
+            try
+            {
+                var streaming = Path.Combine(Application.streamingAssetsPath, "AB");
+                Directory.CreateDirectory(streaming);
+                return OUTpath = streaming;
+            }
+            catch (Exception)
+            {
+            }
+
+            var fallback = Path.Combine(Application.persistentDataPath, "AB");
+            Directory.CreateDirectory(fallback);
+            return OUTpath = fallback;
+        }
+
+        private static string GetPoolCacheRoot()
+        {
+            var root = string.IsNullOrWhiteSpace(persistentDataPath) ? Application.persistentDataPath : persistentDataPath;
+            return Path.Combine(root, "Pool");
+        }
+
+        // 直接从 DMM 客户端目录取 bundle，校验通过后硬链接进当前版本缓存。
+        // 直接从 DMM 客户端目录取 bundle，校验通过后硬链接进当前版本缓存。
+        // DMM 客户端布局：<root>/<class>/<SHA1(文件名)>（class 例如 a / b / m / s / v）。
+        private static byte[] TryReadFromDmmPath(string fullname, AssetManager mgr, string targetFile)
+        {
+            try
+            {
+                var roots = GetDmmRoots();
+                if (roots.Count == 0)
+                    return null;
+
+                if (!IsDmmSourceEnabled())
+                    return null;
+                if (!TryGetManifestContent(fullname, mgr, out var content))
+                    return null;
+
+                var sha1Name = ComputeSHA1(fullname);
+                var className = string.IsNullOrEmpty(content.@class) ? "a" : content.@class;
+                bool presentButMismatched = false;
+
+                foreach (var root in roots)
+                {
+                    var candidates = new[]
+                    {
+                        Path.Combine(root, className, sha1Name),
+                        Path.Combine(root, "a", sha1Name),
+                        Path.Combine(root, className, fullname),
+                        Path.Combine(root, "a", fullname),
+                        Path.Combine(root, fullname)
+                    };
+
+                    foreach (var candidate in candidates)
+                    {
+                        if (!File.Exists(candidate))
+                            continue;
+
+                        var info = new FileInfo(candidate);
+                        if (content.size > 0 && info.Length != content.size)
+                        {
+                            presentButMismatched = true;
+                            continue;
+                        }
+
+                        var bytes = File.ReadAllBytes(candidate);
+                        if (!IsExpectedBundleBytes(fullname, bytes, mgr, candidate))
+                        {
+                            presentButMismatched = true;
+                            continue;
+                        }
+                        if (!TryLinkOrCopy(candidate, targetFile))
+                            continue;
+
+                        Debug.Log($"asset bundle {fullname} reused from DMM path: {candidate} -> {targetFile}");
+                        return bytes;
+                    }
+                }
+
+                if (presentButMismatched)
+                    Debug.LogWarning($"asset bundle {fullname} found in DMM path but size/md5 does not match current version, skipped");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"asset bundle {fullname} read from DMM path failed: {ex.Message}");
+            }
+
+            return null;
+        }
+
+        // Pool 是内容寻址（文件名就是 bundle 的 md5），版本号变了但内容没变就能直接复用。
+        private static byte[] TryReuseFromPool(string fullname, AssetManager mgr, string targetFile)
+        {
+            try
+            {
+                if (!TryGetManifestContent(fullname, mgr, out var content))
+                    return null;
+
+                var md5 = content.MD5;
+                if (string.IsNullOrEmpty(md5))
+                    return null;
+
+                var pooled = Path.Combine(GetPoolCacheRoot(), md5);
+                if (!File.Exists(pooled))
+                    return null;
+
+                var info = new FileInfo(pooled);
+                if (content.size > 0 && info.Length != content.size)
+                    return null;
+
+                var bytes = File.ReadAllBytes(pooled);
+                if (!IsExpectedBundleBytes(fullname, bytes, mgr, pooled))
+                    return null;
+                if (!TryLinkOrCopy(pooled, targetFile))
+                    return null;
+
+                Debug.Log($"asset bundle {fullname} reused from pool cache: {pooled} -> {targetFile}");
+                return bytes;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"asset bundle {fullname} pool reuse failed: {ex.Message}");
+                return null;
+            }
+        }
+
+        // 跨版本复用：同名 bundle 若已存在于其它 jp{Ver} 缓存目录且 md5 与当前 manifest 一致，
+        // 直接硬链接（同卷零开销）到当前版本目录，省掉一次下载。
+        private static byte[] TryReuseBundleFromOtherVersion(string fullname, AssetManager mgr, string targetFile)
+        {
+            try
+            {
+                var cacheDir = Path.GetDirectoryName(targetFile);
+                var root = string.IsNullOrEmpty(cacheDir) ? null : Path.GetDirectoryName(cacheDir);
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return null;
+
+                if (!TryGetManifestContent(fullname, mgr, out var content))
+                    return null;
+
+                var dirs = Directory.GetDirectories(root)
+                    .Where(dir => !Path.GetFileName(dir).StartsWith(".", StringComparison.Ordinal))
+                    .Where(dir => !string.Equals(dir, cacheDir, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(dir => Path.GetFileName(dir), StringComparer.Ordinal);
+
+                foreach (var dir in dirs)
+                {
+                    var candidate = Path.Combine(dir, fullname);
+                    if (!File.Exists(candidate))
+                        continue;
+
+                    // 大小不符就不必再算 md5
+                    var info = new FileInfo(candidate);
+                    if (content.size > 0 && info.Length != content.size)
+                        continue;
+
+                    var candidateBytes = File.ReadAllBytes(candidate);
+                    if (!IsExpectedBundleBytes(fullname, candidateBytes, mgr, candidate))
+                        continue;
+                    if (!TryLinkOrCopy(candidate, targetFile))
+                        continue;
+
+                    Debug.Log($"asset bundle {fullname} reused from other version cache: {candidate} -> {targetFile}");
+                    return candidateBytes;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"asset bundle {fullname} cross-version reuse failed: {ex.Message}");
+            }
+
+            return null;
+        }
+
+        [DllImport("Kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CreateHardLink(string lpFileName, string lpExistingFileName,
+            IntPtr lpSecurityAttributes);
+
+        private static bool TryLinkOrCopy(string source, string target)
+        {
+            try
+            {
+                EnsureParentDirectory(target);
+                if (File.Exists(target)) File.Delete(target);
+#if UNITY_ANDROID || PLATFORM_ANDROID
+                File.Copy(source, target, true);
+#else
+                if (!CreateHardLink(target, source, IntPtr.Zero))
+                    File.Copy(source, target, true);
+#endif
+                return File.Exists(target);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"bundle cache link/copy failed {source} -> {target}: {ex.Message}");
+                return false;
+            }
+        }
+
 #if UNITY_5_3_OR_NEWER
         private static AssetsManager am = new AssetsManager();
         private static HashSet<string> loadedDep = new HashSet<string>();
 
+        /// <summary>
+        /// 运行期依赖预载。老实现是一条依赖一个来回地串行下载（主线程一等就是几百毫秒），
+        /// 现在按「依赖波次」推进：同一层的所有依赖一起并发下载，下一层再并发，
+        /// 单层耗时约为串行的 1/并发数。方法本身仍是同步的（调用方要的是已就绪的 bundle），
+        /// 但等待期间下载是真的多线程在跑。
+        /// </summary>
         private static void LoadDependency(string path, byte[] raw, AssetManager mgr)
         {
-            if (raw == null) return;
-            if (loadedDep.Contains(path)) return;
-            loadedDep.Add(path);
+            var wave = new List<KeyValuePair<string, byte[]>>();
+            if (raw != null)
+                wave.Add(new KeyValuePair<string, byte[]>(path, raw));
 
-            using var ms = new MemoryStream(raw);
-            var ab = am.LoadBundleFile(ms, path);
-            var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-            var info = am.GetBaseField(assetsFileInstance, 
-                assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
-            foreach (var val in info["m_Dependencies"]["Array"])
+            while (wave.Count > 0)
             {
-                var depName = val.AsString;
-                Debug.Log($"resolving asset bundle dependency: {path} => {depName}");
-                var bytes = ReadOrRepairBundleCacheFile(depName, mgr);
-                LoadDependency(depName, bytes, mgr);
+                var nextNames = new List<string>();
+                var seenThisRound = new HashSet<string>();
+
+                foreach (var item in wave)
+                {
+                    if (!loadedDep.Add(item.Key))
+                        continue;
+
+                    var dependencies = ParseBundleDependencyNames(item.Key, item.Value);
+                    foreach (var depName in dependencies)
+                    {
+                        Debug.Log($"resolving asset bundle dependency: {item.Key} => {depName} " +
+                                  $"(layer={wave.Count} bundle(s), parallel={AssetDownloadUtil.DefaultConcurrency})");
+                        if (loadedDep.Contains(depName) || !seenThisRound.Add(depName))
+                            continue;
+                        nextNames.Add(depName);
+                    }
+                }
+
+                if (nextNames.Count == 0)
+                    break;
+
+                var fetched = AssetDownloadUtil.RunSync(() =>
+                    AssetDownloadUtil.RunBoundedAsync(
+                        nextNames,
+                        name => Task.Run(() => ReadOrRepairBundleCacheFile(name, mgr)),
+                        AssetDownloadUtil.DefaultConcurrency));
+
+                wave = new List<KeyValuePair<string, byte[]>>(nextNames.Count);
+                for (var i = 0; i < nextNames.Count; i++)
+                {
+                    if (fetched != null && i < fetched.Length && fetched[i] != null)
+                        wave.Add(new KeyValuePair<string, byte[]>(nextNames[i], fetched[i]));
+                }
             }
+        }
+
+        /// <summary>只解析 bundle 里的依赖名，不做任何下载。</summary>
+        private static List<string> ParseBundleDependencyNames(string fullname, byte[] raw)
+        {
+            var dependencies = new List<string>();
+            if (raw == null)
+                return dependencies;
+
+            try
+            {
+                using var ms = new MemoryStream(raw);
+                var ab = am.LoadBundleFile(ms, fullname);
+                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
+                var info = am.GetBaseField(assetsFileInstance,
+                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
+
+                foreach (var val in info["m_Dependencies"]["Array"])
+                {
+                    var depName = val.AsString;
+                    if (!string.IsNullOrEmpty(depName))
+                        dependencies.Add(depName);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"failed to read bundle dependency list of {fullname}: {ex.Message}");
+            }
+
+            return dependencies;
         }
 #else
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1065,6 +1960,14 @@ namespace PCRCaculator
 
             if (asset == null)
             {
+                if (!File.Exists(GetBundleCachePath(fullname, mgr)))
+                {
+                    // 走到这里说明预取没覆盖到：接下来会在主线程同步下载，画面会顿一下。
+                    // 把名字打出来，方便把漏掉的资源加进 GetSpineBundleNames / 预取名单。
+                    Debug.LogWarning(
+                        $"asset bundle {fullname} was not prefetched; downloading synchronously on the main thread");
+                }
+
                 var bytes = ReadOrRepairBundleCacheFile(fullname, mgr);
                 var path = GetBundleCachePath(fullname, mgr);
 
@@ -1136,41 +2039,391 @@ namespace PCRCaculator
             }
             return result;
         }
-        public enum SpriteType { 角色图标=0,角色长条=1,装备图标=2,技能图标=3,装备碎片=4,EX装备=5,EX装备类型=6,黎明界遗物=7,黎明界科技树=8 }
-        public static Sprite GetSprites(SpriteType type, int id)
+        public enum SpriteType { 角色图标=0,角色长条=1,装备图标=2,技能图标=3,装备碎片=4,EX装备=5,EX装备类型=6,黎明界遗物=7,黎明界科技树=8,道具图标=9,道具图标无效=10 }
+        /// <summary>
+        /// 计算某个精灵图所在的 AB 包名（只算名字，不加载）。
+        /// </summary>
+        public static string GetSpriteBundleName(SpriteType type, int id)
         {
-#if UNITY_5_3_OR_NEWER
-            string assetName = "";
             switch (type)
             {
                 case SpriteType.角色图标:
-                    assetName = "unit_icon_unit_" + id + ".unity3d";
-                    break;
+                    return "unit_icon_unit_" + id + ".unity3d";
                 case SpriteType.角色长条:
-                    assetName = "icon_unit_plate_" + (id >= 200000 ? id : id + 30) + ".unity3d";
-                    break;
+                    return "icon_unit_plate_" + (id >= 200000 ? id : id + 30) + ".unity3d";
                 case SpriteType.装备图标:
-                    assetName = "icon_icon_equipment_" + id + ".unity3d";
-                    break;
+                    return "icon_icon_equipment_" + id + ".unity3d";
                 case SpriteType.装备碎片:
-                    assetName = "icon_icon_equipment_invalid_" + id + ".unity3d";
-                    break;
+                    return "icon_icon_equipment_invalid_" + id + ".unity3d";
                 case SpriteType.技能图标:
-                    assetName = "icon_icon_skill_" + id + ".unity3d";
-                    break;
+                    return "icon_icon_skill_" + id + ".unity3d";
                 case SpriteType.EX装备:
-                    assetName = "icon_icon_extra_equip_" + id + ".unity3d";
-                    break;
+                    return "icon_icon_extra_equip_" + id + ".unity3d";
                 case SpriteType.EX装备类型:
-                    assetName = "icon_icon_extra_equip_category_" + id + ".unity3d";
-                    break;
+                    return "icon_icon_extra_equip_category_" + id + ".unity3d";
                 case SpriteType.黎明界遗物:
-                    assetName = "icon_labyrinth_icon_relic_" + id + ".unity3d";
-                    break;
+                    return "icon_labyrinth_icon_relic_" + id + ".unity3d";
                 case SpriteType.黎明界科技树:
-                    assetName = "labyrinth_node_icon_0" + id + ".unity3d";
-                    break;
+                    return "labyrinth_node_icon_0" + id + ".unity3d";
+                case SpriteType.道具图标:
+                    return "icon_icon_item_" + id + ".unity3d";
+                case SpriteType.道具图标无效:
+                    return "icon_icon_item_invalid_" + id + ".unity3d";
+                default:
+                    return "";
             }
+        }
+
+        /// <summary>
+        /// 预取一批精灵图所在的 AB 包：只保证包文件已经落到本地缓存（并行下载 + 校验），
+        /// 不解析、不解码。这样界面第一次显示图标时只需要读本地文件，不会在主线程同步走网络。
+        /// </summary>
+        public static void PrefetchSpriteBundles(SpriteType type, IEnumerable<int> ids)
+        {
+#if UNITY_5_3_OR_NEWER
+            if (ids == null)
+                return;
+            var bundleNames = new HashSet<string>();
+            foreach (int id in ids)
+            {
+                string bundleName = GetSpriteBundleName(type, id);
+                if (string.IsNullOrEmpty(bundleName))
+                    continue;
+
+                if (spriteDic.TryGetValue(bundleName, out var cachedSprite) && cachedSprite != null)
+                    continue;
+
+                if (AssetBundleDic.TryGetValue(bundleName, out var cachedBundle) && cachedBundle != null)
+                    continue;
+
+                bundleNames.Add(bundleName);
+            }
+            if (bundleNames.Count == 0)
+                return;
+
+            var names = bundleNames.ToArray();
+            AssetManager manager = mgrCharacter;
+            AssetDownloadUtil.RunSync(() => AssetDownloadUtil.RunBoundedAsync(
+                names,
+                name => Task.Run(() =>
+                {
+                    if (!TryGetManifestContent(name, manager, out _))
+                        return false;
+                    return EnsureBundleCacheFile(name, manager);
+                }),
+                AssetDownloadUtil.DefaultConcurrency));
+#endif
+        }
+
+        /// <summary>
+        /// 取一个 AB 包的字节：有缓存读缓存，没有就下载并校验 md5。取不到（manifest 里没有 / 下载失败）返回 null。
+        /// 供 BuffIconAtlasUpdater 这类需要在运行期替换内置图集的功能使用。
+        /// </summary>
+        public static byte[] GetCachedBundleBytes(string fullname)
+        {
+            if (string.IsNullOrEmpty(fullname))
+                return null;
+
+            if (!TryGetManifestContent(fullname, mgrCharacter, out _))
+            {
+                Debug.Log($"asset bundle {fullname} is not in the current manifest");
+                return null;
+            }
+
+            try
+            {
+                return ReadOrRepairBundleCacheFile(fullname, mgrCharacter);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"failed to read asset bundle {fullname}: {ex.Message}");
+                return null;
+            }
+        }
+
+#if UNITY_5_3_OR_NEWER
+        private static bool spriteWarmupStarted;
+        /// <summary>预热阶段后台下载的总时限（秒）；超时就把剩下的留给按需加载。</summary>
+        private const float MaxWarmupDownloadSeconds = 180f;
+        /// <summary>单个 AB 包异步载入的超时（秒）。</summary>
+        private const float SingleBundleLoadTimeoutSeconds = 20f;
+
+        /// <summary>
+        /// 启动后台「精灵图包体预热」：把界面里会用到的一大批图标 AB 包，按优先级慢慢载进来。
+        /// 每帧只处理一个包、用 LoadFromFileAsync 异步载入，不阻塞主线程；预热完成后
+        /// <see cref="GetSprites"/> 基本都是纯内存命中，不会再出现点开界面卡住的情况。
+        /// </summary>
+        public static void StartSpriteWarmup()
+        {
+            if (spriteWarmupStarted)
+                return;
+            var host = MainManager.Instance;
+            if (host == null)
+                return;
+            spriteWarmupStarted = true;
+            host.StartCoroutine(WarmSpriteBundlesRoutine(BuildSpriteWarmupList(), null));
+        }
+
+        /// <summary>
+        /// 预热名单：按「用户最常点开」的顺序排。EX 装备和装备图标最容易卡，放最前。
+        /// </summary>
+        public static List<KeyValuePair<SpriteType, int>> BuildSpriteWarmupList()
+        {
+            var list = new List<KeyValuePair<SpriteType, int>>();
+            var main = MainManager.Instance;
+            if (main == null)
+                return list;
+
+            // 顺序 = 用户最常点开的顺序：EX 装备 > 角色头像 > 技能图标 > BOSS 头像。
+            // 只预热前 MaxWarmupBundles 个，避免整个图标库都常驻内存。
+
+            // 1. EX 装备（点角色弹出装备下拉时最费时）
+            if (main.databaseCache.exEquipmentName_cn != null)
+                foreach (int id in main.databaseCache.exEquipmentName_cn.Keys)
+                    list.Add(new KeyValuePair<SpriteType, int>(SpriteType.EX装备, id));
+            // 分类图标的 id 来自数据库 ex_equipment_data.category（101..110 / 201..204 / 301..305），不是 1..9
+            var exCategories = new SortedSet<int>();
+            if (main.UnitExEquips != null)
+            {
+                foreach (var slots in main.UnitExEquips.Values)
+                {
+                    if (slots == null)
+                        continue;
+                    foreach (var slot in slots)
+                    {
+                        if (slot == null)
+                            continue;
+                        foreach (var equip in slot.Values)
+                        {
+                            if (equip != null && equip.category > 0)
+                                exCategories.Add(equip.category);
+                        }
+                    }
+                }
+            }
+            foreach (int category in exCategories)
+                list.Add(new KeyValuePair<SpriteType, int>(SpriteType.EX装备类型, category));
+
+            // 2. 角色头像（选人界面 / 编队 / 编队详情）
+            if (main.UnitRarityDic != null && main.unitDataDic != null)
+            {
+                foreach (int unitId in main.UnitRarityDic.Keys)
+                {
+                    UnitData data = main.unitDataDic.TryGetValue(unitId, out UnitData saved) ? saved : new UnitData(unitId, 1);
+                    list.Add(new KeyValuePair<SpriteType, int>(SpriteType.角色图标, CharacterPageButton.GetCharacterIconId(data)));
+                }
+            }
+
+            const int MaxWarmupBundles = 900;
+            if (list.Count >= MaxWarmupBundles)
+            {
+                list.RemoveRange(MaxWarmupBundles, list.Count - MaxWarmupBundles);
+                return list;
+            }
+
+            // 3. 技能图标
+            if (main.SkillDataDic != null)
+            {
+                var icons = new HashSet<int>();
+                foreach (var pair in main.SkillDataDic)
+                {
+                    if (pair.Value != null && pair.Value.icon > 0 && icons.Add(pair.Value.icon))
+                        list.Add(new KeyValuePair<SpriteType, int>(SpriteType.技能图标, pair.Value.icon));
+                }
+            }
+
+            // 4. BOSS / 敌人头像（切换 BOSS 时复用的也是这套 icon bundle）
+            if (main.EnemyDataDic != null)
+            {
+                foreach (var pair in main.EnemyDataDic)
+                {
+                    EnemyData enemyData = pair.Value;
+                    if (enemyData?.detailData == null)
+                        continue;
+                    int prefabId = enemyData.detailData.prefab_id;
+                    if (prefabId <= 0)
+                        continue;
+                    list.Add(new KeyValuePair<SpriteType, int>(SpriteType.角色图标, prefabId));
+                    if (enemyData.detailData.visual_change_flag == 1)
+                        list.Add(new KeyValuePair<SpriteType, int>(SpriteType.角色图标,
+                            prefabId + (enemyData.rarity > 5 ? 60 : 30)));
+                }
+            }
+
+            if (list.Count > MaxWarmupBundles)
+                list.RemoveRange(MaxWarmupBundles, list.Count - MaxWarmupBundles);
+
+            // 最后按 manifest 过滤一遍：像 4xxxxx 的敌人 prefab 根本没有对应头像包，
+            // 留在名单里只会让每次启动白跑失败请求。
+            int dropped = 0;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                string bundleName = GetSpriteBundleName(list[i].Key, list[i].Value);
+                if (string.IsNullOrEmpty(bundleName) || !TryGetManifestContent(bundleName, mgrCharacter, out _))
+                {
+                    list.RemoveAt(i);
+                    dropped++;
+                }
+            }
+            if (dropped > 0)
+                Debug.Log($"sprite warmup candidate filtered: dropped={dropped}, kept={list.Count}");
+
+            return list;
+        }
+
+        /// <summary>
+        /// 逐帧预热一批精灵图 AB 包（协程版）。每个包：缺文件就先在后台线程下载，再异步载入，
+        /// 全程不阻塞主线程；已经载过的包直接跳过。
+        /// </summary>
+        public static IEnumerator WarmSpriteBundlesRoutine(List<KeyValuePair<SpriteType, int>> items,
+            Action<int, int> onProgress)
+        {
+            if (items == null || items.Count == 0)
+                yield break;
+
+            var names = new List<string>(items.Count);
+            var seen = new HashSet<string>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                string name = GetSpriteBundleName(items[i].Key, items[i].Value);
+                if (string.IsNullOrEmpty(name) || !seen.Add(name))
+                    continue;
+                if (AssetBundleDic.ContainsKey(name))
+                    continue;
+                names.Add(name);
+            }
+
+            // 第一遍：本地已经有包体的，逐帧异步载入
+            var notDownloaded = new List<string>();
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i];
+                string path = GetBundleCachePath(name, mgrCharacter);
+                if (!File.Exists(path))
+                {
+                    notDownloaded.Add(name);
+                    continue;
+                }
+                yield return LoadSpriteBundleAsync(name, path);
+                onProgress?.Invoke(i + 1, names.Count);
+            }
+
+            if (notDownloaded.Count == 0)
+            {
+                Debug.Log($"sprite bundle warmup finished: warmed={AssetBundleDic.Count}, listed={names.Count}, downloaded=0");
+                yield break;
+            }
+
+            // 第二遍：本地没有的，在后台线程静默下载（不阻塞主线程），下完谁先到就先载谁；
+            // 用户如果在这之前点开某个界面，GetSprites 仍会走原来的按需同步下载兜底。
+            Debug.Log($"sprite bundle warmup: {notDownloaded.Count} bundles not cached yet, downloading silently in background");
+            var downloadTask = Task.Run(() => AssetDownloadUtil.RunBoundedAsync(
+                notDownloaded,
+                name => Task.Run(() =>
+                {
+                    try
+                    {
+                        if (TryGetManifestContent(name, mgrCharacter, out _))
+                            ReadOrRepairBundleCacheFile(name, mgrCharacter);
+                    }
+                    catch (Exception downloadException)
+                    {
+                        Debug.LogWarning($"sprite bundle warmup download failed for {name}: {downloadException.Message}");
+                    }
+                    return true;
+                }),
+                AssetDownloadUtil.DefaultConcurrency).GetAwaiter().GetResult());
+
+            var loaded = new HashSet<string>();
+            float downloadDeadline = Time.realtimeSinceStartup + MaxWarmupDownloadSeconds;
+            while (true)
+            {
+                bool progressed = false;
+                for (int i = 0; i < notDownloaded.Count; i++)
+                {
+                    string name = notDownloaded[i];
+                    if (loaded.Contains(name) || AssetBundleDic.ContainsKey(name))
+                    {
+                        loaded.Add(name);
+                        continue;
+                    }
+                    string path = GetBundleCachePath(name, mgrCharacter);
+                    if (!File.Exists(path))
+                        continue;
+                    yield return LoadSpriteBundleAsync(name, path);
+                    loaded.Add(name);
+                    progressed = true;
+                    break;
+                }
+
+                if (downloadTask.IsCompleted && !progressed)
+                    break;
+                if (Time.realtimeSinceStartup > downloadDeadline)
+                {
+                    Debug.LogWarning($"sprite bundle warmup download phase exceeded {MaxWarmupDownloadSeconds}s, " +
+                                     "剩下没下完的包留到下次启动或点开时再按需加载");
+                    break;
+                }
+                if (!progressed)
+                    yield return null;
+            }
+
+            var stillMissing = new List<string>();
+            for (int i = 0; i < notDownloaded.Count; i++)
+            {
+                if (!AssetBundleDic.ContainsKey(notDownloaded[i]))
+                    stillMissing.Add(notDownloaded[i]);
+            }
+            Debug.Log($"sprite bundle warmup finished: warmed={AssetBundleDic.Count}, listed={names.Count}, " +
+                      $"downloaded={notDownloaded.Count - stillMissing.Count}, stillMissing={stillMissing.Count}");
+            if (stillMissing.Count > 0)
+            {
+                try
+                {
+                    string dump = Path.Combine(persistentDataPath, "warmup-missing.txt");
+                    File.WriteAllLines(dump, stillMissing.ToArray());
+                    Debug.LogWarning($"sprite bundle warmup still missing list written to {dump}");
+                }
+                catch (Exception dumpException)
+                {
+                    Debug.LogWarning($"写出预热缺失清单失败: {dumpException.Message}");
+                }
+            }
+        }
+
+        /// <summary>异步载入一个精灵图 AB 包（每帧只推进一个，不阻塞主线程）。</summary>
+        private static IEnumerator LoadSpriteBundleAsync(string name, string path)
+        {
+            if (AssetBundleDic.ContainsKey(name))
+                yield break;
+            AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(path);
+            if (request == null)
+                yield break;
+            float deadline = Time.realtimeSinceStartup + SingleBundleLoadTimeoutSeconds;
+            while (!request.isDone)
+            {
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    Debug.LogWarning($"sprite bundle warmup load timeout: {name}");
+                    yield break;
+                }
+                yield return null;
+            }
+            AssetBundle bundle = request.assetBundle;
+            if (bundle == null)
+                yield break;
+            if (!AssetBundleDic.ContainsKey(name))
+                AssetBundleDic.Add(name, bundle);
+            else
+                bundle.Unload(false);
+            yield return null;
+        }
+#endif
+
+        public static Sprite GetSprites(SpriteType type, int id)
+        {
+#if UNITY_5_3_OR_NEWER
+            string assetName = GetSpriteBundleName(type, id);
             if (spriteDic.TryGetValue(assetName, out Sprite value))
             {
                 return value;
@@ -1294,6 +2547,16 @@ namespace PCRCaculator
         }
 #endif
 
+        public static int GetSummonSkinId(int prefabId, int rarity)
+        {
+            int skinId = Elements.UnitUtility.GetSkinId(prefabId, rarity);
+            if (TryGetManifestContent($"spine_sdnormal_{skinId}.unity3d", mgrCharacter, out _))
+                return skinId;
+            int defaultSkin = Elements.UnitUtility.GetSkinId(prefabId, 3);
+            return TryGetManifestContent($"spine_sdnormal_{defaultSkin}.unity3d", mgrCharacter, out _)
+                ? defaultSkin : skinId;
+        }
+
         public static int GetPrefabId(int unitid)
         {
             if (unitid == 207001)
@@ -1308,7 +2571,45 @@ namespace PCRCaculator
             {
                 return enemy.detailData.prefab_id;
             }
+            else if (TryGetEnemyPrefabId(unitid, out var enemyPrefabId))
+            {
+                return enemyPrefabId;
+            }
             return unitid;
+        }
+
+        private static bool TryGetEnemyPrefabId(int unitid, out int prefabId)
+        {
+            var main = MainManager.Instance;
+            return TryGetEnemyPrefabId(main.EnemyDataDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.LabyrinthEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.MirageEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.AbyssEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.TalentQuestEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId);
+        }
+
+        private static bool TryGetEnemyPrefabId(
+            Dictionary<int, EnemyData> enemyDataDic,
+            int unitid,
+            out int prefabId)
+        {
+            if (enemyDataDic != null)
+            {
+                foreach (var enemyData in enemyDataDic.Values)
+                {
+                    if (enemyData?.unit_id == unitid
+                        && enemyData.detailData != null
+                        && enemyData.detailData.prefab_id > 0)
+                    {
+                        prefabId = enemyData.detailData.prefab_id;
+                        return true;
+                    }
+                }
+            }
+
+            prefabId = 0;
+            return false;
         }
 
         public static void FreeDeleteAndReset(int ver, int verold)
@@ -1318,6 +2619,7 @@ namespace PCRCaculator
             PlayerPrefs.Save();
             AssetBundleDic.Clear();
             spriteDic.Clear();
+            verifiedBundleCacheFiles.Clear();
             AssetBundle.UnloadAllAssetBundles(true);
             string path = Application.streamingAssetsPath + "/../.ABExt2";
             if (Application.platform == RuntimePlatform.Android)
