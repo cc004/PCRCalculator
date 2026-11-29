@@ -371,7 +371,7 @@ namespace PCRCaculator
         public class VersionData
         {
             public long CharacterVersionJP = 10067700;
-            public long BossVersionJP = 10066500;
+            public long BossVersionJP = 10067000;
             public long BossVersionCN = 0;
             public bool useQA = false;
             public bool useJP = true;
