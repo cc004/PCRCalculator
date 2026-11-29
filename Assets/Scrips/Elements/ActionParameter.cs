@@ -457,7 +457,9 @@ namespace Elements
             UserSettings.expression = UserSettings.EXPRESSION_VALUE;
             return param.describe(_level, new Property()
             {
-                atk = owner.Atk, magicStr = owner.MagicStr, attackType = (ClassModifier)owner.AtkType
+                atk = owner.Atk,
+                magicStr = owner.MagicStr,
+                attackType = (ActionParameterSerializer.Actions.ClassModifier)owner.AtkType
             });
 #else
             return string.Empty;
