@@ -757,6 +757,36 @@ namespace PCRCaculator
         }
 
 #if UNITY_5_3_OR_NEWER
+        // Keep only dependency names. AssetsManager retains files and their backing streams.
+        private static readonly Dictionary<string, string[]> dependencyNamesByHash =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        private static (string Hash, string[] Names) GetBundleDependencies(string fullname, byte[] raw, AssetManager mgr)
+        {
+            // Both callers validate manifest bytes first. Bundled overrides can lack a manifest entry.
+            var hash = TryGetManifestContent(fullname, mgr, out var content) ? content.md5 : Content.CalcMd5(raw);
+            if (dependencyNamesByHash.TryGetValue(hash, out var names))
+                return (hash, names);
+
+            using var stream = new MemoryStream(raw, writable: false);
+            var reader = new AssetsManager();
+            try
+            {
+                var bundle = reader.LoadBundleFile(stream, fullname);
+                var file = reader.LoadAssetsFileFromBundle(bundle, 0);
+                var info = reader.GetBaseField(file, file.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
+                names = info["m_Dependencies"]["Array"].Children.Select(item => item.AsString).ToArray();
+            }
+            finally
+            {
+                // This reader owns only this scan, including partially loaded files on failure.
+                reader.UnloadAll();
+            }
+
+            dependencyNamesByHash[hash] = names;
+            return (hash, names);
+        }
+
         private static bool EnsureBundleDependenciesCachedStrict(
             string fullname,
             byte[] raw,
@@ -769,16 +799,9 @@ namespace PCRCaculator
 
             try
             {
-                using var ms = new MemoryStream(raw);
-                var ab = am.LoadBundleFile(ms, fullname);
-                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-                var info = am.GetBaseField(assetsFileInstance,
-                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
                 var success = true;
-                foreach (var val in info["m_Dependencies"]["Array"])
+                foreach (var depName in GetBundleDependencies(fullname, raw, mgr).Names)
                 {
-                    var depName = val.AsString;
                     if (string.IsNullOrEmpty(depName))
                         continue;
 
@@ -1004,27 +1027,28 @@ namespace PCRCaculator
         }
 
 #if UNITY_5_3_OR_NEWER
-        private static AssetsManager am = new AssetsManager();
-        private static HashSet<string> loadedDep = new HashSet<string>();
+        private static readonly HashSet<(string Version, string Hash)> loadedDep = new HashSet<(string, string)>();
 
         private static void LoadDependency(string path, byte[] raw, AssetManager mgr)
         {
             if (raw == null) return;
-            if (loadedDep.Contains(path)) return;
-            loadedDep.Add(path);
+            var (hash, names) = GetBundleDependencies(path, raw, mgr);
+            var key = (mgr.Ver, hash);
+            if (!loadedDep.Add(key)) return;
 
-            using var ms = new MemoryStream(raw);
-            var ab = am.LoadBundleFile(ms, path);
-            var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-            var info = am.GetBaseField(assetsFileInstance, 
-                assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
-            foreach (var val in info["m_Dependencies"]["Array"])
+            try
             {
-                var depName = val.AsString;
-                Debug.Log($"resolving asset bundle dependency: {path} => {depName}");
-                var bytes = ReadOrRepairBundleCacheFile(depName, mgr);
-                LoadDependency(depName, bytes, mgr);
+                foreach (var depName in names)
+                {
+                    Debug.Log($"resolving asset bundle dependency: {path} => {depName}");
+                    var bytes = ReadOrRepairBundleCacheFile(depName, mgr);
+                    LoadDependency(depName, bytes, mgr);
+                }
+            }
+            catch
+            {
+                loadedDep.Remove(key);
+                throw;
             }
         }
 #else
@@ -1076,7 +1100,7 @@ namespace PCRCaculator
                         Thread.Sleep(0);
                     }
 
-                    LoadDependency(fullname, www.bytes, mgr);
+                    LoadDependency(fullname, bytes, mgr);
 
                     asset = www.assetBundle;
                 }
@@ -1318,6 +1342,10 @@ namespace PCRCaculator
             PlayerPrefs.Save();
             AssetBundleDic.Clear();
             spriteDic.Clear();
+#if UNITY_5_3_OR_NEWER
+            dependencyNamesByHash.Clear();
+            loadedDep.Clear();
+#endif
             AssetBundle.UnloadAllAssetBundles(true);
             string path = Application.streamingAssetsPath + "/../.ABExt2";
             if (Application.platform == RuntimePlatform.Android)
