@@ -1,5 +1,7 @@
 """Run the AB regressions without a database, Unity installation or game CDN."""
 from pathlib import Path
+import json
+import os
 import subprocess
 import tempfile
 
@@ -44,3 +46,16 @@ if __name__ == "__main__":
         root = Path(tmp)
         client = build(root / "client", "Client")
         subprocess.run(["dotnet", str(client)], cwd=client.parent, check=True, timeout=90)
+        server = build(root / "server", "Server")
+        snapshots = {}
+        for mode in ("full", "light", "compact"):
+            env = os.environ.copy()
+            env.pop("PCRCALC_AB_MEMORY", None)
+            if mode == "full":
+                env["PCRCALC_AB_MEMORY"] = "0"
+            result = subprocess.run(["dotnet", str(server), mode], cwd=server.parent, env=env,
+                                    check=True, stdout=subprocess.PIPE, timeout=120)
+            snapshots[mode] = json.loads(result.stdout)
+            if snapshots[mode] != snapshots["full"]:
+                raise RuntimeError(f"{mode} changed the effect/projectile snapshot")
+        print("Server AB checks passed.")
