@@ -1029,17 +1029,35 @@ namespace PCRCaculator
 #if UNITY_5_3_OR_NEWER
         private static readonly HashSet<(string Version, string Hash)> loadedDep = new HashSet<(string, string)>();
 
+        // A cycle can point back to an effect whose Unity bundle has not been published yet.
+        private static readonly HashSet<string> resolvingBundles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         private static void LoadDependency(string path, byte[] raw, AssetManager mgr)
         {
             if (raw == null) return;
             var (hash, names) = GetBundleDependencies(path, raw, mgr);
             var key = (mgr.Ver, hash);
             if (!loadedDep.Add(key)) return;
+            resolvingBundles.Add(path);
 
             try
             {
                 foreach (var depName in names)
                 {
+                    if (string.IsNullOrEmpty(depName) || resolvingBundles.Contains(depName))
+                        continue;
+
+                    // Unity must have the effect bundle open before LoadAsset resolves prefab references.
+                    // Preserve the previous character manifest priority, including for old boss prefabs.
+                    if (depName.StartsWith("all_fxsk_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var useOld = mgr != mgrCharacter && !TryGetManifestContent(depName, mgrCharacter, out _);
+                        if (TryGetAssetBundleByName(depName, useOld) == null &&
+                            TryGetManifestContent(depName, useOld ? mgr : mgrCharacter, out _))
+                            throw new InvalidDataException($"Failed to load effect dependency {path} => {depName}");
+                        continue;
+                    }
+
                     Debug.Log($"resolving asset bundle dependency: {path} => {depName}");
                     var bytes = ReadOrRepairBundleCacheFile(depName, mgr);
                     LoadDependency(depName, bytes, mgr);
@@ -1049,6 +1067,10 @@ namespace PCRCaculator
             {
                 loadedDep.Remove(key);
                 throw;
+            }
+            finally
+            {
+                resolvingBundles.Remove(path);
             }
         }
 #else
