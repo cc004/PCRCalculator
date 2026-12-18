@@ -14,6 +14,12 @@ namespace PCRCaculator
         public Text detailText;
         public List<Vector3> IconPositions;
         private List<string> skillTexts = new() {"UB", "SK1", "SK2", "EX", "SP1", "SP2"};
+        public void SetIcon(Sprite sprite)
+        {
+            if (smallIcon != null) smallIcon.sprite = sprite;
+            if (bigIcon != null) bigIcon.sprite = sprite;
+        }
+
         /// <summary>
         /// 设置技能详情面板
         /// </summary>

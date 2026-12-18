@@ -112,7 +112,7 @@ namespace PCRCaculator
                     }
                 }
                 backImage.sprite = backgrounds1[0];
-                characterImage.sprite = sprite;
+                ABExTool.SetSprite(characterImage, (Sprite)null);
                 currentUnitId = unitid;
                 if (unitid / 100000 != 4)
                     return;
@@ -148,17 +148,16 @@ namespace PCRCaculator
             //     charid = prefab + 30;
             // }
             //string path = "";
-            Sprite sprite = null;
             if (buttonType == ButtonType.typeA)
             {
                 //path = "pictures/unit_plate_" + charid;
-                sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色长条, displayPrefab);
+                ABExTool.SetSprite(characterImage, ABExTool.SpriteType.角色长条, displayPrefab);
             }
             else if (buttonType == ButtonType.typeB || buttonType == ButtonType.typeC || buttonType == ButtonType.typeD)
             {
                 //path = "charicons/fav_push_notif_" + unitid;
                 int iconUnitid = GetCharacterIconId(data);
-                sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, iconUnitid);
+                ABExTool.SetSprite(characterImage, ABExTool.SpriteType.角色图标, iconUnitid);
             }
             //Sprite sprite = MainManager.LoadSourceSprite(path);
             //if (sprite != null)
@@ -187,7 +186,6 @@ namespace PCRCaculator
                 roleImage.SetActive(false);
                 characterTalentImage.SetActive(false);
             }
-            characterImage.sprite = sprite;
             RefreshData(data);
         }
 

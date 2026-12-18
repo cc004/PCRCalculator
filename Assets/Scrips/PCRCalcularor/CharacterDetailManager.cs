@@ -359,13 +359,20 @@ namespace PCRCaculator
             {
                 if (MainManager.Instance.SkillDataDic.Count > 0)
                 {
-                    Sprite im = ABExTool.GetSprites(ABExTool.SpriteType.技能图标, MainManager.Instance.SkillDataDic[skilllist[i]].icon);
-                    skillImages[i].sprite = im;
+                    int skillIndex = i;
+                    int skillId = skilllist[skillIndex];
+                    int iconId = MainManager.Instance.SkillDataDic[skillId].icon;
+                    Sprite skillSprite = ABExTool.GetSprites(ABExTool.SpriteType.技能图标, iconId);
+                    ABExTool.SetSprite(skillImages[skillIndex], ABExTool.SpriteType.技能图标, iconId);
                     GameObject a = Instantiate(skillDetailPerferb, skillParent.transform, false);
-                    a.GetComponent<SkillDetailButton>().SetDetails(skillImages[i].sprite,
-                        skilllist[i],
-                        data,
-                        i);
+                    var detailButton = a.GetComponent<SkillDetailButton>();
+                    detailButton.SetDetails(skillSprite, skillId, data, skillIndex);
+                    if (skillSprite == null)
+                        ABExTool.RequestSprites(ABExTool.SpriteType.技能图标, iconId, sprite =>
+                        {
+                            if (detailButton != null)
+                                detailButton.SetIcon(sprite);
+                        });
                 }
             }
         }

@@ -37,6 +37,8 @@ namespace PCRCaculator
                 var name = MainManager.Instance.databaseCache.exEquipmentName_cn.TryGetValue(equip_id, out var cnName) ? cnName : data.name;
                 text = $"{color}-{name}";
                 image = ABExTool.GetSprites(ABExTool.SpriteType.EX装备, equip_id);
+                if (image == null)
+                    ABExTool.RequestSprites(ABExTool.SpriteType.EX装备, equip_id, sprite => image = sprite);
             }
 
             private ExEquipOption()

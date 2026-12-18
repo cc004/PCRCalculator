@@ -35,6 +35,31 @@ namespace PCRCaculator
         static Dictionary<string, string> ABNameDic = new Dictionary<string, string>();
         public static Dictionary<string, AssetBundle> AssetBundleDic = new Dictionary<string, AssetBundle>();
         static Dictionary<string, Sprite> spriteDic = new Dictionary<string, Sprite>();
+        private static readonly ConcurrentDictionary<string, Lazy<Task<byte[]>>> bundleReadJobs
+            = new ConcurrentDictionary<string, Lazy<Task<byte[]>>>(StringComparer.Ordinal);
+
+        private static Task<byte[]> ReadBundleCacheCoalesced(string fullname, AssetManager manager)
+        {
+            string key = GetBundleCachePath(fullname, manager);
+            var job = bundleReadJobs.GetOrAdd(key, _ => new Lazy<Task<byte[]>>(
+                () => Task.Run(() => ReadOrRepairBundleCacheFile(fullname, manager))));
+            var task = job.Value;
+            task.ContinueWith(_ =>
+                ((ICollection<KeyValuePair<string, Lazy<Task<byte[]>>>>)bundleReadJobs)
+                    .Remove(new KeyValuePair<string, Lazy<Task<byte[]>>>(key, job)),
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return task;
+        }
+        private sealed class SpriteTargetVersion
+        {
+            public int Value;
+            public bool HasBinding;
+            public int Type;
+            public int Id;
+            public Sprite DirectSprite;
+        }
+        private static readonly ConditionalWeakTable<UnityEngine.UI.Image, SpriteTargetVersion> spriteTargetVersions
+            = new ConditionalWeakTable<UnityEngine.UI.Image, SpriteTargetVersion>();
 
         private sealed class VerifiedBundleCacheFile
         {
@@ -2083,35 +2108,13 @@ namespace PCRCaculator
 #if UNITY_5_3_OR_NEWER
             if (ids == null)
                 return;
-            var bundleNames = new HashSet<string>();
-            foreach (int id in ids)
-            {
-                string bundleName = GetSpriteBundleName(type, id);
-                if (string.IsNullOrEmpty(bundleName))
-                    continue;
-
-                if (spriteDic.TryGetValue(bundleName, out var cachedSprite) && cachedSprite != null)
-                    continue;
-
-                if (AssetBundleDic.TryGetValue(bundleName, out var cachedBundle) && cachedBundle != null)
-                    continue;
-
-                bundleNames.Add(bundleName);
-            }
-            if (bundleNames.Count == 0)
+            var host = MainManager.Instance;
+            if (host == null)
                 return;
-
-            var names = bundleNames.ToArray();
-            AssetManager manager = mgrCharacter;
-            AssetDownloadUtil.RunSync(() => AssetDownloadUtil.RunBoundedAsync(
-                names,
-                name => Task.Run(() =>
-                {
-                    if (!TryGetManifestContent(name, manager, out _))
-                        return false;
-                    return EnsureBundleCacheFile(name, manager);
-                }),
-                AssetDownloadUtil.DefaultConcurrency));
+            if (spriteWarmupCancellation == null || spriteWarmupCancellation.IsCancellationRequested)
+                spriteWarmupCancellation = new CancellationTokenSource();
+            var items = ids.Distinct().Select(id => new KeyValuePair<SpriteType, int>(type, id)).ToList();
+            host.StartCoroutine(WarmSpriteBundlesRoutine(items, null));
 #endif
         }
 
@@ -2143,6 +2146,14 @@ namespace PCRCaculator
 
 #if UNITY_5_3_OR_NEWER
         private static bool spriteWarmupStarted;
+        private static CancellationTokenSource spriteWarmupCancellation;
+        private static readonly HashSet<string> spriteBundleLoads = new HashSet<string>(StringComparer.Ordinal);
+
+        private static void CancelSpriteWarmupForDemand()
+        {
+            try { spriteWarmupCancellation?.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         /// <summary>预热阶段后台下载的总时限（秒）；超时就把剩下的留给按需加载。</summary>
         private const float MaxWarmupDownloadSeconds = 180f;
         /// <summary>单个 AB 包异步载入的超时（秒）。</summary>
@@ -2161,6 +2172,7 @@ namespace PCRCaculator
             if (host == null)
                 return;
             spriteWarmupStarted = true;
+            spriteWarmupCancellation = new CancellationTokenSource();
             host.StartCoroutine(WarmSpriteBundlesRoutine(BuildSpriteWarmupList(), null));
         }
 
@@ -2297,6 +2309,11 @@ namespace PCRCaculator
             var notDownloaded = new List<string>();
             for (int i = 0; i < names.Count; i++)
             {
+                if (spriteWarmupCancellation?.IsCancellationRequested == true)
+                {
+                    spriteWarmupStarted = false;
+                    yield break;
+                }
                 string name = names[i];
                 string path = GetBundleCachePath(name, mgrCharacter);
                 if (!File.Exists(path))
@@ -2317,22 +2334,25 @@ namespace PCRCaculator
             // 第二遍：本地没有的，在后台线程静默下载（不阻塞主线程），下完谁先到就先载谁；
             // 用户如果在这之前点开某个界面，GetSprites 仍会走原来的按需同步下载兜底。
             Debug.Log($"sprite bundle warmup: {notDownloaded.Count} bundles not cached yet, downloading silently in background");
-            var downloadTask = Task.Run(() => AssetDownloadUtil.RunBoundedAsync(
+            var warmupToken = spriteWarmupCancellation?.Token ?? CancellationToken.None;
+            var downloadTask = AssetDownloadUtil.RunBoundedAsync(
                 notDownloaded,
-                name => Task.Run(() =>
+                async name =>
                 {
+                    warmupToken.ThrowIfCancellationRequested();
                     try
                     {
                         if (TryGetManifestContent(name, mgrCharacter, out _))
-                            ReadOrRepairBundleCacheFile(name, mgrCharacter);
+                            await ReadBundleCacheCoalesced(name, mgrCharacter).ConfigureAwait(false);
                     }
+                    catch (OperationCanceledException) { throw; }
                     catch (Exception downloadException)
                     {
                         Debug.LogWarning($"sprite bundle warmup download failed for {name}: {downloadException.Message}");
                     }
                     return true;
-                }),
-                AssetDownloadUtil.DefaultConcurrency).GetAwaiter().GetResult());
+                },
+                Math.Min(2, AssetDownloadUtil.DefaultConcurrency), warmupToken);
 
             var loaded = new HashSet<string>();
             float downloadDeadline = Time.realtimeSinceStartup + MaxWarmupDownloadSeconds;
@@ -2356,12 +2376,23 @@ namespace PCRCaculator
                     break;
                 }
 
-                if (downloadTask.IsCompleted && !progressed)
+                if (warmupToken.IsCancellationRequested)
                     break;
+                if (downloadTask.IsCompleted && !progressed)
+                {
+                    try { downloadTask.GetAwaiter().GetResult(); }
+                    catch (OperationCanceledException) { }
+                    catch (Exception downloadException)
+                    {
+                        Debug.LogWarning($"sprite bundle warmup worker failed: {downloadException.Message}");
+                    }
+                    break;
+                }
                 if (Time.realtimeSinceStartup > downloadDeadline)
                 {
                     Debug.LogWarning($"sprite bundle warmup download phase exceeded {MaxWarmupDownloadSeconds}s, " +
                                      "剩下没下完的包留到下次启动或点开时再按需加载");
+                    CancelSpriteWarmupForDemand();
                     break;
                 }
                 if (!progressed)
@@ -2374,6 +2405,12 @@ namespace PCRCaculator
                 if (!AssetBundleDic.ContainsKey(notDownloaded[i]))
                     stillMissing.Add(notDownloaded[i]);
             }
+            if (warmupToken.IsCancellationRequested)
+            {
+                spriteWarmupStarted = false;
+                yield break;
+            }
+            spriteWarmupStarted = false;
             Debug.Log($"sprite bundle warmup finished: warmed={AssetBundleDic.Count}, listed={names.Count}, " +
                       $"downloaded={notDownloaded.Count - stillMissing.Count}, stillMissing={stillMissing.Count}");
             if (stillMissing.Count > 0)
@@ -2396,27 +2433,37 @@ namespace PCRCaculator
         {
             if (AssetBundleDic.ContainsKey(name))
                 yield break;
-            AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(path);
-            if (request == null)
-                yield break;
-            float deadline = Time.realtimeSinceStartup + SingleBundleLoadTimeoutSeconds;
-            while (!request.isDone)
+            if (!spriteBundleLoads.Add(name))
             {
-                if (Time.realtimeSinceStartup > deadline)
-                {
-                    Debug.LogWarning($"sprite bundle warmup load timeout: {name}");
+                while (spriteBundleLoads.Contains(name) && !AssetBundleDic.ContainsKey(name))
+                    yield return null;
+                yield break;
+            }
+
+            try
+            {
+                AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(path);
+                if (request == null)
                     yield break;
+                float deadline = Time.realtimeSinceStartup + SingleBundleLoadTimeoutSeconds;
+                while (!request.isDone)
+                {
+                    if (Time.realtimeSinceStartup > deadline)
+                    {
+                        Debug.LogWarning($"sprite bundle load timeout: {name}");
+                        yield break;
+                    }
+                    yield return null;
                 }
+                AssetBundle bundle = request.assetBundle;
+                if (bundle != null && !AssetBundleDic.ContainsKey(name))
+                    AssetBundleDic.Add(name, bundle);
                 yield return null;
             }
-            AssetBundle bundle = request.assetBundle;
-            if (bundle == null)
-                yield break;
-            if (!AssetBundleDic.ContainsKey(name))
-                AssetBundleDic.Add(name, bundle);
-            else
-                bundle.Unload(false);
-            yield return null;
+            finally
+            {
+                spriteBundleLoads.Remove(name);
+            }
         }
 #endif
 
@@ -2424,27 +2471,168 @@ namespace PCRCaculator
         {
 #if UNITY_5_3_OR_NEWER
             string assetName = GetSpriteBundleName(type, id);
-            if (spriteDic.TryGetValue(assetName, out Sprite value))
-            {
+            if (spriteDic.TryGetValue(assetName, out Sprite value) && value != null)
                 return value;
-            }
-            Texture2D texture = GetAssetBundleByName<Texture2D>(assetName);
-            Sprite sprite = null;
-            if (texture != null)
+
+            if (AssetBundleDic.TryGetValue(assetName, out var bundle) && bundle != null)
             {
-                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                foreach (var path in bundle.GetAllAssetNames())
+                {
+                    var texture = bundle.LoadAsset<Texture2D>(path);
+                    if (texture == null)
+                        continue;
+                    var loaded = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                    spriteDic[assetName] = loaded;
+                    return loaded;
+                }
             }
-            else
-            {
-                sprite = Resources.Load<Sprite>("pictures/"+id + "_" + (int)type);
-        }
-        spriteDic.Add(assetName, sprite);
-            return sprite;
+
+            // Keep Unity UI callers non-blocking: bundle misses must never download synchronously.
+            return Resources.Load<Sprite>("pictures/" + id + "_" + (int)type);
 #else
             return null;
 #endif
-
         }
+
+        /// <summary>立即设置已缓存图标；缓存未命中时在资源异步加载完成后更新目标 Image。</summary>
+        public static void SetSprite(UnityEngine.UI.Image target, SpriteType type, int id)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == (int)type && versionState.Id == id)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = (int)type;
+            versionState.Id = id;
+            versionState.DirectSprite = null;
+            var version = Interlocked.Increment(ref versionState.Value);
+            var sprite = GetSprites(type, id);
+            target.sprite = sprite;
+            if (sprite != null)
+                return;
+
+            RequestSprites(type, id, loaded =>
+            {
+                if (target != null && loaded != null && versionState.Value == version)
+                    target.sprite = loaded;
+            });
+        }
+
+        public static void SetSprite(UnityEngine.UI.Image target, SpriteType type, int id, Sprite fallback)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == (int)type && versionState.Id == id)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = (int)type;
+            versionState.Id = id;
+            versionState.DirectSprite = null;
+            var version = Interlocked.Increment(ref versionState.Value);
+            var sprite = GetSprites(type, id);
+            target.sprite = sprite != null ? sprite : fallback;
+            if (sprite != null)
+                return;
+
+            RequestSprites(type, id, loaded =>
+            {
+                if (target != null && versionState.Value == version)
+                    target.sprite = loaded != null ? loaded : fallback;
+            });
+        }
+
+        public static void SetSprite(UnityEngine.UI.Image target, Sprite sprite)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == int.MinValue && versionState.DirectSprite == sprite)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = int.MinValue;
+            versionState.Id = 0;
+            versionState.DirectSprite = sprite;
+            Interlocked.Increment(ref versionState.Value);
+            target.sprite = sprite;
+        }
+        /// <summary>异步请求图标；缺失资源通过后台缓存读取和 Unity 异步 AB 加载完成后回调。</summary>
+        public static void RequestSprites(SpriteType type, int id, Action<Sprite> onLoaded)
+        {
+#if UNITY_5_3_OR_NEWER
+            var sprite = GetSprites(type, id);
+            if (sprite != null)
+            {
+                onLoaded?.Invoke(sprite);
+                return;
+            }
+
+            var bundleName = GetSpriteBundleName(type, id);
+            CancelSpriteWarmupForDemand();
+            var host = MainManager.Instance;
+            if (host == null || string.IsNullOrEmpty(bundleName))
+            {
+                onLoaded?.Invoke(null);
+                return;
+            }
+            host.StartCoroutine(LoadSpriteOnDemand(bundleName, type, id, onLoaded));
+#else
+            onLoaded?.Invoke(null);
+#endif
+        }
+
+#if UNITY_5_3_OR_NEWER
+        private static Task<bool> CheckLocalSpriteBundleAsync(string bundleName, string path, AssetManager manager)
+        {
+            return Task.Run(() =>
+            {
+                try
+                {
+                    return File.Exists(path)
+                        && IsExpectedBundleBytes(bundleName, File.ReadAllBytes(path), manager, path);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"failed to verify local sprite bundle {bundleName}: {ex.Message}");
+                    return false;
+                }
+            });
+        }
+
+        private static IEnumerator LoadSpriteOnDemand(string bundleName, SpriteType type, int id, Action<Sprite> onLoaded)
+        {
+            if (!AssetBundleDic.ContainsKey(bundleName))
+            {
+                var manager = mgrCharacter;
+                var localPath = Path.Combine(Application.streamingAssetsPath, "AB", bundleName);
+                var localCheck = CheckLocalSpriteBundleAsync(bundleName, localPath, manager);
+                while (!localCheck.IsCompleted)
+                    yield return null;
+
+                if (localCheck.Status == TaskStatus.RanToCompletion && localCheck.Result)
+                {
+                    yield return LoadSpriteBundleAsync(bundleName, localPath);
+                }
+                else
+                {
+                    var readTask = ReadBundleCacheCoalesced(bundleName, manager);
+                    while (!readTask.IsCompleted)
+                        yield return null;
+
+                    if (readTask.IsFaulted || readTask.IsCanceled || readTask.Result == null)
+                    {
+                        onLoaded?.Invoke(null);
+                        yield break;
+                    }
+
+                    yield return LoadSpriteBundleAsync(bundleName, GetBundleCachePath(bundleName, manager));
+                }
+            }
+
+            onLoaded?.Invoke(GetSprites(type, id));
+        }
+#endif
 
         private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
         public static GameObject LoadUnitPrefab(int unitid)

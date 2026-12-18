@@ -256,27 +256,28 @@ public static class AssetDownloadUtil
         if (list.Count == 0)
             return Array.Empty<TResult>();
 
-        var limit = Math.Max(1, concurrency);
-        using var gate = new SemaphoreSlim(limit, limit);
-        var tasks = new Task<TResult>[list.Count];
-        for (var i = 0; i < list.Count; i++)
+        var workerCount = Math.Min(list.Count, Math.Max(1, concurrency));
+        var results = new TResult[list.Count];
+        var nextIndex = -1;
+        var workers = new Task[workerCount];
+
+        for (var worker = 0; worker < workerCount; worker++)
         {
-            var item = list[i];
-            tasks[i] = Task.Run(async () =>
+            workers[worker] = Task.Run(async () =>
             {
-                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
+                while (true)
                 {
-                    return await body(item).ConfigureAwait(false);
-                }
-                finally
-                {
-                    gate.Release();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var index = Interlocked.Increment(ref nextIndex);
+                    if (index >= list.Count)
+                        return;
+                    results[index] = await body(list[index]).ConfigureAwait(false);
                 }
             }, cancellationToken);
         }
 
-        return await Task.WhenAll(tasks).ConfigureAwait(false);
+        await Task.WhenAll(workers).ConfigureAwait(false);
+        return results;
     }
 
     /// <summary>把并发异步方法包成同步阻塞调用（给还在同步上下文里的调用方用）。</summary>

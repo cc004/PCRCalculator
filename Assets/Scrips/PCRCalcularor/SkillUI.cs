@@ -17,8 +17,10 @@ namespace PCRCaculator.Battle
         public Sprite atkicon;
 
         
-        private Dictionary<int, Sprite> skillImageDic = new Dictionary<int, Sprite>();
+        private Dictionary<int, int> skillIconIdDic = new Dictionary<int, int>();
         private float allcastTime;
+        private int currentSkillId;
+        private int nextSkillId;
         
 
         public void Init(int[] skilllist,int skillEV1,int skillEV2)
@@ -27,15 +29,8 @@ namespace PCRCaculator.Battle
             {
                 //string path = "skills/icon_skill_" + MainManager.Instance.SkillDataDic[a].icon;
                 //Sprite im = MainManager.LoadSourceSprite(path);
-                Sprite im = ABExTool.GetSprites(ABExTool.SpriteType.技能图标, MainManager.Instance.SkillDataDic[a].icon);
-                if (skillImageDic.ContainsKey(a))
-                {
-                    skillImageDic[a] = im;
-                }
-                else
-                {
-                    skillImageDic.Add(a, im);
-                }
+                int iconId = MainManager.Instance.SkillDataDic[a].icon;
+                skillIconIdDic[a] = iconId;
             };
             for (int i = 0; i < skilllist.Length; i++)
             {
@@ -52,26 +47,28 @@ namespace PCRCaculator.Battle
         }
         public void SetSkillState(int currentSkillid,int nextSkillid,float castTime,float animeTime)
         {
+            currentSkillId = currentSkillid;
+            nextSkillId = nextSkillid;
             if (currentSkillid == 1)
             {
-                iconImage_current.sprite = atkicon;
+                ABExTool.SetSprite(iconImage_current, atkicon);
                 iconText_current.gameObject.SetActive(false);
             }
             else
             {
-                iconImage_current.sprite = skillImageDic[currentSkillid];
+                ABExTool.SetSprite(iconImage_current, ABExTool.SpriteType.技能图标, skillIconIdDic[currentSkillid]);
                 iconText_current.gameObject.SetActive(true);
                 int num = currentSkillid % 10 - 1;
                 iconText_current.text = num + "";
             }
             if (nextSkillid == 1)
             {
-                iconImage_next.sprite = atkicon;
+                ABExTool.SetSprite(iconImage_next, atkicon);
                 iconText_next.gameObject.SetActive(false);
             }
             else
             {
-                iconImage_next.sprite = skillImageDic[nextSkillid];
+                ABExTool.SetSprite(iconImage_next, ABExTool.SpriteType.技能图标, skillIconIdDic[nextSkillid]);
                 iconText_next.gameObject.SetActive(true);
                 int num = nextSkillid % 10 - 1;
                 iconText_next.text = num + "";
