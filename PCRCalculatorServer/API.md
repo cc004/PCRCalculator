@@ -35,6 +35,7 @@ dotnet PCRCalculatorServer.dll --server --host 127.0.0.1 --port 8080
 | --- | --- |
 | `PCRCALC_PERSISTENT_DATA_PATH` | 数据库、资源缓存所在目录 |
 | `PCRCALC_VERSION_DATA` | `MainManager.VersionData` 的 JSON，覆盖进程所用版本配置 |
+| `PCRCALC_AB_MEMORY` | 默认开启技能特效根节点轻量化，并在战斗单位预制体解析完成后释放对应的 `all_battleunit_*` 解析数据。设为 `0` 并重启进程可恢复完整加载。 |
 
 版本 JSON 示例中的数值需替换为已准备的数据版本。
 

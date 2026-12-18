@@ -3975,15 +3975,6 @@ namespace Elements.Battle
 
         public void Awake()
         {
-#if UNITY_5_3_OR_NEWER
-            // preload fxsk bundles
-            foreach (var pair in ABExTool.mgrCharacter.registries)
-            {
-                if (!pair.Key.StartsWith("a/all_fxsk_")) continue;
-                ABExTool.TryGetAssetBundleByName(pair.Key.Split("/")[1], false);
-            }
-#endif
-
             Instance = this;
             isValid = true;
             //this.singletonTree = this.CreateSingletonTree<BattleManager>();
