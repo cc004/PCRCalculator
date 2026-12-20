@@ -128,7 +128,7 @@ namespace PCRCaculator.Guild
         private int[] specialEnemyid;
         private readonly List<int> labyrinthStageTypes = new();
         private readonly List<int> labyrinthWaveGroupIds = new();
-        private readonly List<Sprite[]> labyrinthWaveGroupOptionIcons = new();
+        private readonly List<int[]> labyrinthWaveGroupOptionIcons = new();
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -526,11 +526,9 @@ namespace PCRCaculator.Guild
                     enemyid_0 = guildEnemyDatas[GetClanBattleID()].enemyIds[0][dropdowns_ChooseBoss[0].value];
                     //Path = "GuildEnemy/icon_unit_" + enemyDataDic[enemyid_0].unit_id;
                     //bossImage_ChooseBoss.sprite = MainManager.LoadSourceSprite(Path);
+                    ABExTool.SetSprite(bossImage_ChooseBoss[0], ABExTool.SpriteType.角色图标, EnemyDataDic[enemyid_0].unit_id);
                     for (int i = 0; i < 5; i++)
-                    {
-                        bossImage_ChooseBoss[0].sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, EnemyDataDic[enemyid_0].unit_id);
                         bossImage_ChooseBoss[i].SetActive(i == 0);
-                    }
                 }
                 else
                 {
@@ -982,7 +980,7 @@ namespace PCRCaculator.Guild
             foreach (var waveGroupData in matchingWaveGroups)
             {
                 labyrinthWaveGroupIds.Add(waveGroupData.wave_group_id);
-                labyrinthWaveGroupOptionIcons.Add(GetLabyrinthWaveGroupIcons(waveGroupData));
+                labyrinthWaveGroupOptionIcons.Add(GetLabyrinthWaveGroupIconIds(waveGroupData));
                 options.Add(new Dropdown.OptionData(string.Empty));
             }
 
@@ -1164,14 +1162,14 @@ namespace PCRCaculator.Guild
             SetBossImages(specialEnemyid, LabyrinthEnemyParameterDic);
         }
 
-        private Sprite[] GetLabyrinthWaveGroupIcons(WaveGroupDataBase waveGroupData)
+        private int[] GetLabyrinthWaveGroupIconIds(WaveGroupDataBase waveGroupData)
         {
             if (waveGroupData?.enemy_ids == null || LabyrinthEnemyParameterDic == null)
             {
-                return Array.Empty<Sprite>();
+                return Array.Empty<int>();
             }
 
-            List<Sprite> icons = new();
+            List<int> icons = new();
             foreach (int enemyId in waveGroupData.enemy_ids)
             {
                 if (!LabyrinthEnemyParameterDic.TryGetValue(enemyId, out var enemyData) || enemyData?.detailData == null)
@@ -1179,7 +1177,16 @@ namespace PCRCaculator.Guild
                     continue;
                 }
 
-                icons.Add(GetBossSprite(enemyData));
+                int prefabId = enemyData.detailData.prefab_id;
+                if (prefabId <= 0)
+                    continue;
+                int iconId = enemyData.detailData.visual_change_flag == 1
+                    ? prefabId + (enemyData.rarity > 5 ? 60 : 30)
+                    : prefabId;
+                if (enemyData.detailData.visual_change_flag == 1 &&
+                    ABExTool.GetSprites(ABExTool.SpriteType.角色图标, iconId) == null)
+                    iconId = prefabId;
+                icons.Add(iconId);
             }
 
             return icons.ToArray();
@@ -1271,9 +1278,9 @@ namespace PCRCaculator.Guild
                 return;
             }
 
-            Sprite[] icons = optionIndex >= 0 && optionIndex < labyrinthWaveGroupOptionIcons.Count
+            int[] icons = optionIndex >= 0 && optionIndex < labyrinthWaveGroupOptionIcons.Count
                 ? labyrinthWaveGroupOptionIcons[optionIndex]
-                : Array.Empty<Sprite>();
+                : Array.Empty<int>();
             for (int index = 0; index < iconRow.childCount; index++)
             {
                 var iconImage = iconRow.GetChild(index).GetComponent<Image>();
@@ -1282,8 +1289,11 @@ namespace PCRCaculator.Guild
                     continue;
                 }
 
-                iconImage.sprite = index < icons.Length ? icons[index] : null;
-                iconImage.enabled = iconImage.sprite != null;
+                if (index < icons.Length)
+                    ABExTool.SetSprite(iconImage, ABExTool.SpriteType.角色图标, icons[index]);
+                else
+                    ABExTool.SetSprite(iconImage, (Sprite)null);
+                iconImage.enabled = index < icons.Length;
             }
         }
 #endif
@@ -1538,7 +1548,23 @@ namespace PCRCaculator.Guild
                 if (i < enemyIds.Length)
                 {
                     var enemyData = enemyDataDic[enemyIds[i]];
-                    bossImage_ChooseBoss[i].sprite = GetBossSprite(enemyData);
+                    int iconId = enemyData?.detailData?.prefab_id ?? 0;
+                    if (iconId > 0)
+                    {
+                        if (enemyData.detailData.visual_change_flag == 1)
+                        {
+                            int upgradedIconId = iconId + (enemyData.rarity > 5 ? 60 : 30);
+                            var upgraded = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, upgradedIconId);
+                            if (upgraded != null)
+                                ABExTool.SetSprite(bossImage_ChooseBoss[i], upgraded);
+                            else
+                                ABExTool.SetSprite(bossImage_ChooseBoss[i], ABExTool.SpriteType.角色图标, iconId);
+                        }
+                        else
+                            ABExTool.SetSprite(bossImage_ChooseBoss[i], ABExTool.SpriteType.角色图标, iconId);
+                    }
+                    else
+                        ABExTool.SetSprite(bossImage_ChooseBoss[i], (Sprite)null);
                     bossImage_ChooseBoss[i].SetActive(i <= enemyIds.Length);
                 }
                 else
@@ -2069,7 +2095,23 @@ namespace PCRCaculator.Guild
                     {
                         enemyParam = EnemyDataDic[selectedBossEnemyids[i]];
                     }
-                    BossPictures[i].sprite = GetBossSprite(enemyParam);
+                    int bossIconId = enemyParam?.detailData?.prefab_id ?? 0;
+                    if (bossIconId > 0)
+                    {
+                        if (enemyParam.detailData.visual_change_flag == 1)
+                        {
+                            int upgradedIconId = bossIconId + (enemyParam.rarity > 5 ? 60 : 30);
+                            var upgraded = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, upgradedIconId);
+                            if (upgraded != null)
+                                ABExTool.SetSprite(BossPictures[i], upgraded);
+                            else
+                                ABExTool.SetSprite(BossPictures[i], ABExTool.SpriteType.角色图标, bossIconId);
+                        }
+                        else
+                            ABExTool.SetSprite(BossPictures[i], ABExTool.SpriteType.角色图标, bossIconId);
+                    }
+                    else
+                        ABExTool.SetSprite(BossPictures[i], (Sprite)null);
                     BossPictures[i].gameObject.SetActive(true);
                 }
                 else

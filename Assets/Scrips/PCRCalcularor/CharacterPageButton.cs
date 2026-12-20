@@ -112,13 +112,25 @@ namespace PCRCaculator
                     }
                 }
                 backImage.sprite = backgrounds1[0];
-                characterImage.sprite = sprite;
+                ABExTool.SetSprite(characterImage, (Sprite)null);
                 currentUnitId = unitid;
                 if (unitid / 100000 != 4)
                     return;
             }
             UnitData data = MainManager.Instance.unitDataDic.TryGetValue(unitid, out UnitData unitData) ? unitData : new UnitData(unitid,1);
             SetButton(data);
+        }
+
+        /// <summary>
+        /// 角色头像（typeB/C/D）用的图标 id：普通角色按星级挑 +30/+60，敌人直接用自身 prefab。
+        /// 抽出来是为了让选人界面能提前预热图标包。
+        /// </summary>
+        public static int GetCharacterIconId(UnitData data)
+        {
+            int prefab = data.PrefabId;
+            if (data.unitId == UnitData.JitaUnitId && data.rarity == 6)
+                return UnitData.JitaSixStarIconId;
+            return prefab >= 200000 ? prefab : (data.rarity >= 6 ? prefab + 60 : prefab + 30);
         }
 
         /// <summary>
@@ -136,19 +148,16 @@ namespace PCRCaculator
             //     charid = prefab + 30;
             // }
             //string path = "";
-            Sprite sprite = null;
             if (buttonType == ButtonType.typeA)
             {
                 //path = "pictures/unit_plate_" + charid;
-                sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色长条, displayPrefab);
+                ABExTool.SetSprite(characterImage, ABExTool.SpriteType.角色长条, displayPrefab);
             }
             else if (buttonType == ButtonType.typeB || buttonType == ButtonType.typeC || buttonType == ButtonType.typeD)
             {
                 //path = "charicons/fav_push_notif_" + unitid;
-                int iconUnitid = (data.unitId == UnitData.JitaUnitId && data.rarity == 6) ?
-                    UnitData.JitaSixStarIconId :
-                    (prefab >= 200000 ? prefab : data.rarity >= 6 ? prefab + 60 : prefab + 30);
-                sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, iconUnitid);
+                int iconUnitid = GetCharacterIconId(data);
+                ABExTool.SetSprite(characterImage, ABExTool.SpriteType.角色图标, iconUnitid);
             }
             //Sprite sprite = MainManager.LoadSourceSprite(path);
             //if (sprite != null)
@@ -177,7 +186,6 @@ namespace PCRCaculator
                 roleImage.SetActive(false);
                 characterTalentImage.SetActive(false);
             }
-            characterImage.sprite = sprite;
             RefreshData(data);
         }
 

@@ -51,12 +51,16 @@ namespace PCRCaculator
         }
         public void SetExEquipmentIcon(int unitId, int equipmentid, int exlevel, int[] exEquipSubs, int j = 0)
         {
-            Sprite loadedSprite = ABExTool.GetSprites(ABExTool.SpriteType.EX装备, equipmentid);
-            if (loadedSprite != null)
-            {
-                equipmentIcon.sprite = loadedSprite;
+            int category = 0;
+            if (MainManager.Instance.UnitExEquips.TryGetValue(unitId, out var equipmentSlots)
+                && equipmentSlots.Length > j && equipmentSlots[j].Count > 0)
+                category = equipmentSlots[j].First().Value.category;
+            Sprite fallback = category > 0
+                ? ABExTool.GetSprites(ABExTool.SpriteType.EX装备类型, category)
+                : null;
+            ABExTool.SetSprite(equipmentIcon, ABExTool.SpriteType.EX装备, equipmentid, fallback);
+            int exRarity = (equipmentid / 100) % 10;
                 levelIcon.sprite = levelIcons[exlevel];
-                int exRarity = (equipmentid / 100) % 10;
 
                 // 根据exRarity决定显示模式：>=5时隐藏levelIcon，<5时显示levelIcon
                 levelIcon.SetActive(exRarity < 5);
@@ -183,21 +187,6 @@ namespace PCRCaculator
                         text.gameObject.SetActive(false);
                     }
                 }
-            }
-            else
-            {
-                // 如果找不到指定的装备图标，则使用默认图标
-                int category = MainManager.Instance.UnitExEquips[unitId][j].FirstOrDefault().Value.category;
-                Sprite defaultSprite = ABExTool.GetSprites(ABExTool.SpriteType.EX装备类型, category);
-                equipmentIcon.sprite = defaultSprite;
-                levelIcon.SetActive(false);
-
-                // 隐藏所有subText
-                foreach (var text in subText)
-                {
-                    text.gameObject.SetActive(false);
-                }
-            }
         }
     }
 }
