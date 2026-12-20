@@ -29,9 +29,11 @@ namespace UnityEngine
         private static Dictionary<string, AssetBundle> loadedBundle = new Dictionary<string, AssetBundle>();
         private static HashSet<string> serverCompactedBattleunitBundleNames = new();
 
-        public static bool UseServerLightweightRootEffectPrefabs { get; set; }
+        // Read once, before workers can populate either object pool.
+        public static bool UseServerLightweightRootEffectPrefabs { get; set; } =
+            Environment.GetEnvironmentVariable("PCRCALC_AB_MEMORY") != "0";
 
-        public static bool UseServerCompactBattleunitBundleData { get; set; }
+        public static bool UseServerCompactBattleunitBundleData { get; set; } = UseServerLightweightRootEffectPrefabs;
 
         public static bool CaptureServerEffectPrefabAudit { get; set; }
 
@@ -71,7 +73,7 @@ namespace UnityEngine
         }
 
 #if ENABLE_THREADING
-        private static object loaderLock = new();
+        private static object loaderLock => ABExTool.loadBundleLock;
 #endif
         static AssetBundle()
         {
@@ -212,7 +214,10 @@ namespace UnityEngine
                 if (ReferenceEquals(dependency, bundle) ||
                     string.Equals(dependency?.name, bundleName, StringComparison.Ordinal))
                 {
-                    dependencies[i] = null;
+                    // A later asset in the same owner can still need this file. Invalidate
+                    // the mapping so LoadDeps rebuilds it instead of treating it as missing.
+                    dependencies = null;
+                    return;
                 }
             }
         }
@@ -233,8 +238,9 @@ namespace UnityEngine
                 {
                     am.UnloadAssetsFile(assetsFile);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Debug.LogWarning($"Failed to unload AssetsFile for {name}: {ex.Message}");
                 }
             }
 
@@ -244,8 +250,9 @@ namespace UnityEngine
                 {
                     am.UnloadBundleFile(bundleFile);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Debug.LogWarning($"Failed to unload BundleFile for {name}: {ex.Message}");
                 }
             }
         }
@@ -303,7 +310,6 @@ namespace UnityEngine
             lock (loaderLock)
             {
 #endif
-                LoadDeps();
                 return ObjectManager.Deserialize<T>(pathMap[path_0].Single(), this);
 #if ENABLE_THREADING
             }
@@ -680,7 +686,8 @@ namespace UnityEngine
                 }
 
                 firearm.name = ReadStringField(root, "m_Name", firearm.name);
-                firearm.IsRepeat = true;
+                firearm.IsRepeat = TryGetChild(root, "isRepeat", out var repeat) && repeat.AsBool;
+                firearm.IsCommon = TryGetChild(root, "isCommon", out var common) && common.AsBool;
                 SetInstanceField(firearm, typeof(FirearmCtrl), "HitDelay", ReadFloatField(root, "HitDelay", 0.1f));
                 SetInstanceField(firearm, typeof(FirearmCtrl), "MoveRate", ReadFloatField(root, "MoveRate", 4f));
                 SetInstanceField(firearm, typeof(FirearmCtrl), "duration", ReadFloatField(root, "duration", 0.8f));
@@ -1244,8 +1251,10 @@ namespace UnityEngine
                     if (root["m_PathID"].AsLong == 0) return typeof(MonoBehaviour);
 
                     var fileId = root["m_FileID"].AsLong;
-                    root = am.GetBaseField((fileId == 0 ? scriptContext : scriptContext.dependencies[fileId]).impl,
-                        root["m_PathID"].AsLong);
+                    var scriptBundle = ResolveDependencyContext(scriptContext, fileId);
+                    if (scriptBundle == null)
+                        throw new InvalidDataException($"Missing script dependency {fileId} in {scriptContext.name}");
+                    root = am.GetBaseField(scriptBundle.impl, root["m_PathID"].AsLong);
                     var scriptType = root["m_Namespace"].AsString + "." + root["m_ClassName"].AsString;
                     var typeInst = Type.GetType(scriptType);
                     //  if (typeInst == null)
@@ -1271,7 +1280,8 @@ namespace UnityEngine
                 object CreateRootOnlyLightweightEffectPrefab(AssetBundle prefabContext, long pathId)
                 {
                     var key = (prefabContext.name, pathId);
-                    effectPrefabReferenceKeys.Add(key);
+                    if (CaptureServerEffectPrefabAudit)
+                        effectPrefabReferenceKeys.Add(key);
                     if (lightweightEffectPrefabPool.TryGetValue(key, out var cached))
                     {
                         return cached;
@@ -1284,12 +1294,13 @@ namespace UnityEngine
                     }
 
                     var gameObject = new GameObject(ReadStringField(field, "m_Name"));
-                    lightweightEffectPrefabPool[key] = gameObject;
+                    if (TryGetChild(field, "m_IsActive", out var active))
+                        gameObject.SetActive(active.AsBool);
 
                     if (!TryGetChild(field, "m_Component", out var componentsField) ||
                         !TryGetChild(componentsField, "Array", out var componentArray))
                     {
-                        return gameObject;
+                        return EnqueueObject(prefabContext, pathId, typeof(GameObject));
                     }
 
                     foreach (var componentEntry in componentArray.Children)
@@ -1316,6 +1327,10 @@ namespace UnityEngine
                         var componentType = ResolveAssetType(componentContext, componentField);
                         if (componentType == typeof(Transform))
                         {
+                            // A child transform needs its parents to reproduce world-space projectile offsets.
+                            if (TryGetChild(componentField, "m_Father", out var parent) &&
+                                TryReadPPtr(parent, out _, out var parentId) && parentId != 0)
+                                return EnqueueObject(prefabContext, pathId, typeof(GameObject));
                             ApplyLightweightTransformFields(gameObject.transform, componentField);
                         }
                         else if (componentType != null &&
@@ -1332,6 +1347,8 @@ namespace UnityEngine
                         }
                     }
 
+                    // Publish only after every root component has been read successfully.
+                    lightweightEffectPrefabPool[key] = gameObject;
                     return gameObject;
                 }
 
@@ -1363,6 +1380,7 @@ namespace UnityEngine
                 }
 
                 if (pool.TryGetValue((context.name, rootPath), out var v)) return v as T;
+                context.LoadDeps();
                 var result = EnqueueObject(context, rootPath, typeof(T));
 
                 while (deserializeQueue.TryDequeue(out var pair))
@@ -1371,7 +1389,7 @@ namespace UnityEngine
                     DeserializeSingle(pair.root, pair.obj, (p, type) =>
                     {
                         if (p.pathId == 0) return null;
-                        var ctx = p.fileId == 0 ? t : t.dependencies[p.fileId];
+                        var ctx = ResolveDependencyContext(t, p.fileId);
                         if (ctx == null) return null;
                         if (pool.TryGetValue((ctx.name, p.pathId), out var val)) return val;
 
