@@ -2840,7 +2840,28 @@ this.updateCurColor();
             MagicStr = Mathf.RoundToInt(baseData.Magic_str);
             MagicDef = Mathf.RoundToInt(baseData.Magic_def);
 
-            if (UnitId >= 300000 && UnitId <= 399999)
+            var battleData = MyGameCtrl.Instance.tempData;
+            long requestedEnemyHp = 0;
+            bool hasRequestedEnemyHp = battleData.isGuildBattle && enemyId > 0 &&
+                battleData.bossHpOverrides != null &&
+                battleData.bossHpOverrides.TryGetValue(enemyId, out requestedEnemyHp);
+            if (hasRequestedEnemyHp)
+            {
+                if (requestedEnemyHp < 0)
+                    throw new InvalidOperationException($"BossHpByEnemyId[{enemyId}] 不能小于 0。");
+                if (requestedEnemyHp > baseData.RealHp)
+                {
+                    StartMaxHP = StartHpWithoutPassive = requestedEnemyHp;
+                    MaxHp = MaxHpAfterPassive = requestedEnemyHp;
+                    Hp = requestedEnemyHp;
+                }
+                else
+                {
+                    MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
+                    Hp = requestedEnemyHp;
+                }
+            }
+            else if (UnitId >= 300000 && UnitId <= 399999)
             {
                 var data = MyGameCtrl.Instance.tempData.SettingData.GetCurrentPlayerGroup();
                 if (MyGameCtrl.Instance.tempData.isGuildEnemyViolent)

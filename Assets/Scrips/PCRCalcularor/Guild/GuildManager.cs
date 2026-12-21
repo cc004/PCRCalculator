@@ -59,6 +59,11 @@ namespace PCRCaculator.Guild
         public List<Toggle> toggles_ChooseBoss;
         public Toggle usePlayerSettingHP;
         public InputField currentHPinput;
+#if UNITY_5_3_OR_NEWER
+        private Dropdown openingHpEnemy;
+        private int[] openingHpEnemyIds = Array.Empty<int>();
+        private GuildPlayerGroupData openingHpGroup;
+#endif
         public List<Toggle> toggles_ChooseType;
         public Text show_text;
         public InputField specialInput;
@@ -313,6 +318,38 @@ namespace PCRCaculator.Guild
             //    string.Join("\n", typeof(UnitCtrl).GetProperties().Select(p => p.Name)));
             LoadAddedPlayerData();
         }
+#if UNITY_5_3_OR_NEWER
+        private static void PositionEventControl(UnityEngine.Component control, float x, float y, float width, float height)
+        {
+            var rect = (RectTransform)control.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private Dropdown EventDropdown(Transform parent, float x, float y, float width)
+        {
+            var dropdown = Instantiate(dropdowns_ChooseMirageBoss[0], parent, false);
+            dropdown.onValueChanged = new Dropdown.DropdownEvent();
+            dropdown.ClearOptions();
+            PositionEventControl(dropdown, x, y, width, 34);
+            var caption = dropdown.captionText.rectTransform;
+            caption.offsetMin = new Vector2(caption.offsetMin.x, 1);
+            caption.offsetMax = new Vector2(caption.offsetMax.x, -1);
+            var row = (RectTransform)dropdown.itemText.rectTransform.parent;
+            row.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 34);
+            return dropdown;
+        }
+
+        private static void SetEventOptions(Dropdown dropdown, List<string> labels, int index)
+        {
+            dropdown.ClearOptions();
+            dropdown.AddOptions(labels);
+            dropdown.SetValueWithoutNotify(Math.Max(0, index));
+            dropdown.RefreshShownValue();
+            dropdown.interactable = labels.Count > 0;
+        }
+#endif
         public void Start()
         {
             if (!isLightStart)
@@ -2139,24 +2176,9 @@ namespace PCRCaculator.Guild
             {
                 data.isViolent = false;
             }
-            // if (toggles_ChooseBoss[2].isOn)
-            // {
-            //     group.usePlayerSettingHP = true;
-            //     group.playerSetingHP = int.Parse(currentHPinput.text);
-            // }
-            // else
-            // {
-            //     group.usePlayerSettingHP = false;
-            //     group.playerSetingHP = 0;
-            // }
-            if (data.playerSetingHP == 0)
-            {
-                currentHPinput.text = " " + GetEnemyDataByID(selectedBossEnemyids[0]).baseData.RealHp;
-            }
-            else
-            {
-                currentHPinput.text = " " + data.playerSetingHP;
-            }
+#if UNITY_5_3_OR_NEWER
+            RefreshOpeningHpEnemies(data);
+#endif
             if (IsGuildBoss)
             {
                 string des = "";
@@ -3060,12 +3082,188 @@ namespace PCRCaculator.Guild
         }
         public void CustomBoss()
         {
-            SettingData.GetCurrentRandomData().RandomSeed = int.Parse(RandomSeed.text);
-            SettingData.GetCurrentRandomData().UseFixedRandomSeed = UseFixedRandomSeed.isOn;
-            SettingData.GetCurrentPlayerGroup().playerSetingHP = long.Parse(currentHPinput.text);
-            SettingData.GetCurrentPlayerGroup().usePlayerSettingHP = usePlayerSettingHP.isOn;
+            var random = SettingData.GetCurrentRandomData();
+            if (int.TryParse(RandomSeed.text, out int seed))
+                random.RandomSeed = seed;
+            else
+                RandomSeed.SetTextWithoutNotify(random.RandomSeed.ToString());
+            random.UseFixedRandomSeed = UseFixedRandomSeed.isOn;
             SaveDataToJson();
         }
+
+#if UNITY_5_3_OR_NEWER
+        private void RefreshOpeningHpEnemies(GuildPlayerGroupData group)
+        {
+            if (openingHpEnemy == null)
+            {
+                openingHpEnemy = EventDropdown(currentHPinput.transform.parent, 21, 33.7428f, 136);
+                openingHpEnemy.name = "开战HP敌人";
+                openingHpEnemy.captionText.resizeTextForBestFit = true;
+                openingHpEnemy.captionText.resizeTextMinSize = 10;
+                openingHpEnemy.captionText.resizeTextMaxSize = openingHpEnemy.captionText.fontSize;
+                openingHpEnemy.itemText.resizeTextForBestFit = true;
+                openingHpEnemy.itemText.resizeTextMinSize = 10;
+                openingHpEnemy.itemText.resizeTextMaxSize = openingHpEnemy.itemText.fontSize;
+                openingHpEnemy.gameObject.SetActive(true);
+                openingHpEnemy.onValueChanged.AddListener(_ => RefreshOpeningHp());
+                PositionEventControl(usePlayerSettingHP, -102, 33.7428f, 104, 36);
+                PositionEventControl(currentHPinput, 166, 33.7428f, 144, 36);
+            }
+            int selectedId = ReferenceEquals(openingHpGroup, group) ? SelectedOpeningHpEnemyId : 0;
+            openingHpGroup = group;
+            openingHpEnemyIds = (group.selectedEnemyIDs ?? Array.Empty<int>()).Where(id => id > 0).Distinct().ToArray();
+            int index = Array.IndexOf(openingHpEnemyIds, selectedId);
+            if (index < 0)
+            {
+                index = Array.IndexOf(openingHpEnemyIds, group.labyrinthWaveGroupId);
+                if (index < 0)
+                    index = Array.IndexOf(openingHpEnemyIds, group.labyrinthQuestId);
+            }
+            var labels = openingHpEnemyIds.Select((id, slot) =>
+            {
+                var enemy = GetEnemyDataByID(id);
+                string name = enemy?.detailData?.unit_name;
+                if (string.IsNullOrWhiteSpace(name))
+                    name = $"敌人 {id}";
+                return $"{slot + 1}. {name}";
+            }).ToList();
+            SetEventOptions(openingHpEnemy, labels, index);
+            ResizeOpeningHpDropdown(labels);
+            RefreshOpeningHp();
+        }
+
+        private void ResizeOpeningHpDropdown(IReadOnlyList<string> labels)
+        {
+            if (openingHpEnemy.template == null || openingHpEnemy.itemText == null)
+                return;
+
+            var dropdownRect = (RectTransform)openingHpEnemy.transform;
+            var template = openingHpEnemy.template;
+            var itemText = openingHpEnemy.itemText;
+            var settings = itemText.GetGenerationSettings(Vector2.zero);
+            settings.resizeTextForBestFit = false;
+            float textWidth = labels.Count == 0
+                ? 0
+                : labels.Max(label => itemText.cachedTextGeneratorForLayout.GetPreferredWidth(label, settings)
+                    / itemText.pixelsPerUnit);
+            float width = Mathf.Max(dropdownRect.rect.width, textWidth + 64f);
+            float right = dropdownRect.rect.xMin + width;
+            var canvas = openingHpEnemy.GetComponentInParent<Canvas>()?.rootCanvas;
+            if (canvas != null && canvas.transform is RectTransform canvasRect)
+            {
+                var corners = new Vector3[4];
+                canvasRect.GetWorldCorners(corners);
+                float leftEdge = dropdownRect.InverseTransformPoint(corners[0]).x + 8f;
+                float rightEdge = dropdownRect.InverseTransformPoint(corners[2]).x - 8f;
+                if (rightEdge - leftEdge >= dropdownRect.rect.width)
+                {
+                    width = Mathf.Min(width, rightEdge - leftEdge);
+                    right = Mathf.Clamp(right, leftEdge + width, rightEdge);
+                }
+            }
+
+            // Keep the HP row fixed and move the popup left when it needs more room.
+            template.anchorMin = new Vector2(1f, template.anchorMin.y);
+            template.anchorMax = new Vector2(1f, template.anchorMax.y);
+            template.pivot = new Vector2(1f, template.pivot.y);
+            template.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            template.anchoredPosition = new Vector2(right - dropdownRect.rect.xMax, template.anchoredPosition.y);
+        }
+
+        private int SelectedOpeningHpEnemyId => openingHpEnemy != null &&
+            openingHpEnemy.value >= 0 && openingHpEnemy.value < openingHpEnemyIds.Length
+            ? openingHpEnemyIds[openingHpEnemy.value] : 0;
+
+        private static bool UsesLegacyOpeningHp(GuildPlayerGroupData group, EnemyData enemy) =>
+            group.usePlayerSettingHP && group.playerSetingHP > 0
+            && enemy.unit_id >= 300000 && enemy.unit_id <= 399999;
+
+        private static long DefaultOpeningHp(GuildPlayerGroupData group, EnemyData enemy)
+        {
+            if (enemy.unit_id < 300000 || enemy.unit_id > 399999)
+                return enemy.baseData.RealHp;
+            return group.isViolent ? Math.Max(0L, enemy.baseData.RealHp / 2 - 1) : (long)enemy.baseData.Hp;
+        }
+
+        private static long LegacyOpeningHp(GuildPlayerGroupData group, EnemyData enemy) =>
+            group.isViolent && group.playerSetingHP <= enemy.baseData.RealHp
+                ? DefaultOpeningHp(group, enemy) : group.playerSetingHP;
+
+        private void RefreshOpeningHp()
+        {
+            int enemyId = SelectedOpeningHpEnemyId;
+            usePlayerSettingHP.interactable = enemyId > 0;
+            long hp = 0;
+            bool custom = false;
+            if (enemyId > 0)
+            {
+                var enemy = GetEnemyDataByID(enemyId);
+                if (openingHpGroup.bossHpByEnemyId?.TryGetValue(enemyId, out hp) == true)
+                    custom = true;
+                else if (UsesLegacyOpeningHp(openingHpGroup, enemy))
+                {
+                    custom = true;
+                    hp = LegacyOpeningHp(openingHpGroup, enemy);
+                }
+                else
+                    hp = DefaultOpeningHp(openingHpGroup, enemy);
+            }
+            usePlayerSettingHP.SetIsOnWithoutNotify(custom);
+            currentHPinput.interactable = custom;
+            currentHPinput.SetTextWithoutNotify(enemyId > 0 ? hp.ToString(CultureInfo.InvariantCulture) : "");
+        }
+
+        public void ToggleOpeningHp()
+        {
+            if (usePlayerSettingHP.isOn)
+            {
+                EditOpeningHp();
+                return;
+            }
+            SaveOpeningHp(null);
+        }
+
+        public void EditOpeningHp()
+        {
+            if (!usePlayerSettingHP.isOn || SelectedOpeningHpEnemyId == 0)
+                return;
+            if (!long.TryParse(currentHPinput.text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long hp) || hp < 0)
+            {
+                RefreshOpeningHp();
+                MainManager.Instance.WindowConfigMessage("开战 HP 请输入非负整数。", null);
+                return;
+            }
+            SaveOpeningHp(hp);
+        }
+
+        private void SaveOpeningHp(long? hp)
+        {
+            int enemyId = SelectedOpeningHpEnemyId;
+            var group = openingHpGroup;
+            if (enemyId == 0 || !ReferenceEquals(group, SettingData.GetCurrentPlayerGroup()))
+                return;
+
+            var overrides = group.bossHpByEnemyId ?? new Dictionary<int, long>();
+            // Convert the legacy shared value only when editing an enemy it used to affect.
+            if (UsesLegacyOpeningHp(group, GetEnemyDataByID(enemyId)))
+            {
+                foreach (int id in openingHpEnemyIds)
+                {
+                    var enemy = GetEnemyDataByID(id);
+                    if (UsesLegacyOpeningHp(group, enemy) && !overrides.ContainsKey(id))
+                        overrides[id] = LegacyOpeningHp(group, enemy);
+                }
+                group.usePlayerSettingHP = false;
+            }
+            if (hp.HasValue)
+                overrides[enemyId] = hp.Value;
+            else
+                overrides.Remove(enemyId);
+            group.bossHpByEnemyId = overrides.Count == 0 ? null : overrides;
+            RefreshOpeningHp();
+            SaveDataToJson();
+        }
+#endif
         private void UpdateWeaknessSprites()
         {
             int currentBossId = selectedBossEnemyids[0];
@@ -3647,6 +3845,8 @@ namespace PCRCaculator.Guild
         public bool isViolent;
         public bool usePlayerSettingHP;
         public long playerSetingHP;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<int, long> bossHpByEnemyId;
         public LogBarrierType useLogBarrierNew;
         public int dungeonMonth;
         public int dungeonDay;

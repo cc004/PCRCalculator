@@ -167,6 +167,7 @@ namespace PCRCaculator
 
             request.BattleTime = settings.limitTime;
             request.GuildEnemyList = battleData.enemyData.Select(e => e.enemy_id).ToList();
+            request.BossHpByEnemyId = group.bossHpByEnemyId;
             request.WaveGroupId = group.waveGroupId;
             request.LabyrinthQuestId = group.labyrinthQuestId;
             request.LabyrinthDifficulty = group.labyrinthDifficulty;

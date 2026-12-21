@@ -173,15 +173,7 @@ namespace PCRCaculator.Guild
         {
             baseBack.SetActive(true);
             this.enemyId = enemyId;
-            EnemyData enemyData = GuildManager.Instance.IsTalentQuestBoss ? GuildManager.TalentQuestEnemyParameterDic[enemyId] :
-                                  GuildManager.Instance.IsAbyssBoss ? GuildManager.AbyssEnemyParameterDic[enemyId] :
-                                  GuildManager.Instance.IsMirageBoss ? GuildManager.MirageEnemyParameterDic[enemyId] :
-                                  GuildManager.TowerEnemyParameterDic.ContainsKey(enemyId) ? GuildManager.TowerEnemyParameterDic[enemyId] :
-                                  GuildManager.EnemyDataDic[enemyId];
-            if (GuildManager.Instance.SettingData.changedEnemyDataDic.ContainsKey(enemyId))
-            {
-                enemyData = GuildManager.Instance.SettingData.changedEnemyDataDic[enemyId];
-            }
+            EnemyData enemyData = GuildManager.Instance.GetEnemyDataByID(enemyId);
             this.enemyData = enemyData;
             unit_id = enemyData.unit_id;
             inputField_currentHP.text = "" + (long)enemyData.baseData.Hp;

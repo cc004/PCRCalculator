@@ -2932,7 +2932,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u81EA\u5B9A\u4E49\u5F53\u524DHP"
+  m_Text: "\u81EA\u5B9A\u4E49\u5F00\u6218HP"
 --- !u!222 &58888754
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -29897,7 +29897,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 992625733}
         m_TargetAssemblyTypeName: 
-        m_MethodName: CustomBoss
+        m_MethodName: EditOpeningHp
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -66398,16 +66398,16 @@ RectTransform:
   m_GameObject: {fileID: 1143248368}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.2247443, y: 1.2247443, z: 1.2247443}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1339518828}
   - {fileID: 1067005704}
   m_Father: {fileID: 1861879299}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 1, y: 0}
-  m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -57.181, y: 217.6242}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -44, y: -266}
   m_SizeDelta: {x: 65.106, y: 65.2241}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1143248370
@@ -113709,7 +113709,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 992625733}
         m_TargetAssemblyTypeName: PCRCaculator.Guild.GuildManager, Assembly-CSharp
-        m_MethodName: CustomBoss
+        m_MethodName: ToggleOpeningHp
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

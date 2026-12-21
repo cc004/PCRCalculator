@@ -135,6 +135,7 @@ curl --fail-with-body \
 | `IsSetMode` | `bool` | `false` | 公会战我方全员 SET |
 | `SetToggles` | `bool[]` | `null` | 按角色槽位设置 SET；`IsSetMode=true` 时全员开启 |
 | `IsSemanMode` | `bool` | `false` | 公会战使用语义 UB 输入 |
+| `BossHpByEnemyId` | `object<int,long>` | `null` | 按 `enemy_id` 覆盖多个敌人的开战当前 HP；`0` 表示该敌人已死亡，值高于数据库 HP 时同时作为最大 HP |
 | `UBExecTimeList` | `float[][]` | `null` | 帧模式的 UB 时间表 |
 | `SemanUBExecTimeList` | `int[][]` | `null` | 语义模式的 UB 条件编码，每个角色一行 |
 | `UseSequenceUB` | `bool` | `false` | 启用语义 UB 的全局释放顺序 |
