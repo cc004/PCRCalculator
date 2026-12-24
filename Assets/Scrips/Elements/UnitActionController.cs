@@ -771,7 +771,7 @@ namespace Elements
             {
                 if (actionParameter != null && actionParameter.Value != null)
                 {
-                    actionParameter.Value[eValueNumber.VALUE_3] = _additionalAttackEnhance / 10000.0f + 1.0f;
+                    actionParameter.Value[eValueNumber.VALUE_3] = _additionalAttackEnhance / 10000.0 + 1.0;
                     // TODO strange of overwriting this value find the reason
                 }
             }
