@@ -47,8 +47,30 @@ namespace PCRCaculator
             return JsonConvert.DeserializeObject<T>(objDict[typeof(T).FullName ?? nameof(T)]);
         }
 
+        public static bool TryLoad<T>(out T value)
+        {
+            if (objDict == null) LoadAll();
+            if (objDict != null && objDict.TryGetValue(typeof(T).FullName ?? nameof(T), out string json))
+            {
+                try
+                {
+                    value = JsonConvert.DeserializeObject<T>(json);
+                    return value != null;
+                }
+                catch
+                {
+                    value = default;
+                    return false;
+                }
+            }
+
+            value = default;
+            return false;
+        }
+
         public static void Save<T>(T t)
         {
+            if (objDict == null) LoadAll();
             objDict[typeof(T).FullName ?? nameof(T)] = JsonConvert.SerializeObject(t);
             SaveAll();
         }

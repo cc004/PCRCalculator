@@ -2230,7 +2230,9 @@ namespace PCRCaculator.Guild
             }
             RandomSeed.text = "" + SettingData.GetCurrentRandomData().RandomSeed;
             UseFixedRandomSeed.isOn = SettingData.GetCurrentRandomData().UseFixedRandomSeed;
+#if !UNITY_5_3_OR_NEWER
             usePlayerSettingHP.isOn = SettingData.GetCurrentPlayerGroup().usePlayerSettingHP;
+#endif
             UpdateWeaknessSprites();
             if (selectedBossEnemyids[0] > 0)
             {
@@ -2349,6 +2351,7 @@ namespace PCRCaculator.Guild
             {
                 staticsettingData = new GuildSettingData(true);
             }
+            RestoreOpeningHpBackup(staticsettingData);
         }
         public void SaveDataToJson()
         {
@@ -2998,6 +3001,69 @@ namespace PCRCaculator.Guild
         public static void SaveSettingData(GuildSettingData settingData)
         {
             SaveManager.Save(settingData);
+            SaveManager.Save(CreateOpeningHpBackup(settingData));
+        }
+
+        private static void RestoreOpeningHpBackup(GuildSettingData settingData)
+        {
+            if (!SaveManager.TryLoad(out GuildOpeningHpBackup backup) || backup?.groups == null)
+                return;
+
+            if (settingData?.guildPlayerGroupDatas == null)
+                return;
+
+            foreach (var entry in backup.groups)
+            {
+                if (entry == null || entry.groupIndex < 0 ||
+                    entry.groupIndex >= settingData.guildPlayerGroupDatas.Count)
+                    continue;
+
+                var group = settingData.guildPlayerGroupDatas[entry.groupIndex];
+                if (group == null || entry.enemyHp == null ||
+                    OpeningHpGroupSignature(group) != entry.groupSignature)
+                    continue;
+
+                var overrides = group.bossHpByEnemyId ?? new Dictionary<int, long>();
+                foreach (var pair in entry.enemyHp)
+                {
+                    if (!overrides.ContainsKey(pair.Key))
+                        overrides.Add(pair.Key, pair.Value);
+                }
+                group.bossHpByEnemyId = overrides.Count == 0 ? null : overrides;
+            }
+        }
+
+        private static GuildOpeningHpBackup CreateOpeningHpBackup(GuildSettingData settingData)
+        {
+            var backup = new GuildOpeningHpBackup();
+            if (settingData?.guildPlayerGroupDatas == null)
+                return backup;
+
+            for (int index = 0; index < settingData.guildPlayerGroupDatas.Count; index++)
+            {
+                var group = settingData.guildPlayerGroupDatas[index];
+                var signature = OpeningHpGroupSignature(group);
+                if (signature == null || group.bossHpByEnemyId == null || group.bossHpByEnemyId.Count == 0)
+                    continue;
+
+                backup.groups.Add(new GuildOpeningHpGroupBackup
+                {
+                    groupIndex = index,
+                    groupSignature = signature,
+                    enemyHp = new Dictionary<int, long>(group.bossHpByEnemyId)
+                });
+            }
+            return backup;
+        }
+
+        private static string OpeningHpGroupSignature(GuildPlayerGroupData group)
+        {
+            if (group?.playerData == null)
+                return null;
+
+            var roster = string.Join(",", group.playerData.playrCharacters?.Select(unit => unit?.unitId ?? 0)
+                ?? Enumerable.Empty<int>());
+            return $"{group.playerData.playerName ?? string.Empty}|{roster}";
         }
 
 
@@ -3186,8 +3252,7 @@ namespace PCRCaculator.Guild
         }
 
         private static long LegacyOpeningHp(GuildPlayerGroupData group, EnemyData enemy) =>
-            group.isViolent && group.playerSetingHP <= enemy.baseData.RealHp
-                ? DefaultOpeningHp(group, enemy) : group.playerSetingHP;
+            group.isViolent ? DefaultOpeningHp(group, enemy) : group.playerSetingHP;
 
         private void RefreshOpeningHp()
         {
@@ -3552,6 +3617,20 @@ namespace PCRCaculator.Guild
     {
         public int[][] enemyIds;
     }
+    [Serializable]
+    public class GuildOpeningHpBackup
+    {
+        public List<GuildOpeningHpGroupBackup> groups = new List<GuildOpeningHpGroupBackup>();
+    }
+
+    [Serializable]
+    public class GuildOpeningHpGroupBackup
+    {
+        public int groupIndex;
+        public string groupSignature;
+        public Dictionary<int, long> enemyHp = new Dictionary<int, long>();
+    }
+
     [Serializable]
     public class GuildSettingData
     {
