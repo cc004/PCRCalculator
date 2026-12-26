@@ -745,13 +745,16 @@ namespace PCRCaculator
 
                     // 数据库数据加载计时
                     var dbDataStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    // Only the selected master supplies recovery rules, even when JP shares the character DB.
+                    var masterRef = Version.useJP ? dbTool2 : dbTool3;
                     var dbDataTask = DatabaseCacheContract.RunAfterSuccessAsync(
                         Task.WhenAll(
                             dbTool.ParallelGetAll(),
                             ABExTool.mgrDataJP != ABExTool.mgrCharacter
                                 ? dbTool2.ParallelGetAll()
                                 : Task.CompletedTask,
-                            dbTool3.ParallelGetAll()),
+                            dbTool3.ParallelGetAll(),
+                            Task.Run(masterRef.LoadRecoveryAttenuation)),
                         () =>
                             {
                                 dbDataStopwatch.Stop();
@@ -760,7 +763,7 @@ namespace PCRCaculator
                                 var dbCN = dbTool3;
 
                                 // Progression follows the selected region; JP resources may be newer than CN availability.
-                                if (!Version.useJP) dbTool2 = dbTool3;
+                                dbTool2 = masterRef;
                                 databaseCache.playerProcessLimit = dbTool2.PlayerProcessLimit;
                                 databaseCache.playerLevelLimit = dbTool2.PlayerLevelLimit;
                                 databaseCache.uniqueEqLevelLimit = dbTool2.UniqueEqLevelLimit;
@@ -839,7 +842,6 @@ namespace PCRCaculator
                                 databaseCache.skillNameAndDescribe_cn = dbTool3.Dic11 ?? databaseCache.skillNameAndDescribe_cn;
                                 databaseCache.skillActionDescribe_cn = dbTool3.Dic12 ?? databaseCache.skillActionDescribe_cn;
 
-                                var masterRef = (Version.useJP ? dbTool2 : dbTool3);
                                 databaseCache.masterUnitSkillDataRf = masterRef.masterUnitSkillDataRf ?? databaseCache.masterUnitSkillDataRf;
                                 databaseCache.unitStoryEffectDic2 = (masterRef.Pair.Item2 ?? databaseCache.unitStoryEffectDic2);
                                 databaseCache.ereductionTable = masterRef.eReductions ?? databaseCache.ereductionTable;
