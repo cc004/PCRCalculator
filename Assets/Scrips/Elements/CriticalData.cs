@@ -8,6 +8,23 @@ namespace Elements
 {
   public struct CriticalData
   {
+    internal sealed class FrameChoices
+    {
+        private readonly CriticalData rolled, normal, critical;
+        internal LongWithEx SettledDamage;
+
+        internal FrameChoices(CriticalData rolled, CriticalData normal, CriticalData critical)
+        {
+            this.rolled = rolled;
+            this.normal = normal;
+            this.critical = critical;
+            SettledDamage = rolled.ExpectedDamage;
+        }
+
+        internal CriticalData Select(bool? forced) => forced.HasValue ? (forced.Value ? critical : normal) : rolled;
+    }
+
+    internal FrameChoices Choices;
     public DoubleWithEx critVar { get; set; }
     public bool IsCritical { get; set; }
 
