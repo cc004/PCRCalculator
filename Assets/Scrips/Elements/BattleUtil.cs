@@ -177,6 +177,14 @@ namespace Elements
       return damage * ratio;
     }
 
+    internal static void ScaleRecovery(ref LongWithEx amount, ref LongWithEx skillDrain,
+        double sourceFactor, double targetReduction)
+    {
+      double factor = sourceFactor * (1d - targetReduction);
+      amount = DoubleToLong(factor * amount);
+      skillDrain = DoubleToLong(factor * skillDrain);
+    }
+
     public static double DoubleToPerMille(double _value)
     {
       return DoubleToLong(_value * 1000d) / 1000d;
