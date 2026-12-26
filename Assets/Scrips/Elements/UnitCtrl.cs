@@ -2108,21 +2108,21 @@ namespace Elements
         public long AdditionalMagicDamageUpPercent { get; set; }
 
         public long MaxHpAfterPassive { get; set; }
-        public LongWithEx AtkZero => (Atk.Max(0) + getAdditionalBuffDictionary(BuffParamKind.ATK));
+        public LongWithEx AtkZero => BattleUtil.GetEffectiveParameter(Atk, getAdditionalBuffDictionary(BuffParamKind.ATK));
 
-        public LongWithEx MagicStrZero => (MagicStr.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_STR));
+        public LongWithEx MagicStrZero => BattleUtil.GetEffectiveParameter(MagicStr, getAdditionalBuffDictionary(BuffParamKind.MAGIC_STR));
 
-        public LongWithEx DefZero => (Def.Max(0) + getAdditionalBuffDictionary(BuffParamKind.DEF));
+        public LongWithEx DefZero => BattleUtil.GetEffectiveParameter(Def, getAdditionalBuffDictionary(BuffParamKind.DEF));
 
-        public LongWithEx MagicDefZero => (MagicDef.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
+        public LongWithEx MagicDefZero => BattleUtil.GetEffectiveParameter(MagicDef, getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
 
-        public long DodgeZero => (long)(Math.Max(0, Dodge) + getAdditionalBuffDictionary(BuffParamKind.DODGE));
+        public long DodgeZero => BattleUtil.GetEffectiveParameter(Dodge, getAdditionalBuffDictionary(BuffParamKind.DODGE));
 
-        public long AccuracyZero => (long)(Math.Max(0, Accuracy) + getAdditionalBuffDictionary(BuffParamKind.ACCURACY));
+        public long AccuracyZero => BattleUtil.GetEffectiveParameter(Accuracy, getAdditionalBuffDictionary(BuffParamKind.ACCURACY));
 
-        public long PhysicalCriticalZero => (long)(Math.Max(0, PhysicalCritical) + getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
+        public long PhysicalCriticalZero => BattleUtil.GetEffectiveParameter(PhysicalCritical, getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
 
-        public long MagicCriticalZero => (long)(Math.Max(0, MagicCritical) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
+        public long MagicCriticalZero => BattleUtil.GetEffectiveParameter(MagicCritical, getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
 
         public long WaveHpRecoveryZero => Math.Max(0, WaveHpRecovery);
 
@@ -2156,13 +2156,13 @@ namespace Elements
             }
         }
 
-        public long LifeStealZero => (long)(Math.Max(0, LifeSteal) + getAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
+        public long LifeStealZero => BattleUtil.GetEffectiveParameter(LifeSteal, getAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
 
         public long PhysicalPenetrateZero => Math.Max(0, PhysicalPenetrate);
 
         public long MagicPenetrateZero => Math.Max(0, MagicPenetrate);
 
-        public long HpRecoveryRateZero => Math.Max(0, HpRecoveryRate);
+        public long HpRecoveryRateZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, HpRecoveryRate));
 
         public long EnergyReduceRateZero => Math.Max(0, EnergyReduceRate);
 
@@ -2820,29 +2820,29 @@ this.updateCurColor();
             //this.Atk = this.StartAtk = (int)Mathf.RoundToInt(baseData.Atk);
             //this.MagicStr = this.StartMagicStr = (int)Mathf.RoundToInt(baseData.Magic_str);
             //this.MagicDef = this.StartMagicDef = (int)Mathf.RoundToInt(baseData.Magic_def);
-            StartDef = (long)Mathf.RoundToInt(baseData.Def);
-            StartAtk = (long)Mathf.RoundToInt(baseData.Atk);
-            StartMagicStr = (long)Mathf.RoundToInt(baseData.Magic_str);
-            StartMagicDef = (long)Mathf.RoundToInt(baseData.Magic_def);
-            StartMaxHP = StartHpWithoutPassive = (long)Mathf.RoundToInt(baseData.RealHp);
+            StartDef = baseData.GetRoundedParameter(eParamType.DEF);
+            StartAtk = baseData.GetRoundedParameter(eParamType.ATK);
+            StartMagicStr = baseData.GetRoundedParameter(eParamType.MAGIC_ATK);
+            StartMagicDef = baseData.GetRoundedParameter(eParamType.MAGIC_DEF);
+            StartMaxHP = StartHpWithoutPassive = baseData.RealHp;
 
-            var baseHp = (long)Mathf.RoundToInt(baseData.Hp);
+            var baseHp = baseData.GetRoundedParameter(eParamType.HP);
             DefForDamagedEnergy = StartDef;
             MagicDefForDamagedEnergy = StartMagicDef;
 
             if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
             {
                 baseHp = baseDataForEnergyCalc.RealHp;
-                DefForDamagedEnergy = (int)baseDataForEnergyCalc.Def;
-                MagicDefForDamagedEnergy = (int)baseDataForEnergyCalc.Magic_def;
+                DefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.DEF);
+                MagicDefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.MAGIC_DEF);
             }
 
             baseData += baseDataEX;
 
-            Def = Mathf.RoundToInt(baseData.Def);
-            Atk = Mathf.RoundToInt(baseData.Atk);
-            MagicStr = Mathf.RoundToInt(baseData.Magic_str);
-            MagicDef = Mathf.RoundToInt(baseData.Magic_def);
+            Def = baseData.GetRoundedParameter(eParamType.DEF);
+            Atk = baseData.GetRoundedParameter(eParamType.ATK);
+            MagicStr = baseData.GetRoundedParameter(eParamType.MAGIC_ATK);
+            MagicDef = baseData.GetRoundedParameter(eParamType.MAGIC_DEF);
 
             var battleData = MyGameCtrl.Instance.tempData;
             long requestedEnemyHp = 0;
@@ -2879,10 +2879,10 @@ this.updateCurColor();
                 {
                     MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
                     Hp = data.playerSetingHP;
-                } else if (baseData.RealHp != baseData.Hp)
+                } else if (baseData.RealHp != baseData.CurrentHp)
                 {
                     MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
-                    Hp = (long)baseData.Hp;
+                    Hp = baseData.CurrentHp;
                 }
                 else
                     Hp = (long)(MaxHp = MaxHpAfterPassive = (long)baseData.RealHp);
@@ -2899,18 +2899,18 @@ this.updateCurColor();
                 Level = MainManager.Instance.PlayerSetting.playerLevel;
             }*/
 
-            WaveHpRecovery = StartWaveHpRecovery = Mathf.RoundToInt(baseData.Wave_hp_recovery);
-            WaveEnergyRecovery = StartWaveEnergyRecovery = Mathf.RoundToInt(baseData.Wave_energy_recovery);
-            PhysicalCritical = StartPhysicalCritical = Mathf.RoundToInt(baseData.Physical_critical);
-            MagicCritical = StartMagicCritical = Mathf.RoundToInt(baseData.Magic_critical);
-            Dodge = StartDodge = Mathf.RoundToInt(baseData.Dodge);
-            Accuracy = StartAccuracy = Mathf.RoundToInt(baseData.Accuracy);
-            LifeSteal = StartLifeSteal = Mathf.RoundToInt(baseData.Life_steal);
-            PhysicalPenetrate = StartPhysicalPenetrate = Mathf.RoundToInt(baseData.Physical_penetrate);
-            MagicPenetrate = StartMagicPenetrate = Mathf.RoundToInt(baseData.Magic_penetrate);
-            EnergyRecoveryRate = StartEnergyRecoveryRate = Mathf.RoundToInt(baseData.Energy_recovery_rate);
-            HpRecoveryRate = StartHpRecoveryRate = Mathf.RoundToInt(baseData.Hp_recovery_rate);
-            EnergyReduceRate = StartEnergyReduceRate = Mathf.RoundToInt(baseData.Enerey_reduce_rate);
+            WaveHpRecovery = StartWaveHpRecovery = baseData.GetRoundedParameter(eParamType.WAVE_HP_RECOVERY);
+            WaveEnergyRecovery = StartWaveEnergyRecovery = baseData.GetRoundedParameter(eParamType.WAVE_ENERGY_RECOVERY);
+            PhysicalCritical = StartPhysicalCritical = baseData.GetRoundedParameter(eParamType.PHYSICAL_CRITICAL);
+            MagicCritical = StartMagicCritical = baseData.GetRoundedParameter(eParamType.MAGIC_CRITICAL);
+            Dodge = StartDodge = baseData.GetRoundedParameter(eParamType.DODGE);
+            Accuracy = StartAccuracy = baseData.GetRoundedParameter(eParamType.ACCURACY);
+            LifeSteal = StartLifeSteal = baseData.GetRoundedParameter(eParamType.LIFE_STEAL);
+            PhysicalPenetrate = StartPhysicalPenetrate = baseData.GetRoundedParameter(eParamType.PHYSICAL_PENETRATE);
+            MagicPenetrate = StartMagicPenetrate = baseData.GetRoundedParameter(eParamType.MAGIC_PENETRATE);
+            EnergyRecoveryRate = StartEnergyRecoveryRate = baseData.GetRoundedParameter(eParamType.ENERGY_RECOVERY_RATE);
+            HpRecoveryRate = StartHpRecoveryRate = baseData.GetRoundedParameter(eParamType.HP_RECOVERY_RATE);
+            EnergyReduceRate = StartEnergyReduceRate = baseData.GetRoundedParameter(eParamType.ENERGY_REDUCE_RATE);
             PhysicalCriticalDamageRate = StartPhysicalCriticalDamageRate = 100;
             MagicCriticalDamageRate = StartMagicCriticalDamageRate = 100;
 
@@ -15126,7 +15126,7 @@ this.updateCurColor();
         {
             get
             {
-                return (Math.Max(0, this.DefForDamagedEnergy) + this.getAdditionalBuffDictionary(UnitCtrl.BuffParamKind.DEF));
+                return BattleUtil.GetEffectiveParameter(DefForDamagedEnergy, getAdditionalBuffDictionary(BuffParamKind.DEF));
             }
         }
 
@@ -15136,7 +15136,7 @@ this.updateCurColor();
         {
             get
             {
-                return (Math.Max(0, this.MagicDefForDamagedEnergy) + this.getAdditionalBuffDictionary(UnitCtrl.BuffParamKind.MAGIC_DEF));
+                return BattleUtil.GetEffectiveParameter(MagicDefForDamagedEnergy, getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
             }
         }
 

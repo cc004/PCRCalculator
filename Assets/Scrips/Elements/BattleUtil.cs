@@ -13,6 +13,11 @@ namespace Elements
 {
   public class BattleUtil
   {
+    internal const long MaxBattleParameter = 2_000_000_000L;
+
+    internal static LongWithEx GetEffectiveParameter(LongWithEx baseValue, LongWithEx additionalBuff) =>
+        (baseValue.Max(0) + additionalBuff).Min(MaxBattleParameter);
+
     // The segment selector is truncated, while any negative value guarantees all hits.
     internal static bool GuaranteedCriticalSegment(double selector, int index) =>
         selector < 0d || (int)selector == index + 1;
