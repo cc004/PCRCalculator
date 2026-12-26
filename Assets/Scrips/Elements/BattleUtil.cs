@@ -167,6 +167,15 @@ namespace Elements
       return (float)FloatToInt(_value * 1000f) / 1000f;
     }
 
+    internal static DoubleWithEx DamageEnergy(DoubleWithEx damage, double ratio)
+    {
+      // Zero-HP virtual enemies use Infinity in existing data. Keep the legacy
+      // saturated gain finite so that a zero skill multiplier still gives zero.
+      if (double.IsPositiveInfinity(ratio))
+        return (double)damage > 0d ? int.MaxValue / 1000d : (double)damage < 0d ? int.MinValue / 1000d : 0d;
+      return damage * ratio;
+    }
+
     public static float DoubleToPerMille(double _value)
     {
       return (float)DoubleToInt(_value * 1000.0) / 1000f;

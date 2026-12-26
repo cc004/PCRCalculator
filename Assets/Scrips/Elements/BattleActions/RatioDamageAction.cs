@@ -51,7 +51,7 @@ namespace Elements
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
             ++_target.UbAttackHitCount;
             int actionDetail1 = ActionDetail1;
             if (!HitOnceDic.ContainsKey(_target))
