@@ -135,6 +135,7 @@ curl --fail-with-body \
 | `IsSetMode` | `bool` | `false` | 公会战我方全员 SET |
 | `SetToggles` | `bool[]` | `null` | 按角色槽位设置 SET；`IsSetMode=true` 时全员开启 |
 | `IsSemanMode` | `bool` | `false` | 公会战使用语义 UB 输入 |
+| `BossHpByEnemyId` | `object<int,long>` | `null` | 按 `enemy_id` 覆盖多个敌人的开战当前 HP；`0` 表示该敌人已死亡，值高于数据库 HP 时同时作为最大 HP |
 | `UBExecTimeList` | `float[][]` | `null` | 帧模式的 UB 时间表 |
 | `SemanUBExecTimeList` | `int[][]` | `null` | 语义模式的 UB 条件编码，每个角色一行 |
 | `UseSequenceUB` | `bool` | `false` | 启用语义 UB 的全局释放顺序 |
@@ -275,6 +276,7 @@ curl --fail-with-body \
 | 字段 | 含义 |
 | --- | --- |
 | `Success`、`Message` | 本项是否成功及说明，必须逐项判断 |
+| `SupportsBossHpByEnemyId` | `true` 表示服务端支持 `BossHpByEnemyId`。客户端在发送非空覆盖表时会要求此字段为 `true`，以拒绝旧服务端忽略覆盖值后返回的结果 |
 | `PlayerList`、`EnemyList` | 模拟实际使用的双方队伍配置 |
 | `BattleFrames` | 战斗结束逻辑帧 |
 | `CurrentSeed` | 本场实际采用的随机种子 |
@@ -285,6 +287,8 @@ curl --fail-with-body \
 | `OptimizationFitness` | `OptimizationTarget` 对应的单场评分，默认 `null` |
 | `TalentLevel`、`TalentSkill`、`TeamSkill` | 运行时强化信息描述 |
 | `Validation` | 当前 DTO 的预留字段，此控制器未填充 |
+
+当请求包含非空 `BossHpByEnemyId` 时，客户端还会要求响应的 `SupportsBossHpByEnemyId` 为 `true`。旧版服务端可能忽略未知请求字段，升级前会返回错误而不会接受其模拟结果。
 
 ## 3. CalcStats 统计选项
 

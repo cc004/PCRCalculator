@@ -167,6 +167,7 @@ namespace PCRCaculator
 
             request.BattleTime = settings.limitTime;
             request.GuildEnemyList = battleData.enemyData.Select(e => e.enemy_id).ToList();
+            request.BossHpByEnemyId = group.bossHpByEnemyId;
             request.WaveGroupId = group.waveGroupId;
             request.LabyrinthQuestId = group.labyrinthQuestId;
             request.LabyrinthDifficulty = group.labyrinthDifficulty;
@@ -289,8 +290,22 @@ namespace PCRCaculator
             using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token, taskToken))
             {
                 var json = await server.Send(requests.ToString(), linked.Token).ConfigureAwait(false);
-                return JsonConvert.DeserializeObject<BattleSimulationResponse[]>(json)
+                var responses = JsonConvert.DeserializeObject<BattleSimulationResponse[]>(json)
                     ?? throw new InvalidOperationException("脱机模拟返回了空结果。");
+                if (responses.Length != requests.Count)
+                    throw new InvalidOperationException("脱机模拟返回的结果数量不符。");
+
+                for (int i = 0; i < requests.Count; i++)
+                {
+                    var bossHpByEnemyId = requests[i]?["BossHpByEnemyId"] as JObject;
+                    if (bossHpByEnemyId != null && bossHpByEnemyId.HasValues &&
+                        responses[i]?.Success == true && !responses[i].SupportsBossHpByEnemyId)
+                    {
+                        throw new InvalidOperationException("当前脱机模拟服务端不支持 BossHpByEnemyId，请更新 server 程序后重试。");
+                    }
+                }
+
+                return responses;
             }
         }
 

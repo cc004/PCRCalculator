@@ -361,6 +361,8 @@ namespace Elements
             {
                 var playerGroup = mainManager.GuildBattleData.SettingData.GetCurrentPlayerGroup();
                 tempData.guildEnemy = new List<EnemyData>(mainManager.GuildBattleData.enemyData);
+                if (playerGroup.bossHpByEnemyId != null)
+                    tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                 tempData.waveGroupId = playerGroup.waveGroupId;
                 ConfigureLabyrinthContext(
                     tempData,
@@ -442,6 +444,8 @@ namespace Elements
                 {
                     var playerGroup = mainManager.GuildBattleData.SettingData.GetCurrentPlayerGroup();
                     tempData.guildEnemy = new List<EnemyData>(mainManager.GuildBattleData.enemyData);
+                    if (playerGroup.bossHpByEnemyId != null)
+                        tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                     tempData.waveGroupId = playerGroup.waveGroupId;
                     ConfigureLabyrinthContext(
                         tempData,
@@ -594,6 +598,7 @@ namespace Elements
             // Players: assume request provides PCRCaculator.UnitData list
             tempData.playerList = req.PlayerList ?? new List<PCRCaculator.UnitData>();
             tempData.isGuildBattle = req.IsGuildBattle;
+            tempData.bossHpOverrides = req.BossHpByEnemyId != null ? new Dictionary<int, long>(req.BossHpByEnemyId) : new Dictionary<int, long>();
             tempData.waveGroupId = req.WaveGroupId;
 
             tempData.playerList = tempData.playerList
@@ -1419,6 +1424,7 @@ namespace Elements
         public List<List<float>> UBExecTimeList;
         public int tryCount = 30;
         public bool isGuildBattle;
+        public Dictionary<int, long> bossHpOverrides = new Dictionary<int, long>();
         public bool isGuildEnemyViolent;
         public bool useSequenceUB;
         public List<PCRCaculator.UnitData> playerList;
@@ -1604,7 +1610,7 @@ namespace Elements
                     enemyData.resist_status_id
                 ),
                 new UnitDataForView(),
-                new MasterUnitData.UnitData(enemyData.unit_id, enemyData.detailData.unit_name, "?", enemyData.detailData.unit_id, 0, 1, enemyData.detailData.motion_type, enemyData.detailData.se_type,
+                new MasterUnitData.UnitData(enemyData.unit_id, enemyData.detailData.unit_name, "?", enemyData.detailData.prefab_id > 0 ? enemyData.detailData.prefab_id : enemyData.unit_id, 0, 1, enemyData.detailData.motion_type, enemyData.detailData.se_type,
                 enemyData.detailData.move_speed, enemyData.detailData.search_area_width, enemyData.detailData.atk_type, enemyData.detailData.normal_atk_cast_time,
                 VisualChangeFlag: enemyData.detailData.visual_change_flag),
                 new MasterUnitSkillData.UnitSkillData(

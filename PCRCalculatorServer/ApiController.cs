@@ -128,6 +128,7 @@ namespace PCRCalculatorServer
                         PlayerList = playerList,
                         EnemyList = enemyList,
                         Success = true,
+                        SupportsBossHpByEnemyId = true,
                         Message = "战斗模拟完成",
                         Stats = request.CalcStats != 0 || battleStats.NeedsActionProgressSnapshots()
                             ? battleStats.ToBattleStatsData()
@@ -267,6 +268,7 @@ namespace PCRCalculatorServer
                     PlayerList = first.PlayerList,
                     EnemyList = first.EnemyList,
                     Success = allSuccess,
+                    SupportsBossHpByEnemyId = first.SupportsBossHpByEnemyId,
                     Message = allSuccess ? $"战斗模拟完成（重复 {runs.Count} 次）" : (errors.Count > 0 ? string.Join(" | ", errors) : "部分重复模拟失败。"),
                     Stats = first.Stats,
                     BattleFrames = first.BattleFrames,
