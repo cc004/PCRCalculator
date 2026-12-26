@@ -254,7 +254,7 @@ namespace PCRCaculator.SQL
                 query: $"SELECT limit_value, correction_value FROM {typeof(T).Name} ORDER BY limit_value");
         }
 
-        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema, string query = null) where T : new()
+        protected T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema, string query = null) where T : new()
         {
             var conn = new SQLiteConnection(path, @readonly ? SQLiteOpenFlags.ReadOnly : SQLiteOpenFlags.ReadWrite);
             lock (connections) connections.Add(conn);
@@ -755,6 +755,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, int[]> WeaknessDic { get; private set; }
         public Dictionary<int, talentFormationData> TalentFormationDic { get; private set; }
         public Dictionary<int, EnemyData> Dic2 { get; private set; }
+        public Dictionary<int, EnemyData> SummonEnemyParameters { get; } = new();
         public Dictionary<int, EnemyData> TowerEnemyParameterDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> SecretDungeonWaveGroupDataDic { get; private set; }
         public Dictionary<int, EnemyData> TalentQuestEnemyParameterDic { get; private set; }
@@ -1458,11 +1459,14 @@ namespace PCRCaculator.SQL
         }
         private Dictionary<int, EnemyData> GetEnemyDataDic()
         {
-            Dictionary<int, EnemyData> dic = new Dictionary<int, EnemyData>();
-            //Dictionary<int, EnemyData> dic = new Dictionary<int, EnemyData>();
-
-            var list = GetDatas<enemy_parameter>(a => a.enemy_id >= 400000000 && a.enemy_id <= 620000000);
-            int idx = 0;
+            var dic = new Dictionary<int, EnemyData>();
+            SummonEnemyParameters.Clear();
+            // Quest summons can live outside the regular boss range. Do not add
+            // those enemy parameter IDs to the selectable enemy dictionary.
+            var list = ReadDatas<enemy_parameter>(null, allowMissingSchema: false, query:
+                $@"SELECT * FROM enemy_parameter WHERE enemy_id BETWEEN 400000000 AND 620000000
+                   OR enemy_id IN (SELECT action_detail_2 FROM skill_action
+                                   WHERE action_type = {(int)eActionType.SUMMON} AND action_detail_2 >= 1000000)");
             foreach (var dd in list)
             {
                 if (!dic1.ContainsKey(dd.unit_id))
@@ -1523,9 +1527,10 @@ namespace PCRCaculator.SQL
                 }
                 e.skillData = skillData;
 
-                dic.Add(e.enemy_id, e);
-                idx++;
-
+                if (e.enemy_id >= 400000000 && e.enemy_id <= 620000000)
+                    dic.Add(e.enemy_id, e);
+                else
+                    SummonEnemyParameters.Add(e.enemy_id, e);
             }
             return dic;
         }

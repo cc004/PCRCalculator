@@ -1,0 +1,85 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Elements;
+using PCRApi.CN;
+using PCRCaculator;
+using PCRCaculator.Guild;
+using PCRCaculator.SQL;
+using SQLite4Unity3d;
+
+internal static class CurrentEnemyCheck
+{
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    private sealed class Source : IDataBaseManager
+    {
+        public string DataVer => "enemy-probe";
+        public byte[] ResolveDatabase() => throw new NotSupportedException();
+    }
+
+    private static void Check(bool valid, string label)
+    {
+        if (!valid) throw new InvalidOperationException(label);
+    }
+
+    internal static void Run()
+    {
+        Check(DatabaseCacheContract.CurrentSchemaVersion > 17, "old and experimental enemy indexes must miss");
+        var source = new UnitCtrl();
+        source.DummyPartsData = new BasePartsData { Owner = source };
+        var part = new PartsData { Owner = source, Index = 2 };
+        source.BossPartsList.Add(part);
+        source.BossPartsListForBattle = new() { part };
+        var attack = (AttackAction)RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+        var field = typeof(AttackActionBase).GetField("parts", Hidden)!;
+        attack.ExecActionOnStart(new Skill { SkillId = 1 }, source, null);
+        Check(field.GetValue(attack) == source.DummyPartsData, "normal attack uses body, not arbitrary part");
+        attack.ExecActionOnStart(new Skill { SkillId = 123, ParameterTarget = 2 }, source, null);
+        Check(field.GetValue(attack) == part, "numbered part is preserved");
+
+        var folder = Directory.CreateTempSubdirectory();
+        try { CheckIndex(Path.Combine(folder.FullName, "enemies.db")); }
+        finally { folder.Delete(true); }
+    }
+
+    private static void CheckIndex(string path)
+    {
+        var db = SQLData.OpenDB(new Source());
+        typeof(SQLiteTool).GetField("path", Hidden)!.SetValue(db, path);
+        void Set(string name, object value) => typeof(SQLData).GetField(name, Hidden)!.SetValue(db, value);
+        using (var cn = new SQLiteConnection(path))
+        {
+            cn.Execute("CREATE TABLE enemy_parameter(enemy_id INTEGER, unit_id INTEGER, hp INTEGER, main_skill_lv_1 INTEGER)");
+            cn.Execute("INSERT INTO enemy_parameter VALUES(401812413,300404,500,2)," +
+                       "(100000001,202100,175,10),(100000002,202100,500,10),(100000003,202100,800,8)");
+            cn.Execute("CREATE TABLE skill_action(action_type INTEGER, action_detail_2 INTEGER)");
+            cn.Execute("INSERT INTO skill_action VALUES(15,100000001),(15,100000001),(1,100000002),(15,401812413)");
+        }
+
+        var units = new[] { 300404, 202100 };
+        Set("dic1", units.ToDictionary(id => id,
+            id => new unit_enemy_data { unit_id = id, prefab_id = id }));
+        Set("unitSkillDataDic", units.ToDictionary(id => id,
+            id => new unit_skill_data { unit_id = id, main_skill_1 = id * 10 + 2 }));
+        Set("unitAttackPatternDic", units.ToDictionary(id => id, id => new List<unit_attack_pattern> {
+            new unit_attack_pattern { pattern_id = id * 100 + 1, unit_id = id, atk_pattern_1 = 1,
+                loop_start = 1, loop_end = 1 } }));
+        var load = typeof(SQLData).GetMethod("GetEnemyDataDic", Hidden)!
+            .CreateDelegate<Func<Dictionary<int, EnemyData>>>(db);
+        try
+        {
+            var selectable = load();
+            Check(selectable.Count == 1 && selectable.ContainsKey(401812413),
+                "summon-only enemies must stay out of the boss selector");
+            Check(db.SummonEnemyParameters.Count == 1 &&
+                  db.SummonEnemyParameters[100000001].unit_id == 202100 &&
+                  db.SummonEnemyParameters[100000001].baseData.RealHp == 175,
+                "only explicit out-of-range summon references should be included");
+            using (var cn = new SQLiteConnection(path))
+                cn.Execute("DELETE FROM skill_action WHERE action_type = 15");
+            load();
+            Check(db.SummonEnemyParameters.Count == 0, "removed references do not survive a rebuild");
+        }
+        finally { db.CloseDB(); }
+    }
+}

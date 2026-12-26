@@ -103,6 +103,7 @@ namespace PCRCaculator
             public Dictionary<int, WaveGroupDataBase> abyssWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> mirageWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> LabyrinthWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
+            public Dictionary<int, EnemyData> summonEnemyParameters = new();
             public Dictionary<int, EnemyData> enemyDataDic = new Dictionary<int, EnemyData>();
             public Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts> enemyMPartsDic = new Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts>();
             public Dictionary<int, int> unitStoryLoveDic = new Dictionary<int, int>();
@@ -782,6 +783,7 @@ namespace PCRCaculator
                                 databaseCache.guildEnemyDatas = dbTool.Dic6 ?? databaseCache.guildEnemyDatas;
                                 databaseCache.enemyMPartsDic = dbTool.Dic7 ?? databaseCache.enemyMPartsDic;
                                 databaseCache.unitExEquips = dbTool.unitExEquips ?? databaseCache.unitExEquips;
+                                databaseCache.summonEnemyParameters = dbTool.SummonEnemyParameters;
                                 databaseCache.enemyDataDic = dbTool.Dic2 ?? databaseCache.enemyDataDic;
                                 databaseCache.towerEnemyParameterDic = dbTool.TowerEnemyParameterDic ?? databaseCache.towerEnemyParameterDic;
                                 databaseCache.talentQuestEnemyParameterDic = dbTool.TalentQuestEnemyParameterDic ?? databaseCache.talentQuestEnemyParameterDic;
@@ -951,6 +953,7 @@ namespace PCRCaculator
                                             Task.Run(() => { if (dbTool2.Dic5 != null) databaseCache.allUnitAttackPatternDic.OverrideWith(dbTool2.Dic5); }),
                                             Task.Run(() => { if (dbTool2.Dic6 != null) databaseCache.guildEnemyDatas.OverrideWith(dbTool2.Dic6); }),
                                             Task.Run(() => { if (dbTool2.Dic7 != null) databaseCache.enemyMPartsDic.OverrideWith(dbTool2.Dic7); }),
+                                            Task.Run(() => databaseCache.summonEnemyParameters.OverrideWith(dbTool2.SummonEnemyParameters)),
                                             Task.Run(() => { if (dbTool2.Dic2 != null) databaseCache.enemyDataDic.OverrideWith(dbTool2.Dic2); }),
                                             Task.Run(() => { if (dbTool2.TowerEnemyParameterDic != null) databaseCache.towerEnemyParameterDic.OverrideWith(dbTool2.TowerEnemyParameterDic); }),
                                             Task.Run(() => { if (dbTool2.TalentQuestEnemyParameterDic != null) databaseCache.talentQuestEnemyParameterDic.OverrideWith(dbTool2.TalentQuestEnemyParameterDic); }),
@@ -972,6 +975,7 @@ namespace PCRCaculator
                                 try
                                 {
                                     Task.WaitAll(
+                                        Task.Run(() => databaseCache.summonEnemyParameters.Override2With(dbTool3.SummonEnemyParameters)),
                                         Task.Run(() => { if (dbTool3.Dic2 != null) databaseCache.enemyDataDic.Override2With(dbTool3.Dic2); }),
                                         Task.Run(() => { if (dbTool3.Dic3 != null) databaseCache.skillDataDic.Override2With(dbTool3.Dic3); }),
                                         Task.Run(() => { if (dbTool3.Dic4 != null) databaseCache.skillActionDic.Override2With(dbTool3.Dic4); }),
@@ -1388,7 +1392,8 @@ namespace PCRCaculator
                 || MirageEnemyParameterDic.TryGetValue(enemyId, out enemyData)
                 || AbyssEnemyParameterDic.TryGetValue(enemyId, out enemyData)
                 || TalentQuestEnemyParameterDic.TryGetValue(enemyId, out enemyData)
-                || TowerEnemyParameterDic.TryGetValue(enemyId, out enemyData);
+                || TowerEnemyParameterDic.TryGetValue(enemyId, out enemyData)
+                || (UnitUtility.IsQuestMonsterUnit(enemyId) && databaseCache.summonEnemyParameters.TryGetValue(enemyId, out enemyData));
         }
         public string GetUnitNickName(int unitid)
         {

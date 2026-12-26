@@ -26,6 +26,9 @@ Check(unit.CalcAbnormalStateSpeed() == (double).1f, "negative combined speed");
 states[1].MainValue = -.123456789d;
 Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final float conversion");
 
+SharedSpineCheck.Run();
+CurrentEnemyCheck.Run();
+
 var timer = new TranscendDamageDataForSkillAction { Timer = unit.DeltaTimeForPause, Target = unit };
 var job = (System.Collections.IEnumerator)typeof(TranscendDamageDataForSkillAction)
     .GetMethod("updateTimer", hidden)!.Invoke(timer, null)!;
