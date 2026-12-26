@@ -120,10 +120,10 @@ namespace Elements
     {
       if (_num >= 0.0)
       {
-        long num = Mathf.CeilToInt((float)_num);
+        long num = (long)System.Math.Ceiling(_num);
         return Approximately(_num, num) ? num : (long)_num;
       }
-      long num1 = Mathf.FloorToInt((float)_num);
+      long num1 = (long)System.Math.Floor(_num);
       return Approximately(_num, num1) ? num1 : (long)_num;
     }
 
@@ -141,25 +141,26 @@ namespace Elements
     }
     public static int DoubleToIntReverseTruncate(double _num)
     {
-      int num = (int)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? Mathf.FloorToInt((float)_num) : Mathf.CeilToInt((float)_num);
+      int whole = (int)_num;
+      if (Approximately(whole, _num)) return whole;
+      return (int)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
+
     public static long DoubleToLongReverseTruncate(double _num)
     {
-      long num = (long)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? Mathf.FloorToInt((float)_num) : Mathf.CeilToInt((float)_num);
+      long whole = (long)_num;
+      if (Approximately(whole, _num)) return whole;
+      return (long)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+    }
+
+    public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
+    {
+      return value.Select(x => DoubleToIntReverseTruncate(x), "ReverseInt");
     }
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
-      long num = (long)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? (LongWithEx)_num.Floor() : (LongWithEx)_num.Ceil();
+      return (LongWithEx)_num.Select(x => DoubleToLongReverseTruncate(x), "ReverseLong");
     }
 
     public static float FloatToPerMille(float _value)
@@ -176,9 +177,9 @@ namespace Elements
       return damage * ratio;
     }
 
-    public static float DoubleToPerMille(double _value)
+    public static double DoubleToPerMille(double _value)
     {
-      return (float)DoubleToInt(_value * 1000.0) / 1000f;
+      return DoubleToLong(_value * 1000d) / 1000d;
     }
     public static FloatWithEx FloatToIntReverseTruncate(FloatWithEx _num)
     {

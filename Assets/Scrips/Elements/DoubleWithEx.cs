@@ -489,7 +489,12 @@ namespace Elements
             else if (select != null)
             {
                 num = op1.ToExpression(sb, hash, num);
-                if (select == "SetEnergy")
+                // Keep a readable unary operation for older script evaluators.
+                if (select == "ReverseInt" || select == "ReverseLong")
+                    sb.AppendFormat("ceil:{0}:{1}|", op1.id, select);
+                else if (select == "NonzeroTotal")
+                    sb.AppendFormat("max:1:{0}:NonzeroTotal|", op1.id);
+                else if (select == "SetEnergy")
                 {
                     // Old readers evaluate both clamps and ignore the trailing marker.
                     sb.AppendFormat("min:{0}:{1}|max:0:{2}:SetEnergy|", UnitDefine.MAX_ENERGY, op1.id, num++);

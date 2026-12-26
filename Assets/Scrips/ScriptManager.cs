@@ -787,9 +787,10 @@ namespace Assets.Scrips
 
                             var splits = arg[0].Split('|');
                             var n = splits.Length;
-                            // TP expressions need double intermediates before each SetEnergy.
+                            // Keep double intermediates for expressions with battle rounding markers.
                             // Other scripts retain their original single-precision steps.
-                            bool tpExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:");
+                            bool preciseExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
+                                || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
                             for (var i = 0; i < n; ++i)
                             {
@@ -797,7 +798,7 @@ namespace Assets.Scrips
                                 switch (exp[0])
                                 {
                                     case "pure":
-                                        value[i] = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
+                                        value[i] = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         break;
                                     case "SetEnergy":
                                         value[i] = EnergyPrecision.Normalize(value[int.Parse(exp[1])], UnitDefine.MAX_ENERGY);
@@ -818,25 +819,35 @@ namespace Assets.Scrips
                                         value[i] = Math.Abs(value[int.Parse(exp[1])]);
                                         break;
                                     case "floor":
-                                        value[i] = tpExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
+                                        value[i] = preciseExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
                                         break;
                                     case "ceil":
-                                        value[i] = tpExpression ? Math.Ceiling(value[int.Parse(exp[1])]) : Mathf.CeilToInt((float)value[int.Parse(exp[1])]);
+                                    {
+                                        var input = value[int.Parse(exp[1])];
+                                        if (exp.Length == 3 && exp[2] == "ReverseInt") value[i] = Elements.BattleUtil.DoubleToIntReverseTruncate(input);
+                                        else if (exp.Length == 3 && exp[2] == "ReverseLong") value[i] = Elements.BattleUtil.DoubleToLongReverseTruncate(input);
+                                        else value[i] = preciseExpression ? Math.Ceiling(input) : Mathf.CeilToInt((float)input);
                                         break;
+                                    }
                                     case "max":
                                     {
-                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
+                                        var a = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
+                                        if (exp.Length == 4 && exp[3] == "NonzeroTotal")
+                                        {
+                                            value[i] = b == 0d ? 1d : b;
+                                            break;
+                                        }
                                         value[i] = exp.Length == 4 && exp[3] == "SetEnergy"
                                             ? EnergyPrecision.Normalize(b, UnitDefine.MAX_ENERGY)
-                                            : tpExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
+                                            : preciseExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
                                         break;
                                     }
                                     case "min":
                                     {
-                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
+                                        var a = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
-                                        value[i] = tpExpression ? Math.Min(a, b) : Mathf.Min((float)a, (float)b);
+                                        value[i] = preciseExpression ? Math.Min(a, b) : Mathf.Min((float)a, (float)b);
                                         break;
                                     }
                                     case "barrier":
@@ -870,7 +881,7 @@ namespace Assets.Scrips
                                     }
                                     case "lt":
                                     {
-                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
+                                        var a = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
                                         value[i] = b < a ? 1 : 0;
                                         break;
@@ -880,7 +891,7 @@ namespace Assets.Scrips
                                             logger.WriteLine($"eval: unrecognized operator: {exp[0]}");
                                         break;
                                 }
-                                if (!tpExpression) value[i] = (float)value[i];
+                                if (!preciseExpression) value[i] = (float)value[i];
                             }
 
                             variables[a] = value[n - 1];

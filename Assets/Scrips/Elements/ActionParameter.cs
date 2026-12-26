@@ -83,7 +83,7 @@ namespace Elements
 
         public List<ActionExecTime> ActionExecTimeList { get; set; }
 
-        public float ActionWeightSum { get; set; }
+        public double ActionWeightSum { get; set; }
 
         public int DepenedActionId { set; get; }
 
