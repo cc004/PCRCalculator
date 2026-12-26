@@ -40,6 +40,52 @@ Check(!shot.Test(10, 1, Move.HORIZONTAL), "horizontal overlap only");
 Check(!shot.Test(10, 1, Move.PARABORIC), "arc overlap only");
 Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
+var previousManager = BattleManager.Instance;
+try
+{
+    // A reused worker can arrive here after a boss occupied MAIN_POS_1.
+    // Check the actual assignment and the X coordinate used by WaveStartProcess.
+    var manager = new BattleManager { EnemyList = new(), HasBoss = true };
+    BattleManager.Instance = manager;
+    var managerType = typeof(BattleManager);
+    managerType.GetProperty("BlackOutUnitList")!.SetValue(manager, new List<UnitCtrl>());
+    managerType.GetProperty("CoroutineManager")!.SetValue(manager, new CoroutineManager());
+    var setup = managerType.GetMethod("setupEnemyProcess", hidden)!.CreateDelegate<Action>(manager);
+    var place = typeof(UnitCtrl).GetMethod("resetPosForEnemyUnit", hidden)!
+        .CreateDelegate<Action<UnitCtrl, eUnitRespawnPos>>();
+    for (int i = 0; i < 5; ++i)
+    {
+        var enemy = new UnitCtrl
+        {
+            gameObject = new GameObject(), IsOther = true, ToadDatas = new(), BossPartsListForBattle = new()
+        };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(enemy, manager);
+        manager.EnemyList.Add(enemy);
+    }
+    setup();
+    Check(!manager.HasBoss, "a wave without a rear boss must release MAIN_POS_1");
+    for (int i = 0; i < manager.EnemyList.Count; ++i)
+    {
+        var enemy = manager.EnemyList[i];
+        Check(enemy.RespawnPos == BattleDefine.GetUnitRespawnPos(i, true), $"arena slot {i}");
+        place(enemy, enemy.RespawnPos);
+        Check(enemy.transform.localPosition.x == 560f + i * 200f, $"arena opening X {i}");
+    }
+
+    manager.BossUnit = manager.EnemyList[0];
+    managerType.GetProperty("IsBossBattle")!.SetValue(manager, true);
+    manager.HasBoss = true;
+    managerType.GetProperty(nameof(BattleManager.FrameCount))!.SetValue(manager, 17911);
+    managerType.GetMethod("ResetPerBattleTransientState", hidden)!.Invoke(manager, null);
+    Check(manager.FrameCount == 0, "unit initialization must not see the previous battle clock");
+    Check(!manager.HasBoss && manager.BossUnit == null && !manager.IsBossBattle,
+        "previous boss cleared before player creation");
+}
+finally
+{
+    BattleManager.Instance = previousManager;
+}
+
 Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData

@@ -8,6 +8,8 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+WorkerRandomCheck.Run();
+
 Check(BattleUtil.GetCriticalRate(34, 364, 364) == 0.017f, "single precision critical");
 Check(BattleUtil.CriticalRollCount(0) == 0 && BattleUtil.CriticalRollCount(1f) == 1000, "critical endpoints");
 Check(BattleUtil.CriticalRollCount(MathF.BitDecrement(.198f)) == 199, "critical grid");

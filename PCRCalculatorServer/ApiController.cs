@@ -89,8 +89,6 @@ namespace PCRCalculatorServer
 
                     if (request.NeedOnceResult)
                     {
-                        var BattleResult = GuildCalculator.Instance.BattleResult;
-
                         List<string> errorList = new List<string>();
                         List<List<float>> ubExecTime = GuildCalculator.Instance.CreateUBExecTimeData();
                         var scheduledUb = MyGameCtrl.Instance.tempData.UBExecTimeList;
@@ -104,11 +102,12 @@ namespace PCRCalculatorServer
                                 }
                             }
                         }
-                        var currentFrame = BattleHeaderController.CurrentFrameCount;
-                        int additionalTime = (BattleResult == eBattleResult.WIN && true) ? 20 : 0;
-                        var backTime = Mathf.CeilToInt((MyGameCtrl.Instance.tempData.SettingData.limitTime * 60 - currentFrame) / 60.0f) + additionalTime;
-                        string prefix = true ? (BattleResult == eBattleResult.WIN ? "返" : "剩") : "剩";
-                        var detail = $"{prefix}{backTime}s";
+                        // Non-guild simulations have no SettingData. Use the actual battle
+                        // clock and award carry time only against a clan battle boss.
+                        bool clanBoss = request.IsGuildBattle && request.GuildEnemyList?.Count > 0 &&
+                            GuildManager.Instance.IsGuildBossId(request.GuildEnemyList[0]);
+                        int backTime = GuildCalculator.ResultSeconds(battleResult, BattleManager.Instance.BattleLeftTime, clanBoss);
+                        string prefix = clanBoss && battleResult == eBattleResult.WIN ? "返" : "剩";
                         onceResult = new OnceResultData
                         {
                             id = 0,
@@ -117,9 +116,9 @@ namespace PCRCalculatorServer
                             currentDamage = totalDamage,
                             randomSeed = MyGameCtrl.Instance.CurrentSeedForSave,
                             backTime = backTime,
-                            backTimeText = detail,
+                            backTimeText = $"{prefix}{backTime}s",
                             warnings = errorList,
-                            BattleResult = BattleResult,
+                            BattleResult = battleResult,
                         };
                     }
 

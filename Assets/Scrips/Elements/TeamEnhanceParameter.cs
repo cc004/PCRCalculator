@@ -68,7 +68,6 @@ namespace Elements
         {
             for (int i = 1; i <= 5; i++)
             {
-                talentLevelParameter = new Dictionary<int, int>();
                 TalentSkillData[i] = new Dictionary<int, int>();
                 TeamSkillData[i] = new Dictionary<int, int>();
             }
@@ -113,7 +112,9 @@ namespace Elements
             if (savedSkillNodes == null || savedSkillNodes.Count == 0 || nodeDataDict == null)
                 return result;
 
-            var children = BuildTalentChildren(nodeDataDict);
+            var walk = new SkillNodeWalk();
+            var children = BuildTalentChildren(nodeDataDict, out bool crossPage);
+            int? initializedPage = null;
             foreach (var kvp in savedSkillNodes
                 .Where(kvp => kvp.Key > 0 && kvp.Value > 0)
                 .OrderBy(kvp => nodeDataDict.TryGetValue(kvp.Key, out var node) ? node.page_num : int.MaxValue)
@@ -122,13 +123,22 @@ namespace Elements
                 if (!nodeDataDict.TryGetValue(kvp.Key, out var node))
                     continue;
 
-                foreach (var prevNode in nodeDataDict.Values.Where(n => n.node_id > 0 && n.page_num < node.page_num))
-                    result[prevNode.node_id] = GetMaxSkillLevel(prevNode);
+                // Within one page, only cross-page edges can change a different page.
+                // Keep the original order of writes when such an edge exists.
+                if (crossPage || initializedPage != node.page_num)
+                {
+                    foreach (var other in nodeDataDict.Values)
+                        if (other.node_id > 0 && other.page_num < node.page_num)
+                            result[other.node_id] = GetMaxSkillLevel(other);
 
-                foreach (var nextNode in nodeDataDict.Values.Where(n => n.node_id > 0 && n.page_num > node.page_num))
-                    result[nextNode.node_id] = 0;
+                    foreach (var other in nodeDataDict.Values)
+                        if (other.node_id > 0 && other.page_num > node.page_num)
+                            result[other.node_id] = 0;
 
-                foreach (int ancestorId in GetTalentAncestors(kvp.Key, nodeDataDict))
+                    initializedPage = node.page_num;
+                }
+
+                foreach (int ancestorId in walk.GetTalentAncestors(kvp.Key, nodeDataDict))
                 {
                     if (nodeDataDict.TryGetValue(ancestorId, out var ancestor))
                         result[ancestorId] = GetMaxSkillLevel(ancestor);
@@ -136,7 +146,7 @@ namespace Elements
 
                 result[kvp.Key] = kvp.Value;
 
-                foreach (int descendantId in GetDescendants(kvp.Key, children))
+                foreach (int descendantId in walk.GetDescendants(kvp.Key, children))
                     result[descendantId] = 0;
             }
 
@@ -151,6 +161,7 @@ namespace Elements
             if (savedSkillNodes == null || savedSkillNodes.Count == 0 || nodeDataDict == null)
                 return result;
 
+            var walk = new SkillNodeWalk();
             var children = BuildTeamChildren(nodeDataDict);
             foreach (var kvp in savedSkillNodes
                 .Where(kvp => kvp.Key > 0 && kvp.Value > 0)
@@ -159,7 +170,7 @@ namespace Elements
                 if (!nodeDataDict.ContainsKey(kvp.Key))
                     continue;
 
-                foreach (int ancestorId in GetTeamAncestors(kvp.Key, nodeDataDict))
+                foreach (int ancestorId in walk.GetTeamAncestors(kvp.Key, nodeDataDict))
                 {
                     if (nodeDataDict.TryGetValue(ancestorId, out var ancestor))
                         result[ancestorId] = GetMaxSkillLevel(ancestor);
@@ -167,15 +178,17 @@ namespace Elements
 
                 result[kvp.Key] = kvp.Value;
 
-                foreach (int descendantId in GetDescendants(kvp.Key, children))
+                foreach (int descendantId in walk.GetDescendants(kvp.Key, children))
                     result[descendantId] = 0;
             }
 
             return result;
         }
 
-        private static Dictionary<int, List<int>> BuildTalentChildren(Dictionary<int, TalentSkillNode> nodeDataDict)
+        private static Dictionary<int, List<int>> BuildTalentChildren(
+            Dictionary<int, TalentSkillNode> nodeDataDict, out bool crossPage)
         {
+            crossPage = false;
             var children = nodeDataDict.Values
                 .Where(n => n.node_id > 0)
                 .ToDictionary(n => n.node_id, _ => new List<int>());
@@ -188,7 +201,11 @@ namespace Elements
                 foreach (int parentId in node.pre_node_ids)
                 {
                     if (parentId > 0 && children.TryGetValue(parentId, out var childList))
+                    {
                         childList.Add(node.node_id);
+                        if (!nodeDataDict.TryGetValue(parentId, out var parent) || parent.page_num != node.page_num)
+                            crossPage = true;
+                    }
                 }
             }
 
@@ -210,91 +227,53 @@ namespace Elements
             return children;
         }
 
-        private static List<int> GetTalentAncestors(int nodeId, Dictionary<int, TalentSkillNode> nodeDataDict)
+        // A walk is scoped to a single expansion. Reuse its storage in traversal order
+        // without retaining any selection or node references between requests.
+        private sealed class SkillNodeWalk
         {
-            var result = new List<int>();
-            var queue = new Queue<int>();
+            private readonly List<int> ids = new List<int>();
+            private readonly HashSet<int> visited = new HashSet<int>();
 
-            if (nodeDataDict.TryGetValue(nodeId, out var node) && node.pre_node_ids != null)
+            private void Add(int id)
             {
-                foreach (int parentId in node.pre_node_ids)
-                {
-                    if (parentId > 0)
-                        queue.Enqueue(parentId);
-                }
+                if (id > 0 && visited.Add(id)) ids.Add(id);
             }
 
-            while (queue.Count > 0)
+            private void AddRange(List<int> nodes)
             {
-                int currentId = queue.Dequeue();
-                if (currentId <= 0 || result.Contains(currentId))
-                    continue;
-
-                result.Add(currentId);
-                if (nodeDataDict.TryGetValue(currentId, out var parentNode) && parentNode.pre_node_ids != null)
-                {
-                    foreach (int parentId in parentNode.pre_node_ids)
-                    {
-                        if (parentId > 0 && !result.Contains(parentId))
-                            queue.Enqueue(parentId);
-                    }
-                }
+                if (nodes == null) return;
+                foreach (int id in nodes) Add(id);
             }
 
-            return result;
-        }
-
-        private static List<int> GetTeamAncestors(int nodeId, Dictionary<int, TeamSkillNode> nodeDataDict)
-        {
-            var result = new List<int>();
-            var queue = new Queue<int>();
-
-            if (nodeDataDict.TryGetValue(nodeId, out var node) && node.pre_node_id > 0)
-                queue.Enqueue(node.pre_node_id);
-
-            while (queue.Count > 0)
+            public List<int> GetTalentAncestors(int nodeId, Dictionary<int, TalentSkillNode> nodes)
             {
-                int currentId = queue.Dequeue();
-                if (currentId <= 0 || result.Contains(currentId))
-                    continue;
-
-                result.Add(currentId);
-                if (nodeDataDict.TryGetValue(currentId, out var parentNode) && parentNode.pre_node_id > 0 && !result.Contains(parentNode.pre_node_id))
-                    queue.Enqueue(parentNode.pre_node_id);
+                ids.Clear();
+                visited.Clear();
+                AddRange(nodes[nodeId].pre_node_ids);
+                for (int i = 0; i < ids.Count; i++)
+                    if (nodes.TryGetValue(ids[i], out var node)) AddRange(node.pre_node_ids);
+                return ids;
             }
 
-            return result;
-        }
-
-        private static List<int> GetDescendants(int nodeId, Dictionary<int, List<int>> children)
-        {
-            var result = new List<int>();
-            var queue = new Queue<int>();
-
-            if (children.TryGetValue(nodeId, out var childList))
+            public List<int> GetTeamAncestors(int nodeId, Dictionary<int, TeamSkillNode> nodes)
             {
-                foreach (int childId in childList)
-                    queue.Enqueue(childId);
+                ids.Clear();
+                visited.Clear();
+                Add(nodes[nodeId].pre_node_id);
+                for (int i = 0; i < ids.Count; i++)
+                    if (nodes.TryGetValue(ids[i], out var node)) Add(node.pre_node_id);
+                return ids;
             }
 
-            while (queue.Count > 0)
+            public List<int> GetDescendants(int nodeId, Dictionary<int, List<int>> children)
             {
-                int currentId = queue.Dequeue();
-                if (currentId <= 0 || result.Contains(currentId))
-                    continue;
-
-                result.Add(currentId);
-                if (children.TryGetValue(currentId, out var nextChildren))
-                {
-                    foreach (int childId in nextChildren)
-                    {
-                        if (childId > 0 && !result.Contains(childId))
-                            queue.Enqueue(childId);
-                    }
-                }
+                ids.Clear();
+                visited.Clear();
+                if (children.TryGetValue(nodeId, out var first)) AddRange(first);
+                for (int i = 0; i < ids.Count; i++)
+                    if (children.TryGetValue(ids[i], out var next)) AddRange(next);
+                return ids;
             }
-
-            return result;
         }
 
         private static int GetMaxSkillLevel(TalentSkillNode node)
@@ -315,35 +294,42 @@ namespace Elements
             if (skillLevels == null || skillNodeDict == null)
                 return activatedEnhanceIds;
 
-            foreach (var nodeId in skillLevels.Keys)
+            foreach (var pair in skillLevels)
             {
-                int level = skillLevels[nodeId];
-                if (level <= 0 || !skillNodeDict.TryGetValue(nodeId, out var nodeData))
-                    continue;
+                int level = pair.Value;
+                if (level <= 0 || !skillNodeDict.TryGetValue(pair.Key, out var node)) continue;
 
-                // 使用反射安全地获取 enhance_level_ids 属性
-                var enhanceLevelIdsProp = typeof(T).GetProperty("enhance_level_ids");
-                if (enhanceLevelIdsProp != null &&
-                    enhanceLevelIdsProp.GetValue(nodeData) is Dictionary<int, int[]> enhanceLevelIds)
+                var levels = node switch
                 {
-                    var sortedEnhanceLevelIds = enhanceLevelIds.OrderBy(kvp => kvp.Key).ToList();
+                    TalentSkillNode talent => talent.enhance_level_ids,
+                    TeamSkillNode team => team.enhance_level_ids,
+                    _ => typeof(T).GetProperty("enhance_level_ids")?.GetValue(node) as Dictionary<int, int[]>
+                };
+                if (levels == null || level > levels.Count) continue;
 
-                    if (sortedEnhanceLevelIds.Count >= level)
-                    {
-                        var kvp = sortedEnhanceLevelIds[level - 1];
-                        foreach (int enhanceId in kvp.Value)
-                        {
-                            if (enhanceId > 0)
-                            {
-                                activatedEnhanceIds.Add(enhanceId);
-                            }
-                        }
-                    }
-                }
+                foreach (int enhanceId in GetEnhancementsAtLevel(levels, level))
+                    if (enhanceId > 0) activatedEnhanceIds.Add(enhanceId);
             }
 
             return activatedEnhanceIds;
         }
+
+        private static int[] GetEnhancementsAtLevel(Dictionary<int, int[]> levels, int level)
+        {
+            // Level is a 1-based rank among sorted IDs. IDs may be sparse.
+            if (level == levels.Count || level == 1)
+            {
+                int key = level == 1 ? int.MaxValue : int.MinValue;
+                foreach (var entry in levels)
+                    key = level == 1 ? Math.Min(key, entry.Key) : Math.Max(key, entry.Key);
+                return levels[key];
+            }
+
+            var ids = new List<int>(levels.Keys);
+            ids.Sort();
+            return levels[ids[level - 1]];
+        }
+
         public void UpdateTalentInfoData<T>(Dictionary<int, int> skillLevels, Dictionary<int, T> skillNodeDict, DataType type)
             where T : class
         {
