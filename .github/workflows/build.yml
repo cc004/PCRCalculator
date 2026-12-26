@@ -95,6 +95,8 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       (github.event_name == 'workflow_dispatch' && inputs.target != 'linux')
     timeout-minutes: 45
+    env:
+      UNITY_HUB_VERSION: '3.22.6'
     strategy:
       fail-fast: false
       matrix:
@@ -126,12 +128,19 @@ jobs:
           xcode-select -p
           xcrun --sdk macosx --show-sdk-version
       # GameCI v4 uses --headless install, which Unity Hub 4 removed.
-      - name: Install Unity Hub 3 for GameCI
+      - name: Cache Unity Hub 3 for GameCI
         if: matrix.target == 'macos'
+        id: unity-hub
+        uses: actions/cache@v4
+        with:
+          path: /Applications/Unity Hub.app
+          key: UnityHub-${{ runner.os }}-${{ runner.arch }}-${{ env.UNITY_HUB_VERSION }}
+      - name: Install Unity Hub 3 for GameCI
+        if: matrix.target == 'macos' && steps.unity-hub.outputs.cache-hit != 'true'
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
-          curl -fsSL --retry 3 -o UnityHub.dmg 'https://public-cdn.cloud.unity3d.com/hub/prod/3.22.6/UnityHubSetup-3.22.6-x64.dmg'
+          curl -fsSL --retry 3 -o UnityHub.dmg "https://public-cdn.cloud.unity3d.com/hub/prod/${UNITY_HUB_VERSION}/UnityHubSetup-${UNITY_HUB_VERSION}-x64.dmg"
           echo 'ec2b1cea97ba8c418cd87c9e216294224ac7cee393fa84c6d6b1d98d1f963b92  UnityHub.dmg' | shasum -a 256 -c -
           mount_dir="$(mktemp -d)"
           hdiutil attach UnityHub.dmg -readonly -nobrowse -mountpoint "$mount_dir"
@@ -144,6 +153,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: auto
+          cacheUnityInstallationOnMac: ${{ matrix.target == 'macos' }}
           targetPlatform: ${{ matrix.target == 'macos' && 'StandaloneOSX' || 'StandaloneWindows64' }}
           buildMethod: ${{ matrix.target == 'macos' && 'BuildScript.BuildMacMonoFromCommandLine' || 'BuildScript.BuildWindowsMonoFromCommandLine' }}
           customParameters: -pcrBuildTarget ${{ matrix.target }} -pcrOutputRoot Builds --burst-disable-compilation
