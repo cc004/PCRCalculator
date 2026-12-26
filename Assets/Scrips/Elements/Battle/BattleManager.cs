@@ -327,7 +327,8 @@ namespace Elements.Battle
 
         public float BattleLeftTime { get; set; }
 
-        public int GetMiliLimitTime() => (int)(BattleLeftTime * 1000.0);
+        // Force the product back to binary32 before Mono converts it to an integer.
+        public int GetMiliLimitTime() => (int)(float)(BattleLeftTime * 1000f);
 
         public int CurrentWave { get; set; }
 

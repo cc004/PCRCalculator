@@ -6001,7 +6001,7 @@ this.updateCurColor();
         {
             double num = 1.0;
             num = getSpeed();
-            return Math.Max(0.0, num + calcOverlapSpeed());
+            return (float)Math.Max(0.1f, num + calcOverlapSpeed());
         }
         private double calcOverlapSpeed()
         {
