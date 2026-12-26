@@ -1174,7 +1174,7 @@ namespace Elements
                 GuildCalculator.Instance.dmglist.Add(new ProbEvent
                 {
                     unit = Owner.UnitNameEx,
-                    predict = hash => e.Emulate(hash) < 1000f,
+                    predict = hash => !EnergyPrecision.IsFull(e.Emulate(hash)),
                     exp = hash => $"{e.ToExpression(hash)} < 1000",
                     description = $"({BattleHeaderController.CurrentFrameCount}){Owner.UnitNameEx}的UB没开出"
                 });
@@ -2918,7 +2918,7 @@ namespace Elements
                     List<BasePartsData> basePartsDataList2 = new List<BasePartsData>();
                     for (int index = 0; index < targetList.Count; ++index)
                     {
-                        if ((double)targetList[index].Owner.Energy == 1000.0)
+                        if (EnergyPrecision.IsFull(targetList[index].Owner.Energy))
                             basePartsDataList1.Add(targetList[index]);
                         else
                             basePartsDataList2.Add(targetList[index]);
