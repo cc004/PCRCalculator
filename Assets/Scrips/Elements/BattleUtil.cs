@@ -13,14 +13,59 @@ namespace Elements
 {
   public class BattleUtil
   {
-    public static float GetCriticalRate(float critical, int level, int targetLevel) => (float)(critical * 0.0500000007450581 * (level / (double)targetLevel) * 0.00999999977648258);
+    internal const long MaxBattleParameter = 2_000_000_000L;
+
+    internal static LongWithEx GetEffectiveParameter(LongWithEx baseValue, LongWithEx additionalBuff) =>
+        (baseValue.Max(0) + additionalBuff).Min(MaxBattleParameter);
+
+    // The segment selector is truncated, while any negative value guarantees all hits.
+    internal static bool GuaranteedCriticalSegment(double selector, int index) =>
+        selector < 0d || (int)selector == index + 1;
+
+    public static float GetCriticalRate(float critical, int level, int targetLevel)
+        => critical * 0.05f * ((float)level / targetLevel) * 0.01f;
+
+    internal static bool HasCriticalMultiplier(double multiplier)
+        => !Approximately(multiplier, 0d);
+
+    internal static bool IsCritical(float roll, float rate, bool overridden = false)
+        => overridden ? roll == 0f
+            : rate > 0f && !Approximately(rate, 0f) && LessThanOrApproximately(roll, rate);
+
+    public static int CriticalRollCount(float rate)
+    {
+        if (!IsCritical(0f, rate))
+            return 0;
+        if (IsCritical(999 / 1000f, rate))
+            return 1000;
+
+        // BattleManager.Random returns the integer draw divided by 1000f.
+        int start = 1, end = 999;
+        while (start < end)
+        {
+            int roll = start + (end - start) / 2;
+            if (IsCritical(roll / 1000f, rate))
+                start = roll + 1;
+            else
+                end = roll;
+        }
+        return start;
+    }
+
+    internal static DoubleWithEx CriticalVariable(float rate, bool critical, bool overridden, int randomId)
+#if DONT_USE_EX
+        => critical ? 1.0 : 0.0;
+#else
+        => overridden ? (DoubleWithEx)(critical ? 1.0 : 0.0)
+            : DoubleWithEx.BinomialThousandths(CriticalRollCount(rate), critical, randomId);
+#endif
 
     public static float GetDodgeByLevelDiff(int level, BasePartsData _target)
     {
       float ret = 1.0f;
       if (!_target.Owner.IsBoss)
       {
-        ret = (float)(1.0 - Mathf.Max(_target.GetLevel() - level, 0.0f) / 100.0);
+        ret = 1f - Mathf.Max(_target.GetLevel() - level, 0f) / 100f;
       }
       return ret;
     }

@@ -230,6 +230,17 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
+        internal static DoubleWithEx BinomialThousandths(int passingRolls, bool val, int order)
+        {
+            if (passingRolls == 0) return 0.0;
+            if (passingRolls == 1000) return 1.0;
+            return new DoubleWithEx(val ? 1 : 0, passingRolls / 1000.0,
+                root: _ => GetRandN(order) < passingRolls ? 1 : 0, min: 0, max: 1)
+            {
+                rnd = $"rnd:{order}:{passingRolls - 1}"
+            };
+        }
+
         public static DoubleWithEx Binomial(double p, bool val, string rnd, int order)
         {
             p = Math.Clamp(p, 0.0, 1.0);

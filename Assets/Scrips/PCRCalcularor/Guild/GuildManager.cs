@@ -3157,6 +3157,13 @@ namespace PCRCaculator.Guild
             SaveDataToJson();
         }
 
+        private static long DefaultOpeningHp(GuildPlayerGroupData group, EnemyData enemy)
+        {
+            if (enemy.unit_id < 300000 || enemy.unit_id > 399999)
+                return enemy.baseData.RealHp;
+            return group.isViolent ? Math.Max(0L, enemy.baseData.RealHp / 2 - 1) : enemy.baseData.CurrentHp;
+        }
+
 #if UNITY_5_3_OR_NEWER
         private void RefreshOpeningHpEnemies(GuildPlayerGroupData group)
         {
@@ -3243,13 +3250,6 @@ namespace PCRCaculator.Guild
         private static bool UsesLegacyOpeningHp(GuildPlayerGroupData group, EnemyData enemy) =>
             group.usePlayerSettingHP && group.playerSetingHP > 0
             && enemy.unit_id >= 300000 && enemy.unit_id <= 399999;
-
-        private static long DefaultOpeningHp(GuildPlayerGroupData group, EnemyData enemy)
-        {
-            if (enemy.unit_id < 300000 || enemy.unit_id > 399999)
-                return enemy.baseData.RealHp;
-            return group.isViolent ? Math.Max(0L, enemy.baseData.RealHp / 2 - 1) : (long)enemy.baseData.Hp;
-        }
 
         private static long LegacyOpeningHp(GuildPlayerGroupData group, EnemyData enemy) =>
             group.isViolent ? DefaultOpeningHp(group, enemy) : group.playerSetingHP;

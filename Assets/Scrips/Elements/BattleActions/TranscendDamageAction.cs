@@ -13,7 +13,7 @@ namespace Elements
 
         public void StartTimer()
         {
-            Target.AppendCoroutine(updateTimer(), ePauseType.SYSTEM, Target);
+            Target.AppendCoroutine(updateTimer(), ePauseType.SYSTEM);
         }
 
         public DoubleWithEx CalcTranscendDamage(DoubleWithEx damage, DoubleWithEx totalDamage)
@@ -39,14 +39,13 @@ namespace Elements
 
         private IEnumerator updateTimer()
         {
-            while (Timer > 0.0)
+            do
             {
+                yield return null;
                 if (Target == null || Target.IsDead || Target.IdleOnly)
                     break;
-
                 Timer -= Target.DeltaTimeForPause;
-                yield return null;
-            }
+            } while (Timer >= 0d);
 
             Disable();
         }

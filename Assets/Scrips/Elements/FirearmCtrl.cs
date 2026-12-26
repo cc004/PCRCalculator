@@ -291,8 +291,11 @@ namespace Elements
             float _b2 = num1 + num2;
             float _a1 = (float)num3 - num4;
             float _a2 = (float)num3 + num4;
-            //Debug.Log(BattleHeaderController.CurrentFrameCount + "-弹道检测：" + num1 + "--" + num2 + "--" + num3+"--"+num4);
-            if (_a1 >= (double)_b2 && !BattleUtil.Approximately(_a1, _b2) || _a2 <= (double)_b1 && !BattleUtil.Approximately(_a2, _b1))
+            if (MoveType == eMoveTypes.LINEAR)
+                return speed.x > 0f
+                    ? BattleUtil.LessThanOrApproximately(_a1, _b2)
+                    : BattleUtil.LessThanOrApproximately(_b1, _a2);
+            if (_a1 >= _b2 && !BattleUtil.Approximately(_a1, _b2) || _a2 <= _b1 && !BattleUtil.Approximately(_a2, _b1))
                 return _hitFlag;
             if (MoveType != eMoveTypes.PARABORIC && MoveType != eMoveTypes.PARABORIC_ROTATE)
                 return true;
