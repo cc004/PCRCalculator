@@ -125,6 +125,18 @@ jobs:
           df -h .
           xcode-select -p
           xcrun --sdk macosx --show-sdk-version
+      # GameCI v4 uses --headless install, which Unity Hub 4 removed.
+      - name: Install Unity Hub 3 for GameCI
+        if: matrix.target == 'macos'
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o UnityHub.dmg 'https://public-cdn.cloud.unity3d.com/hub/prod/3.22.6/UnityHubSetup-3.22.6-x64.dmg'
+          echo 'ec2b1cea97ba8c418cd87c9e216294224ac7cee393fa84c6d6b1d98d1f963b92  UnityHub.dmg' | shasum -a 256 -c -
+          mount_dir="$(mktemp -d)"
+          hdiutil attach UnityHub.dmg -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          ditto "$mount_dir/Unity Hub.app" "/Applications/Unity Hub.app"
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
