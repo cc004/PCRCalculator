@@ -120,7 +120,7 @@ namespace Elements
                 count = 5;
             else if (_source.UnitId == 114501) // 圣电
                 count = 5;
-            int number = Mathf.Min((int)_valueDictionary[eValueNumber.VALUE_3], count - strikeBackDataSet.DataList.Count);
+            int number = Mathf.Min(BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]), count - strikeBackDataSet.DataList.Count);
             //effectController.AddEffect(number);
             for (int index = 0; index < number; ++index)
             {

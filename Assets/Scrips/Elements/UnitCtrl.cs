@@ -10090,40 +10090,43 @@ this.updateCurColor();
           Dictionary<eStateIconType, List<UnitCtrl>> _usedChargeEnergyByReceiveDamage = null,
           Action<string> callBack = null)
         {
-            bool _critical = false;
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
-            double random = BattleManager.Random(0.0f, 1f,
-                ref data);
+            float random = BattleManager.Random(0.0f, 1f, ref data);
+            bool criticalRandomOverridden = false;
             if (MyGameCtrl.Instance.tempData.isGuildBattle &&(MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_player && IsOther || MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_enemy && !IsOther))
+            {
                 random = 1;
+                criticalRandomOverridden = true;
+            }
             if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.ForceCritical_player && IsOther)
+            {
                 random = 0;
+                criticalRandomOverridden = true;
+            }
             //start add
             if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_damageData.Source, this, _skill, eActionType.ATTACK, BattleHeaderController.CurrentFrameCount, out float fix))
             {
                 random = fix;
+                criticalRandomOverridden = true;
             }
 
-            if (random <= _damageData.CriticalRate && _damageData.CriticalDamageRate != 0.0)
-                _critical = true;
-            bool flag = false;
+            bool _critical;
             if (_damageData.ActionType == eActionType.ATTACK)
             {
-                if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                    flag = true;
-                else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                    flag = true;
-                else if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                    flag = true;
+                // SetDamageImpl uses the pre-rolled segment for attack damage.
+                _critical = _damageData.IsLogBarrierCritical;
             }
-
-            if (flag) _critical = _damageData.IsLogBarrierCritical;
-            else if (_damageData.CriticalDamageRate != 0.0)
+            else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
             {
-                _damageData.critVar = DoubleWithEx.Binomial(_damageData.CriticalRate, _critical,
-                    $"rnd:{data.id}:{(int) (_damageData.CriticalRate * 1000)}", data.id);
+                _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, criticalRandomOverridden);
+                _damageData.critVar = BattleUtil.CriticalVariable(_damageData.CriticalRate, _critical,
+                    criticalRandomOverridden, data.id);
             }
-            else _damageData.critVar = 0f;
+            else
+            {
+                _critical = false;
+                _damageData.critVar = 0f;
+            }
 
             var num1 = SetDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
                 _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);

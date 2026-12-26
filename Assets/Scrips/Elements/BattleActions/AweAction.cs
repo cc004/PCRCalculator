@@ -25,10 +25,10 @@ namespace Elements
       ValueDictionary _valueDictionary)
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-            double dodgeByLevelDiff = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
+            float dodgeByLevelDiff = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
 
             var randomData = new RandomData(_source, _target.Owner, ActionId, 4, (float)dodgeByLevelDiff);
-            double num = BattleManager.Random(0.0f, 1f, ref randomData);
+            float num = BattleManager.Random(0.0f, 1f, ref randomData);
       AweData _aweData = new AweData
       {
         LifeTime = (float)_valueDictionary[eValueNumber.VALUE_3],
@@ -48,7 +48,7 @@ namespace Elements
         skillEffectCtrl.ExecAppendCoroutine();
       }*/
       //double dodgeByLevelDiff = (double) BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
-      if (num <= dodgeByLevelDiff)
+      if (BattleUtil.LessThanOrApproximately(num, dodgeByLevelDiff))
       {
         AppendIsAlreadyExeced(_target.Owner, _num);
         _target.Owner.AddAweData(_aweData);
