@@ -5307,13 +5307,13 @@ namespace Elements.Battle
             try
             {
                 var start_tp = tempData.isGuildBattle && GuildManager.Instance.IsDungeonBossId(tempData.guildEnemy[0].enemy_id) ? "1,1,1,1,1" : GuildManager.Instance.SettingData.start_tp;
-                var st = start_tp.Split(',').Select(float.Parse).ToArray();
+                var st = start_tp.Split(',').Select(double.Parse).ToArray();
                 int up = Math.Min(st.Length, battleManager.UnitList.Count);
                 for (int i = 0; i < up; i++)
                 {
-                    battleManager.UnitList[i].energy = UnitDefine.MAX_ENERGY * st[i];
+                    battleManager.UnitList[i].energy = EnergyPrecision.Normalize(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
 #if UNITY_5_3_OR_NEWER
-                    battleManager.UnitList[i].unitUI.SetTP(st[i]);
+                    battleManager.UnitList[i].unitUI.SetTP(battleManager.UnitList[i].EnegryAmount);
 #endif
                 }
             }

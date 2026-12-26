@@ -787,14 +787,20 @@ namespace Assets.Scrips
 
                             var splits = arg[0].Split('|');
                             var n = splits.Length;
-                            var value = new float[n];
+                            // TP expressions need double intermediates before each SetEnergy.
+                            // Other scripts retain their original single-precision steps.
+                            bool tpExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:");
+                            var value = new double[n];
                             for (var i = 0; i < n; ++i)
                             {
                                 var exp = splits[i].Split(':');
                                 switch (exp[0])
                                 {
                                     case "pure":
-                                        value[i] = float.Parse(exp[1]);
+                                        value[i] = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
+                                        break;
+                                    case "SetEnergy":
+                                        value[i] = EnergyPrecision.Normalize(value[int.Parse(exp[1])], UnitDefine.MAX_ENERGY);
                                         break;
                                     case "add":
                                         value[i] = value[int.Parse(exp[1])] + value[int.Parse(exp[2])];
@@ -809,33 +815,35 @@ namespace Assets.Scrips
                                         value[i] = value[int.Parse(exp[1])] / value[int.Parse(exp[2])];
                                         break;
                                     case "abs":
-                                        value[i] = Mathf.Abs(value[int.Parse(exp[1])]);
+                                        value[i] = Math.Abs(value[int.Parse(exp[1])]);
                                         break;
                                     case "floor":
-                                        value[i] = Mathf.FloorToInt(value[int.Parse(exp[1])]);
+                                        value[i] = tpExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
                                         break;
                                     case "ceil":
-                                        value[i] = Mathf.CeilToInt(value[int.Parse(exp[1])]);
+                                        value[i] = tpExpression ? Math.Ceiling(value[int.Parse(exp[1])]) : Mathf.CeilToInt((float)value[int.Parse(exp[1])]);
                                         break;
                                     case "max":
                                     {
-                                        var a = float.Parse(exp[1]);
+                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
-                                        value[i] = Mathf.Max(a, b);
+                                        value[i] = exp.Length == 4 && exp[3] == "SetEnergy"
+                                            ? EnergyPrecision.Normalize(b, UnitDefine.MAX_ENERGY)
+                                            : tpExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
                                         break;
                                     }
                                     case "min":
                                     {
-                                        var a = float.Parse(exp[1]);
+                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
-                                        value[i] = Mathf.Min(a, b);
+                                        value[i] = tpExpression ? Math.Min(a, b) : Mathf.Min((float)a, (float)b);
                                         break;
                                     }
                                     case "barrier":
                                     {
                                         var main = float.Parse(exp[1]);
                                         var sub = float.Parse(exp[2]);
-                                        var total = value[int.Parse(exp[3])];
+                                        var total = (float)value[int.Parse(exp[3])];
                                         if (total > sub)
                                             value[i] = (Mathf.Log(((total - sub) / main + 1.0f)) * main + sub) / total;
                                         else value[i] = 1;
@@ -862,7 +870,7 @@ namespace Assets.Scrips
                                     }
                                     case "lt":
                                     {
-                                        var a = float.Parse(exp[1]);
+                                        var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
                                         value[i] = b < a ? 1 : 0;
                                         break;
@@ -872,6 +880,7 @@ namespace Assets.Scrips
                                             logger.WriteLine($"eval: unrecognized operator: {exp[0]}");
                                         break;
                                 }
+                                if (!tpExpression) value[i] = (float)value[i];
                             }
 
                             variables[a] = value[n - 1];
