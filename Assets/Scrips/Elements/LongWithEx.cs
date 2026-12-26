@@ -478,7 +478,7 @@ namespace Elements
             else if (select != null)
             {
                 num = op1.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}|", select, op1.id);
+                num = DoubleWithEx.AppendSelection(sb, select, op1.id, num);
             }
             else if (op != null)
             {

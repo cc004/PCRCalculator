@@ -43,6 +43,9 @@ try
         code[0](0);
         return vars["result"];
     }
+    Check(Eval("pure:2.25|ReverseLong:0") == 3, "earlier ReverseLong root");
+    Check(Eval("pure:-2.25|ceil:0:ReverseLong") == -3, "negative reverse root");
+    Check(Eval("pure:1.0000000000000102|ceil:0:ReverseInt") == 2, "near tolerance");
     Check(Eval("pure:16777217") == 16777216, "legacy literal");
     Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
     Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");

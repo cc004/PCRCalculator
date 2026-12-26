@@ -796,6 +796,7 @@ namespace Assets.Scrips
                             // Other scripts retain their original single-precision steps.
                             bool preciseExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
                                 || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
+                                || arg[0].Contains("|ReverseLong:")
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
                             for (var i = 0; i < n; ++i)
@@ -826,6 +827,9 @@ namespace Assets.Scrips
                                         break;
                                     case "floor":
                                         value[i] = preciseExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
+                                        break;
+                                    case "ReverseLong": // Earlier LongWithEx root exports.
+                                        value[i] = Elements.BattleUtil.DoubleToLongReverseTruncate(value[int.Parse(exp[1])]);
                                         break;
                                     case "ceil":
                                     {
