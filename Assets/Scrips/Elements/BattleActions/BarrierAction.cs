@@ -30,7 +30,7 @@ namespace Elements
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             AppendIsAlreadyExeced(_target.Owner, _num);
-            var intReverseTruncate = BattleUtil.DoubleToLongReverseTruncate(_valueDictionary[eValueNumber.VALUE_1]);
+            var intReverseTruncate = BattleUtil.ReverseTruncateParameter(_valueDictionary[eValueNumber.VALUE_1]);
             switch (ActionDetail1)
             {
                 case 1:

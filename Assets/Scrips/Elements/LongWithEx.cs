@@ -472,12 +472,13 @@ namespace Elements
             this.hash = hash;
             if (pure)
             {
-                sb.AppendFormat("pure:{0}|", value);
+                // Older evaluators read only the first operand of pure.
+                sb.AppendFormat((double)(float)value != (double)value ? "pure:{0}:WideInt|" : "pure:{0}|", value);
             }
             else if (select != null)
             {
                 num = op1.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}|", select, op1.id);
+                num = DoubleWithEx.AppendSelection(sb, select, op1.id, num);
             }
             else if (op != null)
             {

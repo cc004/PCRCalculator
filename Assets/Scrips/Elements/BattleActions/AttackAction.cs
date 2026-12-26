@@ -38,7 +38,7 @@ namespace Elements
                 Debugger.Break();
             }*/
             if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
             _target.IncrementUbAttackHitCount();
             eAttackType actionDetail1 = (eAttackType)ActionDetail1;
             if (_num == 0)

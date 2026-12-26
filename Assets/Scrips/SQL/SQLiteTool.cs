@@ -247,12 +247,20 @@ namespace PCRCaculator.SQL
             return ReadDatas(func, allowMissingSchema: true);
         }
 
-        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema) where T : new()
+        protected T[] ReadRecoveryTiers<T>() where T : RecoveryAttenuation, new()
+        {
+            // SELECT * silently maps absent columns to zero. A configured zero rate is valid.
+            return ReadDatas<T>(null, allowMissingSchema: true,
+                query: $"SELECT limit_value, correction_value FROM {typeof(T).Name} ORDER BY limit_value");
+        }
+
+        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema, string query = null) where T : new()
         {
             var conn = new SQLiteConnection(path, @readonly ? SQLiteOpenFlags.ReadOnly : SQLiteOpenFlags.ReadWrite);
             lock (connections) connections.Add(conn);
             try
             {
+                if (query != null) return conn.Query<T>(query).ToArray();
                 return func == null ? conn.Table<T>().ToArray() : conn.Table<T>().Where(func).ToArray();
             }
             catch (Exception ex)
@@ -774,6 +782,8 @@ namespace PCRCaculator.SQL
         public Dictionary<int, string> ExEquipmentName_cn { get; private set; }
         public Dictionary<int, string[]> Dic11 { get; private set; }
         public Dictionary<int, string> Dic12 { get; private set; }
+        public RecoveryAttenuation[] TpRecoveryAttenuation { get; private set; }
+        public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
         public Dictionary<int, Dictionary<int, ex_equipment_data>[]> unitExEquips { get; private set; }
         public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic { get; private set; }
@@ -868,6 +878,12 @@ namespace PCRCaculator.SQL
                 limit = Math.Max(limit, process);
             }
             return limit;
+        }
+
+        internal void LoadRecoveryAttenuation()
+        {
+            TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
+            LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
         }
 
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once

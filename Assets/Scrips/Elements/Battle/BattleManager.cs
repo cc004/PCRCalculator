@@ -94,11 +94,11 @@ namespace Elements.Battle
         [SerializeField]
         private float energyStackValueDefeat = 200;//300f;
         [SerializeField]
-        private float energyStackRatioDamagedFront = 0.5F;//0.5f;
+        private double energyStackRatioDamagedFront = 0.5F;//0.5f;
         [SerializeField]
-        private float energyStackRatioDamagedMiddle = 0.5F;//0.75f;
+        private double energyStackRatioDamagedMiddle = 0.5F;//0.75f;
         [SerializeField]
-        private float energyStackRationDamageBack = 0.5f;
+        private double energyStackRationDamageBack = 0.5f;
         /*[SerializeField]
         private MotionBlur motionBlur;
         [SerializeField]
@@ -274,11 +274,11 @@ namespace Elements.Battle
 
         public float EnergyStackValueDefeat => energyStackValueDefeat;
 
-        public float EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
+        public double EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
 
-        public float EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
+        public double EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
 
-        public float EnergyStackRationDamageBack => energyStackRationDamageBack;
+        public double EnergyStackRationDamageBack => energyStackRationDamageBack;
 
         public float multiTargetEffectTime;
         public bool isShowMultiTarget;

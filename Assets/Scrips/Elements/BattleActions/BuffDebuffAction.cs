@@ -274,7 +274,7 @@ namespace Elements
             switch (_changeParamType)
             {
                 case eChangeParameterType.FIXED:
-                    f = (DoubleWithEx)BattleUtil.DoubleToLongReverseTruncate(_value);
+                    f = BattleUtil.ReverseTruncateParameter(_value);
                     break;
                 case eChangeParameterType.PERCENTAGE:
                     var num1 = _value / 100f;

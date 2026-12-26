@@ -14,6 +14,15 @@ using PCRCalcularor;
 
 namespace PCRCaculator.SQL
 {
+    public class RecoveryAttenuation
+    {
+        public int limit_value { get; set; }
+        public double correction_value { get; set; }
+    }
+
+    public class tp_recovery_at : RecoveryAttenuation { }
+    public class hp_drain_at : RecoveryAttenuation { }
+
     public class DbBaseData
     {
         public double hp { get; set; }

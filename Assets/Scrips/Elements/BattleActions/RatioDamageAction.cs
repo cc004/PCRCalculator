@@ -51,7 +51,7 @@ namespace Elements
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
             ++_target.UbAttackHitCount;
             int actionDetail1 = ActionDetail1;
             if (!HitOnceDic.ContainsKey(_target))
@@ -110,8 +110,8 @@ namespace Elements
             _target.Owner.lastBarrier = null;
             
             if (owner.SetDamage(_damageData, true, actionId, _onDamageHit, _skill: _skill1,
-                    _damageWeight: ((float) weight), _damageWeightSum: ((float) actionWeightSum),
-                    _energyChargeMultiple: ((float) energyChargeMultiple), callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) !=
+                    _damageWeight: weight, _damageWeightSum: actionWeightSum,
+                    _energyChargeMultiple: energyChargeMultiple, callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) !=
                 0L) HitOnceDic[_target] = true;
             
             HitOnceProbDic[_target] = _target.Owner.lastBarrier;
