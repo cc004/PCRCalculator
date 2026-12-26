@@ -215,20 +215,21 @@ namespace PCRCaculator.Guild
 
         // Choose the last applicable override within one decision. The legacy
         // numeric representation aliases FORCE_CRI with FORCE_MISS.
-        internal GuildRandomSpecialData AttackRule(UnitCtrl source, UnitCtrl target, Skill skill, int? frame, bool critical)
-            => FindRule(source, target, skill, eActionType.ATTACK, frame, critical);
+        internal GuildRandomSpecialData AttackRule(UnitCtrl source, UnitCtrl target, Skill skill, int? frame, bool critical, out int ruleNumber)
+            => FindRule(source, target, skill, eActionType.ATTACK, frame, critical, out ruleNumber);
 
         internal bool? ForcedHit(UnitCtrl source, UnitCtrl target, Skill skill, eActionType type, int frame)
         {
             // Upper-limit attacks use the same guild "attack" selector.
             if (type == eActionType.UPPER_LIMIT_ATTACK) type = eActionType.ATTACK;
-            var rule = FindRule(source, target, skill, type, frame, critical: false);
+            var rule = FindRule(source, target, skill, type, frame, critical: false, out _);
             return rule == null ? (bool?)null : rule.resuleType == GuildRandomSpecialData.ResultType.FORCE_ACC;
         }
 
         private GuildRandomSpecialData FindRule(UnitCtrl source, UnitCtrl target, Skill skill,
-            eActionType type, int? frame, bool critical)
+            eActionType type, int? frame, bool critical, out int ruleNumber)
         {
+            ruleNumber = 0;
             if (skill == null) return null;
             for (int i = (randomSpecialDatas?.Count ?? 0) - 1; i >= 0; --i)
             {
@@ -236,7 +237,10 @@ namespace PCRCaculator.Guild
                 if (rule == null || (!frame.HasValue && rule.fixTimeExec)) continue;
                 if (critical ? !rule.IsAttackCritical : !rule.IsHitOverride) continue;
                 if (rule.TryJudgeRandomSpecialSetting(source, target, skill, type, frame.GetValueOrDefault(), out _))
+                {
+                    ruleNumber = i + 1;
                     return rule;
+                }
             }
             return null;
         }

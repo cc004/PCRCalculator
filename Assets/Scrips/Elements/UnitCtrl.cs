@@ -10098,6 +10098,7 @@ this.updateCurColor();
                 // Keep the damage RNG draw, but use only the original segment's
                 // decision for damage, critical callbacks and CriticalPartsList.
                 _critical = _damageData.IsLogBarrierCritical;
+                if (_damageData.AttackSegment > 0) data.preRollId = _damageData.AttackRollId;
             }
             else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
             {
@@ -10116,14 +10117,17 @@ this.updateCurColor();
                         random = 0f;
                         criticalRandomOverridden = true;
                     }
-                    var rule = settings.AttackRule(_damageData.Source, this, _skill,
-                        BattleHeaderController.CurrentFrameCount, critical: true);
+                    int frame = BattleHeaderController.CurrentFrameCount;
+                    var rule = settings.AttackRule(_damageData.Source, this, _skill, frame, true, out int ruleNumber);
+                    if (BattleManager.OnCallRandom != null)
+                        data.criticalDecision = CriticalDecision.Capture(frame, criticalRandomOverridden, rule, ruleNumber);
                     if (rule != null)
                     {
                         random = rule.ForcesCritical ? 0f : 1f;
                         criticalRandomOverridden = true;
                     }
                 }
+                else data.criticalDecision.Origin = CriticalDecision.Source.Natural;
                 _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, criticalRandomOverridden);
                 _damageData.critVar = BattleUtil.CriticalVariable(_damageData.CriticalRate, _critical,
                     criticalRandomOverridden, data.id);
@@ -10131,6 +10135,7 @@ this.updateCurColor();
             else
             {
                 _critical = false;
+                data.criticalDecision.Origin = CriticalDecision.Source.NoMultiplier;
                 _damageData.critVar = 0f;
             }
 

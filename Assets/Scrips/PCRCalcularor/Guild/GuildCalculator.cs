@@ -1950,6 +1950,41 @@ namespace PCRCaculator.Guild
         public string description;
         public long totalDamage;
     }
+    // A snapshot of the selected rule, independent of later edits to the preset.
+    public struct CriticalDecision
+    {
+        public enum Source : byte { Unknown, Natural, Guaranteed, NoMultiplier, Global, Special, Count, Frame, FrameAndCount }
+        public Source Origin;
+        public int? MatchFrame;
+        public int RuleNumber; // One-based position in the preset, zero when no special rule won.
+
+        internal static CriticalDecision Capture(int? frame, bool global, GuildRandomSpecialData rule, int number)
+        {
+            var origin = global ? Source.Global : Source.Natural;
+            if (rule != null)
+                origin = rule.fixTimeExec
+                    ? (rule.fixCountExec ? Source.FrameAndCount : Source.Frame)
+                    : (rule.fixCountExec ? Source.Count : Source.Special);
+            return new CriticalDecision { Origin = origin, MatchFrame = frame, RuleNumber = number };
+        }
+
+        internal string Basis()
+        {
+            switch (Origin)
+            {
+                case Source.Natural: return "自然判定";
+                case Source.Guaranteed: return "技能必暴";
+                case Source.NoMultiplier: return "无暴击倍率";
+                case Source.Global: return "全局设置";
+                case Source.Special: return "指定判定";
+                case Source.Count: return "按次指定";
+                case Source.Frame: return "按帧指定";
+                case Source.FrameAndCount: return "按帧及次数指定";
+                default: return null;
+            }
+        }
+    }
+
     public struct RandomData
     {
         public int id;//第几次调用
@@ -1983,6 +2018,8 @@ namespace PCRCaculator.Guild
         public string hitReason;
         public bool? criticalResult;
         public int criticalSegment;
+        public CriticalDecision criticalDecision;
+        public int? preRollId;
         public int type;
         public int currentSeed;
         public int randomResult;
@@ -2004,6 +2041,8 @@ namespace PCRCaculator.Guild
             hitReason = null;
             criticalResult = null;
             criticalSegment = 0;
+            criticalDecision = default;
+            preRollId = null;
         }
         private string DescribeHit()
         {

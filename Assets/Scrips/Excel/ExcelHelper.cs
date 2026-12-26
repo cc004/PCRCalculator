@@ -1505,7 +1505,7 @@ namespace ExcelHelper
         {
             ExcelWorksheet sheet = package.Workbook.Worksheets.Add("随机判定");
             int lineNum = 1;
-            sheet.Cells[lineNum, 1, lineNum, 21].Merge = true;
+            sheet.Cells[lineNum, 1, lineNum, 23].Merge = true;
             sheet.Cells[lineNum, 1].Style.Font.Size = 16;
             sheet.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
             sheet.SetValue(lineNum, 1, "随机判定页面");
@@ -1519,7 +1519,12 @@ namespace ExcelHelper
             sheet.SetValue(lineNum, 7, "抽样值");
             sheet.SetValue(lineNum, 8, "目标值");
             sheet.SetValue(lineNum, 9, "参数2");
-            sheet.Cells[lineNum, 10, lineNum, 15].Merge = true;
+            // Keep the original A:U column numbers without merging J:O for every event.
+            sheet.Column(10).Width = 56;
+            for (int col = 11; col <= 15; col++) sheet.Column(col).Hidden = true;
+            sheet.Column(21).Width = 20;
+            sheet.Column(22).Width = 19;
+            sheet.Column(23).Width = 17;
             sheet.SetValue(lineNum, 10, "状态");
             sheet.SetValue(lineNum, 16, "seed");
             sheet.SetValue(lineNum, 17, "实际暴击");
@@ -1527,8 +1532,12 @@ namespace ExcelHelper
             sheet.SetValue(lineNum, 19, "原始抽样");
             sheet.SetValue(lineNum, 20, "本次命中判定");
             sheet.SetValue(lineNum, 21, "判定依据");
+            sheet.SetValue(lineNum, 22, "暴击规则匹配帧");
+            sheet.SetValue(lineNum, 23, "暴击规则序号");
 
             lineNum++;
+            // IDs stay valid across intervening events and casts. The list can be filtered.
+            var preRolls = new Dictionary<int, CriticalDecision>();
             for (int i = 0; i < draws.Count; i++)
             {
                 var data = draws[i];
@@ -1542,7 +1551,6 @@ namespace ExcelHelper
                     ? data.randomResult : data.randomResult / 10d);
                 sheet.SetValue(lineNum, 8, data.targetResult*100);
                 sheet.SetValue(lineNum, 9, data.criticalDamageRate);
-                sheet.Cells[lineNum, 10, lineNum, 15].Merge = true;
                 sheet.SetValue(lineNum, 10, data.GetDescribe());
                 sheet.SetValue(lineNum, 16, data.currentSeed);
                 if (data.criticalResult.HasValue)
@@ -1554,6 +1562,18 @@ namespace ExcelHelper
                 {
                     sheet.SetValue(lineNum, 20, data.hitResult.Value);
                     sheet.SetValue(lineNum, 21, data.hitReason ?? "自然判定");
+                }
+                else if (data.criticalResult.HasValue)
+                {
+                    var decision = data.criticalDecision;
+                    if (data.type == 1) preRolls[data.id] = decision;
+                    else if (data.preRollId.HasValue) preRolls.TryGetValue(data.preRollId.Value, out decision);
+                    string basis = decision.Basis();
+                    if (basis != null) sheet.SetValue(lineNum, 21, basis);
+                    if (decision.MatchFrame.HasValue)
+                        sheet.SetValue(lineNum, 22, decision.MatchFrame.Value);
+                    if (decision.RuleNumber > 0)
+                        sheet.SetValue(lineNum, 23, decision.RuleNumber);
                 }
                 if (data.JudgeColored())
                 {

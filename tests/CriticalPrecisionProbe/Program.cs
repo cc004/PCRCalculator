@@ -231,7 +231,7 @@ actor.MySkillExecDic[skill.SkillId] = 2;
 Attack(417, false, "010", 250);
 rule.fixCountExec = false;
 var match = typeof(GuildRandomData).GetMethod("AttackRule", instance)!;
-Rule Match(bool critical) => (Rule)match.Invoke(settings, new object[] { actor, victim.Owner, skill, 417, critical });
+Rule Match(bool critical) => (Rule)match.Invoke(settings, new object[] { actor, victim.Owner, skill, 417, critical, 0 });
 Check(Match(false) == null && Match(true) == rule, "forcing critical leaves accuracy alone");
 untimed.resuleType = Rule.ResultType.FORCE_ACC;
 settings.randomSpecialDatas.Reverse();
@@ -293,6 +293,90 @@ var delayed = NewCast();
 Check(Hit(delayed, victim, 1, 417, actionTime: .70000005f).IsLogBarrierCritical &&
     (long)Hit(delayed, victim, 2, 435).TotalDamageForLogBarrier == 250, "first eligible index after miss");
 
+// A forced critical and a natural critical can have identical draws and outcomes.
+// Use the real recorder, then change the rule after the pre-roll.
+void CheckCriticalTrace()
+{
+    var callback = BattleManager.OnCallRandom;
+    var old = MyGameCtrl.Instance;
+    var oldMain = PCRCaculator.MainManager.Instance;
+    var oldFrame = BattleHeaderController.CurrentFrameCount;
+    var state = UnityEngine.Random.state;
+    int counter = BattleManager.randomCounter;
+    var saved = settings.randomSpecialDatas;
+    bool noCrit = settings.ForceNoCritical_player;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { CurrentSeedForSave = 8128 };
+        PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        var recorder = new GuildCalculator { AllRandomDataList = new() };
+        BattleManager.OnCallRandom = recorder.AppendCallRandom;
+        settings.ForceNoCritical_player = false;
+        var window = new Rule { sourceNum = rule.sourceNum, targetNum = rule.targetNum, sourceSkillNum = rule.sourceSkillNum,
+            sourceSkillType = Rule.skillType.ATK, resuleType = Rule.ResultType.FORCE_CRI, fixTimeExec = true,
+            startFream = 417, endFream = 417 };
+        var lower = new Rule { sourceNum = window.sourceNum, targetNum = window.targetNum, sourceSkillNum = window.sourceSkillNum,
+            sourceSkillType = Rule.skillType.ATK, resuleType = Rule.ResultType.FORCE_NORMAL };
+        List<RandomData> Capture(params Rule[] rules)
+        {
+            UnityEngine.Random.InitState(8128);
+            BattleManager.randomCounter = 0;
+            BattleHeaderController.CurrentFrameCount = 400;
+            recorder.AllRandomDataList = new();
+            settings.randomSpecialDatas = new(rules);
+            Hit(NewCast(), victim, 0, 400);
+            Check(BattleManager.randomCounter == 3, "recording must not draw");
+            return recorder.AllRandomDataList;
+        }
+        var natural = Capture();
+        var forced = Capture(lower, window);
+        window.resuleType = Rule.ResultType.FORCE_NORMAL;
+        var opposite = Capture(lower, window);
+        Check(natural[1].criticalResult == true && forced[1].criticalResult == true && opposite[1].criticalResult == false &&
+            natural[1].randomResult == forced[1].randomResult && forced[1].randomResult == opposite[1].randomResult,
+            "matched rule is independent of the observed result");
+        RandomSheetCheck.CheckCriticalRows(new() { natural[1], forced[1], opposite[1], forced[0] });
+
+        window.fixCountExec = true;
+        window.countEcexNum = actor.MySkillExecDic[skill.SkillId];
+        var both = Capture(window);
+        Check(both[1].criticalDecision.Origin == CriticalDecision.Source.FrameAndCount, "time and cast number");
+        window.fixTimeExec = false;
+        var countOnly = Capture(window);
+        Check(countOnly[1].criticalDecision.Origin == CriticalDecision.Source.Count &&
+            countOnly[1].criticalDecision.MatchFrame == null, "no invented frame for a cast-only rule");
+        window.fixTimeExec = true;
+        window.fixCountExec = false;
+        window.startFream = window.endFream = 417;
+        settings.randomSpecialDatas = new() { lower, window };
+        recorder.AllRandomDataList.Clear();
+        Hit(NewCast(), victim, 1, 417, actionTime: .70000005f);
+        var missed = recorder.AllRandomDataList[0].criticalDecision;
+        Check(missed.MatchFrame == null && missed.RuleNumber == 1 && missed.Origin == CriticalDecision.Source.Special,
+            "a missed segment cannot use a later frame");
+        recorder.AllRandomDataList.Clear();
+        Hit(NewCast(), victim, 0, 400, selector: 2);
+        var guaranteed = recorder.AllRandomDataList[1].criticalDecision;
+        Check(guaranteed.Origin == CriticalDecision.Source.Guaranteed && guaranteed.RuleNumber == 0, "guarantee beats preset");
+        recorder.AllRandomDataList.Clear();
+        Hit(NewCast(), victim, 0, 400, multiplier: 0);
+        Check(recorder.AllRandomDataList[1].criticalDecision.Origin == CriticalDecision.Source.NoMultiplier,
+            "disabled critical multiplier beats preset");
+    }
+    finally
+    {
+        settings.randomSpecialDatas = saved;
+        settings.ForceNoCritical_player = noCrit;
+        BattleManager.randomCounter = counter;
+        UnityEngine.Random.state = state;
+        BattleHeaderController.CurrentFrameCount = oldFrame;
+        MyGameCtrl.Instance = old;
+        PCRCaculator.MainManager.Instance = oldMain;
+        BattleManager.OnCallRandom = callback;
+    }
+}
+CheckCriticalTrace();
+
 // Exercise the real HP, TP and critical callbacks. The full first roll is
 // 5,000 + 15,000 + 5,000. TP uses the other DEF and a 0.001 charge ratio.
 void Settlement(string shield, long threshold, long[] damage, double[] tp)
@@ -320,10 +404,13 @@ void Settlement(string shield, long threshold, long[] damage, double[] tp)
     settings.ForceNoCritical_player = true;
     settings.ForceCritical_player = false;
     BattleManager.randomCounter = 0;
+    var draws = new List<RandomData>();
+    BattleManager.OnCallRandom = draws.Add;
     for (int i = 0; i < 3; i++)
     {
         flags[(int)UnitCtrl.eAbnormalState.LOG_ALL_BARRIR] = shield[i] == '1';
-        var input = Hit(cast, part, i, i == 0 ? 400 : i == 1 ? 417 : 435, rawTotal: 30000);
+        if (i == 1) rule.startFream = rule.endFream = 500;
+        var input = Hit(cast, part, i, i == 0 ? 400 : i == 1 ? 418 : 435, rawTotal: 30000);
         input.IgnoreStrikeBackAndAllUnitDamageCutTrigger = true;
         long start = unit.Hp;
         long dealt = unit.SetDamage(input, true, cast.ActionId, _hasEffect: false, _skill: skill, _noMotion: true);
@@ -331,9 +418,16 @@ void Settlement(string shield, long threshold, long[] damage, double[] tp)
             callbacks[i] == (dealt, i == 1), $"settled damage {shield} segment {i}");
         Check(Math.Abs(unit.Energy - tp[i]) < 1e-8, $"settled TP {shield} segment {i}");
         Check(BattleManager.randomCounter == 4 + i, "one settlement draw, no second pre-roll");
+        Check(draws[3 + i].preRollId == draws[i].id, "settlement refers to this segment's original roll");
+        var trace = draws[i].criticalDecision;
+        Check(trace.Origin == (i == 1 ? CriticalDecision.Source.Frame : CriticalDecision.Source.Global) &&
+            trace.MatchFrame == new[] { 400, 417, 435 }[i] && trace.RuleNumber == (i == 1 ? 1 : 0),
+            "settlement keeps the original decision after rule edits and timing changes");
     }
+    RandomSheetCheck.CheckSettlement(draws);
 }
 
+var savedRandomCallback = BattleManager.OnCallRandom;
 var oldGame = MyGameCtrl.Instance;
 var oldMain = PCRCaculator.MainManager.Instance;
 try
@@ -353,6 +447,7 @@ try
 }
 finally
 {
+    BattleManager.OnCallRandom = savedRandomCallback;
     rule.targetNum = Rule.UnitType.BOSS;
     MyGameCtrl.Instance = oldGame;
     PCRCaculator.MainManager.Instance = oldMain;

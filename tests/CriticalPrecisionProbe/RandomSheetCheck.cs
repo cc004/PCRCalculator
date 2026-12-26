@@ -39,6 +39,42 @@ internal static class RandomSheetCheck
         }
     }
 
+    private static ExcelPackage RoundTrip(List<RandomData> rows)
+    {
+        using var package = new ExcelPackage();
+        typeof(ExcelHelper.ExcelHelper).GetMethod("WriteRandomSheet", Hidden)!.Invoke(null, new object[] { package, rows });
+        return new ExcelPackage(new MemoryStream(package.GetAsByteArray()));
+    }
+
+    internal static void CheckSettlement(List<RandomData> rows)
+    {
+        using var saved = RoundTrip(rows);
+        var sheet = saved.Workbook.Worksheets["随机判定"];
+        Check(sheet.Cells[6, 21].Text == "全局设置" && sheet.Cells[7, 21].Text == "按帧指定" &&
+            sheet.Cells[7, 22].GetValue<int>() == 417 && sheet.Cells[7, 23].GetValue<int>() == 1, "settlement provenance");
+        using var filtered = RoundTrip(new() { rows[0], rows[4] });
+        var missing = filtered.Workbook.Worksheets["随机判定"];
+        Check(missing.Cells[4, 17].Value is true && missing.Cells[4, 21].Value == null &&
+            missing.Cells[4, 22].Value == null && missing.Cells[4, 23].Value == null, "missing pre-roll is not inferred");
+    }
+
+    internal static void CheckCriticalRows(List<RandomData> rows)
+    {
+        using var saved = RoundTrip(rows);
+        var sheet = saved.Workbook.Worksheets["随机判定"];
+        Check(sheet.Cells[2, 10].Text == "状态" && !sheet.Cells[3, 10].Merge && sheet.Column(10).Width >= 50 &&
+            Enumerable.Range(11, 5).All(c => sheet.Column(c).Hidden) && !sheet.Column(16).Hidden &&
+            sheet.Cells[2, 16].Text == "seed" && sheet.Cells[2, 22].Text == "暴击规则匹配帧" &&
+            sheet.Cells[2, 23].Text == "暴击规则序号", "unmerged status and stable column positions");
+        Check(sheet.Cells[3, 21].Text == "自然判定" && sheet.Cells[3, 23].Value == null, "natural source");
+        foreach (int line in new[] { 4, 5 })
+            Check(sheet.Cells[line, 2].GetValue<int>() == 400 && sheet.Cells[line, 18].GetValue<int>() == 2 &&
+                sheet.Cells[line, 21].Text == "按帧指定" && sheet.Cells[line, 22].GetValue<int>() == 417 &&
+                sheet.Cells[line, 23].GetValue<int>() == 2, "draw frame, decision frame and last winning rule");
+        Check(sheet.Cells[4, 17].Value is true && sheet.Cells[5, 17].Value is false, "effective critical outcomes");
+        Check(sheet.Cells[6, 21].Text == "指定判定" && sheet.Cells[6, 23].GetValue<int>() == 1, "first rule");
+    }
+
     private static void CheckSheet(AttackAction action, GuildRandomData settings)
     {
         var rows = new List<RandomData>();
@@ -69,10 +105,7 @@ internal static class RandomSheetCheck
         Check(!miss && !dot(settings, actor, part.Owner, skill, 237, 104001205, 1, 2f, false),
             "effective decisions are opposite to raw thresholds");
         rows.Add(new RandomData { type = 15, randomResult = 0, targetResult = 2 });
-        var helper = typeof(ExcelHelper.ExcelHelper);
-        using var package = new ExcelPackage();
-        helper.GetMethod("WriteRandomSheet", Hidden)!.Invoke(null, new object[] { package, rows });
-        using var saved = new ExcelPackage(new MemoryStream(package.GetAsByteArray()));
+        using var saved = RoundTrip(rows);
         var sheet = saved.Workbook.Worksheets["随机判定"];
         Check(sheet.Cells[3, 10].Text.Contains("沿用预掷") && sheet.Cells[3, 17].GetValue<bool>() &&
             sheet.Cells[3, 16].GetValue<int>() == 8128 && sheet.Cells[3, 19].GetValue<int>() == 830,
@@ -80,6 +113,8 @@ internal static class RandomSheetCheck
         Check(sheet.Cells[4, 10].Text.Contains("未暴击") && sheet.Cells[4, 17].Value is false &&
             sheet.Cells[4, 18].GetValue<int>() == 2, "forced normal pre-roll");
         Check(sheet.Cells[5, 17].Value == null && sheet.Cells[5, 10].Text.Contains("未记录"), "legacy records");
+        Check(sheet.Cells[5, 21].Value == null && sheet.Cells[5, 22].Value == null && sheet.Cells[5, 23].Value == null,
+            "no invented provenance for older rows");
         Check(sheet.Cells[6, 10].Text.Contains("震屏") && sheet.Cells[6, 19].GetValue<int>() == 177, "shake row");
         Check(sheet.Cells[7, 20].Value is true && sheet.Cells[7, 10].Text.EndsWith("命中") &&
             sheet.Cells[7, 19].GetValue<int>() == 46, "effective accuracy and original sample");

@@ -139,9 +139,11 @@ namespace Elements
                 bool timed = hitIndex + 1 < count &&
                     settings?.NeedsAttackClock(damageData.Source, target.Owner, skill, frame) == true;
                 var clock = timed ? new BattleManager.AttackClock(battleManager, frame, actionTime) : default;
-                var first = settings?.AttackRule(damageData.Source, target.Owner, skill, frame, critical: true);
+                int firstNumber = 0;
+                var first = settings?.AttackRule(damageData.Source, target.Owner, skill, frame, true, out firstNumber);
+                int earlierNumber = firstNumber;
                 var earlier = hitIndex > 0 && first?.fixTimeExec == true
-                    ? settings.AttackRule(damageData.Source, target.Owner, skill, null, critical: true) : first;
+                    ? settings.AttackRule(damageData.Source, target.Owner, skill, null, true, out earlierNumber) : first;
                 LongWithEx total = 0;
                 segments = new CriticalData[count];
                 for (int index = 0; index < count; ++index)
@@ -149,12 +151,13 @@ namespace Elements
                     // Missed earlier indices still contribute to the original
                     // target total, but have no eligible impact frame to bind.
                     var rule = index < hitIndex ? earlier : first;
+                    int ruleNumber = index < hitIndex ? earlierNumber : firstNumber;
                     if (timed && index > hitIndex)
                     {
                         float scheduled = ExecTime != null && index < ExecTime.Length
                             ? ExecTime[index] : ActionExecTimeList[index].Time;
                         frame = clock.Next(scheduled);
-                        rule = settings.AttackRule(damageData.Source, target.Owner, skill, frame, critical: true);
+                        rule = settings.AttackRule(damageData.Source, target.Owner, skill, frame, true, out ruleNumber);
                     }
                     bool guaranteed = BattleUtil.GuaranteedCriticalSegment(selector, index);
                     float rate = guaranteed ? 1f : damageData.CriticalRate;
@@ -163,7 +166,17 @@ namespace Elements
                     var amount = BattleUtil.DoubleToLong(damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
                     var segment = PreRoll(damageData, amount, separateEnergyDef, guaranteed, rate, roll, data.id,
                         global, rule?.ForcesCritical);
-                    BattleManager.RecordCritical(data, segment.IsCritical, index + 1);
+                    if (BattleManager.OnCallRandom != null)
+                    {
+                        // Earlier misses have no matching frame. Without a time window we never
+                        // project later frames just to fill the diagnostic column.
+                        int? matchFrame = index == hitIndex || (timed && index > hitIndex) ? frame : (int?)null;
+                        if (guaranteed) data.criticalDecision.Origin = CriticalDecision.Source.Guaranteed;
+                        else if (!BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
+                            data.criticalDecision.Origin = CriticalDecision.Source.NoMultiplier;
+                        else data.criticalDecision = CriticalDecision.Capture(matchFrame, global.HasValue, rule, ruleNumber);
+                        BattleManager.RecordCritical(data, segment.IsCritical, index + 1);
+                    }
                     total += segment.ExpectedDamage;
                     segments[index] = segment;
                 }
@@ -216,6 +229,7 @@ namespace Elements
                     ? BattleUtil.DoubleToLong((DoubleWithEx)hit * energyDefense) : actual;
                 return new CriticalData
                 {
+                    PreRollId = randomId,
                     IsCritical = critical, critVar = variable, CriticalRate = damage.CriticalDamageRate,
                     ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)actual * talent),
                     ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)energy * talent),
@@ -233,6 +247,7 @@ namespace Elements
         {
             damage.critVar = hit.critVar;
             damage.IsLogBarrierCritical = hit.IsCritical;
+            damage.AttackRollId = hit.PreRollId;
             damage.LogBarrierExpectedDamage = hit.ExpectedDamage;
             damage.LogBarrierExpectedDamageForEnergyCalc = hit.ExpectedDamageForEnergyCalc;
             damage.LogBarrierExpectedIsNoDamageByResist = hit.ExpectedIsNoDamageByResist;
