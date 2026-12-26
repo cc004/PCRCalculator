@@ -10938,7 +10938,7 @@ this.updateCurColor();
             {
                 if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
                 {
-                    var energy = BattleUtil.DoubleToInt(b * (skillStackValDmg * 1000.0)) / 1000f;
+                    var energy = BattleUtil.DoubleToInt(b * (skillStackValDmg * 1000.0)) / 1000d;
                     // XXX: 这里删除了slipdamage项，因为其似乎是对受击tp限制的废弃案
                     ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, false, this, false, eEffectType.COMMON, true, false, _energyChargeMultiple);
                 }

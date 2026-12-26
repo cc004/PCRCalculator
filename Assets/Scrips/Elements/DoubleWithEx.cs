@@ -489,7 +489,13 @@ namespace Elements
             else if (select != null)
             {
                 num = op1.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}|", select, op1.id);
+                if (select == "SetEnergy")
+                {
+                    // Old readers evaluate both clamps and ignore the trailing marker.
+                    sb.AppendFormat("min:{0}:{1}|max:0:{2}:SetEnergy|", UnitDefine.MAX_ENERGY, op1.id, num++);
+                }
+                else
+                    sb.AppendFormat("{0}:{1}|", select, op1.id);
             }
             else if (op != null)
             {

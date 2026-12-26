@@ -789,7 +789,7 @@ namespace Assets.Scrips
                             var n = splits.Length;
                             // TP expressions need double intermediates before each SetEnergy.
                             // Other scripts retain their original single-precision steps.
-                            bool tpExpression = arg[0].Contains("SetEnergy:");
+                            bool tpExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:");
                             var value = new double[n];
                             for (var i = 0; i < n; ++i)
                             {
@@ -827,7 +827,9 @@ namespace Assets.Scrips
                                     {
                                         var a = tpExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         var b = value[int.Parse(exp[2])];
-                                        value[i] = tpExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
+                                        value[i] = exp.Length == 4 && exp[3] == "SetEnergy"
+                                            ? EnergyPrecision.Normalize(b, UnitDefine.MAX_ENERGY)
+                                            : tpExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
                                         break;
                                     }
                                     case "min":
