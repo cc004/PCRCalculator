@@ -472,7 +472,8 @@ namespace Elements
             this.hash = hash;
             if (pure)
             {
-                sb.AppendFormat("pure:{0}|", value);
+                // Older evaluators read only the first operand of pure.
+                sb.AppendFormat((double)(float)value != (double)value ? "pure:{0}:WideInt|" : "pure:{0}|", value);
             }
             else if (select != null)
             {

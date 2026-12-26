@@ -1,4 +1,5 @@
 using System.Reflection;
+using Assets.Scrips;
 using Elements;
 using Elements.Battle;
 
@@ -24,5 +25,35 @@ Check(action.ActionWeightSum == 13.000000000000002d, "unrounded sequential weigh
 var td = new TranscendDamageDataForSkillAction { TranscendRate = 2, TranscendLimit = 3 };
 double Extra(double hit, double total) => td.CalcTranscendDamage((DoubleWithEx)hit, (DoubleWithEx)total);
 Check(Extra(3, 0) == 0 && Extra(3, 10) == .9d, "transcend operation order");
+
+// ScriptManager opens logger.txt in the working directory.
+var originalDirectory = Environment.CurrentDirectory;
+var sandbox = Directory.CreateTempSubdirectory();
+try
+{
+    Environment.CurrentDirectory = sandbox.FullName;
+    var manager = new ScriptManager(null);
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+    var vars = (Dictionary<string, double>)typeof(ScriptManager).GetField("variables", flags)!.GetValue(manager)!;
+    vars["seed"] = 1;
+    double Eval(string expression)
+    {
+        typeof(ScriptManager).GetMethod("CompileScript", flags)!.Invoke(manager, new[] { $"eval {expression},result" });
+        var code = (Func<int, (int, bool)>[])typeof(ScriptManager).GetField("compiled", flags)!.GetValue(manager)!;
+        code[0](0);
+        return vars["result"];
+    }
+    Check(Eval("pure:16777217") == 16777216, "legacy literal");
+    Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
+    Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");
+    Check(Eval("pure:-16777217:WideInt|pure:16777216|add:0:1") == -1, "wide intermediate");
+    Check(Eval("pure:2147483649:WideInt|ceil:0:ReverseLong") == 2147483649, "wide reverse");
+}
+finally
+{
+    Environment.CurrentDirectory = originalDirectory;
+    ((StreamWriter)typeof(ScriptManager).GetField("logger", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!).Dispose();
+    sandbox.Delete(true);
+}
 
 Console.WriteLine("PASS DamagePrecisionProbe");

@@ -214,6 +214,11 @@ namespace Assets.Scrips
                 return;
             }
 
+            CompileScript(script);
+        }
+
+        private void CompileScript(string script)
+        {
             var ls = script.Split('\n', ';');
             compiled = new Func<int, (int, bool)>[ls.Length];
             var ii = 0;
@@ -790,6 +795,7 @@ namespace Assets.Scrips
                             // Keep double intermediates for expressions with battle rounding markers.
                             // Other scripts retain their original single-precision steps.
                             bool preciseExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
+                                || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
                             for (var i = 0; i < n; ++i)

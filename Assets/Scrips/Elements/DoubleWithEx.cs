@@ -485,7 +485,9 @@ namespace Elements
             this.hash = hash;
             if (pure)
             {
-                sb.AppendFormat("pure:{0}|", value);
+                // Integer leaves can also occur inside a mixed damage expression.
+                bool wideInt = value == Math.Truncate(value) && (double)(float)value != value;
+                sb.AppendFormat(wideInt ? "pure:{0:R}:WideInt|" : "pure:{0}|", value);
             }
             else if (select != null)
             {
