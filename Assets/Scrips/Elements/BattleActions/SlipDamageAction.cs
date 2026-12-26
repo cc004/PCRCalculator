@@ -87,15 +87,12 @@ namespace Elements
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       if (ActionDetail3 != 0)
         EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
-      //start add
-      // double pp = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
       float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
       var randomData = new RandomData(_source, _target.Owner, ActionId, 15, pp);
       float num = BattleManager.Random(0.0f, 1f, ref randomData);
-      if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_source, _target.Owner, _skill, ActionType, BattleHeaderController.CurrentFrameCount, out float fix))
-      {
-        num = 1 - fix;
-      }
+      var battle = MyGameCtrl.Instance.tempData;
+      bool hit = PassesHitRoll(battle.isGuildBattle ? battle.randomData : null, _source, _target.Owner,
+          _skill, ActionType, BattleHeaderController.CurrentFrameCount, num, pp);
       bool flag = false;
       UnitCtrl targetOwner = _target.Owner;
       UnitCtrl.eAbnormalState eAbnormalState = abnormalStateDic[(eSlipDamageType)base.ActionDetail1];
@@ -104,8 +101,7 @@ namespace Elements
       {
         flag = BattleUtil.LessThanOrApproximately(_valueDictionary[eValueNumber.VALUE_7] / 100f, (double)targetOwner.Hp / targetOwner.MaxHp);
       }
-      //end add
-      if (!flag && (num < pp || targetOwner.IsForceHit(ActionType, ActionDetail1)))
+      if (!flag && (hit || targetOwner.IsForceHit(ActionType, ActionDetail1)))
       {
         AppendIsAlreadyExeced(_target.Owner, _num);
         //_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)ActionDetail1], AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1], _valueDictionary[eValueNumber.VALUE_5], _reduceEnergyRate: 0.0f);
@@ -133,6 +129,15 @@ namespace Elements
           _target.Owner.SetMissAtk(_source, eMissLogType.DODGE_SLIP_DAMAGE);
         callback?.Invoke($"MISS！{(flag ? $"目标血量高于{_valueDictionary[eValueNumber.VALUE_7] / 100f}" : "")}");
       }
+    }
+
+    internal static bool PassesHitRoll(GuildRandomData settings, UnitCtrl source, UnitCtrl target,
+        Skill skill, eActionType type, int frame, float roll, float chance)
+    {
+      // Chance can exceed one. A forced miss is a decision, not a roll of 1.
+      if (settings != null && settings.TryJudgeRandomSpecialSetting(source, target, skill, type, frame, out float fix))
+        return fix == 1f;
+      return roll < chance;
     }
 
     public override void SetLevel(float _level)
