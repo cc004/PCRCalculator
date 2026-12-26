@@ -1,4 +1,7 @@
 using PCRCaculator.SQL;
+using PCRCaculator;
+using PCRApi.CN;
+using SQLite4Unity3d;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -50,4 +53,49 @@ Check((double)gain(a, 1) == 120 && (double)gain(b, 1) == 0 && (long)drain(1) == 
 skill.UseAccumulatedDamage = false;
 Check((double)gain(a, 1) == 0 && (long)drain(3) == 0, "disabled accumulation");
 
+Check(DatabaseCacheContract.CurrentSchemaVersion > 15, "reject caches containing defaulted rates");
+var folder = Directory.CreateTempSubdirectory();
+try
+{
+    var path = Path.Combine(folder.FullName, "tiers.db");
+    var db = SQLData.OpenDB(new TestSource());
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    typeof(SQLiteTool).GetField("path", hidden)!.SetValue(db, path);
+    var load = typeof(SQLData).GetMethod("LoadRecoveryAttenuation", hidden)!.CreateDelegate<Action>(db);
+    void ReadRules(params string[] commands)
+    {
+        using (var conn = new SQLiteConnection(path))
+            foreach (string command in commands) conn.Execute(command);
+        try { load(); }
+        finally { db.CloseDB(); }
+    }
+
+    ReadRules();
+    Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing tables");
+    ReadRules("CREATE TABLE tp_recovery_at(limit_value INTEGER)",
+        "INSERT INTO tp_recovery_at VALUES(-1)",
+        "CREATE TABLE hp_drain_at(correction_value REAL, limit_value INTEGER)",
+        "INSERT INTO hp_drain_at VALUES(1,100),(0,-1)");
+    Check(db.TpRecoveryAttenuation.Length == 0, "missing TP rate");
+    Check(db.LifeStealAttenuation.Length == 2 && db.LifeStealAttenuation[0].limit_value == -1 &&
+        (double)BattleUtil.ApplyRecoveryAttenuation(db.LifeStealAttenuation, 90, 30) == 10, "sorted tiers with explicit zero");
+    ReadRules("DROP TABLE tp_recovery_at", "CREATE TABLE tp_recovery_at(correction_value REAL)",
+        "INSERT INTO tp_recovery_at VALUES(1)", "DROP TABLE hp_drain_at",
+        "CREATE TABLE hp_drain_at(limit_value INTEGER)", "INSERT INTO hp_drain_at VALUES(-1)");
+    Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing limit / drain rate");
+    try
+    {
+        ReadRules("DROP TABLE tp_recovery_at", "CREATE VIEW tp_recovery_at AS SELECT * FROM tp_recovery_at");
+        throw new InvalidOperationException("invalid view was treated as missing schema");
+    }
+    catch (InvalidDataException ex) when (ex.Message.Contains("tp_recovery_at")) { }
+}
+finally { folder.Delete(true); }
+
 Console.WriteLine("PASS RecoveryPrecisionProbe");
+
+sealed class TestSource : IDataBaseManager
+{
+    public string DataVer => "probe";
+    public byte[] ResolveDatabase() => throw new NotSupportedException();
+}

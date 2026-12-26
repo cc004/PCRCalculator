@@ -247,12 +247,20 @@ namespace PCRCaculator.SQL
             return ReadDatas(func, allowMissingSchema: true);
         }
 
-        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema) where T : new()
+        protected T[] ReadRecoveryTiers<T>() where T : RecoveryAttenuation, new()
+        {
+            // SELECT * silently maps absent columns to zero. A configured zero rate is valid.
+            return ReadDatas<T>(null, allowMissingSchema: true,
+                query: $"SELECT limit_value, correction_value FROM {typeof(T).Name} ORDER BY limit_value");
+        }
+
+        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema, string query = null) where T : new()
         {
             var conn = new SQLiteConnection(path, @readonly ? SQLiteOpenFlags.ReadOnly : SQLiteOpenFlags.ReadWrite);
             lock (connections) connections.Add(conn);
             try
             {
+                if (query != null) return conn.Query<T>(query).ToArray();
                 return func == null ? conn.Table<T>().ToArray() : conn.Table<T>().Where(func).ToArray();
             }
             catch (Exception ex)
@@ -874,8 +882,8 @@ namespace PCRCaculator.SQL
 
         internal void LoadRecoveryAttenuation()
         {
-            TpRecoveryAttenuation = GetOptionalDatas<tp_recovery_at>().OrderBy(row => row.limit_value).ToArray();
-            LifeStealAttenuation = GetOptionalDatas<hp_drain_at>().OrderBy(row => row.limit_value).ToArray();
+            TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
+            LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
         }
 
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once
