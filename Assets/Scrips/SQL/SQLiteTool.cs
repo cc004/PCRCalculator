@@ -774,6 +774,8 @@ namespace PCRCaculator.SQL
         public Dictionary<int, string> ExEquipmentName_cn { get; private set; }
         public Dictionary<int, string[]> Dic11 { get; private set; }
         public Dictionary<int, string> Dic12 { get; private set; }
+        public RecoveryAttenuation[] TpRecoveryAttenuation { get; private set; }
+        public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
         public Dictionary<int, Dictionary<int, ex_equipment_data>[]> unitExEquips { get; private set; }
         public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic { get; private set; }
@@ -1078,6 +1080,11 @@ namespace PCRCaculator.SQL
                 Task.Run(() => Dic12 = GetSkillActionDes_cn()));
             tasks.Add(
                 Task.Run(() => eReductions = GetOptionalDatas<EReduction>().ToList()));
+            tasks.Add(Task.Run(() =>
+            {
+                TpRecoveryAttenuation = GetOptionalDatas<tp_recovery_at>().OrderBy(row => row.limit_value).ToArray();
+                LifeStealAttenuation = GetOptionalDatas<hp_drain_at>().OrderBy(row => row.limit_value).ToArray();
+            }));
             tasks.Add(
                 Task.Run(() => rbs = GetOptionalDatas<promotion_bonus>()
                     .GroupBy(x => x.unit_id)

@@ -9998,7 +9998,7 @@ this.updateCurColor();
                 {
                     num *= _skill.AweValue;
                 }
-                ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num, skillStackValDmg) * battleManager.DodgeTPRecoverRatio, _hasEffect: false, this, _hasNumberEffect: false, eEffectType.COMMON, _useRecoveryRate: true, _isRegenerate: false, _energyChargeMultiple);
+                ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num, skillStackValDmg) * battleManager.DodgeTPRecoverRatio, _hasEffect: false, this, _hasNumberEffect: false, eEffectType.COMMON, _useRecoveryRate: true, _isRegenerate: false, _energyChargeMultiple, damageSkill: _skill);
             }
         }
 
@@ -10177,7 +10177,7 @@ this.updateCurColor();
                             num3 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)skillLifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
                             num2 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)_damageData.LifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
                         }
-                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, GetHealDownValue(_damageData.Source), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
+                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, GetHealDownValue(_damageData.Source), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source), isLifeSteal: true, damageSkill: _skill);
                     }
                 }
             }
@@ -10962,10 +10962,10 @@ this.updateCurColor();
                 if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
                 {
                     var energy = BattleUtil.DamageEnergy(b, skillStackValDmg);
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, false, this, false, eEffectType.COMMON, true, false, _energyChargeMultiple);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, false, this, false, eEffectType.COMMON, true, false, _energyChargeMultiple, damageSkill: _skill, isSlipDamage: _damageData.IsSlipDamage);
                 }
                 else
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, skillStackValDmg), _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, skillStackValDmg), _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple, damageSkill: _skill, isSlipDamage: _damageData.IsSlipDamage);
             }
 
             if (num5 <= 0.0 && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
@@ -11773,8 +11773,6 @@ this.updateCurColor();
           LongWithEx _valueSkillLifeSteal,
           eInhibitHealType _inhibitHealType,
           UnitCtrl _source,
-          // bool _isLifeSteal,
-          // Skill _skill,
           double _healDownValue = 1f,
           bool _isEffect = true,
           bool _isRevival = false,
@@ -11783,7 +11781,9 @@ this.updateCurColor();
           bool _useNumberEffect = true,
           BasePartsData _target = null,
           bool _releaseToad = false,
-          Action<string> action = null)
+          Action<string> action = null,
+          bool isLifeSteal = false,
+          Skill damageSkill = null)
         {
             if (_target == null)
                 _target = GetFirstParts(true);
@@ -11825,6 +11825,16 @@ this.updateCurColor();
             {
                 if (_releaseToad && ToadDatas.Count > 0 && ToadDatas[0].ReleaseByHeal)
                     ToadDatas[0].Enable = false;
+                if (isLifeSteal)
+                {
+                    var tiers = MainManager.Instance.databaseCache.lifeStealAttenuation;
+                    if (tiers != null && tiers.Length > 0 && (tiers.Length > 1 || tiers[0].correction_value != 1d))
+                    {
+                        LongWithEx previous = damageSkill == null ? 0 : damageSkill.PreviousDrain(_value);
+                        _value = BattleUtil.DoubleToLongReverseTruncate(BattleUtil.ApplyRecoveryAttenuation(
+                            tiers, (DoubleWithEx)previous, (DoubleWithEx)_value));
+                    }
+                }
                 _value = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 0 : _value + _valueSkillLifeSteal;
                 Hp = (Hp + _value);
                 BattleLogIntreface battleLog = this.battleLog;
@@ -11945,11 +11955,9 @@ this.updateCurColor();
 
         private bool wasChargeByAtk = false;
 
-        public void ChargeEnergy( // accmulate damage energy todo
+        public void ChargeEnergy(
           eSetEnergyType _setEnergyType,
           DoubleWithEx _energy,
-        //   bool _slipDamage,
-        //   Skill _skill,
           bool _hasEffect = false,
           UnitCtrl _source = null,
           bool _hasNumberEffect = true,
@@ -11957,7 +11965,9 @@ this.updateCurColor();
           bool _useRecoveryRate = true,
           bool _isRegenerate = false,
           double _multipleValue = 1f,
-          Action<string> action = null)
+          Action<string> action = null,
+          Skill damageSkill = null,
+          bool isSlipDamage = false)
         {
             if (IsAbnormalState(eAbnormalState.FEAR) && (_setEnergyType == eSetEnergyType.BY_ATK || _setEnergyType == eSetEnergyType.KILL_BONUS))
                 return;
@@ -11979,27 +11989,14 @@ this.updateCurColor();
                     wasChargeByAtk = true;
                 }
             }
-            else if (_setEnergyType == eSetEnergyType.BY_SET_DAMAGE)
+            if (_setEnergyType == eSetEnergyType.BY_SET_DAMAGE)
             {
-                // TODO fix
-                // double value = 0.0;
-                // double accumulatedValue = 0.0;
-
-                // if (_skill != null && !_slipDamage && _skill.UseAccumulatedDamage)
-                // {
-                //     var accumulatedTpRecoveryDict = _skill.AccumulatedTpRecovery;
-                //     if (accumulatedTpRecoveryDict != null)
-                //     {
-                //         // 获取当前单位的累积 TP 恢复值
-                //         accumulatedTpRecoveryDict.TryGetValue(this.unitActionController, out value);
-
-                //         // 更新累积 TP 恢复值
-                //         accumulatedTpRecoveryDict[this.unitActionController] = num + value;
-
-                //         accumulatedValue = value;
-                //     }
-                // }
-                // num = BattleUtil.CalcAttenuationForEnergy(accumulatedValue, num, 0);
+                var tiers = MainManager.Instance.databaseCache.tpRecoveryAttenuation;
+                if (tiers != null && tiers.Length > 0 && (tiers.Length > 1 || tiers[0].correction_value != 1d))
+                {
+                    DoubleWithEx previous = damageSkill == null || isSlipDamage ? 0d : damageSkill.PreviousTp(this, num);
+                    num = BattleUtil.ApplyRecoveryAttenuation(tiers, previous, num);
+                }
             }
             if (_hasNumberEffect && !battleManager.skipping)
             {

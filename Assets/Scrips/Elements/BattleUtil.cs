@@ -185,6 +185,42 @@ namespace Elements
       skillDrain = DoubleToLong(factor * skillDrain);
     }
 
+    // The -1 row is the overflow rate. Split only this gain across ascending thresholds.
+    public static DoubleWithEx ApplyRecoveryAttenuation(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
+        DoubleWithEx previous, DoubleWithEx amount)
+    {
+      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
+      if (tiers.Length == 1) return tiers[0].correction_value == 1d ? amount : amount * tiers[0].correction_value;
+#if !DONT_USE_EX
+      if (!previous.IsConstant || !amount.IsConstant)
+      {
+        // Keep the running sum in the same expression graph as the gain.
+        DoubleWithEx result = 0d;
+        for (int i = 1; i < tiers.Length; i++)
+        {
+          double limit = tiers[i].limit_value;
+          var portion = (previous + amount).Min(limit) - previous.Min(limit);
+          result += portion * tiers[i].correction_value;
+          previous += portion;
+          amount -= portion;
+        }
+        return result + amount * tiers[0].correction_value;
+      }
+#endif
+      double used = previous, remaining = amount, total = 0d;
+      for (int i = 1; i < tiers.Length; i++)
+      {
+        var tier = tiers[i];
+        if (tier.limit_value <= used) continue;
+        if (used + remaining < tier.limit_value) return total + remaining * tier.correction_value;
+        double portion = tier.limit_value - used;
+        total += portion * tier.correction_value;
+        remaining -= portion;
+        used = tier.limit_value;
+      }
+      return total + remaining * tiers[0].correction_value;
+    }
+
     public static double DoubleToPerMille(double _value)
     {
       return DoubleToLong(_value * 1000d) / 1000d;

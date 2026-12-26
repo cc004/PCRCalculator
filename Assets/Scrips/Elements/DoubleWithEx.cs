@@ -183,6 +183,7 @@ namespace Elements
     public class DoubleWithEx : IComparable<DoubleWithEx>, IEquatable<DoubleWithEx>, IWithEx
     {
         private bool pure => min == max;
+        internal bool IsConstant => pure;
 
         public double ToDouble() => value;
         public long ToLong() => (long)value;

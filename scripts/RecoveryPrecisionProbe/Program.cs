@@ -1,3 +1,4 @@
+using PCRCaculator.SQL;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -16,5 +17,28 @@ Check((long)(LongWithEx)values[0] == 600 && (long)(LongWithEx)values[1] == 120, 
 object[] high = { (LongWithEx)5_000_000_000L, (LongWithEx)1, 1d, 0d };
 scale.Invoke(null, high);
 Check((long)(LongWithEx)high[0] == 5_000_000_000L, "wide recovery");
+RecoveryAttenuation[] tiers =
+{
+    new() { limit_value = -1, correction_value = .25 },
+    new() { limit_value = 100, correction_value = 1 },
+    new() { limit_value = 200, correction_value = .5 }
+};
+Check((double)BattleUtil.ApplyRecoveryAttenuation(tiers, 80, 160) == 80, "cross two recovery bands");
+Check((double)BattleUtil.ApplyRecoveryAttenuation(tiers, 200, 40) == 10, "overflow band");
+Check((double)BattleUtil.ApplyRecoveryAttenuation(tiers, 60, .000001) == .000001, "no intermediate truncation");
+Check((double)BattleUtil.ApplyRecoveryAttenuation(Array.Empty<RecoveryAttenuation>(), 80, 160) == 160, "optional table");
+var skill = new Skill();
+var a = new UnitCtrl();
+var b = new UnitCtrl();
+var gain = typeof(Skill).GetMethod("PreviousTp", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<UnitCtrl, DoubleWithEx, DoubleWithEx>>(skill);
+var drain = typeof(Skill).GetMethod("PreviousDrain", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<LongWithEx, LongWithEx>>(skill);
+Check((double)gain(a, 80) == 0 && (double)gain(b, 30) == 0 && (double)gain(a, 160) == 80, "per-target gain");
+Check((long)drain(50) == 0 && (long)drain(60) == 50, "ordinary drain");
+skill.ReadySkill();
+Check((double)gain(a, 1) == 0 && (long)drain(3) == 0, "new cast");
+skill.UseAccumulatedDamage = false;
+Check((double)gain(a, 1) == 0 && (long)drain(3) == 0, "disabled accumulation");
 
 Console.WriteLine("PASS RecoveryPrecisionProbe");
