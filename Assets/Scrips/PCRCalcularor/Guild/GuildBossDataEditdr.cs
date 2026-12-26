@@ -78,19 +78,25 @@ namespace PCRCaculator.Guild
             CancelButton();
             //SetData(enemyId);
         }
+        private static bool TryParseCurrentHp(string text, out long hp) =>
+            long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out hp)
+            && hp >= 0 && hp <= long.MaxValue / 100;
+
         public void SaveButton()
         {
-            EnemyData newEnemyData = enemyData.Copy();
-            try
+            if (!long.TryParse(inputField_HP.text, NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out long maxHp))
             {
-                newEnemyData.baseData.realhp = long.Parse(inputField_HP.text, NumberStyles.AllowExponent);
-            }
-            catch (FormatException e)
-            {
-                MainManager.Instance.WindowConfigMessage("HP只能输入整数，请不要用科学计数法。", null);
+                MainManager.Instance.WindowConfigMessage("最大 HP 请输入有效的非负整数。", null);
                 return;
             }
-            newEnemyData.baseData.CurrentHp = long.Parse(inputField_currentHP.text);
+            if (!TryParseCurrentHp(inputField_currentHP.text, out long currentHp))
+            {
+                MainManager.Instance.WindowConfigMessage($"当前 HP 请输入 0 到 {long.MaxValue / 100} 之间的整数。", null);
+                return;
+            }
+            EnemyData newEnemyData = enemyData.Copy();
+            newEnemyData.baseData.realhp = maxHp;
+            newEnemyData.baseData.CurrentHp = currentHp;
             newEnemyData.level = int.Parse(inputField_lv.text);
             newEnemyData.baseData.SetWholeParameter(eParamType.DEF, int.Parse(inputField_def.text));
             newEnemyData.baseData.SetWholeParameter(eParamType.MAGIC_DEF, int.Parse(inputField_def_mg.text));
