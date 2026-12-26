@@ -38,6 +38,15 @@ Check((double)gain(a, 80) == 0 && (double)gain(b, 30) == 0 && (double)gain(a, 16
 Check((long)drain(50) == 0 && (long)drain(60) == 50, "ordinary drain");
 skill.ReadySkill();
 Check((double)gain(a, 1) == 0 && (long)drain(3) == 0, "new cast");
+// Model an already scheduled hit that still refers to this Skill after ReadySkill.
+var lateGain = gain;
+var lateDrain = drain;
+skill.ReadySkill();
+Check((double)gain(a, 80) == 0 && (long)drain(90) == 0, "reset before late hit");
+Check((double)BattleUtil.ApplyRecoveryAttenuation(tiers, lateGain(a, 40), 40) == 30, "late hit TP tier");
+Check((double)BattleUtil.ApplyRecoveryAttenuation(tiers, (DoubleWithEx)lateDrain(40), 40) == 25, "late hit drain tier");
+Check((double)gain(a, 1) == 120 && (double)gain(b, 1) == 0 && (long)drain(1) == 130, "hit-time counters");
+
 skill.UseAccumulatedDamage = false;
 Check((double)gain(a, 1) == 0 && (long)drain(3) == 0, "disabled accumulation");
 

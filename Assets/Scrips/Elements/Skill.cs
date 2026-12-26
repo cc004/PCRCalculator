@@ -167,6 +167,8 @@ namespace Elements
         public void ReadySkill()
         {
             TotalDamage = 0;
+            // CN 11.7.2 resets the Skill in place. A delayed hit accepted after
+            // reuse still holds this Skill and sees the counters at hit time.
             accumulatedTp?.Clear();
             accumulatedDrain = 0;
             DamagedPartsList.Clear();
