@@ -10091,33 +10091,39 @@ this.updateCurColor();
           Action<string> callBack = null)
         {
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
-            float random = BattleManager.Random(0.0f, 1f, ref data);
-            bool criticalRandomOverridden = false;
-            if (MyGameCtrl.Instance.tempData.isGuildBattle &&(MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_player && IsOther || MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_enemy && !IsOther))
-            {
-                random = 1;
-                criticalRandomOverridden = true;
-            }
-            if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.ForceCritical_player && IsOther)
-            {
-                random = 0;
-                criticalRandomOverridden = true;
-            }
-            //start add
-            if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_damageData.Source, this, _skill, eActionType.ATTACK, BattleHeaderController.CurrentFrameCount, out float fix))
-            {
-                random = fix;
-                criticalRandomOverridden = true;
-            }
-
+            float random = BattleManager.DrawRoll(ref data);
             bool _critical;
             if (_damageData.ActionType == eActionType.ATTACK)
             {
-                // SetDamageImpl uses the pre-rolled segment for attack damage.
+                // Keep the damage RNG draw, but use only the original segment's
+                // decision for damage, critical callbacks and CriticalPartsList.
                 _critical = _damageData.IsLogBarrierCritical;
             }
             else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
             {
+                var battle = MyGameCtrl.Instance.tempData;
+                var settings = battle.isGuildBattle ? battle.randomData : null;
+                bool criticalRandomOverridden = false;
+                if (settings != null)
+                {
+                    if (IsOther ? settings.ForceNoCritical_player : settings.ForceNoCritical_enemy)
+                    {
+                        random = 1f;
+                        criticalRandomOverridden = true;
+                    }
+                    if (IsOther && settings.ForceCritical_player)
+                    {
+                        random = 0f;
+                        criticalRandomOverridden = true;
+                    }
+                    var rule = settings.AttackRule(_damageData.Source, this, _skill,
+                        BattleHeaderController.CurrentFrameCount, critical: true);
+                    if (rule != null)
+                    {
+                        random = rule.ForcesCritical ? 0f : 1f;
+                        criticalRandomOverridden = true;
+                    }
+                }
                 _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, criticalRandomOverridden);
                 _damageData.critVar = BattleUtil.CriticalVariable(_damageData.CriticalRate, _critical,
                     criticalRandomOverridden, data.id);
@@ -10128,6 +10134,7 @@ this.updateCurColor();
                 _damageData.critVar = 0f;
             }
 
+            BattleManager.RecordCritical(data, _critical, _damageData.AttackSegment);
             var num1 = SetDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
                 _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);
             if (_skill != null)
@@ -10520,6 +10527,13 @@ this.updateCurColor();
         }
 
         private static readonly WaitForSeconds LARGE_NUM_SHOW_TIME = new WaitForSeconds(0.2f);
+        internal static double LogBarrierRatio(double total, double coefficient, double threshold)
+        {
+            if (total > threshold)
+                return (Math.Log((total - threshold) / coefficient + 1d) * coefficient + threshold) / total;
+            return 1d;
+        }
+
         public LongWithEx SetDamageImpl(
           DamageData _damageData,
           bool _byAttack,
@@ -10737,13 +10751,6 @@ this.updateCurColor();
 
 
             // 属性
-            double execBarrier(double total, double main, double sub)
-            {
-                if (total > sub)
-                    return (Math.Log((total - sub) / main + 1.0) * main + sub) / total;
-                return 1;
-            }
-
             bool logBarrierApplied = false;
             DoubleWithEx totalDamageForTranscend = a;
 
@@ -10771,10 +10778,10 @@ this.updateCurColor();
                         double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR);
                         logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
 #if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
+                        var t = LogBarrierRatio(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
 #else
                         DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
+                            LogBarrierRatio(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
 #endif
                         a *= t;
                         b *= t;
@@ -10786,10 +10793,10 @@ this.updateCurColor();
                         double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR);
                         logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
 #if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
+                        var t = LogBarrierRatio(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
 #else
                         DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
+                            LogBarrierRatio(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
 #endif
                         a *= t;
                         b *= t;
@@ -10801,10 +10808,10 @@ this.updateCurColor();
                         double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR);
                         logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
 #if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
+                        var t = LogBarrierRatio(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
 #else
                         DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
+                            LogBarrierRatio(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
 #endif
                         a *= t;
                         b *= t;
@@ -10815,10 +10822,10 @@ this.updateCurColor();
                     long allLogBarrierEffectValue = battleManager.allLogBarrierEffectValue;
                     logBarrierApplied |= (double)TotalDamageForLogBarrier > allLogBarrierStartValue;
 #if DONT_USE_EX
-                    var tt = execBarrier(TotalDamageForLogBarrier, allLogBarrierEffectValue, allLogBarrierStartValue);
+                    var tt = LogBarrierRatio(TotalDamageForLogBarrier, allLogBarrierEffectValue, allLogBarrierStartValue);
 #else
                     var tt = TotalDamageForLogBarrier.Select(x =>
-                        execBarrier(x, allLogBarrierEffectValue, allLogBarrierStartValue), $"barrier:{allLogBarrierEffectValue}:{allLogBarrierStartValue}");
+                        LogBarrierRatio(x, allLogBarrierEffectValue, allLogBarrierStartValue), $"barrier:{allLogBarrierEffectValue}:{allLogBarrierStartValue}");
 #endif
                     a *= tt;
                     b *= tt;

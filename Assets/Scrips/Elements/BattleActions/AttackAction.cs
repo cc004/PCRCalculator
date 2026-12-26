@@ -104,7 +104,7 @@ namespace Elements
             var battle = MyGameCtrl.Instance.tempData;
             var settings = battle.isGuildBattle ? battle.randomData : null;
             ResolveAttackHit(damageData, _skill, _num, x, settings, BattleHeaderController.CurrentFrameCount,
-                MainManager.Instance.PlayerSetting.tpCalculationChanged);
+                MainManager.Instance.PlayerSetting.tpCalculationChanged, _starttime);
             if (_isCritical) damageData.CriticalRate = 1f;
             if (flag)
             {
@@ -122,13 +122,9 @@ namespace Elements
         }
 
         internal void ResolveAttackHit(DamageData damageData, Skill skill, int hitIndex, double selector,
-            GuildRandomData settings, int frame, bool separateEnergyDef)
+            GuildRandomData settings, int frame, bool separateEnergyDef, float actionTime)
         {
             var target = damageData.Target;
-            bool? forced = null;
-            if (settings != null && settings.TryJudgeRandomSpecialSetting(damageData.Source, target.Owner,
-                skill, eActionType.ATTACK, frame, out float fix))
-                forced = fix == 0f;
             if (!CriticalDataDictionary.TryGetValue(target, out var segments))
             {
                 bool enemy = target.Owner.IsOther;
@@ -139,32 +135,48 @@ namespace Elements
                     if (enemy && settings.ForceCritical_player) global = true;
                 }
 
-                // Only frame-scoped attack rules need alternate results for later hits.
-                bool timed = ActionExecTimeList.Count > 1 && settings?.randomSpecialDatas?.Exists(rule =>
-                    rule.fixTimeExec && rule.sourceSkillType == GuildRandomSpecialData.skillType.ATK) == true;
+                int count = ActionExecTimeList.Count;
+                bool timed = hitIndex + 1 < count &&
+                    settings?.NeedsAttackClock(damageData.Source, target.Owner, skill, frame) == true;
+                var clock = timed ? new BattleManager.AttackClock(battleManager, frame, actionTime) : default;
+                var first = settings?.AttackRule(damageData.Source, target.Owner, skill, frame, critical: true);
+                var earlier = hitIndex > 0 && first?.fixTimeExec == true
+                    ? settings.AttackRule(damageData.Source, target.Owner, skill, null, critical: true) : first;
                 LongWithEx total = 0;
-                segments = new List<CriticalData>(ActionExecTimeList.Count);
-                for (int index = 0; index < ActionExecTimeList.Count; ++index)
+                segments = new CriticalData[count];
+                for (int index = 0; index < count; ++index)
                 {
+                    // Missed earlier indices still contribute to the original
+                    // target total, but have no eligible impact frame to bind.
+                    var rule = index < hitIndex ? earlier : first;
+                    if (timed && index > hitIndex)
+                    {
+                        float scheduled = ExecTime != null && index < ExecTime.Length
+                            ? ExecTime[index] : ActionExecTimeList[index].Time;
+                        frame = clock.Next(scheduled);
+                        rule = settings.AttackRule(damageData.Source, target.Owner, skill, frame, critical: true);
+                    }
                     bool guaranteed = BattleUtil.GuaranteedCriticalSegment(selector, index);
                     float rate = guaranteed ? 1f : damageData.CriticalRate;
                     var data = new RandomData(damageData.Source, target.Owner, ActionId, 1, rate, damageData.CriticalDamageRate);
-                    float roll = BattleManager.Random(0f, 1f, ref data);
+                    float roll = BattleManager.DrawRoll(ref data);
                     var amount = BattleUtil.DoubleToLong(damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
                     var segment = PreRoll(damageData, amount, separateEnergyDef, guaranteed, rate, roll, data.id,
-                        global, forced, timed);
+                        global, rule?.ForcesCritical);
+                    BattleManager.RecordCritical(data, segment.IsCritical, index + 1);
                     total += segment.ExpectedDamage;
-                    segments.Add(segment);
+                    segments[index] = segment;
                 }
                 CriticalDataDictionary.Add(target, segments);
                 TotalDamageDictionary.Add(target, total);
             }
 
-            ApplyHit(damageData, segments, hitIndex, TotalDamageDictionary[target], forced);
+            damageData.AttackSegment = hitIndex + 1;
+            ApplyHit(damageData, segments[hitIndex], TotalDamageDictionary[target]);
         }
 
         private static CriticalData PreRoll(DamageData damage, LongWithEx amount, bool separateEnergyDef,
-            bool guaranteed, float rate, float roll, int randomId, bool? global, bool? forced, bool timed)
+            bool guaranteed, float rate, float roll, int randomId, bool? global, bool? forced)
         {
             var target = damage.Target;
             // Snapshot the first hit's modifiers. Each outcome must round after critical,
@@ -212,51 +224,20 @@ namespace Elements
             }
 
             if (guaranteed || !BattleUtil.HasCriticalMultiplier(damage.CriticalDamageRate))
-            {
-                var fixedHit = Compute(guaranteed, guaranteed ? 1d : 0d);
-                if (timed) fixedHit.Choices = new CriticalData.FrameChoices(fixedHit, fixedHit, fixedHit);
-                return fixedHit;
-            }
-            if (!timed && forced.HasValue) return Compute(forced.Value, forced.Value ? 1d : 0d);
-
-            bool critical = global ?? BattleUtil.IsCritical(roll, rate);
-            var rolled = Compute(critical, BattleUtil.CriticalVariable(rate, critical, global.HasValue, randomId));
-            if (!timed) return rolled;
-
-            // Keep the original whole-action roll for log barriers. Unshielded hits
-            // choose their own frame's override without drawing another random number.
-            var choices = new CriticalData.FrameChoices(rolled, Compute(false, 0d), Compute(true, 1d));
-            var cached = choices.Select(forced);
-            cached.Choices = choices;
-            return cached;
+                return Compute(guaranteed, guaranteed ? 1d : 0d);
+            bool critical = forced ?? global ?? BattleUtil.IsCritical(roll, rate);
+            return Compute(critical, BattleUtil.CriticalVariable(rate, critical, forced.HasValue || global.HasValue, randomId));
         }
 
-        private static void ApplyHit(DamageData damage, List<CriticalData> segments, int index, LongWithEx total, bool? forced)
+        private static void ApplyHit(DamageData damage, CriticalData hit, LongWithEx total)
         {
-            var hit = segments[index];
-            if (hit.Choices != null)
-            {
-                var owner = damage.Target.Owner;
-                bool shield = owner.IsAbnormalState(UnitCtrl.eAbnormalState.LOG_ALL_BARRIR)
-                    || damage.DamageType == DamageData.eDamageType.ATK && owner.IsAbnormalState(UnitCtrl.eAbnormalState.LOG_ATK_BARRIR)
-                    || damage.DamageType == DamageData.eDamageType.MGC && owner.IsAbnormalState(UnitCtrl.eAbnormalState.LOG_MGC_BARRIR);
-                var choices = hit.Choices;
-                if (!shield) hit = choices.Select(forced);
-                choices.SettledDamage = hit.ExpectedDamage;
-                if (!shield)
-                {
-                    // Past hits retain their resolved values. Future hits still use
-                    // their original rolls until their own frame is reached.
-                    total = 0;
-                    foreach (var segment in segments)
-                        total += segment.Choices?.SettledDamage ?? segment.ExpectedDamage;
-                }
-            }
             damage.critVar = hit.critVar;
             damage.IsLogBarrierCritical = hit.IsCritical;
             damage.LogBarrierExpectedDamage = hit.ExpectedDamage;
             damage.LogBarrierExpectedDamageForEnergyCalc = hit.ExpectedDamageForEnergyCalc;
             damage.LogBarrierExpectedIsNoDamageByResist = hit.ExpectedIsNoDamageByResist;
+            // CN 11.7.2 reads the first roll's target total on every hit, even
+            // without a state barrier. No hit is substituted at settlement.
             damage.TotalDamageForLogBarrier = total;
         }
 

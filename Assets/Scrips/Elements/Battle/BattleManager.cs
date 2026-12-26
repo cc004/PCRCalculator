@@ -377,6 +377,44 @@ namespace Elements.Battle
         // public float DeltaTime_60fps { get; private set; }
 
         public const float DeltaTime_60fps = 1 / 60f;
+
+        // Project the existing schedule only. Later cancels and new UBs cannot
+        // change rolls already used by an earlier hit.
+        internal struct AttackClock
+        {
+            private int frame;
+            private float actionTime;
+            private float blackoutElapsed;
+            private readonly float blackoutEnd;
+
+            internal AttackClock(BattleManager manager, int frame, float actionTime)
+            {
+                this.frame = frame;
+                this.actionTime = actionTime;
+                blackoutElapsed = manager?.blackoutTimeCounter ?? 0f;
+                blackoutEnd = manager?.isPauseTimeLimit == true ? float.PositiveInfinity
+                    : manager?.BlackOutUnitList?.Count > 0 ? manager.blackoutTime : 0f;
+            }
+
+            internal int Next(float scheduledTime)
+            {
+                // ExecActionWithDelayAndTarget increments time once on entry.
+                // Only a yield advances the battle clock. The current blackout
+                // ticks after SYSTEM coroutines, and ends strictly past its limit.
+                if (float.IsPositiveInfinity(blackoutEnd)) return frame;
+                actionTime += DeltaTime_60fps;
+                while (scheduledTime > actionTime)
+                {
+                    float next = actionTime + DeltaTime_60fps;
+                    if (next == actionTime) return int.MaxValue;
+                    actionTime = next;
+                    blackoutElapsed += DeltaTime_60fps;
+                    if (blackoutElapsed > blackoutEnd) frame++;
+                }
+                return frame;
+            }
+        }
+
         public bool GetIsPlayCutin() => IsPlayCutin;
 
         public HashSet<long> activeActionIds { get; private set; }
@@ -1402,12 +1440,34 @@ namespace Elements.Battle
         public static int Random(int Min, int Max, ref RandomData data)
         {
             if (Max == Min) return Min;
-            int result = UnityEngine.Random.Range(Min, Max);
-            //System.IO.File.AppendAllText("D:\\rnd.log", $"({BattleHeaderController.CurrentFrameCount})rnd is {result}, stack:\n{new StackTrace()}\n");
-            data.randomResult = result;
-            data.id = randomCounter++;
+            int result = DrawRandom(Min, Max, ref data);
             OnCallRandom?.Invoke(data);
             return result;
+        }
+
+        private static int DrawRandom(int Min, int Max, ref RandomData data)
+        {
+            int result = UnityEngine.Random.Range(Min, Max);
+            data.randomResult = result;
+            data.id = randomCounter++;
+            return result;
+        }
+
+        // Defer publication until the decision is known, without drawing again.
+        internal static float DrawRoll(ref RandomData data) => DrawRandom(0, 1000, ref data) / 1000f;
+
+        internal static void RecordHit(RandomData data, bool hit, string reason)
+        {
+            data.hitResult = hit;
+            data.hitReason = reason;
+            OnCallRandom?.Invoke(data);
+        }
+
+        internal static void RecordCritical(RandomData data, bool critical, int segment)
+        {
+            data.criticalResult = critical;
+            data.criticalSegment = segment;
+            OnCallRandom?.Invoke(data);
         }
 
         public static int HeldRandom(int Min, int Max)

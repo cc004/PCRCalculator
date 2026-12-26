@@ -19,7 +19,6 @@ using UnityEngine.UI;
 using XCharts.Runtime;
 using static UnityEngine.GraphicsBuffer;
 using BattleDefine = Elements.BattleDefine;
-using Random = UnityEngine.Random;
 
 namespace PCRCaculator.Guild
 {
@@ -508,7 +507,7 @@ namespace PCRCaculator.Guild
         public void AppendCallRandom(RandomData data)
         {
             data.frame = BattleHeaderController.CurrentFrameCount;
-            data.currentSeed = Random.seed;
+            data.currentSeed = MyGameCtrl.Instance.CurrentSeedForSave;
             AllRandomDataList.Add(data);
         }
 
@@ -1978,8 +1977,12 @@ namespace PCRCaculator.Guild
         //4-恐惧判定，小于等于则命中
         //3-黑暗判定，小于则中黑暗
         //2-MISS判定，小于则闪避
-        //1-对数盾暴击判定，小于等于则判定暴击（未触发对数盾则无效！）
-        //0-暴击判定，小于等于则判定暴击
+        // 1 为初次分段预掷，0 为伤害结算时仍需保留的抽样。
+        public const int RandomShake = 22;
+        public bool? hitResult;
+        public string hitReason;
+        public bool? criticalResult;
+        public int criticalSegment;
         public int type;
         public int currentSeed;
         public int randomResult;
@@ -1997,7 +2000,28 @@ namespace PCRCaculator.Guild
             randomResult = 0;
             this.targetResult = targetResult;
             criticalDamageRate = criDamage;
+            hitResult = null;
+            hitReason = null;
+            criticalResult = null;
+            criticalSegment = 0;
         }
+        private string DescribeHit()
+        {
+            if (!hitResult.HasValue) return "未记录实际判定";
+            string reason = string.IsNullOrEmpty(hitReason) ? "" : $"（{hitReason}）";
+            return reason + (hitResult.Value ? "命中" : "MISS");
+        }
+
+        internal string DescribeCritical()
+        {
+            string segment = criticalSegment > 0 ? $"第{criticalSegment}段" : "";
+            string stage = type == 1 ? "预掷" : criticalSegment > 0 ? "结算（沿用预掷）" : "结算";
+            // Imported older records only contain the sample. In particular,
+            // an attack's type 0 sample cannot tell us whether it was critical.
+            string result = criticalResult.HasValue ? (criticalResult.Value ? "暴击" : "未暴击") : "未记录实际判定";
+            return segment + stage + " " + result;
+        }
+
         public string GetDescribe()
         {
             string sourceName = MainManager.Instance.GetUnitNickName(ownerID);
@@ -2006,17 +2030,20 @@ namespace PCRCaculator.Guild
             switch (type)
             {
                 case 0:
-                    return sourceName + "对" + targetName + "的暴击判定" + (randomResult <= targetResult * 1000 ? "暴击" : "没暴击");
                 case 1:
-                    return sourceName + "对" + targetName + "的对数盾暴击判定" + (randomResult <= targetResult * 1000 ? "暴击" : "没暴击");
+                    return sourceName + "对" + targetName + " " + DescribeCritical();
+                case RandomShake:
+                    return sourceName + " 随机震屏";
                 case 2:
-                    return sourceName + "对" + targetName + "的闪避判定" + (randomResult < targetResult * 1000 ? "MISS" : "命中");
+                    return sourceName + "对" + targetName + "的闪避判定" + DescribeHit();
+                case 3:
+                    return sourceName + "对" + targetName + "的黑暗判定" + DescribeHit();
                 case 9:
                     return sourceName + "对" + targetName + "的抗性判定" + (randomResult < targetResult * 1000 ? "抵抗" : "不抵抗");
                 case 10:
                     return sourceName + "的技能随机选择判定，目标" + randomResult;
                 case 15:
-                    return sourceName + "对" + targetName + "的DOT判定" + (randomResult < targetResult * 1000 ? "命中" : "MISS");
+                    return sourceName + "对" + targetName + "的DOT判定" + DescribeHit();
                 default:
                     return sourceName + "对" + targetName + "的其他判定";
             }

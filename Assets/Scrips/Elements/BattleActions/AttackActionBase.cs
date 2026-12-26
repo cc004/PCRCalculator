@@ -40,8 +40,7 @@ namespace Elements
             base.ReadyAction(_source, _sourceActionController, _skill);
             for (int index = 0; index < HitOnceKeyList.Count; ++index)
                 HitOnceDic[HitOnceKeyList[index]] = false;
-            CriticalDataDictionary.Clear();
-            TotalDamageDictionary.Clear();
+            ResetCriticalRolls();
         }
 
         public override void ExecActionOnStart(
@@ -75,49 +74,51 @@ namespace Elements
           Dictionary<int, bool> _enabledChildAction,
           eAttackType _actionDetail1)
         {
-            //start add
-            if (MyGameCtrl.Instance.tempData.isGuildBattle && (MyGameCtrl.Instance.tempData.randomData.ForceIgnoreDodge_player && !_source.IsOther || MyGameCtrl.Instance.tempData.randomData.ForceIgnoreDodge_enemy && _source.IsOther))
-                return false;
-            //end add
-            var _accuracy = _source.IsPartsBoss ? parts.GetAccuracyZero() : (int)_source.AccuracyZero;
-
-            var randomData = new RandomData(_source, _target.Owner, ActionId, 2, _target.GetDodgeRate(_accuracy));
-            float num = BattleManager.Random(0.0f, 1f, ref randomData);
-            //start add
-            if(MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_source,_target.Owner,_skill,ActionType,BattleHeaderController.CurrentFrameCount,out float fix))
+            var battle = MyGameCtrl.Instance.tempData;
+            var settings = battle.isGuildBattle ? battle.randomData : null;
+            bool forceHit = settings != null && (_source.IsOther
+                ? settings.ForceIgnoreDodge_enemy : settings.ForceIgnoreDodge_player);
+            long accuracy = _source.IsPartsBoss ? parts.GetAccuracyZero() : (int)_source.AccuracyZero;
+            float dodgeRate = _target.GetDodgeRate(accuracy);
+            var data = new RandomData(_source, _target.Owner, ActionId, 2, dodgeRate);
+            float roll = BattleManager.DrawRoll(ref data);
+            bool? forced = forceHit ? true : settings?.ForcedHit(_source, _target.Owner, _skill,
+                ActionType, BattleHeaderController.CurrentFrameCount);
+            bool dodge = forced.HasValue ? !forced.Value :
+                _actionDetail1 == eAttackType.PHYSICAL && roll < dodgeRate;
+            // Count-blind precedes dodge. A global hit does not consume its charge.
+            bool alreadyBlind = _skill.CountBlind && _skill.CountBlindType == _actionDetail1;
+            bool applyBlind = false;
+            if (!alreadyBlind && _source.IsAbnormalState(UnitCtrl.eAbnormalState.COUNT_BLIND))
             {
-                num = fix;
+                _skill.CountBlindType = (eAttackType)_source.GetAbnormalStateSubValue(UnitCtrl.eAbnormalStateCategory.COUNT_BLIND);
+                applyBlind = _skill.CountBlindType == _actionDetail1;
             }
-            //end add
-            if (_skill.CountBlind && _skill.CountBlindType == _actionDetail1)
+            bool blinded = !forceHit && (alreadyBlind || applyBlind);
+            BattleManager.RecordHit(data, !blinded && !dodge, forceHit ? "全局必中" :
+                blinded ? "次数致盲" : forced.HasValue ? "指定判定" : null);
+            if (alreadyBlind || applyBlind)
             {
-                if (num < (double)_target.GetDodgeRate(_accuracy) && _actionDetail1 == eAttackType.PHYSICAL)
-                    _target.Owner.OnDodge.Call();
+                if (forceHit) return false;
+                if (dodge) _target.Owner.OnDodge.Call();
+                if (applyBlind)
+                {
+                    _skill.CountBlind = true;
+                    _source.DecreaseCountBlind();
+                }
                 _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, ActionExecTimeList[_num].DamageNumType, ActionExecTimeList[_num].DamageNumScale);
                 return true;
             }
-            if (_source.IsAbnormalState(UnitCtrl.eAbnormalState.COUNT_BLIND))
-            {
-                _skill.CountBlindType = (eAttackType)_source.GetAbnormalStateSubValue(UnitCtrl.eAbnormalStateCategory.COUNT_BLIND);
-                if (_skill.CountBlindType == _actionDetail1)
-                {
-                    if (num < (double)_target.GetDodgeRate(_accuracy) && _actionDetail1 == eAttackType.PHYSICAL)
-                        _target.Owner.OnDodge.Call();
-                    _skill.CountBlind = true;
-                    _source.DecreaseCountBlind();
-                    _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, ActionExecTimeList[_num].DamageNumType, ActionExecTimeList[_num].DamageNumScale);
-                    return true;
-                }
-            }
-            if (num < (double)_target.GetDodgeRate(_accuracy) && _actionDetail1 == eAttackType.PHYSICAL)
+            if (dodge)
             {
                 _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK, ActionExecTimeList[_num].DamageNumType, ActionExecTimeList[_num].DamageNumScale);
                 _target.Owner.OnDodge.Call();
                 return true;
             }
-            return judgeDarkMiss(UnitCtrl.eAbnormalState.PHYSICS_DARK, _actionDetail1, _target, _source, _num) || judgeDarkMiss(UnitCtrl.eAbnormalState.MAGIC_DARK, _actionDetail1, _target, _source, _num);
+            return judgeDarkMiss(UnitCtrl.eAbnormalState.PHYSICS_DARK, _actionDetail1, _target, _source, _num, forceHit)
+                || judgeDarkMiss(UnitCtrl.eAbnormalState.MAGIC_DARK, _actionDetail1, _target, _source, _num, forceHit);
         }
-        private bool judgeDarkMiss(  UnitCtrl.eAbnormalState _abnormalState,  eAttackType _attackType,  BasePartsData _target,UnitCtrl _source,  int _num)
+        private bool judgeDarkMiss(UnitCtrl.eAbnormalState _abnormalState, eAttackType _attackType, BasePartsData _target, UnitCtrl _source, int _num, bool forceHit)
         {
             if (!_source.IsAbnormalState(_abnormalState))
                 return false;
@@ -128,7 +129,10 @@ namespace Elements
             UnitCtrl.eAbnormalStateCategory _abnormalStateCategory = flag ? UnitCtrl.eAbnormalStateCategory.PHYSICAL_DARK : UnitCtrl.eAbnormalStateCategory.MAGIC_DARK;
             double pp = 1.0 - _source.GetAbnormalStateMainValue(_abnormalStateCategory) / 100.0;
             var randomData = new RandomData(_source, _target.Owner, ActionId, 3, (float)pp);
-            if (BattleManager.Random(0.0f, 1f, ref randomData) >= 1.0 - _source.GetAbnormalStateMainValue(_abnormalStateCategory) / 100.0)
+            float roll = BattleManager.DrawRoll(ref randomData);
+            bool hit = forceHit || roll >= pp;
+            BattleManager.RecordHit(randomData, hit, forceHit ? "全局必中" : null);
+            if (hit)
                 return false;
             ActionExecTime actionExecTime = ActionExecTimeList[_num];
             _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, actionExecTime.DamageNumType, actionExecTime.DamageNumScale);

@@ -1496,53 +1496,75 @@ namespace ExcelHelper
                 worksheet4.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                 worksheet4.Cells[lineNum, 1].Value = hideData;
 
-                ExcelWorksheet worksheet5 = package.Workbook.Worksheets.Add("随机判定");
-                lineNum = 1;
-                worksheet5.Cells[lineNum, 1, lineNum, 20].Merge = true;
-                worksheet5.Cells[lineNum, 1].Style.Font.Size = 16;
-                worksheet5.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
-                worksheet5.Cells[lineNum, 1].Value = "随机判定页面";
-                lineNum++;
-                worksheet5.Cells[lineNum, 1].Value = "id";
-                worksheet5.Cells[lineNum, 2].Value = "帧数";
-                worksheet5.Cells[lineNum, 3].Value = "源";
-                worksheet5.Cells[lineNum, 4].Value = "目标";
-                worksheet5.Cells[lineNum, 5].Value = "技能id";
-                worksheet5.Cells[lineNum, 6].Value = "类型";
-                worksheet5.Cells[lineNum, 7].Value = "结果";
-                worksheet5.Cells[lineNum, 8].Value = "目标值";
-                worksheet5.Cells[lineNum, 9].Value = "参数2";
-                worksheet5.Cells[lineNum, 10, lineNum, 15].Merge = true;
-                worksheet5.Cells[lineNum, 10].Value = "状态";
-                worksheet5.Cells[lineNum, 16].Value = "seed";
-
-                lineNum++;
-                for (int i = 0; i < TimelineData.AllRandomList.Count; i++)
-                {
-                    var data = TimelineData.AllRandomList[i];
-                    worksheet5.Cells[lineNum, 1].Value = data.id;
-                    worksheet5.Cells[lineNum, 2].Value = data.frame;
-                    worksheet5.Cells[lineNum, 3].Value = data.ownerID;
-                    worksheet5.Cells[lineNum, 4].Value = data.targetID;
-                    worksheet5.Cells[lineNum, 5].Value = data.actionID;
-                    worksheet5.Cells[lineNum, 6].Value = data.type;
-                    worksheet5.Cells[lineNum, 7].Value = data.randomResult/10;
-                    worksheet5.Cells[lineNum, 8].Value = data.targetResult*100;
-                    worksheet5.Cells[lineNum, 9].Value = data.criticalDamageRate;
-                    worksheet5.Cells[lineNum, 10, lineNum, 15].Merge = true;
-                    worksheet5.Cells[lineNum, 10].Value = data.GetDescribe();
-                    if (data.JudgeColored())
-                    {
-                        worksheet5.Cells[lineNum, 1,lineNum,20].Style.Fill.PatternType = ExcelFillStyle.DarkGray;
-                        worksheet5.Cells[lineNum, 1, lineNum, 20].Style.Fill.BackgroundColor.SetColor(stateColors[2]);
-
-                    }
-                    lineNum++;
-                }
-
+                WriteRandomSheet(package, TimelineData.AllRandomList);
                 package.Save();
             }
         }
+
+        internal static void WriteRandomSheet(ExcelPackage package, List<RandomData> draws)
+        {
+            ExcelWorksheet sheet = package.Workbook.Worksheets.Add("随机判定");
+            int lineNum = 1;
+            sheet.Cells[lineNum, 1, lineNum, 21].Merge = true;
+            sheet.Cells[lineNum, 1].Style.Font.Size = 16;
+            sheet.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+            sheet.SetValue(lineNum, 1, "随机判定页面");
+            lineNum++;
+            sheet.SetValue(lineNum, 1, "id");
+            sheet.SetValue(lineNum, 2, "帧数");
+            sheet.SetValue(lineNum, 3, "源");
+            sheet.SetValue(lineNum, 4, "目标");
+            sheet.SetValue(lineNum, 5, "技能id");
+            sheet.SetValue(lineNum, 6, "类型");
+            sheet.SetValue(lineNum, 7, "抽样值");
+            sheet.SetValue(lineNum, 8, "目标值");
+            sheet.SetValue(lineNum, 9, "参数2");
+            sheet.Cells[lineNum, 10, lineNum, 15].Merge = true;
+            sheet.SetValue(lineNum, 10, "状态");
+            sheet.SetValue(lineNum, 16, "seed");
+            sheet.SetValue(lineNum, 17, "实际暴击");
+            sheet.SetValue(lineNum, 18, "预掷段号");
+            sheet.SetValue(lineNum, 19, "原始抽样");
+            sheet.SetValue(lineNum, 20, "本次命中判定");
+            sheet.SetValue(lineNum, 21, "判定依据");
+
+            lineNum++;
+            for (int i = 0; i < draws.Count; i++)
+            {
+                var data = draws[i];
+                sheet.SetValue(lineNum, 1, data.id);
+                sheet.SetValue(lineNum, 2, data.frame);
+                sheet.SetValue(lineNum, 3, data.ownerID);
+                sheet.SetValue(lineNum, 4, data.targetID);
+                sheet.SetValue(lineNum, 5, data.actionID);
+                sheet.SetValue(lineNum, 6, data.type);
+                sheet.SetValue(lineNum, 7, data.type == RandomData.RandomShake
+                    ? data.randomResult : data.randomResult / 10d);
+                sheet.SetValue(lineNum, 8, data.targetResult*100);
+                sheet.SetValue(lineNum, 9, data.criticalDamageRate);
+                sheet.Cells[lineNum, 10, lineNum, 15].Merge = true;
+                sheet.SetValue(lineNum, 10, data.GetDescribe());
+                sheet.SetValue(lineNum, 16, data.currentSeed);
+                if (data.criticalResult.HasValue)
+                    sheet.SetValue(lineNum, 17, data.criticalResult.Value);
+                if (data.criticalSegment > 0)
+                    sheet.SetValue(lineNum, 18, data.criticalSegment);
+                sheet.SetValue(lineNum, 19, data.randomResult);
+                if (data.hitResult.HasValue)
+                {
+                    sheet.SetValue(lineNum, 20, data.hitResult.Value);
+                    sheet.SetValue(lineNum, 21, data.hitReason ?? "自然判定");
+                }
+                if (data.JudgeColored())
+                {
+                    sheet.Cells[lineNum, 1,lineNum,20].Style.Fill.PatternType = ExcelFillStyle.DarkGray;
+                    sheet.Cells[lineNum, 1, lineNum, 20].Style.Fill.BackgroundColor.SetColor(stateColors[2]);
+
+                }
+                lineNum++;
+            }
+        }
+
         private static List<TimeLineDataA> CreateTimeLineDataA(int type)
         {
             List<TimeLineDataA> timeLines = new List<TimeLineDataA>();
