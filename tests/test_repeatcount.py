@@ -1,7 +1,7 @@
 """验证固定种子下单次模拟与 RepeatCount 展开的输入和结果一致。
 
 先启动已准备好游戏数据的服务端，再执行
-    python scripts/test_repeatcount.py http://127.0.0.1:8080
+    python tests/test_repeatcount.py http://127.0.0.1:8080
 """
 
 import copy

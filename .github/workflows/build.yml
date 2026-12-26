@@ -75,7 +75,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Test server packaging
-        run: python3 scripts/test_build_server.py
+        run: python3 tests/test_build_server.py
       - name: Build project server package
         env:
           PACKAGE_VERSION: ${{ needs.version.outputs.value }}

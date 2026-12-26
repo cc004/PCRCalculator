@@ -24,6 +24,7 @@ Assets/Resources/BillingMode.json
 *.csproj
 *.csproj.user
 !PCRCalculatorServer/PCRCalculatorServer.csproj
+!tests/**/*.csproj
 
 # 忽略 UserSettings 目录及其内容
 UserSettings/
@@ -37,4 +38,3 @@ server/
 PCRCalculatorServer/linux
 *.db
 PCRCalculatorServer/Properties/PublishProfiles
-!scripts/DatabaseAcquisitionProbe/DatabaseAcquisitionProbe.csproj

@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 import subprocess
 
-spec = importlib.util.spec_from_file_location('build_server', Path(__file__).with_name('build_server.py'))
+script = Path(__file__).resolve().parents[1] / 'scripts' / 'build_server.py'
+spec = importlib.util.spec_from_file_location('build_server', script)
 build_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_server)
 
