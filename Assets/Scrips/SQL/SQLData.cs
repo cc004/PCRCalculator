@@ -650,12 +650,12 @@ namespace PCRCaculator.SQL
         public int unit_material_id { get; set; }
         public int consume_num { get; set; }
         public int consume_gold { get; set; }
-        public BaseData GetBaseDataGrowth()
+        public double[] GetBaseDataGrowth()
         {
-            return new BaseData(hp_growth, atk_growth, def_growth, magic_str_growth, magic_def_growth, physical_critical_growth,//0-5
+            return new[] { hp_growth, atk_growth, def_growth, magic_str_growth, magic_def_growth, physical_critical_growth,//0-5
             magic_critical_growth, dodge_growth, life_steal_growth, wave_hp_recovery_growth, wave_energy_recovery_growth, //6-9
             physical_penetrate_growth, magic_penetrate_growth, energy_recovery_rate_growth, hp_recovery_rate_growth,//10-13
-            energy_reduce_rate_growth, accuracy_growth);
+            energy_reduce_rate_growth, accuracy_growth };
         }
     }
     public class unit_promotion
