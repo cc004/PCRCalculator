@@ -18,6 +18,12 @@ baseData = BaseData.Round(baseData);
 Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "stat midpoint");
 
 baseData.realhp = 99_999_999;
+var enemyParameter = new MasterEnemyParameter.EnemyParameter(hp: 5_000_000_000L);
+Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
+var talent = new TalentLevelInfo();
+talent.SetTotalPoint(5_000_000_001L);
+Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits");
+
 var panelUnit = new UnitCtrl();
 long cap(long value, long buff)
 {
