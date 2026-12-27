@@ -60,7 +60,7 @@ namespace Elements
         }
 
         // Token: 0x06003D7E RID: 15742 RVA: 0x001016D0 File Offset: 0x001016D0
-        public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict)
+        public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict = false)
 		{
 			base.ResetTarget(_unit, _abnormalState, _strict);
 			if (_strict)

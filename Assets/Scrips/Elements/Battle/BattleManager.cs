@@ -34,11 +34,10 @@ namespace Elements.Battle
         {
             ++skillTargetCacheKey;
         }
-        public int CJJBDIJPHJE { get; set; } // ChangeSpeedOverwriteFieldCounter
+        public int ChangeSpeedOverwriteFieldCounter { get; set; }
         public void AddChangeSpeedOverwriteFieldCounter()
         {
-            int changeSpeedOverwriteFieldCounter = this.CJJBDIJPHJE;
-            this.CJJBDIJPHJE = changeSpeedOverwriteFieldCounter + 1;
+            ChangeSpeedOverwriteFieldCounter++;
         }
 
         public ScriptManager scriptMgr;
@@ -2204,20 +2203,20 @@ namespace Elements.Battle
 
         //public void OffSkillExeScreen() => this.skillExeScreen.SetActive(false);
 
-        public int MCLFFJEFMIF { get; set; }
+        public int FieldIndex { get; set; }
 
-        public void ExecField(AbnormalStateDataBase PFDAEFDOBIP, int OJHBHHCOAGK)
+        public void ExecField(AbnormalStateDataBase _fieldData, int _actionId)
         {
-            PFDAEFDOBIP.Cache();
-            if (FieldDataDictionary.ContainsKey(OJHBHHCOAGK))
-                FieldDataDictionary[OJHBHHCOAGK].Add(PFDAEFDOBIP);
+            _fieldData.Cache();
+            if (FieldDataDictionary.ContainsKey(_actionId))
+                FieldDataDictionary[_actionId].Add(_fieldData);
             else
-                FieldDataDictionary.Add(OJHBHHCOAGK, new List<AbnormalStateDataBase>
+                FieldDataDictionary.Add(_actionId, new List<AbnormalStateDataBase>
                 {
-          PFDAEFDOBIP
+          _fieldData
         });
-            PFDAEFDOBIP.AllTargetList = PFDAEFDOBIP.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
-            PFDAEFDOBIP.StartField();
+            _fieldData.AllTargetList = _fieldData.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
+            _fieldData.StartField();
         }
 
         // RVA: 0x2FE0F04 Offset: 0x2FE0F04 VA: 0x2FE0F04 Slot: 328
@@ -5804,7 +5803,7 @@ namespace Elements.Battle
             {
                 if (!unit.IsDead && !unit.IdleOnly)
                 {
-                    unit.execPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
+                    unit.ExecPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
                 }
             }
         }

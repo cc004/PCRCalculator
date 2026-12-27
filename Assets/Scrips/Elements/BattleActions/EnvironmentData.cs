@@ -74,10 +74,10 @@ namespace Elements
             environmentId = manager.CurrentEnvironmentId;
             manager.CurrentEnvironmentId++;
 
-            manager.AppendCoroutine(this.UpdateEnvironment(), ePauseType.SYSTEM, SourceUnit);
+            manager.AppendCoroutine(this.updateEnvironment(), ePauseType.SYSTEM, SourceUnit);
         }
 
-        public IEnumerator UpdateEnvironment()
+        private IEnumerator updateEnvironment()
         {
             while (true)
             {

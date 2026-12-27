@@ -202,7 +202,7 @@ namespace Elements
             Attack.ActionParameters.Add(attackAction);
             skillDictionary.Add(1, Attack);
             dependActionSolve(Attack);
-            execActionOnStart(Attack);
+            ExecActionOnStart(Attack);
             if (_initializeAttackOnly)
                 return;
             MasterUnitSkillData.UnitSkillData skillData = _unitParameter.SkillData;
@@ -482,7 +482,7 @@ namespace Elements
 
             dependActionSolve(skill);
             initializeAction(skill);
-            execActionOnStart(skill);
+            ExecActionOnStart(skill);
             skill.SetLevel(level);
             skillDictionary[skill.SkillId] = skill;
             return skill;
@@ -612,7 +612,7 @@ namespace Elements
             }
         }
 
-        private void execActionOnStart(Skill _skill)
+        public void ExecActionOnStart(Skill _skill)
         {
             for (int index = 0; index < _skill.ActionParameters.Count; ++index)
             {
@@ -1915,7 +1915,7 @@ namespace Elements
           float starttime,
           Dictionary<int, bool> enabledChildAction, 
           bool _execNoFrame,
-          BasePartsData protectedTarget = null)
+          BasePartsData protectedTarget)
         {
             int index = 0;
             for (int count = action.ActionChildrenIndexes.Count; index < count; ++index)
@@ -3070,7 +3070,7 @@ namespace Elements
         public void ExecActionOnStart()
         {
             foreach (KeyValuePair<int, Skill> skill in skillDictionary)
-                execActionOnStart(skill.Value);
+                ExecActionOnStart(skill.Value);
         }
 
         public void ExecActionOnWaveStart()

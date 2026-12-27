@@ -197,7 +197,7 @@ namespace Elements
             action("改变攻击模式");
         }
 
-        public void modeChangeEndByCancelTrigger(
+        private void modeChangeEndByCancelTrigger(
             Skill _skill,
             ActionParameter _action,
             UnitCtrl _source,

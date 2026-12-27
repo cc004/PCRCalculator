@@ -45,7 +45,7 @@ namespace Elements
             //for (int index = 0; index < this.noMoreTimeTweeners.Count; ++index)
            //     this.noMoreTimeTweeners[index].enabled = !_pause;
         }
-        internal void SetRestTime(float battleLeftTime)
+        public void SetRestTime(float battleLeftTime)
         {
             // throw new NotImplementedException();
             MyGameCtrl.Instance.SetTimeCount(battleLeftTime);
