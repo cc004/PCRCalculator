@@ -165,12 +165,14 @@ namespace Elements
             UnitCtrl.eAbnormalState abnormalState = ChangeSpeedAction.AbnormalStateDic[(ChangeSpeedAction.eChangeSpeedType)base.ActionDetail1];
             UnitCtrl owner = _target.Owner;
             var flag = false;
-            SealData unableStateGuardData = owner.UnableStateGuardData;
             if (_source.IsOther != _target.Owner.IsOther && UnitCtrl.IsUnableAbnormalState(abnormalState) && _target.Owner.OnSetCrowndControlForLoopTriggerListCall())
             {
                 action($"目标处于行动不能，击飞，拉拽免疫效果，技能无效!");
                 return;
             }
+            SealData unableStateGuardData = owner.UnableStateGuardDataForExtraEffect;
+            if (unableStateGuardData == null || unableStateGuardData.GetCurrentCount() == 0)
+                unableStateGuardData = owner.UnableStateGuardData;
             if (_source.IsOther != owner.IsOther && UnitCtrl.IsUnableAbnormalState(abnormalState) && unableStateGuardData != null && unableStateGuardData.GetCurrentCount() > 0 && !owner.IsNoDamageMotion() && !owner.IsAbnormalState(UnitCtrl.eAbnormalState.NO_ABNORMAL))
             {
                 if (unableStateGuardData.DisplayCount)

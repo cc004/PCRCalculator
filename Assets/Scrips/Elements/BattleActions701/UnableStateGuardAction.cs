@@ -4,33 +4,50 @@ using Cute;
 
 namespace Elements
 {
-	// Token: 0x02000836 RID: 2102
-	public class UnableStateGuardAction : ActionParameter
+	public class UnableStateGuardAction : UnableStateGuardActionBase { }
+
+	public class UnableStateGuardForExtraEffectAction : UnableStateGuardActionBase
 	{
-		// Token: 0x0600415F RID: 16735 RVA: 0x001141C4 File Offset: 0x001141C4
+		protected override eStateIconType getIconType() => eStateIconType.UNABLE_STATE_GUARD_EXTRA_EFFECT;
+		protected override SealData getSealData(UnitCtrl owner) => owner.UnableStateGuardDataForExtraEffect;
+
+		protected override void createSeal(UnitCtrl owner, int maxCount, bool isReleaseTimeLimitOnly)
+		{
+			owner.UnableStateGuardDataForExtraEffect = new SealData { Max = maxCount, DisplayCount = !isReleaseTimeLimitOnly };
+		}
+	}
+
+	public class UnableStateGuardActionBase : ActionParameter
+	{
+		protected virtual eStateIconType getIconType() => eStateIconType.UNABLE_STATE_GUARD;
+		protected virtual SealData getSealData(UnitCtrl owner) => owner.UnableStateGuardData;
+
+		protected virtual void createSeal(UnitCtrl owner, int maxCount, bool isReleaseTimeLimitOnly)
+		{
+			owner.UnableStateGuardData = new SealData { Max = maxCount, DisplayCount = !isReleaseTimeLimitOnly };
+		}
+
 		public override void ExecAction(UnitCtrl _source, BasePartsData _target, int _num, UnitActionController _sourceActionController, Skill _skill, float _starttime, Dictionary<int, bool> _enabledChildAction, ValueDictionary _valueDictionary)
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			UnitCtrl owner = _target.Owner;
-			bool flag = (int)_valueDictionary[eValueNumber.VALUE_1] == -1;
-			int num = flag ? 1 : ((int)_valueDictionary[eValueNumber.VALUE_1]);
-			if (owner.UnableStateGuardData == null)
+			int count = (int)_valueDictionary[eValueNumber.VALUE_1];
+			bool timeOnly = count == RELEASE_TIME_LIMIT_ONLY_VALUE;
+			if (timeOnly) count = RELEASE_TIME_LIMIT_ONLY_MAX_COUNT;
+			var seal = getSealData(owner);
+			if (seal == null)
 			{
-				owner.UnableStateGuardData = new SealData
-				{
-					Max = num,
-					DisplayCount = !flag
-				};
+				createSeal(owner, count, timeOnly);
+				seal = getSealData(owner);
 			}
 			else
 			{
-				SealData unableStateGuardData = owner.UnableStateGuardData;
-				unableStateGuardData.RemoveSeal(unableStateGuardData.Count, true);
-				unableStateGuardData.Max = num;
-				unableStateGuardData.DisplayCount = !flag;
+				seal.RemoveSeal(seal.Count, true);
+				seal.Max = count;
+				seal.DisplayCount = !timeOnly;
 			}
-			owner.OnChangeState.Call(owner, eStateIconType.UNABLE_STATE_GUARD, true);
-			owner.UnableStateGuardData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], owner, eStateIconType.UNABLE_STATE_GUARD, num);
+			owner.OnChangeState.Call(owner, getIconType(), true);
+			seal.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], owner, getIconType(), count);
 		}
 
 		// Token: 0x06004160 RID: 16736 RVA: 0x0011427C File Offset: 0x0011427C
