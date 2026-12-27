@@ -132,6 +132,7 @@ namespace PCRCaculator
             public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic = new();
             public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic = new();
             public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic = new();
+            public bool? newAllLogBarrierEnabled;
             public Dictionary<int, labyrinth_quest_data> LabyrinthQuestDataDic = new();
             public Dictionary<int, labyrinth_difficulty_enemy_data> LabyrinthDifficultyEnemyDataDic = new();
             public Dictionary<int, labyrinth_difficulty_effect> LabyrinthDifficultyEffectDic = new();
@@ -769,6 +770,7 @@ namespace PCRCaculator
                                 dbTool2 = masterRef;
                                 databaseCache.playerProcessLimit = dbTool2.PlayerProcessLimit;
                                 databaseCache.playerLevelLimit = dbTool2.PlayerLevelLimit;
+                                databaseCache.newAllLogBarrierEnabled = masterRef.NewAllLogBarrierEnabled;
                                 databaseCache.uniqueEqLevelLimit = dbTool2.UniqueEqLevelLimit;
 
                                 databaseCache.ailmentDataDic = dbTool.AilmentDataDic ?? databaseCache.ailmentDataDic;

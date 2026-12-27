@@ -83,6 +83,12 @@ try
         "INSERT INTO tp_recovery_at VALUES(1)", "DROP TABLE hp_drain_at",
         "CREATE TABLE hp_drain_at(limit_value INTEGER)", "INSERT INTO hp_drain_at VALUES(-1)");
     Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing limit / drain rate");
+    Check(!db.NewAllLogBarrierEnabled, "old master without labyrinth settings");
+    ReadRules("CREATE TABLE labyrinth_setting(setting_id INTEGER, value INTEGER)",
+        "INSERT INTO labyrinth_setting VALUES(9,1)");
+    Check(!db.NewAllLogBarrierEnabled, "other labyrinth settings do not change barrier order");
+    ReadRules("INSERT INTO labyrinth_setting VALUES(10,0)");
+    Check(db.NewAllLogBarrierEnabled, "presence of setting 10 selects the new order even when its value is zero");
     try
     {
         ReadRules("DROP TABLE tp_recovery_at", "CREATE VIEW tp_recovery_at AS SELECT * FROM tp_recovery_at");

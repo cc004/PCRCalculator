@@ -10758,64 +10758,33 @@ this.updateCurColor();
                     else
                         TotalDamageForLogBarrier = (DoubleWithEx)a;
 
-                    if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
+                    void ApplyLogBarrier(double effect, double start)
                     {
-                        double abnormalStateSubValue = GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR);
-                        double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR);
-                        logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
+                        logBarrierApplied |= (double)TotalDamageForLogBarrier > start;
 #if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
+                        var ratio = execBarrier(TotalDamageForLogBarrier, effect, start);
 #else
-                        DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
+                        var ratio = TotalDamageForLogBarrier.Select(x =>
+                            execBarrier(x, effect, start), $"barrier:{effect}:{start}");
 #endif
-                        a *= t;
-                        b *= t;
-                        TotalDamageForLogBarrier *= t;
-                    }
-                    else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                    {
-                        double abnormalStateSubValue = GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR);
-                        double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR);
-                        logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
-#if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
-#else
-                        DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
-#endif
-                        a *= t;
-                        b *= t;
-                        TotalDamageForLogBarrier *= t;
-                    }
-                    if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                    {
-                        double abnormalStateSubValue = GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR);
-                        double abnormalStateMainValue = GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR);
-                        logBarrierApplied |= (double)TotalDamageForLogBarrier > abnormalStateSubValue;
-#if DONT_USE_EX
-                        var t = execBarrier(TotalDamageForLogBarrier, abnormalStateMainValue, abnormalStateSubValue);
-#else
-                        DoubleWithEx t = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, abnormalStateMainValue, abnormalStateSubValue), $"barrier:{abnormalStateMainValue}:{abnormalStateSubValue}");
-#endif
-                        a *= t;
-                        b *= t;
-                        TotalDamageForLogBarrier *= t;
+                        a *= ratio;
+                        b *= ratio;
+                        TotalDamageForLogBarrier *= ratio;
                     }
 
-                    long allLogBarrierStartValue = battleManager.allLogBarrierStartValue;
-                    long allLogBarrierEffectValue = battleManager.allLogBarrierEffectValue;
-                    logBarrierApplied |= (double)TotalDamageForLogBarrier > allLogBarrierStartValue;
-#if DONT_USE_EX
-                    var tt = execBarrier(TotalDamageForLogBarrier, allLogBarrierEffectValue, allLogBarrierStartValue);
-#else
-                    var tt = TotalDamageForLogBarrier.Select(x =>
-                        execBarrier(x, allLogBarrierEffectValue, allLogBarrierStartValue), $"barrier:{allLogBarrierEffectValue}:{allLogBarrierStartValue}");
-#endif
-                    a *= tt;
-                    b *= tt;
-                    TotalDamageForLogBarrier *= tt;
+                    if (!battleManager.NewAllLogBarrierEnabled)
+                        ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                    if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
+                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
+                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR));
+                    else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
+                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR),
+                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR));
+                    if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
+                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
+                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
+                    if (battleManager.NewAllLogBarrierEnabled)
+                        ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
                     totalDamageForTranscend = TotalDamageForLogBarrier;
                 }
             }
