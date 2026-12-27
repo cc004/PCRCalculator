@@ -3729,6 +3729,31 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: -15
       objectReference: {fileID: 0}
+    - target: {fileID: 9021347112345678012, guid: 841ea2c66cda0ff43a5eaecffe2ea843,
+        type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9021347112345678012, guid: 841ea2c66cda0ff43a5eaecffe2ea843,
+        type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9021347112345678012, guid: 841ea2c66cda0ff43a5eaecffe2ea843,
+        type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 30
+      objectReference: {fileID: 0}
+    - target: {fileID: 9021347112345678012, guid: 841ea2c66cda0ff43a5eaecffe2ea843,
+        type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 554
+      objectReference: {fileID: 0}
+    - target: {fileID: 9021347112345678012, guid: 841ea2c66cda0ff43a5eaecffe2ea843,
+        type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -15
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -50473,7 +50498,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 540, y: -0.0000366}
+  m_SizeDelta: {x: 625, y: -0.0000366}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1726192307
 MonoBehaviour:

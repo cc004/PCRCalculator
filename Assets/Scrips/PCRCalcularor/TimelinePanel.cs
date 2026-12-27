@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using PCRCaculator.Guild;
@@ -42,7 +43,7 @@ public class TimelinePanel : MonoBehaviour
 
     private string[] CreateContent(UBDetail detail)
     {
-        string[] content = new string[6];
+        string[] content = new string[7];
         int seconds = GuildManager.Instance.SettingData.limitTime - detail.UBTime / 60;
         content[0] = detail.UBTime.ToString();
         content[1] = seconds.ToString();
@@ -61,6 +62,14 @@ public class TimelinePanel : MonoBehaviour
             content[4] = "";
             content[5] = "";
         }
+        long totalDamage = 0;
+        if (GuildCalculator.Instance.playerUnitDamageDic.TryGetValue(0, out var damageList))
+        {
+            totalDamage = damageList
+                .Where(damage => damage.xValue <= detail.UBTime)
+                .Sum(damage => (long)damage.yValue);
+        }
+        content[6] = totalDamage.ToString();
         return content;
     }
 
