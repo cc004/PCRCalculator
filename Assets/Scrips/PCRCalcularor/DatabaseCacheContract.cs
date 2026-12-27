@@ -24,7 +24,7 @@ namespace PCRCaculator
 
     public static class DatabaseCacheContract
     {
-        public const int CurrentSchemaVersion = 18;
+        public const int CurrentSchemaVersion = 20;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -157,6 +157,12 @@ namespace PCRCaculator
                     pair.Value.enemyIds.Any(row =>
                         row == null || row.Length != 5 || row.Any(enemyId => !cache.enemyDataDic.ContainsKey(enemyId)))))
                 return Reject("guildEnemyDatas 包含不完整条目", out reason);
+
+            if (cache.dimensionFaultWaveGroupDataDic == null || cache.dimensionFaultWaveGroupDataDic.Any(pair =>
+                    pair.Key <= 0 || pair.Key != pair.Value?.wave_group_id ||
+                    pair.Value.enemy_ids == null || pair.Value.enemy_ids.Count == 0 ||
+                    pair.Value.enemy_ids.Any(id => id <= 0)))
+                return Reject("dimensionFaultWaveGroupDataDic 包含不完整条目", out reason);
 
             foreach (var pair in cache.talentQuestWaveGroupDataDic)
             {

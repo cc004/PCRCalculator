@@ -174,15 +174,72 @@ namespace Elements
                 : (int)eBattleCategory.LABYRINTH;
         }
 
+        private static int GetDimensionFaultWaveGroupId(TempData battleTempData,
+            Dictionary<int, WaveGroupDataBase> waveGroups)
+        {
+            if (battleTempData == null || battleTempData.IsLabyrinthBattle)
+                return 0;
+            if (battleTempData.waveGroupId != 0)
+                return waveGroups.ContainsKey(battleTempData.waveGroupId) ? battleTempData.waveGroupId : 0;
+
+            // Older requests may carry only the enemy formation. Require exactly one
+            // match in the master table before using its wave ID for extra_effect_data.
+            var enemies = battleTempData.guildEnemy;
+            if (enemies == null || enemies.Count == 0)
+                return 0;
+
+            int match = 0;
+            foreach (var wave in waveGroups.Values)
+            {
+                if (wave.enemy_ids.Count != enemies.Count - battleTempData.extra_effect_cnt)
+                    continue;
+
+                int index = 0;
+                while (index < wave.enemy_ids.Count && enemies[index]?.enemy_id == wave.enemy_ids[index])
+                    index++;
+                if (index != wave.enemy_ids.Count)
+                    continue;
+                if (match != 0)
+                    return 0;
+                match = wave.wave_group_id;
+            }
+
+            return match;
+        }
+
+        // System IDs are returned by the corresponding client battle processors.
+        internal static int GetBattleSystemId(TempData data)
+        {
+            if (data == null) return 0;
+            if (!data.isGuildBattle) return 401;
+            if (data.IsLabyrinthBattle) return 136;
+            int id = data.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
+            var main = MainManager.Instance;
+            if (main.AbyssEnemyParameterDic.ContainsKey(id)) return 132;
+            if (main.TalentQuestEnemyParameterDic.ContainsKey(id)) return 130;
+            if (main.MirageEnemyParameterDic.ContainsKey(id)) return 135;
+            if (main.TowerEnemyParameterDic.ContainsKey(id)) return 108;
+            if (id / 100000000 == 4) return 107;
+            if (GetDimensionFaultWaveGroupId(data, main.DimensionFaultWaveGroupDataDic) != 0) return 125;
+            return id / 100000000 == 5 ? 104 : 0;
+        }
+
         public static extra_effect_data GetExtraEffectEnemyData(TempData _tempData)
         {
-            Dictionary<int, extra_effect_data> extra_effect_enemy = MainManager.Instance.ExtraEffectDataDic;
+            var mainManager = MainManager.Instance;
+            Dictionary<int, extra_effect_data> extra_effect_enemy = mainManager.ExtraEffectDataDic;
             int enemy_id = _tempData?.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             int content_type = 0;
+            int dimensionFaultWaveGroupId = GetDimensionFaultWaveGroupId(_tempData, mainManager.DimensionFaultWaveGroupDataDic);
             if (_tempData?.IsLabyrinthBattle == true)
             {
                 content_type = _tempData.LabyrinthExtraEffectContentType;
                 enemy_id = _tempData.LabyrinthQuestId;
+            }
+            else if (dimensionFaultWaveGroupId != 0)
+            {
+                content_type = (int)eBattleCategory.DIMENSION_FAULT;
+                enemy_id = dimensionFaultWaveGroupId;
             }
             else if (enemy_id >= 900000000)
             {
@@ -224,7 +281,7 @@ namespace Elements
                     continue;
                 }
 
-                if (_tempData?.IsLabyrinthBattle == true)
+                if (_tempData?.IsLabyrinthBattle == true || content_type == (int)eBattleCategory.DIMENSION_FAULT)
                 {
                     if (extraEffect.target_value_1 == enemy_id)
                         return extraEffect;
