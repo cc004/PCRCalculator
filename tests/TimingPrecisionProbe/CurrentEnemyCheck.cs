@@ -38,8 +38,47 @@ internal static class CurrentEnemyCheck
         Check(field.GetValue(attack) == part, "numbered part is preserved");
 
         var folder = Directory.CreateTempSubdirectory();
-        try { CheckIndex(Path.Combine(folder.FullName, "enemies.db")); }
+        try
+        {
+            CheckIndex(Path.Combine(folder.FullName, "enemies.db"));
+            CheckCacheIsolation(folder.FullName);
+        }
         finally { folder.Delete(true); }
+    }
+
+    private static void CheckCacheIsolation(string folder)
+    {
+        string previous = ABExTool.persistentDataPath;
+        try
+        {
+            ABExTool.persistentDataPath = folder;
+            var main = new MainManager { Version = new MainManager.VersionData
+            {
+                CharacterVersionJP = 101, BossVersionJP = 102, BossVersionCN = 103,
+                useQA = false, useJP = true, newAB = false
+            } };
+            const string key = "101_102_103_False_True_False.json";
+            string legacy = Path.Combine(folder, "cache_" + key);
+            string other = Path.Combine(folder, $"cache_v{DatabaseCacheContract.CurrentSchemaVersion - 1}_{key}");
+            File.WriteAllText(legacy, "legacy");
+            File.WriteAllText(other, "other");
+            var load = typeof(MainManager).GetMethod("LoadFromCache", Hidden)!;
+            void Load() => load.Invoke(main, new object[] { "probe", "probe" });
+
+            Load();
+            Check(File.Exists(legacy) && File.Exists(other) && !Directory.EnumerateFiles(folder, "*.invalid-*").Any(),
+                "a schema miss must not quarantine another program's cache");
+            var path = (string)typeof(MainManager).GetMethod("cachePath", Hidden)!.Invoke(main, null)!;
+            Check(path == Path.Combine(folder, $"cache_v{DatabaseCacheContract.CurrentSchemaVersion}_{key}"),
+                "the active cache must include the schema and full data key");
+            Check(DatabaseCacheContract.TryWriteAtomically(path, "{}", out var error), error);
+            Load();
+            Check(!File.Exists(path) && File.ReadAllText(Directory.GetFiles(folder, "*.invalid-*").Single()) == "{}",
+                "an incomplete cache in the active namespace must still be quarantined");
+            Check(File.ReadAllText(legacy) == "legacy" && File.ReadAllText(other) == "other",
+                "foreign caches must survive validation and publication unchanged");
+        }
+        finally { ABExTool.persistentDataPath = previous; }
     }
 
     private static void CheckIndex(string path)

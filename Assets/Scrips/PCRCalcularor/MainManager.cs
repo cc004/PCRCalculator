@@ -457,7 +457,9 @@ namespace PCRCaculator
 
         private string cachePath()
         {
-            return Path.Combine(ABExTool.persistentDataPath, $"cache_{cacheKey}.json");
+            // The client and its offline server can share a directory across upgrades.
+            // Never quarantine or replace a cache owned by another schema.
+            return Path.Combine(ABExTool.persistentDataPath, $"cache_v{DatabaseCacheContract.CurrentSchemaVersion}_{cacheKey}.json");
         }
 
         private sealed class CacheLoadResult
