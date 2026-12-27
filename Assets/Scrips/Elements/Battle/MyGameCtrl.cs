@@ -174,19 +174,18 @@ namespace Elements
                 : (int)eBattleCategory.LABYRINTH;
         }
 
-        private static int GetDimensionFaultWaveGroupId(TempData battleTempData,
+        private static (bool IsDimensionFault, int WaveGroupId) ResolveDimensionFault(TempData battleTempData,
             Dictionary<int, WaveGroupDataBase> waveGroups)
         {
             if (battleTempData == null || battleTempData.IsLabyrinthBattle)
-                return 0;
+                return default;
             if (battleTempData.waveGroupId != 0)
-                return waveGroups.ContainsKey(battleTempData.waveGroupId) ? battleTempData.waveGroupId : 0;
+                return waveGroups.ContainsKey(battleTempData.waveGroupId) ? (true, battleTempData.waveGroupId) : default;
 
-            // Older requests may carry only the enemy formation. Require exactly one
-            // match in the master table before using its wave ID for extra_effect_data.
+            // Multiple matching TDF waves identify the mode, but cannot select an effect.
             var enemies = battleTempData.guildEnemy;
             if (enemies == null || enemies.Count == 0)
-                return 0;
+                return default;
 
             int match = 0;
             foreach (var wave in waveGroups.Values)
@@ -200,11 +199,11 @@ namespace Elements
                 if (index != wave.enemy_ids.Count)
                     continue;
                 if (match != 0)
-                    return 0;
+                    return (true, 0);
                 match = wave.wave_group_id;
             }
 
-            return match;
+            return (match != 0, match);
         }
 
         // System IDs are returned by the corresponding client battle processors.
@@ -220,7 +219,7 @@ namespace Elements
             if (main.MirageEnemyParameterDic.ContainsKey(id)) return 135;
             if (main.TowerEnemyParameterDic.ContainsKey(id)) return 108;
             if (id / 100000000 == 4) return 107;
-            if (GetDimensionFaultWaveGroupId(data, main.DimensionFaultWaveGroupDataDic) != 0) return 125;
+            if (ResolveDimensionFault(data, main.DimensionFaultWaveGroupDataDic).IsDimensionFault) return 125;
             return id / 100000000 == 5 ? 104 : 0;
         }
 
@@ -230,16 +229,17 @@ namespace Elements
             Dictionary<int, extra_effect_data> extra_effect_enemy = mainManager.ExtraEffectDataDic;
             int enemy_id = _tempData?.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             int content_type = 0;
-            int dimensionFaultWaveGroupId = GetDimensionFaultWaveGroupId(_tempData, mainManager.DimensionFaultWaveGroupDataDic);
+            var dimensionFault = ResolveDimensionFault(_tempData, mainManager.DimensionFaultWaveGroupDataDic);
             if (_tempData?.IsLabyrinthBattle == true)
             {
                 content_type = _tempData.LabyrinthExtraEffectContentType;
                 enemy_id = _tempData.LabyrinthQuestId;
             }
-            else if (dimensionFaultWaveGroupId != 0)
+            else if (dimensionFault.IsDimensionFault)
             {
+                if (dimensionFault.WaveGroupId == 0) return null;
                 content_type = (int)eBattleCategory.DIMENSION_FAULT;
-                enemy_id = dimensionFaultWaveGroupId;
+                enemy_id = dimensionFault.WaveGroupId;
             }
             else if (enemy_id >= 900000000)
             {

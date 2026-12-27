@@ -94,7 +94,7 @@ internal static class CurrentEnemyCheck
             inferred.isGuildBattle = true;
             var getRatio = typeof(MainManager).GetMethod("GetDodgeTPRecoveryRatio", Hidden)!
                 .CreateDelegate<Func<TempData, float>>(main);
-            main.databaseCache.dodgeTpRecovery = new() { [125] = .125f, [401] = .4f, [107] = .1f };
+            main.databaseCache.dodgeTpRecovery = new() { [125] = .125f, [401] = .4f, [107] = .1f, [104] = .25f };
             var clan = Battle(0, 401812405);
             clan.isGuildBattle = true;
             Check(getRatio(inferred) == .125f && getRatio(clan) == .1f && getRatio(new TempData()) == .4f,
@@ -123,11 +123,18 @@ internal static class CurrentEnemyCheck
                 "a reordered or partial formation cannot supply a missing wave");
 
             AddWave(firstWave + 100, firstBoss);
+            AddEffect(firstBoss, eBattleCategory.DUNGEON, firstBoss, 5);
+            Check(getRatio(inferred) == .125f && MyGameCtrl.GetExtraEffectEnemyData(inferred) == null,
+                "ambiguous TDF waves keep their mode without borrowing dungeon effects");
+            var dungeon = Battle(unrelatedWave, firstBoss);
+            dungeon.isGuildBattle = true;
+            Check(getRatio(dungeon) == .25f, "explicit unrelated wave keeps dungeon recovery");
             Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss)) == null,
                 "two master waves matching an omitted wave are ambiguous even if only one has an effect");
             Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(firstWave, firstBoss))?.extra_effect_id == firstEffect,
                 "an explicit master wave resolves an ambiguous formation");
 
+            main.ExtraEffectDataDic.Remove(firstBoss);
             main.DimensionFaultWaveGroupDataDic.Clear();
             Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss)) == null &&
                   MyGameCtrl.GetExtraEffectEnemyData(Battle(firstWave, firstBoss)) == null,
