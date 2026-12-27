@@ -83,13 +83,13 @@ namespace Elements.Battle
         [SerializeField]
         public Transform bgTransform;
 
-        [SerializeField] private float energyGainValueSkillFront = 90;
+        [SerializeField] private double energyGainValueSkillFront = 90;
         [SerializeField]
-        private float energyGainValueSkillMiddle = 90;
+        private double energyGainValueSkillMiddle = 90;
         [SerializeField]
-        private float energyGainValueSkillBack = 90;
+        private double energyGainValueSkillBack = 90;
         [SerializeField]
-        private float energyStackValueDefeat = 200;//300f;
+        private double energyStackValueDefeat = 200;
         [SerializeField]
         private double energyStackRatioDamagedFront = 0.5F;//0.5f;
         [SerializeField]
@@ -263,13 +263,13 @@ namespace Elements.Battle
         //private CustomUIButton focusButton;
         //private List<EventDelegate> cacheEventDelegate;
 
-        public float EnergyGainValueSkillFront => energyGainValueSkillFront;
+        public double EnergyGainValieSkillFront => energyGainValueSkillFront;
 
-        public float EnergyGainValueSkillMiddle => energyGainValueSkillMiddle;
+        public double EnergyGainValieSkillMiddle => energyGainValueSkillMiddle;
 
-        public float EnergyGainValueSkillBack => energyGainValueSkillBack;
+        public double EnergyGainValieSkillBack => energyGainValueSkillBack;
 
-        public float EnergyStackValueDefeat => energyStackValueDefeat;
+        public double EnergyStackValueDefeat => energyStackValueDefeat;
 
         public double EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
 
