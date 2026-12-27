@@ -19,6 +19,8 @@ Check(resultSeconds(eBattleResult.WIN, 70.25f, true) == 91, "clan boss win adds 
 Check(resultSeconds(eBattleResult.LOSE, 70.25f, true) == 71, "no carry on defeat");
 Check(resultSeconds(eBattleResult.WIN, 70f, true) == 90, "exact second");
 Check(resultSeconds(eBattleResult.TIME_OVER, .01f, true) == 0, "timeout overrides residual time");
+Check(resultSeconds(eBattleResult.WIN, MathF.BitIncrement(70f), false) == 71, "first float above a whole second");
+Check(resultSeconds(eBattleResult.WIN, MathF.BitDecrement(70f), false) == 70, "last float below a whole second");
 Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time");
 
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");
@@ -46,6 +48,8 @@ var job = (System.Collections.IEnumerator)typeof(TranscendDamageDataForSkillActi
 Check(job.MoveNext() && timer.Timer > 0, "wait before first tick");
 Check(job.MoveNext() && timer.Timer == 0, "survive exact zero");
 Check(!job.MoveNext(), "expire below zero");
+
+BattleFrameBoundaryCheck.Run();
 
 var shot = new Shot();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");

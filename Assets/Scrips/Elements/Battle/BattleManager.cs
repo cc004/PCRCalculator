@@ -369,6 +369,18 @@ namespace Elements.Battle
 
         public int targetFrameCount { get; set; }
 
+        internal const int DefaultBattleTimeSeconds = 90;
+
+        // Mirror updateFrame's float countdown without running unit updates.
+        internal static int GetLastExecutableFrame(int seconds, int frameLimit)
+        {
+            float timeLeft = seconds;
+            int lastFrame = 0;
+            while (lastFrame < frameLimit && (timeLeft -= DeltaTime_60fps) > 0f)
+                lastFrame++;
+            return lastFrame;
+        }
+
         public int FameRate { get; private set; }
 
         // public float DeltaTime_60fps { get; private set; }
@@ -5043,7 +5055,7 @@ namespace Elements.Battle
                 scale = (battleManager.resourceManager.LoadResourceImmediately(eResourceId.SPINE_MIDDLEGROUND_SCALE, (long) battleBackground) as SpineGroundScale).Scale
               }.coroutineStartProcessb__16));
             }*/
-            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime?? 90;// battleManager.tempData.PHDACAOAOMA.CAMIPEAOGNI;
+            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime ?? DefaultBattleTimeSeconds;
             // ISSUE: explicit non-virtual call
             BattleHeaderController.Instance.SetRestTime(battleManager.BattleLeftTime);
             battleManager.initializePassiveSkill();

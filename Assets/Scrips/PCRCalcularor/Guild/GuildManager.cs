@@ -2506,7 +2506,9 @@ namespace PCRCaculator.Guild
         }
         public void UBTimeHelpButton()
         {
-            string msg = "可以输入帧(>100)或秒(<90)\n帧从0开始到5400结束\n秒从90秒开始倒计时到0结束\n例如输入61.001保存则自动转成1860.001帧\nAuto和Set按钮为改变开场状态(非以前强制)";
+            string msg = "可以输入帧或倒计时秒数。小于90的帧请加 f，例如60.001f。\n"
+                + "无后缀且小于90的数字按倒计时秒数处理，例如90秒战斗中的61.001对应1740.001帧。\n"
+                + "帧的小数部分表示同帧 UB 顺序。Auto 和 Set 按钮用于改变开场状态。";
             MainManager.Instance.WindowConfigMessage(msg, null);
         }
         public void GuildBossDataEditButton(int index)

@@ -497,7 +497,9 @@ namespace ExcelHelper
                     TimelineData.playerGroupData.playerData.playrCharacters,
                     GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
                     GuildManager.Instance.GetFinalTeamSkillNodeDescription());
-                File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context));
+                int battleTime = MyGameCtrl.Instance?.tempData?.SettingData?.limitTime ??
+                    BattleManager.DefaultBattleTimeSeconds;
+                File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context, battleTime));
             }
             if (PyExportEnabled)
                 AutoTimelineLegacyScriptExporter.WriteScriptSet(TimelineData, filePath);
