@@ -77,7 +77,7 @@ namespace PCRCaculator
         public string unitName;
         public PositionType unitPositionType;
         public List<BaseData> raritydatas = new List<BaseData>();
-        public List<BaseData> ratitydatas_rate = new List<BaseData>();
+        public List<double[]> ratitydatas_rate = new List<double[]>();
         public int unit_material_id { get => (unitId - 100001) / 100 + 31000; }//这个材质id暂时没用
         public UnitRankData rankData;
         public UnitDetailData detailData;
@@ -127,7 +127,7 @@ namespace PCRCaculator
         }
 
         public UnitRarityData() { }
-        public UnitRarityData(int id, List<BaseData> d1, List<BaseData> d2, UnitRankData unitRankData, UnitDetailData detailData, UnitSkillData skillData)
+        public UnitRarityData(int id, List<BaseData> d1, List<double[]> d2, UnitRankData unitRankData, UnitDetailData detailData, UnitSkillData skillData)
         {
             unitId = id;
             raritydatas = d1;
@@ -190,6 +190,27 @@ namespace PCRCaculator
         /// <param name="a">玩家可更改的数据</param>
         /// <param name="usedic_save">使用的数据集，默认用当前数据集，选是用最近的存档数据</param>
         /// <returns>全部详细数据</returns>
+        private BaseData CalcBaseParameters(int rarity, int level, int rank, BaseData bonus)
+        {
+            var initial = raritydatas[rarity - 1];
+            var growth = ratitydatas_rate[rarity - 1];
+            var promotion = rank > 1 ? rankData.datas[rank - 2] : null;
+            var result = new BaseData();
+            for (int i = 0; i < result.dataint.Length; i++)
+            {
+                var type = (eParamType)(i + 1);
+                double value = initial.dataint[i] / 100d + level * growth[i]
+                    + (promotion?.dataint[i] ?? 0) / 100d;
+                if (type >= eParamType.HP && type <= eParamType.PHYSICAL_CRITICAL)
+                    value += rank * growth[i];
+                value += (bonus?.dataint[i] ?? 0) / 100d;
+                long whole = (long)value;
+                if (Elements.BattleUtil.LessThanOrApproximately(whole + 0.5, value)) whole++;
+                result.SetWholeParameter(type, whole);
+            }
+            return result;
+        }
+
         public BaseData GetBaseData(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
         {
             try
@@ -209,17 +230,10 @@ namespace PCRCaculator
                     a.rank = 1 + rankData.datas.Count;
                 }
 
-                BaseData result = new BaseData();
-
-                BaseData d1 = raritydatas[a.rarity - 1] + (a.level + a.rank) * ratitydatas_rate[a.rarity - 1];//计算等级与星级、rank
-                if (a.rank >= 2)
-                {
-                    d1 += rankData.datas[a.rank - 2];
-                }
-
-                result += BaseData.Round(d1);
-
-                d1 = new BaseData();
+                MainManager.Instance.Rbs.TryGetValue(a.unitId, out var bonuses);
+                var rankBonus = bonuses != null && bonuses.TryGetValue(a.rank, out var row) ? row.GetBaseData() : null;
+                BaseData result = CalcBaseParameters(a.rarity, a.level, a.rank, rankBonus);
+                BaseData d1 = new BaseData();
                 if (unitId < 200000)
                 {
                     for (int i = 0; i < 6; i++)//计算装备属性
@@ -288,10 +302,6 @@ namespace PCRCaculator
 
                 result += BaseData.Round(d1);
 
-
-                d1 = MainManager.Instance.Rbs.TryGetValue(a.unitId, out var val) ? val.TryGetValue(a.rank, out var val2) ? val2.GetBaseData() : new BaseData() : new BaseData();
-
-                result += BaseData.Round(d1);
 
                 var exParam = new BaseData();
                 for (int slot = 0; slot < 3; ++slot)
@@ -484,9 +494,9 @@ namespace PCRCaculator
                 s1.Add(a.ToString());
             }
             List<string> s2 = new List<string>();
-            foreach (BaseData b in ratitydatas_rate)
+            foreach (var growth in ratitydatas_rate)
             {
-                s2.Add(b.ToString());
+                s2.Add(JsonConvert.SerializeObject(growth));
             }
             string[] da = new string[7]
             {
@@ -532,17 +542,8 @@ namespace PCRCaculator
             while (MainManager.Instance.Rbs.ContainsKey(unitId) && MainManager.Instance.Rbs[unitId].ContainsKey(rank - 1))
                 --rank;
 
-            BaseData result = new BaseData();
-
-            BaseData d1 = raritydatas[a.rarity - 1] + (a.level + rank) * ratitydatas_rate[a.rarity - 1];//计算等级与星级、rank
-
-            if (rank >= 2)
-            {
-                d1 += rankData.datas[rank - 2];
-            }
-
-            result += BaseData.Round(d1);
-
+            BaseData result = CalcBaseParameters(a.rarity, a.level, rank, null);
+            BaseData d1;
             if (unitId < 200000 && (!MainManager.Instance.Rbs.ContainsKey(unitId) || !MainManager.Instance.Rbs[unitId].ContainsKey(rank)))
             {
                 d1 = new BaseData();

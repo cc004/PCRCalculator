@@ -25,6 +25,23 @@ var cap = typeof(BattleUtil).GetMethod("GetEffectiveParameter", BindingFlags.Non
 Check((long)cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
 Check((long)cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
 Check((long)cap(-10, 30) == 30, "nonnegative base");
+var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
+var initial = new BaseData();
+initial.dataint[0] = 1025;
+rarity.raritydatas.Add(initial);
+var bonus = new BaseData();
+bonus.dataint[0] = 25;
+var growth = new double[17];
+growth[1] = 1.004;
+growth[5] = growth[6] = growth[7] = 1;
+rarity.ratitydatas_rate.Add(growth);
+var calc = typeof(UnitRarityData).GetMethod("CalcBaseParameters", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<int, int, int, BaseData, BaseData>>(rarity);
+var panel = calc(1, 198, 2, bonus);
+Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus before rounding");
+Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
+    "unrounded growth and rank parameter range");
+
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
 Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
