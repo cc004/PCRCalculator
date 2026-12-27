@@ -128,6 +128,17 @@ Charge(a, 5);
 Drain(5);
 Check(skill.AccumulatedTpRecovery.Count == 0 && (long)skill.AccumulatedLifeSteal == 0, "reset and disabled accumulation");
 
+var revived = Target();
+typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(revived, 6_000_000_000L);
+revived.EnemyPointDone = true;
+revived.UbIsDisableByChangePattern = true;
+var revival = (RevivalAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RevivalAction));
+revival.ActionDetail1 = 1;
+revival.ExecAction(a, revived.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_2] = .5d });
+Check((long)revived.Hp == 3_000_001_000L && !revived.EnemyPointDone, "wide revive HP");
+Check(!revived.UbIsDisableByChangePattern && revived.RevivalFlagForEnvironment, "revival clears states and refreshes fields");
+
 Check(DatabaseCacheContract.CurrentSchemaVersion > 15, "reject caches containing defaulted rates");
 var folder = Directory.CreateTempSubdirectory();
 try
