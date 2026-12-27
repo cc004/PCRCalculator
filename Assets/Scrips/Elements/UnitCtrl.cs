@@ -2681,8 +2681,7 @@ this.updateCurColor();
                     // 这里没有对InitialPositionX进行初始化（与原值不同）
                     bossParts.Owner = this;
                     bossParts.InitialPositionX = bossParts.PositionX;
-                    bossParts.Initialize(_enemyMParts);
-                    bossParts.SetBattleManager(battleManager);
+                    bossParts.Initialize(_enemyMParts, battleManager);
                     BossPartsListForBattle.Add(bossParts);
                 }
                 // battleManager.LOGNEDLPEIJ = true;

@@ -125,6 +125,19 @@ namespace Elements
 
             public int child_enemy_parameter_5;// => this._child_enemy_parameter_5;
 
+            public int GetChildUnitId(int _index)
+            {
+                switch (_index)
+                {
+                    case 1: return child_enemy_parameter_1;
+                    case 2: return child_enemy_parameter_2;
+                    case 3: return child_enemy_parameter_3;
+                    case 4: return child_enemy_parameter_4;
+                    case 5: return child_enemy_parameter_5;
+                    default: throw new System.IndexOutOfRangeException();
+                }
+            }
+
             public EnemyMParts(
               int enemy_id = 0,
               int child_enemy_parameter_1 = 0,
