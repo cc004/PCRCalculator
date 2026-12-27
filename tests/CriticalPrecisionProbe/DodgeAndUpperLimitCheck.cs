@@ -180,6 +180,16 @@ static class DodgeAndUpperLimitCheck
         cast.ExecAction(source, part, 1, null, skill, 0, null, values, null);
         Check(unit.Energy == 28.588d && unit.Hp == InitialHp, "ordinary dodge applies consecutive shields to the cached total");
 
+        var order = typeof(BattleManager).GetProperty(nameof(BattleManager.NewAllLogBarrierEnabled))!;
+        order.SetValue(battle, false);
+        var legacy = NewUnit(battle);
+        SetLogShield(legacy, State.LOG_ATK_BARRIR, Category.LOG_ATK_BARRIR, 200, 500);
+        SetLogShield(legacy, State.LOG_ALL_BARRIR, Category.LOG_ALL_BARRIR, 200, 400);
+        legacy.RecoverDodgeTP(DamageData.eDamageType.ATK, 700, eActionType.ATTACK, false, 339, 1529,
+            false, source, false, new DodgePart(legacy, 170), 0, null, skill, 1d, false, cast);
+        Check(legacy.Energy == 12.737d, "legacy global-first shields leave 574.524 of the original 1529");
+        order.SetValue(battle, true);
+
         var convert = new ConvertDamageOverTimeData
         {
             Enable = true, DamageCutValue = .25d, NumberOfDamage = 1, Target = unit

@@ -9919,6 +9919,8 @@ this.updateCurColor();
             if (usesSegmentSnapshot)
             {
                 double total = _totalDamageForLogBarrier;
+                if (!battleManager.NewAllLogBarrierEnabled)
+                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
                 if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
                 {
                     ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
@@ -9934,7 +9936,8 @@ this.updateCurColor();
                     ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
                         GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
                 }
-                ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                if (battleManager.NewAllLogBarrierEnabled)
+                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
 
                 void ApplyLogBarrier(double effect, double start)
                 {
