@@ -3362,14 +3362,11 @@ namespace PCRCaculator.Guild
                 }
             }
         }
-        public string GetTalentLevelDescription()
+        public string GetTalentLevelDescription() =>
+            GetTalentLevelDescription(MainManager.Instance.TeamEnhanceData.talentLevelParameter);
+
+        internal string GetTalentLevelDescription(Dictionary<int, int> talentLevel)
         {
-            // var talentLevel = SettingData.GetCurrentPlayerGroup().talentLevel;
-#if ENABLE_THREADING
-            var talentLevel = MainManager.Instance.TeamEnhanceData.talentLevelParameter;
-#else
-            var talentLevel = MainManager.Instance.teamEnhanceData.talentLevelParameter;
-#endif
             string description = $"{TalentNames[0]}{talentLevel.GetValueOrDefault(1, 0)}，" +
                                $"{TalentNames[1]}{talentLevel.GetValueOrDefault(2, 0)}，" +
                                $"{TalentNames[2]}{talentLevel.GetValueOrDefault(3, 0)}，" +
@@ -3378,9 +3375,11 @@ namespace PCRCaculator.Guild
 
             return description;
         }
-        public string GetFinalTalentSkillNodeDescription()
+        public string GetFinalTalentSkillNodeDescription() =>
+            GetFinalTalentSkillNodeDescription(SettingData.GetCurrentPlayerGroup().talentSkill);
+
+        internal string GetFinalTalentSkillNodeDescription(Dictionary<int, int> talentSkill)
         {
-            var talentSkill = SettingData.GetCurrentPlayerGroup().talentSkill;
             var nodeChildrenDict = new Dictionary<int, List<int>>();
             var NodeDataDict = MainManager.Instance.TalentSkillNodeDic;
             foreach (var node in NodeDataDict.Values)
@@ -3476,9 +3475,11 @@ namespace PCRCaculator.Guild
                 ? $"第{pageNum}页 第{confluenceNum}合流 交点[{targetNodeLevel}级]"
                 : $"第{pageNum}页 第{confluenceNum}合流 左{leftCount}[{leftLevel}级] 中{middleCount}[{middleLevel}级] 右{rightCount}[{rightLevel}级]";
         }
-        public string GetFinalTeamSkillNodeDescription()
+        public string GetFinalTeamSkillNodeDescription() =>
+            GetFinalTeamSkillNodeDescription(SettingData.GetCurrentPlayerGroup().teamSkill);
+
+        internal string GetFinalTeamSkillNodeDescription(Dictionary<int, int> teamSkill)
         {
-            var teamSkill = SettingData.GetCurrentPlayerGroup().teamSkill;
             var activeTeamSkill = teamSkill?
                 .Where(node => node.Value > 0)
                 .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);

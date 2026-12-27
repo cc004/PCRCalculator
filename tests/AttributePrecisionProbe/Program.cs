@@ -70,6 +70,8 @@ try
 }
 finally { File.Delete(file); }
 
+EnhancementExpansionCheck.Run();
+RequestEnhancementCheck.Run();
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);
