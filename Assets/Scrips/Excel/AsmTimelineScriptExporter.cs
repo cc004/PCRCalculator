@@ -105,11 +105,17 @@ namespace ExcelHelper
                 teamSkillDescription);
         }
 
-        public static string CreateContent(AsmTimelineScriptContext context)
+        public static string CreateContent(AsmTimelineScriptContext context) =>
+            CreateContent(context, BattleManager.DefaultBattleTimeSeconds);
+
+        public static string CreateContent(AsmTimelineScriptContext context, int battleTime)
         {
             if (context == null)
                 throw new ArgumentNullException(nameof(context));
 
+            int seconds = battleTime >= 1 && battleTime <= BattleManager.DefaultBattleTimeSeconds
+                ? battleTime
+                : BattleManager.DefaultBattleTimeSeconds;
             GuildTimelineData timelineData = context.TimelineData;
             var cdict = context.Players.ToDictionary(
                 player => player.Unit.unitId,
@@ -178,7 +184,8 @@ namespace ExcelHelper
             AppendMessageLine($"大师技能：{context.TeamSkillDescription}");
             AppendMessageLine("帧轴：");
 
-            const int limit = 60 * 90;
+            int limit = seconds * 60;
+            int lastPressFrame = -1;
             foreach (var (unit, data) in allStateChanges
                          .Where(pair => pair.Value != null)
                          .SelectMany(pair =>
@@ -198,6 +205,7 @@ namespace ExcelHelper
                     };
                     AppendMessageLine($"{ToTime(limit - data.currentFrameCount, limit)}:{data.realFrameCount})\t{name}");
                     AppendSourceLine($"wait {data.realFrameCount}; pressub {name}; // lframe {data.currentFrameCount}");
+                    lastPressFrame = data.realFrameCount;
                 }
                 else if (bossUnitIds.Contains(unitId))
                 {
@@ -211,10 +219,13 @@ namespace ExcelHelper
                 }
             }
 
-            var lastDamage = FindLastDamage(allHpChanges);
-            if (lastDamage.RealFrame > 0 && lastDamage.LogicFrame == 5399)
+            int lastFrame = BattleManager.GetLastExecutableFrame(seconds, limit);
+            var lastDamage = FindLastDamage(allHpChanges, lastFrame);
+            if (lastDamage.RealFrame > 0 && lastDamage.LogicFrame == lastFrame)
             {
-                AppendSourceLine($"wait {lastDamage.RealFrame}; pause;");
+                // The battle consumes pressub after the script's current frame update.
+                int pauseFrame = Math.Max(lastDamage.RealFrame, lastPressFrame + 1);
+                AppendSourceLine($"wait {pauseFrame}; pause;");
             }
 
             var firstStateChanges = allStateChanges.Values
@@ -254,7 +265,7 @@ namespace ExcelHelper
         }
 
         private static (int LogicFrame, int RealFrame) FindLastDamage(
-            IReadOnlyDictionary<int, List<ValueChangeData>> allHpChanges)
+            IReadOnlyDictionary<int, List<ValueChangeData>> allHpChanges, int lastFrame)
         {
             int bestLogic = 0;
             int bestReal = 0;
@@ -265,7 +276,7 @@ namespace ExcelHelper
                     continue;
                 foreach (var data in list)
                 {
-                    if (data.damage <= 0 || data.xValue >= 5400)
+                    if (data.damage <= 0 || data.xValue > lastFrame)
                         continue;
 
                     if (data.xValue > bestLogic ||

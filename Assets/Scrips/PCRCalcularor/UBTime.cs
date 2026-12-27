@@ -10,6 +10,8 @@ namespace PCRCaculator.Guild
 {
     public class UBTime : MonoBehaviour
     {
+        private const float CountdownInputThreshold = 90f;
+
         public TMP_InputField inputField;
         private List<float> ubTimes = new List<float>();
         private List<int> semanUbTimes = new List<int>();
@@ -24,7 +26,7 @@ namespace PCRCaculator.Guild
             }
             else
             {
-                inputField.text = string.Join('\n', ubTimes);
+                inputField.text = string.Join('\n', ubTimes.Select(FormatFrame));
             }
         }
 
@@ -41,7 +43,11 @@ namespace PCRCaculator.Guild
             }
             else
             {
-                SetUBTimes(inputField.text.Split('\n').Where(s => !string.IsNullOrWhiteSpace(s)).Select(float.Parse).ToList());
+                int limitTime = GuildManager.Instance.SettingData.limitTime;
+                SetUBTimes(inputField.text.Split('\n')
+                    .Where(line => !string.IsNullOrWhiteSpace(line))
+                    .Select(line => ParseFrame(line, limitTime))
+                    .ToList());
             }
         }
         
@@ -57,18 +63,43 @@ namespace PCRCaculator.Guild
 
         public void SetUBTimes(List<float> times)
         {
-            for (int i = 0; i < times.Count; i++)
-            {
-                if (times[i] < 90)
-                {
-                    int integerPart = (int)times[i];
-                    float decimalPart = times[i] - integerPart;
-                    times[i] = GuildManager.Instance.SettingData.limitTime * 60 - integerPart * 60 + decimalPart;
-                }
-            }
             ubTimes = times;
             if (!semanUB)
-                inputField.text = string.Join('\n', times);
+                inputField.text = string.Join('\n', times.Select(FormatFrame));
+        }
+
+        // Mark short frame values so reopening a saved axis cannot reinterpret them as seconds.
+        internal static string FormatFrame(float frame)
+        {
+            string text = frame.ToString("R");
+            return frame < CountdownInputThreshold ? text + "f" : text;
+        }
+
+        internal static float ParseFrame(string text, int countdownSeconds)
+        {
+            if (!TryParseFrame(text, countdownSeconds, out float frame))
+                throw new FormatException($"无效的 UB 时间：{text}");
+            return frame;
+        }
+
+        internal static bool TryParseFrame(string text, int? countdownSeconds, out float frame)
+        {
+            text = text.Trim();
+            bool explicitFrame = text.EndsWith("f", StringComparison.OrdinalIgnoreCase);
+            if (explicitFrame)
+                text = text.Substring(0, text.Length - 1);
+
+            if (!float.TryParse(text, out frame) || float.IsNaN(frame) || float.IsInfinity(frame))
+                return false;
+
+            if (!explicitFrame && countdownSeconds.HasValue && frame < CountdownInputThreshold)
+            {
+                int second = (int)frame;
+                float sameFrameOrder = frame - second;
+                frame = countdownSeconds.Value * 60 - second * 60 + sameFrameOrder;
+            }
+
+            return true;
         }
 
         public void SetSemanUBTimes(List<int> times)
