@@ -96,7 +96,7 @@ namespace PCRCaculator.Guild
             }
             EnemyData newEnemyData = enemyData.Copy();
             newEnemyData.baseData.realhp = maxHp;
-            newEnemyData.baseData.CurrentHp = currentHp;
+            newEnemyData.baseData.SetWholeParameter(eParamType.HP, currentHp);
             newEnemyData.level = int.Parse(inputField_lv.text);
             newEnemyData.baseData.SetWholeParameter(eParamType.DEF, int.Parse(inputField_def.text));
             newEnemyData.baseData.SetWholeParameter(eParamType.MAGIC_DEF, int.Parse(inputField_def_mg.text));
@@ -183,7 +183,7 @@ namespace PCRCaculator.Guild
             EnemyData enemyData = GuildManager.Instance.GetEnemyDataByID(enemyId);
             this.enemyData = enemyData;
             unit_id = enemyData.unit_id;
-            inputField_currentHP.text = "" + enemyData.baseData.CurrentHp;
+            inputField_currentHP.text = "" + enemyData.baseData.GetTruncatedParameter(eParamType.HP);
             inputField_HP.text = "" + enemyData.baseData.RealHp;
             inputField_lv.text = "" + enemyData.level;
             inputField_def.text = "" + enemyData.baseData.GetRoundedParameter(eParamType.DEF);

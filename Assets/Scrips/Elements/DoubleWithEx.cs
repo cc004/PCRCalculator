@@ -383,14 +383,8 @@ namespace Elements
 
         public LongWithEx ToLongWithEx()
         {
-            double _num = value;
-            if (_num >= 0.0)
-            {
-                long num = (long)Math.Ceiling(_num);
-                return Approximately(_num, num) ? (LongWithEx)this.Ceil() : (LongWithEx)this.Floor();
-            }
-            long num1 = (long)Math.Floor(_num);
-            return Approximately(_num, num1) ? (LongWithEx)this.Floor() : (LongWithEx)this.Ceil();
+            // Each simulated outcome has its own rounding boundary.
+            return (LongWithEx)Select(x => BattleUtil.DoubleToLong(x), "TruncateLong");
         }
 
         public DoubleWithEx Max(double f)
@@ -495,6 +489,8 @@ namespace Elements
             // Keep a readable unary operation for older script evaluators.
             if (select == "ReverseInt" || select == "ReverseLong")
                 sb.AppendFormat("ceil:{0}:{1}|", operand, select);
+            else if (select == "TruncateLong")
+                sb.AppendFormat("floor:{0}:TruncateLong|", operand);
             else if (select == "NonzeroTotal")
                 sb.AppendFormat("max:1:{0}:NonzeroTotal|", operand);
             else if (select == "SetEnergy")

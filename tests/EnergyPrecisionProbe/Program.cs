@@ -22,4 +22,22 @@ Check(EnergyPrecision.Normalize(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, 
 Check(EnergyPrecision.IsFull(999.9999999999997) && !EnergyPrecision.IsFull(999.999), "UB comparison");
 Check(EnergyPrecision.Normalize(999.5d, 1000d) == 999.5d, "real deficit");
 
+// Check the actual setter used by both costs and gains, including a carry at the cap.
+var unit = new UnitCtrl();
+typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+    .SetValue(unit, new BattleManager { skipping = true });
+var energy = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Energy))!;
+void Set(double value) => energy.SetValue(unit, (DoubleWithEx)value);
+Set(-.001d);
+Check(unit.Energy == 0d, "clamp a drain before per-mille rounding");
+Set(108.89999999999999d);
+Check(unit.Energy == 108.9d, "per-mille near-integer carry");
+Set(999.9994d);
+Check(unit.Energy == 999.999d && !EnergyPrecision.IsFull(unit.Energy), "true deficit cannot fire UB");
+Set(unit.Energy + .001d);
+Check(unit.Energy == 1000d && EnergyPrecision.IsFull(unit.Energy), "last milli-TP makes UB ready");
+Set(1000.01d);
+Check(unit.Energy == 1000d, "clamp at maximum");
+Check(EnergyPrecision.Normalize(100.9d, 70.2509d) == 70.25d, "clamp before truncation");
+
 Console.WriteLine("PASS EnergyPrecisionProbe");

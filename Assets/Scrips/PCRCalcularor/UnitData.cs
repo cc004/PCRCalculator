@@ -2227,12 +2227,6 @@ namespace PCRCaculator
         public long realhp = 0;
         [JsonIgnore]
         public long RealHp => realhp == 0 ? GetRoundedParameter(eParamType.HP) : realhp;
-        [JsonIgnore]
-        public long CurrentHp
-        {
-            get => GetTruncatedParameter(eParamType.HP);
-            set => SetWholeParameter(eParamType.HP, value);
-        }
 
         internal void SetWholeParameter(eParamType type, long value) => dataint[(int)type - 1] = checked(value * 100);
 

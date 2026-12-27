@@ -12,6 +12,53 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+void CheckInvertedHeal()
+{
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var oldGame = MyGameCtrl.Instance;
+    var oldMain = MainManager.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+        MainManager.Instance = new MainManager();
+        typeof(MainManager).GetField("playerSetting", hidden)!.SetValue(MainManager.Instance, new PlayerSetting());
+        var unit = new UnitCtrl();
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        var battle = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(unit, battle);
+        typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 10000L);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+        unit.DummyPartsData = new BasePartsData { Owner = unit };
+        var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
+        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
+        void Hit(double rate, bool disabled, long expected)
+        {
+            flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
+            unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.INHIBIT_HEAL,
+                new() { MainValue = rate, Source = unit });
+            long before = unit.Hp;
+            int calls = 0;
+            unit.SetRecovery(100, 20, UnitCtrl.eInhibitHealType.MAGIC, unit, action: _ => calls++);
+            Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
+                $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
+        }
+        Hit(0, true, 0);
+        Hit(1e-17, true, 0);
+        Hit(.5, true, 1);
+        Hit(.001, true, 1);
+        Hit(.5, false, 60);
+    }
+    finally
+    {
+        MainManager.Instance = oldMain;
+        MyGameCtrl.Instance = oldGame;
+    }
+}
+CheckInvertedHeal();
+
 var scale = typeof(BattleUtil).GetMethod("ScaleRecovery", BindingFlags.NonPublic | BindingFlags.Static)!;
 object[] values = { (LongWithEx)1000, (LongWithEx)200, .8d, .25d };
 scale.Invoke(null, values);

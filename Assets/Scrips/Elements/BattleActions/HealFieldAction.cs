@@ -38,8 +38,8 @@ namespace Elements
       {
         healEnhance = _source.HealEnhanceZero;
       }
-      double num = ActionDetail1 % 2 != 0 ? _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetAtkZero() : _source.AtkZero) : _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetMagicStrZero() : _source.MagicStrZero);
-      num *= (healEnhance + 10000.0) / 10000.0;
+      double num = ActionDetail1 % 2 != 0 ? _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetAtkZero() : (DoubleWithEx)_source.AtkZero) : _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetMagicStrZero() : (DoubleWithEx)_source.MagicStrZero);
+      num = num * (healEnhance + 10000.0) / 10000.0;
       HealFieldData healFieldData = new HealFieldData();
       healFieldData.FildType = eFieldType.HEAL;
       healFieldData.ExecType = ActionDetail1 > 2 ? eFieldExecType.REPEAT : eFieldExecType.NORMAL;

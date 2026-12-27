@@ -13,13 +13,11 @@ static void Check(bool ok, string label)
 }
 
 var baseData = new BaseData(99_999_999, 10000.49, 10000.50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-Check(baseData.RealHp == 99_999_999 && baseData.CurrentHp == 99_999_999, "initial HP");
+Check(baseData.RealHp == 99_999_999 && baseData.dataint[0] == 9_999_999_900L, "initial HP");
 baseData = BaseData.Round(baseData);
 Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "stat midpoint");
 
 baseData.realhp = 99_999_999;
-baseData.CurrentHp = 99_999_993;
-Check(baseData.CurrentHp == 99_999_993 && baseData.RealHp == 99_999_999, "override stays independent");
 var cap = typeof(BattleUtil).GetMethod("GetEffectiveParameter", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<LongWithEx, LongWithEx, LongWithEx>>();
 Check((long)cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
@@ -42,6 +40,66 @@ Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
 
+var statOwner = new UnitCtrl();
+statOwner.EnergyRecoveryRate = 16_777_217;
+Check(statOwner.EnergyRecoveryRateZero == 16_777_217, "TP recovery rate stays integral");
+statOwner.EnergyRecoveryRate = -10;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 30;
+Check(statOwner.EnergyRecoveryRateZero == 30, "TP recovery rate clamps the base before buffs");
+statOwner.EnergyRecoveryRate = 1_900_000_000;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 300_000_000;
+Check(statOwner.EnergyRecoveryRateZero == 2_000_000_000, "TP recovery rate caps the sum");
+
+foreach (var propertyName in new[]
+{
+    nameof(UnitCtrl.WaveHpRecovery), nameof(UnitCtrl.WaveEnergyRecovery),
+    nameof(UnitCtrl.PhysicalPenetrate), nameof(UnitCtrl.MagicPenetrate), nameof(UnitCtrl.EnergyReduceRate)
+})
+{
+    var raw = typeof(UnitCtrl).GetProperty(propertyName)!;
+    var clamped = typeof(UnitCtrl).GetProperty(propertyName + "Zero")!;
+    raw.SetValue(statOwner, -1L);
+    Check((long)clamped.GetValue(statOwner)! == 0, propertyName + " lower bound");
+    raw.SetValue(statOwner, 16_777_217L);
+    Check((long)clamped.GetValue(statOwner)! == 16_777_217, propertyName + " stays integral");
+    raw.SetValue(statOwner, 2_000_000_001L);
+    Check((long)clamped.GetValue(statOwner)! == 2_000_000_000, propertyName + " upper bound");
+}
+
+statOwner.ReceiveCriticalDamageRate = 16_777_217;
+Check(statOwner.ReceiveCriticalDamageRateOrMin == 16_777_217, "received critical rate stays integral");
+statOwner.ReceiveCriticalDamageRate = 30;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] = 10;
+Check(statOwner.ReceiveCriticalDamageRateOrMin == 60, "received critical rate floors the base before buffs");
+statOwner.ReceiveCriticalDamageRate = 1_900_000_000;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] = 300_000_000;
+Check(statOwner.ReceiveCriticalDamageRateOrMin == 2_000_000_000, "received critical rate caps the sum");
+
+statOwner.AdditionalPhysicalAndMagicReceiveDamagePercent = 100;
+statOwner.AdditionalPhysicalReceiveDamagePercent = 16_777_017;
+statOwner.AdditionalMagicReceiveDamagePercent = 16_777_019;
+Check(statOwner.PhysicalReceiveDamagePercentOrMin == 16_777_217d, "received physical percent uses double");
+Check(statOwner.MagicReceiveDamagePercentOrMin == 16_777_219d, "received magic percent uses double");
+statOwner.AdditionalPhysicalAndMagicReceiveDamagePercent = -200;
+statOwner.AdditionalPhysicalReceiveDamagePercent = 50;
+statOwner.AdditionalMagicReceiveDamagePercent = 60;
+Check(statOwner.PhysicalReceiveDamagePercentOrMin == 0d, "received physical percent floors the sum");
+Check(statOwner.MagicReceiveDamagePercentOrMin == 0d, "received magic percent floors the sum");
+
+var startMoveSpeed = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMoveSpeed))!;
+startMoveSpeed.SetValue(statOwner, 500f);
+statOwner.MoveSpeed = 100;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = -101;
+Check(statOwner.MoveSpeedZero == 1f, "ordinary movement floors at one after buffs");
+statOwner.IsBoss = true;
+Check(statOwner.MoveSpeedZero == 0f, "boss movement floors at zero");
+statOwner.IsBoss = false;
+startMoveSpeed.SetValue(statOwner, 0f);
+statOwner.MoveSpeed = 0;
+Check(statOwner.MoveSpeedZero == 0f, "stationary unit floors at zero");
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
+Check(statOwner.MoveSpeedZero == 90f, "stationary unit retains positive buff");
+
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
 Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
@@ -50,13 +108,23 @@ Check(ceil(-199, 100) == -1, "negative ceiling");
 
 var opening = typeof(GuildManager).GetMethod("DefaultOpeningHp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<GuildPlayerGroupData, EnemyData, long>>();
+var setWhole = typeof(BaseData).GetMethod("SetWholeParameter", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Action<BaseData, eParamType, long>>();
 var group = new GuildPlayerGroupData { isViolent = false };
 var enemy = new EnemyData { unit_id = 314801, baseData = baseData };
-foreach (var hp in new[] { 0L, 5_625_000L, 16_777_217L, 99_999_999L, 999_999_999L })
+foreach (var hp in new[] { 0L, 5_625_000L, 16_777_217L, 99_999_993L, 99_999_999L, 999_999_999L })
 {
-    baseData.CurrentHp = hp;
+    setWhole(baseData, eParamType.HP, hp);
+    var json = Newtonsoft.Json.JsonConvert.SerializeObject(baseData);
+    var restored = Newtonsoft.Json.JsonConvert.DeserializeObject<BaseData>(json)!;
+    Check(!json.Contains("CurrentHp") && restored.realhp == 99_999_999 && restored.dataint[0] == hp * 100,
+        "save and reload preserve both HP values in the existing fields");
+    enemy.baseData = restored;
     Check(opening(group, enemy) == hp, "opening HP uses exact current HP");
 }
+// Older edits may contain fractional hundredths. Preserve truncation at the opening HP boundary.
+enemy.baseData.dataint[0] = 1_677_721_799L;
+Check(opening(group, enemy) == 16_777_217, "old current HP truncates independently of the maximum");
 group.isViolent = true;
 Check(opening(group, enemy) == 49_999_998L, "violent boss uses maximum");
 enemy.unit_id = 209000;
@@ -66,8 +134,8 @@ var parse = typeof(GuildBossDataEditdr).GetMethod("TryParseCurrentHp", BindingFl
     .CreateDelegate<ParseHp>();
 const long limit = long.MaxValue / 100;
 Check(parse("0", out _) && parse(limit.ToString(), out var value) && value == limit, "current HP boundaries");
-baseData.CurrentHp = limit;
-Check(baseData.CurrentHp == limit && !parse((limit + 1).ToString(), out _) && !parse("-1", out _)
+setWhole(baseData, eParamType.HP, limit);
+Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _) && !parse("-1", out _)
     && !parse("9223372036854775808", out _) && !parse("", out _), "reject overflow and invalid HP before save");
 
 // Keep the same source bytes across the conversion change. The old cache

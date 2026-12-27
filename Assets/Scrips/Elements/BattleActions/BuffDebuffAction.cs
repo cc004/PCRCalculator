@@ -275,64 +275,64 @@ namespace Elements
                     switch (_targetChangeParamKind)
                     {
                         case UnitCtrl.BuffParamKind.ATK:
-                            f = _target.GetStartAtk() * num1;
+                            f = (double)_target.GetStartAtk() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.DEF:
-                            f = _target.GetStartDef() * num1;
+                            f = (double)_target.GetStartDef() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAGIC_STR:
-                            f = _target.GetStartMagicStr() * num1;
+                            f = (double)_target.GetStartMagicStr() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAGIC_DEF:
-                            f = _target.GetStartMagicDef() * num1;
+                            f = (double)_target.GetStartMagicDef() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.DODGE:
-                            f = _target.GetStartDodge() * num1;
+                            f = (double)_target.GetStartDodge() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL:
-                            f = _target.GetStartPhysicalCritical() * num1;
+                            f = (double)_target.GetStartPhysicalCritical() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAGIC_CRITICAL:
-                            f = _target.GetStartMagicCritical() * num1;
+                            f = (double)_target.GetStartMagicCritical() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE:
-                            f = (int)_target.Owner.StartEnergyRecoveryRate * num1;
+                            f = (double)_target.Owner.StartEnergyRecoveryRate * num1;
                             break;
                         case UnitCtrl.BuffParamKind.LIFE_STEAL:
-                            f = _target.GetStartLifeSteal() * num1;
+                            f = (double)_target.GetStartLifeSteal() * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MOVE_SPEED:
-                            f = _target.Owner.StartMoveSpeed * num1;
+                            f = (double)_target.Owner.StartMoveSpeed * num1;
                             break;
                         case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE:
-                            f = (int)_target.Owner.StartPhysicalCriticalDamageRate * num1;
+                            f = (double)_target.Owner.StartPhysicalCriticalDamageRate * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE:
-                            f = (int)_target.Owner.StartMagicCriticalDamageRate * num1;
+                            f = (double)_target.Owner.StartMagicCriticalDamageRate * num1;
                             break;
                         case UnitCtrl.BuffParamKind.ACCURACY:
-                            f = (int)_target.Owner.StartAccuracy * num1;
+                            f = (double)_target.Owner.StartAccuracy * num1;
                             break;
                         case UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE:
-                            f = (double)(int)_target.Owner.StartReceiveCriticalDamageRate * num1;
+                            f = (double)_target.Owner.StartReceiveCriticalDamageRate * num1;
                             break;
                         case UnitCtrl.BuffParamKind.RECEIVE_PHYSICAL_AND_MAGIC_DAMAGE_PERCENT:
-                            f = (double)(int)_target.Owner.StartPhysicalAndMagicReceiveDamagePercent * num1;
+                            f = (double)_target.Owner.StartPhysicalAndMagicReceiveDamagePercent * num1;
                             break;
                         case UnitCtrl.BuffParamKind.RECEIVE_PHYSICAL_DAMAGE_PERCENT:
-                            f = (double)(int)_target.Owner.StartPhysicalReceiveDamagePercent * num1;
+                            f = (double)_target.Owner.StartPhysicalReceiveDamagePercent * num1;
                             break;
                         case UnitCtrl.BuffParamKind.RECEIVE_MAGIC_DAMAGE_PERCENT:
-                            f = (double)(int)_target.Owner.StartMagicReceiveDamagePercent * num1;
+                            f = (double)_target.Owner.StartMagicReceiveDamagePercent * num1;
                             break;
                         case UnitCtrl.BuffParamKind.PHYSICAL_DAMAGE_UP_PERCENT:
-                            f = (double)(int)_target.Owner.StartPhysicalDamageUpPercent * num1;
+                            f = (double)_target.Owner.StartPhysicalDamageUpPercent * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAGIC_DAMAGE_UP_PERCENT:
-                            f = (double)(int)_target.Owner.StartMagicDamageUpPercent * num1;
+                            f = (double)_target.Owner.StartMagicDamageUpPercent * num1;
                             break;
                         case UnitCtrl.BuffParamKind.MAX_HP:
-                            f = (long)_target.Owner.StartMaxHP * num1;
+                            f = (double)_target.Owner.StartMaxHP * num1;
                             break;
                         case UnitCtrl.BuffParamKind.BUFF_ENHANCE:
                             f = (double)_target.Owner.StartBuffEnhance * num1;
@@ -356,7 +356,7 @@ namespace Elements
                 if (_targetChangeParamKind != UnitCtrl.BuffParamKind.BUFF_ENHANCE &&
                     _targetChangeParamKind != UnitCtrl.BuffParamKind.DEBUFF_ENHANCE)
                 {
-                    num2 = (num2 * (1f - (float)_target.GetDebuffResistPercent(_targetChangeParamKind) / 100f)).Floor();
+                    num2 = (DoubleWithEx)BattleUtil.DoubleToLong(num2 * (1d - _target.GetDebuffResistPercent(_targetChangeParamKind) / 100d));
                 }
                 num2 *= -1;
             }

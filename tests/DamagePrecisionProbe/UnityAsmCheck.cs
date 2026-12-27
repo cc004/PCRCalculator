@@ -22,6 +22,15 @@ public static class UnityAsmCheck
             || root.ToString() != nested.ToString())
             throw new Exception("ReverseLong root differs from nested expression: " + root);
 
+        var branches = new DoubleWithEx(3, 3.75, 3, 4.5, hash => hash == 1 ? 3 : 4.5);
+        var truncated = BattleUtil.DoubleToLong(branches);
+        if ((long)truncated != 3 || truncated.Emulate(1) != 3 || truncated.Emulate(2) != 4)
+            throw new Exception("Integer draw selected the rounding direction of a different draw");
+        var asText = new StringBuilder();
+        ((DoubleWithEx)BattleUtil.DoubleToLong(roll * 4.5)).ToExpression(asText, 1004);
+        if (!asText.ToString().EndsWith("|floor:2:TruncateLong|", StringComparison.Ordinal))
+            throw new Exception("Missing branch-specific rounding: " + asText);
+
         const double boundary = 1.0000000000000102;
         var expression = new StringBuilder();
         var shield = BattleUtil.ReverseTruncateParameter(roll * boundary);
