@@ -87,6 +87,7 @@ internal static class BattleFrameBoundaryCheck
             (5, 299, 390, "0:00:01"),
             (51, 3060, 4000, "0:00:00"),
             (90, 5399, 6200, "0:00:01"),
+            (120, 7199, 7600, "0:00:01"),
         })
         {
             var timeline = new GuildTimelineData();

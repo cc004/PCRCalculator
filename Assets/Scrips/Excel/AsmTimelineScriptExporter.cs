@@ -113,9 +113,7 @@ namespace ExcelHelper
             if (context == null)
                 throw new ArgumentNullException(nameof(context));
 
-            int seconds = battleTime >= 1 && battleTime <= BattleManager.DefaultBattleTimeSeconds
-                ? battleTime
-                : BattleManager.DefaultBattleTimeSeconds;
+            int seconds = battleTime > 0 ? battleTime : BattleManager.DefaultBattleTimeSeconds;
             GuildTimelineData timelineData = context.TimelineData;
             var cdict = context.Players.ToDictionary(
                 player => player.Unit.unitId,

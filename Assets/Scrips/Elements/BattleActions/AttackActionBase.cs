@@ -45,15 +45,7 @@ namespace Elements
         {
             base.ExecActionOnStart(_skill, _source, _sourceActionController);
             parts = null;
-            if (!_source.IsPartsBoss) return;
-
-            // A zero-level skill can fall back to the unit's normal attack.
-            // That attack has no numbered part and reads the owner's stats.
-            if (_skill.SkillId == 1 && _skill.ParameterTarget == 0)
-            {
-                parts = _source.GetFirstParts(true);
-                return;
-            }
+            if (_source.BossPartsListForBattle == null) return;
 
             foreach (var part in _source.BossPartsListForBattle)
             {

@@ -277,11 +277,11 @@ namespace Elements
         {
             float num1 = transform.position.x + ColliderBox.center.x;
             float num2 = ColliderBox.extents.x * 0.5f;
-            double num3 = FireTarget.GetColliderCenter().x + (double)FireTarget.GetPosition().x;
+            float num3 = FireTarget.GetColliderCenter().x + FireTarget.GetPosition().x;
             float num4 = FireTarget.GetColliderSize().x * 0.5f;
             return speed.x > 0f
-                ? BattleUtil.LessThanOrApproximately((float)num3 - num4, num1 + num2)
-                : BattleUtil.LessThanOrApproximately(num1 - num2, (float)num3 + num4);
+                ? BattleUtil.LessThanOrApproximately(num3 - num4, num1 + num2)
+                : BattleUtil.LessThanOrApproximately(num1 - num2, num3 + num4);
         }
 
         private bool collisionDetection(bool _hitFlag, float _currentTime)

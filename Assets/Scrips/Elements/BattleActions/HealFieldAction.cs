@@ -33,13 +33,13 @@ namespace Elements
       ValueDictionary _valueDictionary)
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-      long healEnhance = 0;
-      if (!IsExEquipSkillAction)
-      {
-        healEnhance = _source.HealEnhanceZero;
-      }
-      double num = ActionDetail1 % 2 != 0 ? _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetAtkZero() : (DoubleWithEx)_source.AtkZero) : _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetMagicStrZero() : (DoubleWithEx)_source.MagicStrZero);
-      num = num * (healEnhance + 10000.0) / 10000.0;
+      double flat = _valueDictionary[eValueNumber.VALUE_1];
+      double coefficient = _valueDictionary[eValueNumber.VALUE_3];
+      bool isMagic = ActionDetail1 % 2 == 0;
+      long stat = isMagic
+          ? (_source.IsPartsBoss ? parts.GetMagicStrZero() : (long)_source.MagicStrZero)
+          : (_source.IsPartsBoss ? parts.GetAtkZero() : (long)_source.AtkZero);
+      long healEnhance = IsExEquipSkillAction ? 0 : _source.HealEnhanceZero;
       HealFieldData healFieldData = new HealFieldData();
       healFieldData.FildType = eFieldType.HEAL;
       healFieldData.ExecType = ActionDetail1 > 2 ? eFieldExecType.REPEAT : eFieldExecType.NORMAL;
@@ -52,9 +52,9 @@ namespace Elements
       healFieldData.EffectType = (HealFieldData.eEffectType) ActionDetail3;
       healFieldData.TargetList = new List<BasePartsData>();
             healFieldData.TargetSet = new HashSet<BasePartsData>();
-      healFieldData.Value = num;
+      healFieldData.Value = (flat + coefficient * stat) * (healEnhance + 10000.0) / 10000.0;
       healFieldData.Source = _source;
-      healFieldData.IsMagic = ActionDetail1 % 2 == 0;
+      healFieldData.IsMagic = isMagic;
       healFieldData.Cache();
       battleManager.ExecField(healFieldData, ActionId);
     }
