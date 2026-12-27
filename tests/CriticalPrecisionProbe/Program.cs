@@ -135,7 +135,7 @@ DamageData Hit(AttackAction action, Target part, int index, int frame,
     {
         Source = actor, Target = part, ActionType = eActionType.ATTACK,
         DamageType = DamageData.eDamageType.ATK, TotalDamageForLogBarrier = rawTotal,
-        CriticalRate = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
+        CriticalRate = rate, CriticalRateForLogBarrier = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
     };
     action.IgnoreTriggerCausedByTrigger = true;
     ((ProbeAttack)action).Input = damage;

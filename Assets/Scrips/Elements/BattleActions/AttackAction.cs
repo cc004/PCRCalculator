@@ -131,7 +131,7 @@ namespace Elements
                         rule = settings.AttackRule(_source, _target.Owner, _skill, frame, true, out ruleNumber);
                     }
                     bool guaranteedCritical = BattleUtil.GuaranteedCriticalSegment(x, index);
-                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRate;
+                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRateForLogBarrier;
                     var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
                     float num2 = BattleManager.DrawRoll(ref data);
                     ref var criticalData = ref criticalDataList[index];
@@ -254,7 +254,6 @@ namespace Elements
                 TotalDamageDictionary.Add(_target, num1);
             }
 
-            if (_isCritical) damageData.CriticalRate = 1f;
             ref var hit = ref criticalDataList[_num];
             damageData.AttackSegment = _num + 1;
             damageData.AttackRollId = hit.PreRollId;

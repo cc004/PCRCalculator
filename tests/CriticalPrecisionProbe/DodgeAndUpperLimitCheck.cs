@@ -117,6 +117,25 @@ static class DodgeAndUpperLimitCheck
             AttackActionBase.eAttackType.PHYSICAL, false, skill, eActionType.ATTACK, true })!;
         Check(damage.CriticalRate == BattleUtil.GetCriticalRate(24, 100, part.GetLevel()) && damage.DefPenetrate == 3_000_000_000L,
             "changed critical reference and 64-bit penetration");
+
+        // A guaranteed segment must not make the other pre-rolled segments critical.
+        DamageData Physical(bool guaranteed) => (DamageData)create.Invoke(attack, new object[] {
+            source, part, 0, values, AttackActionBase.eAttackType.PHYSICAL, guaranteed, skill, eActionType.ATTACK, true })!;
+        attack.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+        var single = Physical(true);
+        Check(single.CriticalRate == 1f && single.CriticalRateForLogBarrier == damage.CriticalRate &&
+            single.CriticalRateForLogBarrier < 1f, "guaranteed segment preserves the shared roll rate");
+        source.everyAttackCriticalData = new()
+        {
+            [EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL] = new EveryAttackCriticalData { Enable = true }
+        };
+        var every = Physical(false);
+        Check(every.CriticalRate == 1f && every.CriticalRateForLogBarrier == 1f,
+            "every-attack critical applies before rolling the segments");
+        attack.TargetAssignment = eTargetAssignment.OWNER_SITE;
+        var friendly = Physical(false);
+        Check(friendly.CriticalRate == damage.CriticalRate && friendly.CriticalRateForLogBarrier == damage.CriticalRate,
+            "every-attack critical does not apply to owner-side actions");
     }
 
     private static void CheckAttackDodge()
