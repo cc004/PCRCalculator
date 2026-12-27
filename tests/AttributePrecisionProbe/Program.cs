@@ -46,6 +46,9 @@ Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical
     "unrounded growth and rank parameter range");
 
 var statOwner = new UnitCtrl();
+var rateBattle = new BattleManager();
+typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(statOwner, rateBattle);
+var maxRate = typeof(BattleManager).GetProperty(nameof(BattleManager.EnergyRecoveryRateMax))!;
 statOwner.EnergyRecoveryRate = 16_777_217;
 Check(statOwner.EnergyRecoveryRateZero == 16_777_217, "TP recovery rate stays integral");
 statOwner.EnergyRecoveryRate = -10;
@@ -54,6 +57,20 @@ Check(statOwner.EnergyRecoveryRateZero == 30, "TP recovery rate clamps the base 
 statOwner.EnergyRecoveryRate = 1_900_000_000;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 300_000_000;
 Check(statOwner.EnergyRecoveryRateZero == 2_000_000_000, "TP recovery rate caps the sum");
+statOwner.EnergyRecoveryRate = 240;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 60;
+maxRate.SetValue(rateBattle, 250);
+var ratePart = new BasePartsData { Owner = statOwner };
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(ratePart, 10,
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE, false) == 25,
+    "current TP rate percentage reads the battle cap");
+statOwner.LimitEnergyRecoveryRateData = new() { Enable = true, Value = Math.BitDecrement(200d) };
+Check(statOwner.EnergyRecoveryRateZero == 250 && statOwner.EnergyRecoveryRateZeroWithLimit == 200,
+    "only energy gain applies the temporary limit with client rounding");
+maxRate.SetValue(rateBattle, 0);
+Check(statOwner.EnergyRecoveryRateZeroWithLimit == 0, "zero is a real limit");
+maxRate.SetValue(rateBattle, -1);
+Check(statOwner.EnergyRecoveryRateZero == 300, "minus one disables the battle limit");
 
 foreach (var propertyName in new[]
 {
@@ -95,15 +112,15 @@ var startMoveSpeed = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMoveSpeed
 startMoveSpeed.SetValue(statOwner, 500f);
 statOwner.MoveSpeed = 100;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = -101;
-Check(statOwner.MoveSpeedZero == 1f, "ordinary movement floors at one after buffs");
+Check(statOwner.MoveSpeedOrMin == 1f, "ordinary movement floors at one after buffs");
 statOwner.IsBoss = true;
-Check(statOwner.MoveSpeedZero == 0f, "boss movement floors at zero");
+Check(statOwner.MoveSpeedOrMin == 0f, "boss movement floors at zero");
 statOwner.IsBoss = false;
 startMoveSpeed.SetValue(statOwner, 0f);
 statOwner.MoveSpeed = 0;
-Check(statOwner.MoveSpeedZero == 0f, "stationary unit floors at zero");
+Check(statOwner.MoveSpeedOrMin == 0f, "stationary unit floors at zero");
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
-Check(statOwner.MoveSpeedZero == 90f, "stationary unit retains positive buff");
+Check(statOwner.MoveSpeedOrMin == 90f, "stationary unit retains positive buff");
 
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
