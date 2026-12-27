@@ -29,15 +29,35 @@ def guild():
 class EnhancementIsolationTests(unittest.TestCase):
     url = None
 
-    def simulate(self, batch):
+    def post(self, batch):
         request = urllib.request.Request(self.url + "/simulate", json.dumps(batch).encode(),
                                          {"Content-Type": "application/json"})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=150) as response:
             rows = json.load(response)
         self.assertEqual(len(rows), len(batch))
+        return rows
+
+    def simulate(self, batch):
+        rows = self.post(batch)
         for row in rows:
             self.assertTrue(row["Success"], row.get("Message"))
         return rows
+
+    def test_response_describes_this_battle_after_a_failed_request(self):
+        if not self.url:
+            self.skipTest("需指定本地服务")
+        configured = dict(guild(), TalentSkillLevels={1: 7}, TalentSkillNodeLevels={638: 5},
+                          MasterSkillNodeLevels={108: 1})
+        plain = guild()
+        baseline, boosted = self.simulate([plain, configured])
+        self.assertEqual((baseline["TalentSkill"], baseline["TeamSkill"]), ("无", "无"))
+        self.assertNotEqual(boosted["TalentLevel"], baseline["TalentLevel"])
+        self.assertNotEqual(boosted["TalentSkill"], "无")
+        self.assertEqual(boosted["TeamSkill"], "第108个")
+        self.assertNotEqual(boosted["Stats"]["TotalDamage"], baseline["Stats"]["TotalDamage"])
+        failed = dict(configured, PlayerList=[{"unitId": -1}])
+        self.assertFalse(self.post([failed])[0]["Success"])
+        self.assertEqual(self.simulate([configured, plain]), [boosted, baseline])
 
     def test_omitted_empty_and_sparse_enhancements_do_not_inherit(self):
         if not self.url:

@@ -10,6 +10,17 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+// HTTP frame counts are approximate. Check the actual countdown independently.
+var resultSeconds = typeof(PCRCaculator.Guild.GuildCalculator)
+    .GetMethod("ResultSeconds", BindingFlags.Static | BindingFlags.NonPublic)!
+    .CreateDelegate<Func<eBattleResult, float, bool, int>>();
+Check(resultSeconds(eBattleResult.WIN, 70.25f, false) == 71, "ceil fractional time");
+Check(resultSeconds(eBattleResult.WIN, 70.25f, true) == 91, "clan boss win adds 20 seconds");
+Check(resultSeconds(eBattleResult.LOSE, 70.25f, true) == 71, "no carry on defeat");
+Check(resultSeconds(eBattleResult.WIN, 70f, true) == 90, "exact second");
+Check(resultSeconds(eBattleResult.TIME_OVER, .01f, true) == 0, "timeout overrides residual time");
+Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time");
+
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");
 
 const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;

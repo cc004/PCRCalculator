@@ -1,6 +1,8 @@
 """在新启动的本地服务上执行 python tests/test_arena_request_isolation.py http://127.0.0.1:8080。
 
-先用 DOTNET_PROCESSOR_COUNT=1 保证复用同一 worker，再以多 worker 验证并发。
+先在单 worker 下复现前序请求的影响，再用多 worker 验证并发。两次均核对启动日志中的“使用线程数”。
+/simulate 使用 ApiController 的 ThreadController。回退到 Environment.ProcessorCount 的平台
+可在启动前设置 DOTNET_PROCESSOR_COUNT=1。Windows 原生处理器计数成功时不受此变量限制。
 需要含 760101001（后排 Boss）及下列角色的数据库和资源。
 """
 

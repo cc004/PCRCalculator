@@ -6254,7 +6254,7 @@ namespace Elements.Battle
 
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
-                    : MainManager.Instance.TeamEnhanceData;
+                    : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     _summonData.ConsiderEquipmentAndBonus ? (

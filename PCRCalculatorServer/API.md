@@ -218,7 +218,7 @@ curl --fail-with-body \
 | `LabyrinthAlphaRupee` | `int` | Alpha 卢比数 |
 | `LabyrinthQuestId`、`LabyrinthDifficulty` | `int` | 迷宫关卡与难度上下文 |
 
-每场模拟独立读取我方强化配置。省略 `TalentSkillLevels`、`TalentSkillNodeLevels` 或 `MasterSkillNodeLevels` 与传入该项的空字典等效。属性等级只填写部分键时，其余属性等级为零。技能节点仍按技能树规则展开前置节点。
+每场模拟单独计算双方强化。返回的我方强化描述来自本场配置。模拟请求不会修改 Unity 中选中的编队、职业精通或技能树。省略 `TalentSkillLevels`、`TalentSkillNodeLevels` 或 `MasterSkillNodeLevels` 与传入该项的空字典等效。属性等级只填写部分键时，其余属性等级为零。技能节点仍按技能树规则展开前置节点。
 
 整数字典的 JSON 键写成字符串，例如 `"RoleMastery": {"1": [10, 20]}`。职能数值对也接受 `{"slotLevel": 10, "enhanceLevel": 20}` 或 `{"Item1": 10, "Item2": 20}`。
 

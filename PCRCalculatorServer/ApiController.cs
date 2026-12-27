@@ -134,13 +134,11 @@ namespace PCRCalculatorServer
                             : null,
                         BattleFrames = battleFrames,
                         CurrentSeed = currentSeed,
-                        TalentLevel = GuildManager.Instance.GetTalentLevelDescription(),
-                        TalentSkill = GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
-                        TeamSkill = GuildManager.Instance.GetFinalTeamSkillNodeDescription(),
                         Result = battleResult,
                         OnceResult = onceResult,
                         OptimizationFitness = GetOptimizationFitness(request)
                     };
+                    MyGameCtrl.Instance.tempData.RequestEnhancements.Describe(response[index]);
 
                     if (request.IsGuildBattle && request.IsSemanMode)
                     {

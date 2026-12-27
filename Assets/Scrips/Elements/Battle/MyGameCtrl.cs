@@ -545,11 +545,10 @@ namespace Elements
             IsAutoMode = req.IsAutoMode;
             IsSetMode = req.IsSetMode;
             IsSemanMode = req.IsSemanMode;
-            mainManager.SetArenaEnemyTeamEnhanceOverride(CreateEnemyTeamEnhanceConfiguration(req));
-
-            ApplyServerEnhancements(req);
-
-            tempData = new TempData();
+            tempData = new TempData
+            {
+                RequestEnhancements = new SimulationEnhancements(req)
+            };
 
             // Players: assume request provides PCRCaculator.UnitData list
             tempData.playerList = req.PlayerList ?? new List<PCRCaculator.UnitData>();
@@ -739,69 +738,6 @@ namespace Elements
             }
         }
 
-        private void ApplyServerEnhancements(BattleSimulationRequest req)
-        {
-            // UI edits are incremental. A server request replaces the entire selection,
-            // even if a dictionary or some of its keys were omitted by the caller.
-            var enhancements = mainManager.TeamEnhanceData;
-            enhancements.talentLevelParameter.Clear();
-            if (req.TalentSkillLevels != null)
-                enhancements.SetTalentLevels(req.TalentSkillLevels);
-
-            if (RoleMasteryManager.Instance is not null)
-            {
-                RoleMasteryManager.Instance.SetRoleMastery(req.RoleMastery);
-                RoleMasteryManager.Instance.UpdateRoleMasteryData();
-            }
-
-            // Both expansion functions return an empty selection for null. Always
-            // update the applied buffs and the descriptions returned by /simulate.
-            var group = GuildManager.Instance.SettingData.GetCurrentPlayerGroup();
-            var talents = TeamEnhanceParameter.ExpandTalentSkillLevels(
-                req.TalentSkillNodeLevels, mainManager.TalentSkillNodeDic);
-            enhancements.UpdateTalentInfoData(talents, mainManager.TalentSkillNodeDic,
-                TeamEnhanceParameter.DataType.TalentSkill);
-            group.talentSkill = talents;
-            // The UI can edit its own copy. Do not expand the same prerequisites twice.
-            if (TalentSkillTreeManager.Instance is { } talentTree)
-                talentTree.skillLevels = new Dictionary<int, int>(talents);
-
-            var team = TeamEnhanceParameter.ExpandTeamSkillLevels(
-                req.MasterSkillNodeLevels, mainManager.TeamSkillNodeDic);
-            enhancements.UpdateTalentInfoData(team, mainManager.TeamSkillNodeDic,
-                TeamEnhanceParameter.DataType.TeamSkill);
-            group.teamSkill = team;
-            if (TeamSkillTreeManager.Instance is { } teamTree)
-                teamTree.skillLevels = new Dictionary<int, int>(team);
-        }
-
-        private static TeamEnhanceConfiguration CreateEnemyTeamEnhanceConfiguration(BattleSimulationRequest req)
-        {
-            if (req.EnemyTalentSkillLevels == null &&
-                req.EnemyTalentSkillNodeLevels == null &&
-                req.EnemyMasterSkillNodeLevels == null &&
-                req.EnemyRoleMastery == null)
-            {
-                return null;
-            }
-
-            return new TeamEnhanceConfiguration
-            {
-                talentLevel = req.EnemyTalentSkillLevels != null
-                    ? new Dictionary<int, int>(req.EnemyTalentSkillLevels)
-                    : new Dictionary<int, int>(),
-                talentSkill = req.EnemyTalentSkillNodeLevels != null
-                    ? new Dictionary<int, int>(req.EnemyTalentSkillNodeLevels)
-                    : new Dictionary<int, int>(),
-                teamSkill = req.EnemyMasterSkillNodeLevels != null
-                    ? new Dictionary<int, int>(req.EnemyMasterSkillNodeLevels)
-                    : new Dictionary<int, int>(),
-                roleMastery = req.EnemyRoleMastery != null
-                    ? new Dictionary<int, (int slotLevel, int enhanceLevel)>(req.EnemyRoleMastery)
-                    : new Dictionary<int, (int slotLevel, int enhanceLevel)>(),
-            };
-        }
-
         public void Initialize()//由GameManager的init调用，生成己方战斗小人
         {
             finishCount = 0;
@@ -865,6 +801,9 @@ namespace Elements
             }
         }
 
+        internal TeamEnhanceParameter PlayerTeamEnhanceForCurrentBattle =>
+            tempData?.RequestEnhancements?.Player ?? MainManager.Instance.TeamEnhanceData;
+
         /// <summary>
         /// Only arena battles may replace the opponent's enhancement configuration.
         /// All other battle types retain the previous shared-configuration behavior.
@@ -881,6 +820,11 @@ namespace Elements
                                category == eBattleCategory.ARENA_REPLAY ||
                                category == eBattleCategory.GRAND_ARENA ||
                                category == eBattleCategory.GRAND_ARENA_REPLAY;
+                // An omitted enemy configuration means "use this request's player",
+                // even if the interactive team has a separate opponent preset.
+                if (tempData.RequestEnhancements is { } request)
+                    return isArena ? request.ArenaEnemy ?? request.Player : request.Player;
+
                 return isArena
                     ? MainManager.Instance.ArenaEnemyTeamEnhanceData ?? MainManager.Instance.TeamEnhanceData
                     : MainManager.Instance.TeamEnhanceData;
@@ -1013,7 +957,7 @@ namespace Elements
             unitCtrl.Initialize(
                 unitParameter,
                 unitData,
-                isplayer ? MainManager.Instance.TeamEnhanceData : EnemyTeamEnhanceForCurrentBattle,
+                isplayer ? PlayerTeamEnhanceForCurrentBattle : EnemyTeamEnhanceForCurrentBattle,
                 false,
                 true,
                 labyrinthEnhanceParameter: isplayer ? tempData.LabyrinthEnhanceParameter : null,
@@ -1408,6 +1352,7 @@ namespace Elements
 
     public class TempData
     {
+        internal SimulationEnhancements RequestEnhancements;
         public List<List<UnitParameter>> AllUnitParameters;
         public List<UnitParameter> PlayerParameters;
         public List<UnitParameter> EnemyParameters;
