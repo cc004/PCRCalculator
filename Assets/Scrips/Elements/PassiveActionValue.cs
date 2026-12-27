@@ -2,8 +2,8 @@
 {
   public struct PassiveActionValue
   {
-    public float Value { get; set; }
+    public double Value { get; set; }
 
-    public float Percentage { get; set; }
+    public double Percentage { get; set; }
   }
 }
