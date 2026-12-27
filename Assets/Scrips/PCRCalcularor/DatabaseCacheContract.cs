@@ -51,6 +51,8 @@ namespace PCRCaculator
                 return Reject("缓存缺少 BossVersionJP 的有效装备进度上限", out reason);
             if (cache.playerLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效玩家等级上限", out reason);
+            if (!cache.newAllLogBarrierEnabled.HasValue)
+                return Reject("缓存缺少全局对数盾顺序配置", out reason);
             if (cache.uniqueEqLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效专武 1 等级上限", out reason);
             if (string.IsNullOrWhiteSpace(cache.databaseSourceFingerprint))

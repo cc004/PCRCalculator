@@ -1324,6 +1324,12 @@ namespace PCRCaculator.SQL
         public int effect_value_2 { get; set; }
     }
 
+    public class labyrinth_setting
+    {
+        [PrimaryKey]
+        public int setting_id { get; set; }
+    }
+
     public class labyrinth_quest_data
     {
         [PrimaryKey]

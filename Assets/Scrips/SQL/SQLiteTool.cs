@@ -814,6 +814,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic { get; private set; }
+        public bool NewAllLogBarrierEnabled { get; private set; }
         public Dictionary<int, labyrinth_quest_data> LabyrinthQuestDataDic { get; private set; }
         public Dictionary<int, labyrinth_difficulty_effect> LabyrinthDifficultyEffectDic { get; private set; }
         public Dictionary<int, labyrinth_difficulty_enemy_data> LabyrinthDifficultyEnemyDataDic { get; private set; }
@@ -885,6 +886,8 @@ namespace PCRCaculator.SQL
         {
             TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
             LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
+            NewAllLogBarrierEnabled = ReadDatas<labyrinth_setting>(null, allowMissingSchema: true,
+                query: "SELECT setting_id FROM labyrinth_setting WHERE setting_id = 10 LIMIT 1").Length != 0;
         }
 
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once
