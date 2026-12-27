@@ -28,11 +28,13 @@ namespace Elements
         {
             if ((long)_target.Owner.Hp <= 0L)
                 return;
-            eValueType eValueType = (eValueType)(float)_valueDictionary[eValueNumber.VALUE_1];
-            float num = _source.IsPartsBoss ? (eValueType == eValueType.PHYSICS ? parts.GetAtkZero() : (float)parts.GetMagicStrZero()) : (int)(eValueType == eValueType.PHYSICS ? _source.AtkZero : _source.MagicStrZero);
+            eValueType eValueType = (eValueType)BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_1]);
+            long stat = eValueType == eValueType.PHYSICS
+                ? (_source.IsPartsBoss ? parts.GetAtkZero() : (long)_source.AtkZero)
+                : (_source.IsPartsBoss ? parts.GetMagicStrZero() : (long)_source.MagicStrZero);
             KnightGuardData _knightGuardData = new KnightGuardData
             {
-                Value = (int)((double)_valueDictionary[eValueNumber.VALUE_2] + (double)_valueDictionary[eValueNumber.VALUE_4] * num),
+                Value = BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_2] + (double)_valueDictionary[eValueNumber.VALUE_4] * stat),
                 LifeTime = (float)_valueDictionary[eValueNumber.VALUE_6],
                 KnightGuardType = (eKnightGuardType)ActionDetail1,
                 StateIconType = ActionDetail2 == 0 ? eStateIconType.INVALID_VALUE : (eStateIconType)ActionDetail2,

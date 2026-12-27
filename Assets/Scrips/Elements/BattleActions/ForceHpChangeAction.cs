@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using UnityEngine;
 
 namespace Elements
 {
@@ -28,13 +27,13 @@ namespace Elements
       ValueDictionary _valueDictionary)
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-      if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.NO_DAMAGE_MOTION))
+      if (_target.Owner.IsNoDamageMotion())
         return;
-      long _hpDiff = (long) _target.Owner.Hp - (long) _valueDictionary[eValueNumber.VALUE_1];
+      long _hpDiff = (long) _target.Owner.Hp - BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_1]);
       if (_hpDiff >= 0L)
         damageTarget(_source, _target, _num, _skill, _hpDiff);
       else
-        recoverTarget(_source, _target, (int) -_hpDiff);
+        recoverTarget(_source, _target, -_hpDiff);
     }
 
     public override void SetLevel(float _level)
@@ -65,9 +64,9 @@ namespace Elements
       _target.Owner.SetDamage(_damageData, true, ActionId, OnDamageHit, _skill: _skill, _energyAdd: isEnergyGainEnabled, _onDefeat: OnDefeatEnemy, _damageWeight: ActionExecTimeList[_num].Weight, _damageWeightSum: ActionWeightSum, _energyChargeMultiple: EnergyChargeMultiple);
     }
 
-        private void recoverTarget(UnitCtrl _source, BasePartsData _target, int _hpDiff)
+        private void recoverTarget(UnitCtrl _source, BasePartsData _target, long _hpDiff)
         {
-            int num = Mathf.Min(_hpDiff, (int)(_target.Owner.MaxHp - (long)_target.Owner.Hp));
+            long num = System.Math.Min(_hpDiff, _target.Owner.MaxHp - (long)_target.Owner.Hp);
             _target.Owner.SetRecovery(num, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isEffect: (EffectType == eEffectType.COMMON), _target: _target);
         }
     }
