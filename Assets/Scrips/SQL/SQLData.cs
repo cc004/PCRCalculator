@@ -14,6 +14,12 @@ using PCRCalcularor;
 
 namespace PCRCaculator.SQL
 {
+    public class dodge_tp_recovery
+    {
+        public int system_id { get; set; }
+        public double recovery_ratio { get; set; }
+    }
+
     public class RecoveryAttenuation
     {
         public int limit_value { get; set; }

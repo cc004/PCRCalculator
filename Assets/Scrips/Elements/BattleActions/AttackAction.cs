@@ -130,7 +130,7 @@ namespace Elements
                         criticalRandomOverridden = true;
                     }
 
-                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
+                    criticalData.ExpectedDamageNotCritical = criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
 
                     if (guaranteedCritical)
                     {
@@ -170,7 +170,7 @@ namespace Elements
                                 var defZero = damageData.Target.GetDefZero();
                                 var num3 = (defZero - damageData.DefPenetrate).Max(0);
                                 criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * (1.0 - (DoubleWithEx)num3 / (defZero + 100.0)));
-                                //criticalData.ExpectedDamageNotCritical = (criticalData.ExpectedDamageNotCritical * (1f - num3 / (defZero + 100f))).Floor();
+                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * (1.0 - (DoubleWithEx)num3 / (defZero + 100.0)));
 
                                 if (!isDamagedEnergyCalculationChanged)
                                 {
@@ -182,7 +182,7 @@ namespace Elements
                                 var magicDefZero = damageData.Target.GetMagicDefZero();
                                 var num4 = (magicDefZero - damageData.DefPenetrate).Max(0);
                                 criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * (1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0)));
-                                //criticalData.ExpectedDamageNotCritical = (criticalData.ExpectedDamageNotCritical * (1f - num4 / (magicDefZero + 100f))).Floor();
+                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * (1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0)));
 
                                 if (!isDamagedEnergyCalculationChanged)
                                 {
@@ -224,6 +224,7 @@ namespace Elements
                         damageData.IgnoreTalentBonusForRatioSlip,
                         out bool isNoDamageByResist
                     );
+                    criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * talentDamageRate);
                     criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * talentDamageRate);
                     criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * talentDamageRate);
                     criticalData.ExpectedIsNoDamageByResist = isNoDamageByResist;
@@ -245,7 +246,11 @@ namespace Elements
             damageData.TotalDamageForLogBarrier = TotalDamageDictionary[_target];
             if (flag)
             {
-                _target.Owner.RecoverDodgeTP(damageData.DamageType, (int)damageData.Damage, damageData.ActionType, false, (int)base.CriticalDataDictionary[_target][_num].ExpectedDamageNotCritical, (int)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple);
+                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage, damageData.ActionType,
+                    damageData.TargetIncludeMyTeam, (long)CriticalDataDictionary[_target][_num].ExpectedDamageNotCritical,
+                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                    damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, null,
+                    _skill, EnergyChargeMultiple, damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger, this);
                 return;
             }
 

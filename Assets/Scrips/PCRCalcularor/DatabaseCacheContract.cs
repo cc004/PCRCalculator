@@ -79,6 +79,8 @@ namespace PCRCaculator
                     $"核心数据为空: {string.Join(", ", emptyCore)}; counts={FormatCounts(coreCounts)}",
                     out reason);
 
+            if (cache.dodgeTpRecovery == null)
+                return Reject("缓存缺少闪避回能数据", out reason);
             if (cache.ailmentDataDic.Any(pair =>
                     pair.Value == null || pair.Key <= 0 || pair.Value.ailment_id != pair.Key))
                 return Reject("ailmentDataDic 包含不完整条目", out reason);

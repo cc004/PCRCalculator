@@ -783,6 +783,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, string> ExEquipmentName_cn { get; private set; }
         public Dictionary<int, string[]> Dic11 { get; private set; }
         public Dictionary<int, string> Dic12 { get; private set; }
+        public Dictionary<int, double> DodgeTpRecovery { get; private set; }
         public RecoveryAttenuation[] TpRecoveryAttenuation { get; private set; }
         public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
@@ -883,6 +884,8 @@ namespace PCRCaculator.SQL
 
         internal void LoadRecoveryAttenuation()
         {
+            DodgeTpRecovery = GetOptionalDatas<dodge_tp_recovery>()
+                .ToDictionary(row => row.system_id, row => row.recovery_ratio);
             TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
             LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
         }

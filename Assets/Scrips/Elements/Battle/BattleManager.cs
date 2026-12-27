@@ -2388,7 +2388,18 @@ namespace Elements.Battle
 
         //public JNDPBIOCJPG GetIBattleTimeScaleForBattleProcessor() => (JNDPBIOCJPG)this.battleTimeScale;
 
-        //public int GetSystemId() => this.battleProcessor.GetSystemId();
+        private int GetSystemId()
+        {
+            // The simulator shares one battle manager across the supported modes.
+            if (tempData.IsLabyrinthBattle) return 136;
+            if (!tempData.isGuildBattle) return BattleCategory == eBattleCategory.GRAND_ARENA ? 402 : 401;
+            int enemyId = tempData.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
+            if (enemyId >= 900000000) return 132; // Abyss
+            if (enemyId >= 800000000) return 130; // Talent quest
+            if (enemyId >= 750000000) return 135; // Mirage
+            if (enemyId >= 500000000) return 104; // Dungeon
+            return 107; // Clan battle
+        }
 
         /*public void OnChangeBattleCameraScale(bool JMHFDMPEPOK)
         {
@@ -4005,7 +4016,6 @@ namespace Elements.Battle
             // if (Singleton<UserData>.Instance.InitSettingParameter.BattleLogType != null)
             //     this.BattleLogEnable = this.battleLog.GetLogEnable(Singleton<UserData>.Instance.InitSettingParameter.BattleLogType);
             //this.BattleCategory = this.tempData.PHDACAOAOMA.CLCOKFOINCL;
-            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio();
 
             BattleCategory = eBattleCategory.ARENA;//设定战斗系统为JJC
                                                         //this.battleProcessor = this.createBattleProcessor(PPNELKAAIKP);
@@ -4804,6 +4814,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(GetSystemId());
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
             // 资源准备放到线程池上并发跑，主线程只轮询进度：不会再把整个战斗启动卡住。

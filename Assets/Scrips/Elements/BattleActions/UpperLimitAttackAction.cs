@@ -31,25 +31,29 @@ namespace Elements
             //    return;
             //DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, false, _skill, eActionType.UPPER_LIMIT_ATTACK);
             DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, _isCritical: false, _skill, eActionType.UPPER_LIMIT_ATTACK, judgeIsPhysical(actionDetail1));
-            Func<int, double, int> upperLimitFunc = delegate (int _damage, double _criticalRate)
+            Func<long, double, long> upperLimitFunc = delegate (long _damage, double _criticalRate)
             {
                 double num = base.ActionExecTimeList[_num].Weight / base.ActionWeightSum;
-                _damage = (int)((double)_damage / num / _criticalRate);
+                _damage = (long)((double)_damage / num / _criticalRate);
                 int actionDetail2 = base.ActionDetail2;
                 int actionDetail3 = base.ActionDetail3;
                 if (_damage > actionDetail3)
                 {
-                    _damage = (int)(actionDetail2 + (actionDetail3 - actionDetail2) / _valueDictionary[eValueNumber.VALUE_5] + (_damage - actionDetail3) / _valueDictionary[eValueNumber.VALUE_6]);
+                    _damage = (long)(actionDetail2 + (actionDetail3 - actionDetail2) / _valueDictionary[eValueNumber.VALUE_5] + (_damage - actionDetail3) / _valueDictionary[eValueNumber.VALUE_6]);
                 }
                 else if (_damage > actionDetail2)
                 {
-                    _damage = (int)(actionDetail2 + (_damage - actionDetail2) / _valueDictionary[eValueNumber.VALUE_5]);
+                    _damage = (long)(actionDetail2 + (_damage - actionDetail2) / _valueDictionary[eValueNumber.VALUE_5]);
                 }
-                return (int)(_criticalRate * Mathf.Min(_damage, (int)_valueDictionary[eValueNumber.VALUE_7]) * num);
+                return (long)(_criticalRate * Math.Min(_damage, (long)_valueDictionary[eValueNumber.VALUE_7]) * num);
             };
             if (flag)
             {
-                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage, damageData.ActionType, false, (long)damageData.LogBarrierExpectedDamage, (long)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, upperLimitFunc, _skill, EnergyChargeMultiple);
+                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage, damageData.ActionType,
+                    damageData.TargetIncludeMyTeam, (long)damageData.LogBarrierExpectedDamageForEnergyCalc,
+                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                    damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, upperLimitFunc,
+                    _skill, EnergyChargeMultiple, damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger, this);
                 return;
             }
             /*if (_target.Owner.SetDamage(damageData, true, ActionId, OnDamageHit, _skill: _skill, _onDefeat: OnDefeatEnemy, _damageWeight: ActionExecTimeList[_num].Weight, _damageWeightSum: ActionWeightSum, _upperLimitFunc: (_damage, _criticalRate) =>

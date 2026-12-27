@@ -74,6 +74,7 @@ namespace PCRCaculator
             public Dictionary<int, UnitStoryData> unitStoryDic = new Dictionary<int, UnitStoryData>();//角色羁绊奖励列表
             public Dictionary<int, List<int>> unitStoryEffectDic = new Dictionary<int, List<int>>();//角色的马甲列表
             public Dictionary<int, Dictionary<int, promotion_bonus>> rbs = new Dictionary<int, Dictionary<int, promotion_bonus>>();
+            public Dictionary<int, double> dodgeTpRecovery;
             public RecoveryAttenuation[] tpRecoveryAttenuation = Array.Empty<RecoveryAttenuation>();
             public RecoveryAttenuation[] lifeStealAttenuation = Array.Empty<RecoveryAttenuation>();
             public List<EReduction> ereductionTable = new List<EReduction>();
@@ -849,6 +850,7 @@ namespace PCRCaculator
                                 databaseCache.masterUnitSkillDataRf = masterRef.masterUnitSkillDataRf ?? databaseCache.masterUnitSkillDataRf;
                                 databaseCache.unitStoryEffectDic2 = (masterRef.Pair.Item2 ?? databaseCache.unitStoryEffectDic2);
                                 databaseCache.ereductionTable = masterRef.eReductions ?? databaseCache.ereductionTable;
+                                databaseCache.dodgeTpRecovery = masterRef.DodgeTpRecovery;
                                 databaseCache.tpRecoveryAttenuation = masterRef.TpRecoveryAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.lifeStealAttenuation = masterRef.LifeStealAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.rbs = masterRef.rbs ?? databaseCache.rbs;
@@ -1701,9 +1703,10 @@ namespace PCRCaculator
         ///闪避时加TP的比率
         /// </summary>
         /// <returns></returns>
-        internal float GetDodgeTPRecoveryRatio()
+        internal float GetDodgeTPRecoveryRatio(int systemId)
         {
-            return 0;
+            var ratios = databaseCache.dodgeTpRecovery;
+            return ratios != null && ratios.TryGetValue(systemId, out double ratio) ? (float)ratio : 0f;
         }
         public int GetMotionType(int unitid, int skinid)
         {

@@ -72,6 +72,25 @@ try
 
     ReadRules();
     Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing tables");
+    Check(db.DodgeTpRecovery.Count == 0, "optional dodge table");
+    ReadRules("CREATE TABLE dodge_tp_recovery(system_id INTEGER PRIMARY KEY, recovery_ratio REAL)",
+        "INSERT INTO dodge_tp_recovery VALUES(107, 0.625), (401, 0)");
+    var manager = new MainManager();
+    manager.databaseCache.dodgeTpRecovery = db.DodgeTpRecovery;
+    var ratio = typeof(MainManager).GetMethod("GetDodgeTPRecoveryRatio", hidden)!.CreateDelegate<Func<int, float>>(manager);
+    Check(ratio(107) == .625f && ratio(401) == 0f && ratio(104) == 0f, "system-specific dodge TP");
+    MainManager.Instance = manager;
+    typeof(MainManager).GetField("playerSetting", hidden)!.SetValue(manager, new PlayerSetting());
+    var targetUnit = new UnitCtrl { IsOther = true };
+    new UnityEngine.GameObject().AddComponent(targetUnit);
+    targetUnit.Awake();
+    var battle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("DodgeTPRecoverRatio")!.SetValue(battle, (double)ratio(107));
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(targetUnit, battle);
+    typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden | BindingFlags.IgnoreCase)!.SetValue(targetUnit, 1d);
+    targetUnit.RecoverDodgeTP(DamageData.eDamageType.ATK, 5000000000L, eActionType.ATTACK, false,
+        80, 6000000000L, false, null, false, new BasePartsData { Owner = targetUnit }, 0, null, null, 1, true, null);
+    Check((double)targetUnit.Energy == 50d, "miss uses the noncritical estimate exactly once");
     ReadRules("CREATE TABLE tp_recovery_at(limit_value INTEGER)",
         "INSERT INTO tp_recovery_at VALUES(-1)",
         "CREATE TABLE hp_drain_at(correction_value REAL, limit_value INTEGER)",
