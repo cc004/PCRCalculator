@@ -17,10 +17,36 @@ Check(BattleUtil.DoubleToLongReverseTruncate(Math.BitIncrement(1000d)) == 1000L,
 Check(BattleUtil.DoubleToPerMille(3_123_456.7891) == 3_123_456.789, "uncapped per mille");
 Check((double)BattleUtil.ReverseTruncateParameter(-1000.00001) == -1001, "shield parameter");
 
+var wide = new WidePart { Owner = new UnitCtrl() };
+var resist = typeof(BasePartsData).GetField("debuffResistIdDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!;
+var resistance = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)resist.GetValue(wide)!;
+resistance[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 30 };
+var absolute = BuffDebuffAction.eChangeParameterType.FIXED;
+var percent = BuffDebuffAction.eChangeParameterType.PERCENTAGE;
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 100, percent, UnitCtrl.BuffParamKind.ATK, false)
+    == 40_407_330, "base ATK is not rounded through float");
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 100, absolute, UnitCtrl.BuffParamKind.ATK, true)
+    == -70, "resistance keeps double precision");
+typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMaxHP))!.SetValue(wide.Owner, 40_407_330L);
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtrl.BuffParamKind.MAX_HP, false)
+    == -4_040_733, "wide start HP in percentage debuffs");
+
 var weights = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1.3d }, 10);
 var action = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+action.Value = new ValueDictionary();
+var controller = new UnitActionController { Attack = new Skill { ActionParameters = new() { action } } };
+controller.SetAttackValue(3333);
+Check((double)action.Value[eValueNumber.VALUE_3] == 1d + 3333d / 10000d, "normal attack keeps the double multiplier");
+controller.SetAttackValue(0);
+Check((double)action.Value[eValueNumber.VALUE_3] == 1d, "normal attack resets its multiplier");
 foreach (var beat in weights) action.ActionWeightSum += beat.Weight;
 Check(action.ActionWeightSum == 13.000000000000002d, "unrounded sequential weights");
+
+// Replay D4, skill 135700103. Each source weight is a float, but the client adds them as doubles.
+action.ActionWeightSum = 0;
+for (int i = 0; i < 10; ++i) action.ActionWeightSum += (double)1.3f;
+Check(BattleUtil.DoubleToLong(2_212_490d * (double)1.3f / action.ActionWeightSum) == 221_249L,
+    "the source float must not narrow the running sum");
 
 var td = new TranscendDamageDataForSkillAction { TranscendRate = 2, TranscendLimit = 3 };
 double Extra(double hit, double total) => td.CalcTranscendDamage((DoubleWithEx)hit, (DoubleWithEx)total);
@@ -43,6 +69,10 @@ try
         code[0](0);
         return vars["result"];
     }
+    Check(Eval("pure:11000000|barrier:100000:10000000:0|pure:11023|mul:1:2|pure:0.005|mul:3:4|min:1000:5|max:0:6:SetEnergy") == 51.305,
+        "a marked shield expression keeps double precision until TP is quantized");
+    Check(Eval("pure:23.999999999999996|floor:0:TruncateLong") == 24 &&
+        Eval("pure:-4.5|floor:0:TruncateLong") == -4 && Eval("pure:-4.5|floor:0") == -5, "per-outcome truncation and legacy floor");
     Check(Eval("pure:2.25|ReverseLong:0") == 3, "earlier ReverseLong root");
     Check(Eval("pure:-2.25|ceil:0:ReverseLong") == -3, "negative reverse root");
     Check(Eval("pure:1.0000000000000102|ceil:0:ReverseInt") == 2, "near tolerance");
@@ -60,3 +90,8 @@ finally
 }
 
 Console.WriteLine("PASS DamagePrecisionProbe");
+
+sealed class WidePart : BasePartsData
+{
+    public override long GetStartAtk() => 40_407_330;
+}

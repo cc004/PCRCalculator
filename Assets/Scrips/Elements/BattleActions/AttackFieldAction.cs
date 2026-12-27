@@ -44,19 +44,19 @@ namespace Elements
             {
                 eDamageType = (DamageData.eDamageType)_source.AtkType;
                 if (eDamageType == DamageData.eDamageType.ATK)
-                    num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetAtkZero() : _source.AtkZero);
+                    num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetAtkZero() : (DoubleWithEx)_source.AtkZero);
                 else
-                    num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetMagicStrZero() : _source.MagicStrZero);
+                    num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetMagicStrZero() : (DoubleWithEx)_source.MagicStrZero);
             }
             else if (ActionDetail1 % 2 == 0)
             {
                 eDamageType = DamageData.eDamageType.MGC;
-                num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetMagicStrZero() : _source.MagicStrZero);
+                num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetMagicStrZero() : (DoubleWithEx)_source.MagicStrZero);
             }
             else
             {
                 eDamageType = DamageData.eDamageType.ATK;
-                num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? parts.GetAtkZero() : _source.AtkZero);
+                num = _valueDictionary[eValueNumber.VALUE_1] + _valueDictionary[eValueNumber.VALUE_3] * (_source.IsPartsBoss ? (DoubleWithEx)parts.GetAtkZero() : (DoubleWithEx)_source.AtkZero);
             }
             GameObject gameObject1 = null;
             GameObject gameObject2 = null;
