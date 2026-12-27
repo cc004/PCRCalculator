@@ -104,7 +104,7 @@ namespace Elements
                 for (int index = 0; index < ActionExecTimeList.Count; ++index)
                 {
                     bool guaranteedCritical = BattleUtil.GuaranteedCriticalSegment(x, index);
-                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRate;
+                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRateForLogBarrier;
 
                     CriticalData criticalData = new CriticalData();
                     var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate,
@@ -235,7 +235,6 @@ namespace Elements
                 TotalDamageDictionary.Add(_target, num1);
             }
 
-            if (_isCritical) damageData.CriticalRate = 1f;
 
             damageData.critVar = CriticalDataDictionary[_target][_num].critVar;
             damageData.IsLogBarrierCritical = CriticalDataDictionary[_target][_num].IsCritical;

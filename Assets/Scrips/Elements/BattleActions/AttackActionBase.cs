@@ -219,6 +219,7 @@ namespace Elements
           bool _isPhysicalForTarget)
         {
             bool flag = judgeIsPhysical(_actionDetail1);
+            bool everyCritical = _source.JudgeEveryAttackCritical(flag, TargetAssignment == eTargetAssignment.OWNER_SITE);
             LongWithEx num = 0;
             long num2 = AdditionalCritical;
             int num3 = 0;
@@ -280,6 +281,7 @@ namespace Elements
             double num8 = _target.Owner.ReceiveCriticalDamageRateOrMin / 100.0;
             criticalDamageRate *= Math.Max(0.5, num7 * num8);
 
+            float criticalRate = everyCritical ? 1f : BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel());
             DamageData damageData = new DamageData
             {
                 TotalDamageForLogBarrier = num4,
@@ -287,8 +289,8 @@ namespace Elements
                 Target = _target,
                 Source = _source,
                 DamageType = (_isPhysicalForTarget ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC),
-                CriticalRate = BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel()),
-                CriticalRateForLogBarrier = BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel()),
+                CriticalRate = _isCritical ? 1f : criticalRate,
+                CriticalRateForLogBarrier = criticalRate,
                 DamegeEffectType = base.ActionExecTimeList[_num].DamageNumType,
                 DamegeNumScale = base.ActionExecTimeList[_num].DamageNumScale,
                 DefPenetrate = (_isPhysicalForTarget ? _source.PhysicalPenetrateZero : _source.MagicPenetrateZero),
