@@ -9869,10 +9869,10 @@ this.updateCurColor();
 
         public void RecoverDodgeTP(
             DamageData.eDamageType _damageType, long _damage, eActionType _actionType,
-            bool _targetIncludeMyTeam, long _expectedDamageNotCritical, long _totalDamageForLogBarrier,
-            UnitCtrl _source, bool _ignoreDef, BasePartsData _target, long _defPenetrate,
-            Func<long, double, long> _upperLimitFunc, Skill _skill, double _energyChargeMultiple,
-            bool _ignoreTriggerCausedByTrigger, ActionParameter _actionParameter)
+            bool _targetIncludeMyTeam, long _logBarrierExpectedDamageForEnergyCalc, long _totalDamageForLogBarrier,
+            bool _logBarrierExpectedNoDamageByResist, UnitCtrl _source, bool _ignoreDef, BasePartsData _target,
+            long _defPenetrate, Func<long, double, long> _upperLimitFunc, Skill _skill, double _energyChargeMultiple,
+            bool _ignoreStrikeBackAndAllUnitDamageCutTrigger, ActionParameter _sourceAction)
         {
             if (IdleOnly || IsDivisionSourceForDamage || IsNoDamageMotion() ||
                 (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.PHYSICS_DODGE)) ||
@@ -9889,7 +9889,7 @@ this.updateCurColor();
             bool usesSegmentSnapshot = _actionType == eActionType.ATTACK;
             if (usesSegmentSnapshot)
             {
-                num = _expectedDamageNotCritical;
+                num = _logBarrierExpectedDamageForEnergyCalc;
             }
             if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
@@ -9903,9 +9903,9 @@ this.updateCurColor();
             {
                 num *= 1.0 - GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / 100.0;
             }
-            if (!_ignoreTriggerCausedByTrigger)
+            if (!_ignoreStrikeBackAndAllUnitDamageCutTrigger)
             {
-                num *= 1.0 - battleManager.TryApplyAllUnitDamageSeal(IsOther, _source, this, _actionParameter);
+                num *= 1.0 - battleManager.TryApplyAllUnitDamageSeal(IsOther, _source, this, _sourceAction);
             }
             if (DamageCutForSpecialNullificationData != null)
             {
@@ -9960,7 +9960,8 @@ this.updateCurColor();
                     double defense = _damageType == DamageData.eDamageType.ATK ? _target.GetDefZero() : _target.GetMagicDefZero();
                     num *= 1.0 - Math.Max(0.0, defense - _defPenetrate) / (defense + 100.0);
                 }
-                num *= CalcTalentDamageRate(_actionType, _source, _target, _targetIncludeMyTeam, false, out _);
+                num *= CalcTalentDamageRate(_actionType, _source, _target, _targetIncludeMyTeam, false,
+                    out _logBarrierExpectedNoDamageByResist);
             }
 
             num = Math.Min(num, 9999999.0);

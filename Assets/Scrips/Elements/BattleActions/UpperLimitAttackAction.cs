@@ -51,8 +51,8 @@ namespace Elements
             {
                 _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,
                     damageData.ActionType, damageData.TargetIncludeMyTeam, (long)damageData.LogBarrierExpectedDamageForEnergyCalc,
-                    (long)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef,
-                    damageData.Target, damageData.DefPenetrate, upperLimitFunc, _skill, EnergyChargeMultiple,
+                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                    damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, upperLimitFunc, _skill, EnergyChargeMultiple,
                     false, this);
                 return;
             }

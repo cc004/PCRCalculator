@@ -268,8 +268,8 @@ namespace Elements
             {
                 _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,
                     damageData.ActionType, damageData.TargetIncludeMyTeam, (long)hit.ExpectedDamageNotCritical,
-                    (long)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef,
-                    damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple,
+                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                    damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple,
                     IgnoreTriggerCausedByTrigger, this);
                 return;
             }
