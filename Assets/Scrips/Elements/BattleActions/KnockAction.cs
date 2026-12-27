@@ -12,7 +12,14 @@ namespace Elements
         private const float HEIGHT = 300f;
         private List<BasePartsData> unitListForSort = new List<BasePartsData>();
 
-        public Dictionary<int, List<UnitCtrl>> DisableKnockBackUnitList { get; set; }
+        private const int INVALID_VALUE = -1;
+        public Dictionary<int, List<UnitCtrl>> DisableKnockBackUnitList { get; set; } = new Dictionary<int, List<UnitCtrl>>();
+
+        public override void ReadyAction(UnitCtrl _source, UnitActionController _sourceActionController, Skill _skill)
+        {
+            base.ReadyAction(_source, _sourceActionController, _skill);
+            DisableKnockBackUnitList.Clear();
+        }
 
         public override void ExecAction(
           UnitCtrl _source,
@@ -25,16 +32,19 @@ namespace Elements
           ValueDictionary _valueDictionary,Action<string> action)
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-            if (_target.Owner.ModeChangeUnableStateBarrier
-                || _target.Owner.TriggerStealthUnableStateBarrier)
-            {
-                action($"处于MODECHANGE状态，击退无效!");
+            if (!DisableKnockBackUnitList.TryGetValue(_num, out var targets))
+                DisableKnockBackUnitList.Add(_num, targets = new List<UnitCtrl>());
+            if (targets.Contains(_target.Owner))
                 return;
-            }
-            // TODO DisableKnockBackUnitList logic
-            if (_target.Owner.OnSetCrowndControlForLoopTriggerListCall())
+            targets.Add(_target.Owner);
+            if (_source.IsOther != _target.Owner.IsOther && _target.Owner.OnSetCrowndControlForLoopTriggerListCall())
             {
                 action($"目标处于行动不能，击飞，拉拽免疫效果，击退无效!");
+                return;
+            }
+            if (_target.Owner.ModeChangeUnableStateBarrier || _target.Owner.TriggerStealthUnableStateBarrier)
+            {
+                action($"处于MODECHANGE状态，击退无效!");
                 return;
             }
             if (_target.Owner.IsUnbeatableForAutoRevival)
@@ -50,7 +60,7 @@ namespace Elements
                     setTargetDamageNoOverrap(_target.Owner);
                     break;
                 case 3:
-                    _sourceActionController.AppendCoroutine(updateKnockback(_target.Owner, _source, getKnockValue), ePauseType.IGNORE_BLACK_OUT);
+                    startKnockBack(_sourceActionController, _target.Owner, _source, getKnockValue);
                     setTargetDamageNoOverrap(_target.Owner);
                     break;
                 case 4:
@@ -70,7 +80,7 @@ namespace Elements
                     }
                     _source.BaseX = _source.transform.position.x;
                     unitListForSort.Sort(_source.CompareDistanceAsc);
-                    BasePartsData basePartsData = unitListForSort.Count > (double)_valueDictionary[eValueNumber.VALUE_2] ? unitListForSort[(int)_valueDictionary[eValueNumber.VALUE_2]] : unitListForSort[unitListForSort.Count - 1];
+                    BasePartsData basePartsData = unitListForSort.Count > (double)_valueDictionary[eValueNumber.VALUE_2] ? unitListForSort[BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2])] : unitListForSort[unitListForSort.Count - 1];
                     Vector3 _pos = new Vector3((float)((_source.transform.position.x - (double)basePartsData.GetPosition().x > 0.0 ? 1f : -1f) * _valueDictionary[eValueNumber.VALUE_1] + basePartsData.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
                     if (ActionDetail1 == 5)
                     {
@@ -80,13 +90,13 @@ namespace Elements
                     _target.Owner.transform.localPosition = _pos;
                     break;
                 case 6:
-                    _sourceActionController.AppendCoroutine(updateKnockback(_target.Owner, _source, getKnockValueLimited), ePauseType.IGNORE_BLACK_OUT);
+                    startKnockBack(_sourceActionController, _target.Owner, _source, getKnockValueLimited);
                     setTargetDamageNoOverrap(_target.Owner);
                     break;
                 case 8:
                     {
                         Vector3 pos = default(Vector3);
-                        if ((int)_valueDictionary[eValueNumber.VALUE_2] == -1)
+                        if (BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2]) == INVALID_VALUE)
                         {
                             BasePartsData firstParts = _source.GetFirstParts();
                             pos = new Vector3((float)((float)((!_source.IsLeftDir && !_source.IsForceLeftDir) ? 1 : (-1)) * _valueDictionary[eValueNumber.VALUE_1] + firstParts.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
@@ -112,10 +122,10 @@ namespace Elements
                             }
                             _source.BaseX = _source.transform.position.x;
                             unitListForSort.Sort(_source.CompareDistanceAsc);
-                            BasePartsData basePartsData0 = (((float)unitListForSort.Count > _valueDictionary[eValueNumber.VALUE_2]) ? unitListForSort[(int)_valueDictionary[eValueNumber.VALUE_2]] : unitListForSort[unitListForSort.Count - 1]);
+                            BasePartsData basePartsData0 = ((unitListForSort.Count > (double)_valueDictionary[eValueNumber.VALUE_2]) ? unitListForSort[BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2])] : unitListForSort[unitListForSort.Count - 1]);
                             pos = new Vector3((float)((float)((_source.transform.position.x - basePartsData0.GetPosition().x > 0f) ? 1 : (-1)) * _valueDictionary[eValueNumber.VALUE_1] + basePartsData0.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
                         }
-                        Func<UnitCtrl, UnitCtrl, DoubleWithEx> func = delegate
+                        Func<UnitCtrl, UnitCtrl, float> func = delegate
                         {
                             if (_target.Owner.IsBoss)
                             {
@@ -195,12 +205,13 @@ namespace Elements
             }
             return num2;
         }
-        private void startKnockBack(UnitActionController _sourceActionController, UnitCtrl _target, UnitCtrl _source, Func<UnitCtrl, UnitCtrl, DoubleWithEx> _func)
+        private void startKnockBack(UnitActionController _sourceActionController, UnitCtrl _target, UnitCtrl _source, Func<UnitCtrl, UnitCtrl, float> _func)
         {
-            double num = _func(_target, _source);
-            double duration = Math.Max(Math.Abs(num) / base.Value[eValueNumber.VALUE_3], BattleManager.DeltaTime_60fps);
-            _sourceActionController.AppendCoroutine(updateKnockBackCoroutine(_target, _source, (float)num, (float)duration), ePauseType.IGNORE_BLACK_OUT);
+            float num = _func(_target, _source);
+            float duration = Mathf.Max(Mathf.Abs(num) / (float)Value[eValueNumber.VALUE_3], battleManager.DeltaTime);
+            _sourceActionController.AppendCoroutine(updateKnockBackCoroutine(_target, _source, num, duration), ePauseType.IGNORE_BLACK_OUT);
         }
+
         private void startKnockbackForGiveValue(UnitActionController _sourceActionController, UnitCtrl _target, UnitCtrl _source, Func<UnitCtrl, UnitCtrl, ValueDictionary, float> _func, ValueDictionary _valueDictionary)
         {
             float num = _func(_target, _source, _valueDictionary);
@@ -208,7 +219,7 @@ namespace Elements
             float duration = 90f;
             if (!BattleUtil.Approximately(num2, 0f))
             {
-                duration = Mathf.Max(Mathf.Abs(num) / num2, base.battleManager.FNHFJLAENPF);
+                duration = Mathf.Max(Mathf.Abs(num) / num2, base.battleManager.DeltaTime);
             }
             _sourceActionController.AppendCoroutine(updateKnockBackCoroutine(_target, _source, num, duration), ePauseType.IGNORE_BLACK_OUT);
         }
@@ -223,7 +234,7 @@ namespace Elements
                 localPosition = _target.transform.localPosition;
                 localPosition.x = start + _knockValue * base.KnockAnimationCurve.Evaluate(time / _duration);
                 _target.transform.localPosition = localPosition;
-                time += base.battleManager.FNHFJLAENPF;
+                time += base.battleManager.DeltaTime;
                 if (time > _duration)
                 {
                     break;
@@ -237,36 +248,6 @@ namespace Elements
             {
                 _target.GetCurrentSpineCtrl().Resume();
             }
-        }
-
-        private IEnumerator updateKnockback(
-          UnitCtrl _target,
-          UnitCtrl _source,
-          Func<UnitCtrl, UnitCtrl, float> _func)
-        {
-            KnockAction knockAction = this;
-            float start = _target.transform.localPosition.x;
-            float knockValue = _func(_target, _source);
-            float time = 0.0f;
-            float duration = Mathf.Max(Mathf.Abs(knockValue) / (float)knockAction.Value[eValueNumber.VALUE_3], BattleManager.DeltaTime_60fps);
-            ++_target.KnockBackEnableCount;
-            Vector3 localPosition;
-            while (true)
-            {
-                localPosition = _target.transform.localPosition;
-                localPosition.x = start + knockValue * knockAction.KnockAnimationCurve.Evaluate(time / duration);
-                _target.transform.localPosition = localPosition;
-                time += BattleManager.DeltaTime_60fps;
-                if (time <= (double)duration)
-                    yield return null;
-                else
-                    break;
-            }
-            localPosition.x = start + knockValue;
-            _target.transform.localPosition = localPosition;
-            --_target.KnockBackEnableCount;
-            if (!_target.IsUnableActionState())
-                _target.GetCurrentSpineCtrl().Resume();
         }
 
         private IEnumerator updateKnockUpDown(UnitCtrl _target)

@@ -219,7 +219,7 @@ namespace Elements
                 {
                     if (coolTime > 0f)
                     {
-                        coolTime -= _battleManager.FNHFJLAENPF;
+                        coolTime -= _battleManager.DeltaTime;
                     }
                     if (coolTime <= 0f)
                     {

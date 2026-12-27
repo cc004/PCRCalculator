@@ -45,7 +45,7 @@ namespace Elements.Battle
             for (int num2 = currentShake.Count - 1; num2 >= 0; num2--)
             {
                 ShakeEffect shakeEffect = currentShake[num2];
-                bool num3 = shakeEffect.Simulate(battleManager.FNHFJLAENPF);
+                bool num3 = shakeEffect.Simulate(battleManager.DeltaTime);
                 //if (num <= shakeEffect.CurrentAmplutude)
                 //{
                 //    num = shakeEffect.CurrentAmplutude;
