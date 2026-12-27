@@ -86,6 +86,19 @@ UnitCtrl Target()
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1000L);
     return unit;
 }
+var shielded = Target();
+var caster = Target();
+Check(caster.GetHealDownValue() == 1d, "heal source default");
+var casterStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(caster)!;
+casterStates[(int)UnitCtrl.eAbnormalState.HEAL_DOWN] = true;
+caster.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.HEAL_DOWN, new() { MainValue = .5d });
+var absorb = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<LongWithEx, UnitCtrl, BasePartsData, bool, UnitCtrl, LongWithEx>>(shielded);
+Check((long)absorb(200L, shielded, shielded.DummyPartsData, false, caster) == -8800L &&
+      (long)shielded.Hp == 1100L, "signed overflow before caster heal reduction");
+Check((long)absorb(5_000_000_000L, shielded, shielded.DummyPartsData, true, caster) == 4_999_991_100L,
+      "barrier excess exceeds Int32");
+
 var healed = Target();
 var states = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
     .GetValue(healed)!;

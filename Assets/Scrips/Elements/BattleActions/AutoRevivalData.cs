@@ -183,7 +183,7 @@ namespace Elements
                 owner,
                 false,
                 null,
-                UnitCtrl.GetHealDownValue(owner),
+                owner.GetHealDownValue(),
                 effectType == eEffectType.NONE,
                 true,
                 false,
