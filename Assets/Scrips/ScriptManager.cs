@@ -808,7 +808,7 @@ namespace Assets.Scrips
                                         value[i] = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         break;
                                     case "SetEnergy":
-                                        value[i] = EnergyPrecision.Normalize(value[int.Parse(exp[1])], UnitDefine.MAX_ENERGY);
+                                        value[i] = Elements.BattleUtil.ClampEnergy(value[int.Parse(exp[1])], UnitDefine.MAX_ENERGY);
                                         break;
                                     case "add":
                                         value[i] = value[int.Parse(exp[1])] + value[int.Parse(exp[2])];
@@ -851,7 +851,7 @@ namespace Assets.Scrips
                                             break;
                                         }
                                         value[i] = exp.Length == 4 && exp[3] == "SetEnergy"
-                                            ? EnergyPrecision.Normalize(b, UnitDefine.MAX_ENERGY)
+                                            ? Elements.BattleUtil.ClampEnergy(b, UnitDefine.MAX_ENERGY)
                                             : preciseExpression ? Math.Max(a, b) : Mathf.Max((float)a, (float)b);
                                         break;
                                     }

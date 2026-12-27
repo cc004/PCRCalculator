@@ -8,19 +8,22 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+var clamp = typeof(BattleUtil).GetMethod("ClampEnergy", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Func<double, double, double>>();
+Check(!BattleUtil.Approximately(1001d, 1000d) && BattleUtil.LessThanOrApproximately(1000d, 1001d), "target vs readiness");
 var received = typeof(BattleUtil).GetMethod("DamageEnergy", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<DoubleWithEx, double, DoubleWithEx>>();
 Check((double)received(1.0029d, .5d) == .50145d, "unrounded damage gain");
 Check((double)received(0d, double.PositiveInfinity) == 0d, "virtual enemy with no damage");
 double virtualGain = received(1d, double.PositiveInfinity);
-Check(double.IsFinite(virtualGain) && EnergyPrecision.Normalize(virtualGain, 1000d) == 1000d &&
+Check(double.IsFinite(virtualGain) && clamp(virtualGain, 1000d) == 1000d &&
     virtualGain * 0d == 0d, "virtual enemy with a disabled or ordinary gain");
 
-Check(EnergyPrecision.Normalize(998.998d + received(1.002d, 1d), 1000d) == 1000d, "full after damage");
-Check(EnergyPrecision.Normalize(998.998d + 1002 / 1000f, 1000d) == 999.999d, "float counterexample");
-Check(EnergyPrecision.Normalize(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, "multiply before truncation");
-Check(EnergyPrecision.IsFull(999.9999999999997) && !EnergyPrecision.IsFull(999.999), "UB comparison");
-Check(EnergyPrecision.Normalize(999.5d, 1000d) == 999.5d, "real deficit");
+Check(clamp(998.998d + received(1.002d, 1d), 1000d) == 1000d, "full after damage");
+Check(clamp(998.998d + 1002 / 1000f, 1000d) == 999.999d, "float counterexample");
+Check(clamp(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, "multiply before truncation");
+Check(BattleUtil.LessThanOrApproximately(1000d, 999.9999999999997) && !BattleUtil.LessThanOrApproximately(1000d, 999.999), "UB comparison");
+Check(clamp(999.5d, 1000d) == 999.5d, "real deficit");
 
 // Check the actual setter used by both costs and gains, including a carry at the cap.
 var unit = new UnitCtrl();
@@ -33,11 +36,11 @@ Check(unit.Energy == 0d, "clamp a drain before per-mille rounding");
 Set(108.89999999999999d);
 Check(unit.Energy == 108.9d, "per-mille near-integer carry");
 Set(999.9994d);
-Check(unit.Energy == 999.999d && !EnergyPrecision.IsFull(unit.Energy), "true deficit cannot fire UB");
+Check(unit.Energy == 999.999d && !BattleUtil.LessThanOrApproximately(1000d, unit.Energy), "true deficit cannot fire UB");
 Set(unit.Energy + .001d);
-Check(unit.Energy == 1000d && EnergyPrecision.IsFull(unit.Energy), "last milli-TP makes UB ready");
+Check(unit.Energy == 1000d && BattleUtil.LessThanOrApproximately(1000d, unit.Energy), "last milli-TP makes UB ready");
 Set(1000.01d);
 Check(unit.Energy == 1000d, "clamp at maximum");
-Check(EnergyPrecision.Normalize(100.9d, 70.2509d) == 70.25d, "clamp before truncation");
+Check(clamp(100.9d, 70.2509d) == 70.25d, "clamp before truncation");
 
 Console.WriteLine("PASS EnergyPrecisionProbe");

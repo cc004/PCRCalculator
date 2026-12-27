@@ -83,6 +83,8 @@ namespace Elements
 
         private Dictionary<UnitCtrl.BuffParamKind, LongWithEx> additionalBuffDictionary { get; set; } = new Dictionary<UnitCtrl.BuffParamKind, LongWithEx>();
 
+        private long getAdditionalBuff(UnitCtrl.BuffParamKind _kind) => (long)getAdditionalBuffEx(_kind);
+
         private LongWithEx getAdditionalBuffEx(UnitCtrl.BuffParamKind _kind)
         {
             LongWithEx num;
@@ -197,27 +199,27 @@ namespace Elements
 
         public override Vector3 GetColliderSize() => new Vector3(BodyWidthValue / 540f, 0.0f, 0.0f);
 
-        public override LongWithEx GetDefZero() => BattleUtil.GetEffectiveParameter(Def, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF));
+        public override LongWithEx GetDefZero() => (Def.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        public override LongWithEx GetMagicDefZero() => BattleUtil.GetEffectiveParameter(MagicDef, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF));
+        public override LongWithEx GetMagicDefZero() => (MagicDef.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        private long getDodgeZero() => BattleUtil.GetEffectiveParameter(Dodge, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DODGE));
+        private long getDodgeZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Dodge) + getAdditionalBuff(UnitCtrl.BuffParamKind.DODGE));
 
         public override long GetAtkZero() => GetAtkZeroEx();
 
         public override long GetMagicStrZero() => GetMagicStrZeroEx();
 
-        public override LongWithEx GetAtkZeroEx() => BattleUtil.GetEffectiveParameter(Atk, getAdditionalBuffEx(UnitCtrl.BuffParamKind.ATK));
+        public override LongWithEx GetAtkZeroEx() => (Atk.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.ATK)).Min(BattleUtil.MaxBattleParameter);
 
-        public override LongWithEx GetMagicStrZeroEx() => BattleUtil.GetEffectiveParameter(MagicStr, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_STR));
+        public override LongWithEx GetMagicStrZeroEx() => (MagicStr.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_STR)).Min(BattleUtil.MaxBattleParameter);
 
-        public override long GetAccuracyZero() => BattleUtil.GetEffectiveParameter(Accuracy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.ACCURACY));
+        public override long GetAccuracyZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Accuracy) + getAdditionalBuff(UnitCtrl.BuffParamKind.ACCURACY));
 
-        public override long GetPhysicalCriticalZero() => BattleUtil.GetEffectiveParameter(PhysicalCritical, getAdditionalBuffEx(UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL));
+        public override long GetPhysicalCriticalZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, PhysicalCritical) + getAdditionalBuff(UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL));
 
-        public override long GetMagicCriticalZero() => BattleUtil.GetEffectiveParameter(MagicCritical, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_CRITICAL));
+        public override long GetMagicCriticalZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, MagicCritical) + getAdditionalBuff(UnitCtrl.BuffParamKind.MAGIC_CRITICAL));
 
-        public override long GetLifeStealZero() => BattleUtil.GetEffectiveParameter(LifeSteal, getAdditionalBuffEx(UnitCtrl.BuffParamKind.LIFE_STEAL));
+        public override long GetLifeStealZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, LifeSteal) + getAdditionalBuff(UnitCtrl.BuffParamKind.LIFE_STEAL));
 
         public override long GetHpRecoverRateZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, HpRecoveryRate));
 
@@ -490,7 +492,7 @@ namespace Elements
         }
         public override LongWithEx GetDefZeroForDamagedEnergy()
         {
-            return BattleUtil.GetEffectiveParameter(DefForDamagedEnergy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF));
+            return (DefForDamagedEnergy.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
         }
 
         private LongWithEx DefForDamagedEnergy = 0;
@@ -500,7 +502,7 @@ namespace Elements
 
         public override LongWithEx GetMagicDefZeroForDamagedEnergy()
         {
-            return BattleUtil.GetEffectiveParameter(MagicDefForDamagedEnergy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF));
+            return (MagicDefForDamagedEnergy.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
         }
     }
 }

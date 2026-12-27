@@ -18,11 +18,16 @@ baseData = BaseData.Round(baseData);
 Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "stat midpoint");
 
 baseData.realhp = 99_999_999;
-var cap = typeof(BattleUtil).GetMethod("GetEffectiveParameter", BindingFlags.NonPublic | BindingFlags.Static)!
-    .CreateDelegate<Func<LongWithEx, LongWithEx, LongWithEx>>();
-Check((long)cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
-Check((long)cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
-Check((long)cap(-10, 30) == 30, "nonnegative base");
+var panelUnit = new UnitCtrl();
+long cap(long value, long buff)
+{
+    panelUnit.Atk = value;
+    panelUnit.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ATK] = buff;
+    return panelUnit.AtkZero;
+}
+Check(cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
+Check(cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
+Check(cap(-10, 30) == 30, "nonnegative base");
 var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
 var initial = new BaseData();
 initial.dataint[0] = 1025;
@@ -106,11 +111,22 @@ Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
 Check(2 * ceil(10100L * 100, 1_000_000) == 4, "separate slots");
 Check(ceil(-199, 100) == -1, "negative ceiling");
 
+var setup = new TempData { isGuildBattle = true };
+var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
+setup.bossHpOverrides[1] = 0;
+Check(resolve(1, 314801, baseData) == (0L, 99_999_999L, true), "explicit zero keeps the boss defeated");
+setup.bossHpOverrides[1] = 110_000_000;
+Check(resolve(1, 314801, baseData) == (110_000_000L, 110_000_000L, false), "custom maximum");
+Check(baseData.RealHp == 99_999_999, "opening overrides leave stats unchanged");
+
 var opening = typeof(GuildManager).GetMethod("DefaultOpeningHp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<GuildPlayerGroupData, EnemyData, long>>();
 var setWhole = typeof(BaseData).GetMethod("SetWholeParameter", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Action<BaseData, eParamType, long>>();
 var group = new GuildPlayerGroupData { isViolent = false };
+setup.SettingData = new GuildSettingData();
+setup.SettingData.guildPlayerGroupDatas.Add(group);
 var enemy = new EnemyData { unit_id = 314801, baseData = baseData };
 foreach (var hp in new[] { 0L, 5_625_000L, 16_777_217L, 99_999_993L, 99_999_999L, 999_999_999L })
 {
@@ -120,7 +136,9 @@ foreach (var hp in new[] { 0L, 5_625_000L, 16_777_217L, 99_999_993L, 99_999_999L
     Check(!json.Contains("CurrentHp") && restored.realhp == 99_999_999 && restored.dataint[0] == hp * 100,
         "save and reload preserve both HP values in the existing fields");
     enemy.baseData = restored;
-    Check(opening(group, enemy) == hp, "opening HP uses exact current HP");
+    var expected = hp == 0 ? baseData.RealHp : hp;
+    Check(opening(group, enemy) == expected && resolve(2, 314801, restored).Item1 == expected,
+        "default rehearsal restores zero and preserves exact nonzero HP");
 }
 // Older edits may contain fractional hundredths. Preserve truncation at the opening HP boundary.
 enemy.baseData.dataint[0] = 1_677_721_799L;

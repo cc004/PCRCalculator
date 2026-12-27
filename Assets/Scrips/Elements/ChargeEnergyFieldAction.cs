@@ -68,7 +68,7 @@ namespace Elements
 					{
 						val = Math.Max(val, -owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT));
 					}
-					owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, val, ChargeType == eChargeType.INCREASE, base.Source);
+					owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, val, _hasEffect: ChargeType == eChargeType.INCREASE, _source: base.Source);
 					list.Add(owner);
 				}
 			}

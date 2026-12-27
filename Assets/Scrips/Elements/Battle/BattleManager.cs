@@ -95,7 +95,7 @@ namespace Elements.Battle
         [SerializeField]
         private double energyStackRatioDamagedMiddle = 0.5F;//0.75f;
         [SerializeField]
-        private double energyStackRationDamageBack = 0.5f;
+        private double energyStackRatioDamagedBack = 0.5f;
         /*[SerializeField]
         private MotionBlur motionBlur;
         [SerializeField]
@@ -275,7 +275,7 @@ namespace Elements.Battle
 
         public double EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
 
-        public double EnergyStackRationDamageBack => energyStackRationDamageBack;
+        public double EnergyStackRatioDamagedBack => energyStackRatioDamagedBack;
 
         public float multiTargetEffectTime;
         public bool isShowMultiTarget;
@@ -5318,7 +5318,7 @@ namespace Elements.Battle
                 int up = Math.Min(st.Length, battleManager.UnitList.Count);
                 for (int i = 0; i < up; i++)
                 {
-                    battleManager.UnitList[i].energy = EnergyPrecision.Normalize(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
+                    battleManager.UnitList[i].energy = Elements.BattleUtil.ClampEnergy(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
 #if UNITY_5_3_OR_NEWER
                     battleManager.UnitList[i].unitUI.SetTP(battleManager.UnitList[i].EnegryAmount);
 #endif

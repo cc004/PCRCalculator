@@ -1342,6 +1342,30 @@ namespace Elements
         public bool isGuildBattle;
         public Dictionary<int, long> bossHpOverrides = new Dictionary<int, long>();
         public bool isGuildEnemyViolent;
+
+        internal (long current, long maximum, bool defeated) GetOpeningHp(int enemyId, int unitId, BaseData stats)
+        {
+            long maximum = stats.RealHp;
+            if (isGuildBattle && enemyId > 0 && bossHpOverrides != null &&
+                bossHpOverrides.TryGetValue(enemyId, out long requested))
+            {
+                if (requested < 0)
+                    throw new InvalidOperationException($"BossHpByEnemyId[{enemyId}] 不能小于 0。");
+                // An explicit zero marks a defeated enemy in a multi-enemy simulation.
+                return (requested, Math.Max(maximum, requested), requested == 0);
+            }
+            if (unitId < 300000 || unitId > 399999)
+                return (maximum, maximum, false);
+            if (isGuildEnemyViolent)
+                return (maximum / 2 - 1, maximum, false);
+
+            var group = SettingData.GetCurrentPlayerGroup();
+            if (isGuildBattle && group.usePlayerSettingHP && group.playerSetingHP > 0)
+                return (group.playerSetingHP, maximum, false);
+            long current = stats.GetTruncatedParameter(eParamType.HP);
+            return (isGuildBattle && current == 0 ? maximum : current, maximum, false);
+        }
+
         public bool useSequenceUB;
         public List<PCRCaculator.UnitData> playerList;
         public List<PCRCaculator.UnitData> enemyList;

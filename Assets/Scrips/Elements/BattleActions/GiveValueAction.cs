@@ -220,7 +220,7 @@ namespace Elements
                     {
                         long num = _target.Owner.MaxHp;
                         double value = (num - (long)_target.Owner.Hp) / (double)num * _valueDictionary[eValueNumber.VALUE_2];
-                        _addValue[_evalue] = BattleUtil.DoubleToPerMille(value);
+                        _addValue[_evalue] = BattleUtil.DoubleToPerMile(value);
                         return;
                     }
                 case (int)eAdditiveValueType.MAX_HP:

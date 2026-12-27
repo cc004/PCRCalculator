@@ -636,8 +636,8 @@ namespace Elements.Battle
             int skillId = ResolveTpChangeSkillId(target, source, setEnergyType);
             UnitCtrl skillOwner = isUbConsume ? target : source;
             double energyCap = UnitDefine.MAX_ENERGY;
-            bool isReadyBefore = EnergyPrecision.IsFull(energyBefore);
-            bool isReadyAfter = EnergyPrecision.IsFull(energyAfter);
+            bool isReadyBefore = BattleUtil.LessThanOrApproximately(1000d, energyBefore);
+            bool isReadyAfter = BattleUtil.LessThanOrApproximately(1000d, energyAfter);
 
             TpChangeEvents.Add(new TpChangeEventData
             {
