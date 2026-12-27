@@ -40,7 +40,7 @@ namespace Elements.Battle
         private Dictionary<ActionState, int> State2Id = new Dictionary<ActionState, int>
         {
             // { ActionState.ATK, 0 },
-            { ActionState.SKILL_1, 1 },
+            { ActionState.UNION_BURST, 1 },
             // { ActionState.SKILL, 8 },
             // { ActionState.ATK, 8 },
             { ActionState.IDLE, 9 },
@@ -485,7 +485,7 @@ namespace Elements.Battle
                 if (!observeAnchor) return;
                 if (observedAction == Action.WAIT_UNIT_ACTION && waitUnit == unitPos &&
                     parent.State2Id.ContainsKey(state) && skillId == parent.State2Id[state] ||
-                    state == ActionState.SKILL_1 && observedAction == Action.WAIT_UB)
+                    state == ActionState.UNION_BURST && observedAction == Action.WAIT_UB)
                 {
                     observedTrigger--;
                     if (observedTrigger < 0)
@@ -577,8 +577,8 @@ namespace Elements.Battle
                 ObserveState(unitPos, state);
                 if (!canProcess) return;
                 if ((action == Action.WAIT_UNIT_ACTION && waitUnit == unitPos && parent.State2Id.ContainsKey(state) && skillId == parent.State2Id[state]) ||
-                    (state == ActionState.SKILL_1 && action == Action.WAIT_UB)
-                    // (state == ActionState.SKILL_1 && (action == Action.WAIT_UB || action == Action.WAIT_EXEC))
+                    (state == ActionState.UNION_BURST && action == Action.WAIT_UB)
+                    // (state == ActionState.UNION_BURST && (action == Action.WAIT_UB || action == Action.WAIT_EXEC))
                 )
                 {
                     trigger--;

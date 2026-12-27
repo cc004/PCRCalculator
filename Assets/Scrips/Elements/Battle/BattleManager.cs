@@ -230,7 +230,7 @@ namespace Elements.Battle
         public const int MILI_DIGID = 1000;
         private const float RESULT_POS_DIFF_MIN = 0.1f;
         private bool timeUpWin;
-        private const int PERMILLE = 1000;
+        private const double PERMILLE = 1000d;
         private const float ALL_ACTION_DONE_MAX_COUNT = 10f;
         private const int VISUAL_CHANGE = 1;
         private const int STATE_ICON_NUM = 10;
@@ -1889,7 +1889,7 @@ namespace Elements.Battle
                         if (unitCtrl.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                             unitCtrl.CutInFrameSet.ServerCutInFrame = -3;
                         else
-                            unitCtrl.SetState(UnitCtrl.ActionState.SKILL_1);
+                            unitCtrl.SetState(UnitCtrl.ActionState.UNION_BURST);
                         isDamageNumHiddenBySkillScreen = false;
                     }
                     if (unitCtrl.CutInFrameSet.ServerCutInFrame == -3)
@@ -1935,7 +1935,7 @@ namespace Elements.Battle
                             OnBlackOutEnd(enemy);
                         }
                         else
-                            enemy.SetState(UnitCtrl.ActionState.SKILL_1);
+                            enemy.SetState(UnitCtrl.ActionState.UNION_BURST);
                     }
                     if (enemy.CutInFrameSet.ServerCutInFrame == -3)
                     {
@@ -2538,7 +2538,7 @@ namespace Elements.Battle
             if (FNHGFDNICFG.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                 FNHGFDNICFG.CutInFrameSet.ServerCutInFrame = -3;
             else
-                FNHGFDNICFG.SetState(UnitCtrl.ActionState.SKILL_1);
+                FNHGFDNICFG.SetState(UnitCtrl.ActionState.UNION_BURST);
             isDamageNumHiddenBySkillScreen = false;
             IsPlayCutin = false;
             if (MOBKHPNMEDM)

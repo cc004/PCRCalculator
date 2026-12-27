@@ -329,7 +329,7 @@ namespace PCRCaculator.Guild
                         currentFrameCount = frameCount,
                         realFrameCount = BattleManager.Instance.FrameCount,
                         describe = describe,
-                        operation = actionState == UnitCtrl.ActionState.SKILL_1 ? ctrl.GetCurrentOp() : null,
+                        operation = actionState == UnitCtrl.ActionState.UNION_BURST ? ctrl.GetCurrentOp() : null,
                         variant = variant
                     };
                     allUnitStateChangeDic[unitid].Add(newData);
@@ -1024,7 +1024,7 @@ namespace PCRCaculator.Guild
                     int playerid = PlayerIds[i];
                     foreach(var data in allUnitStateChangeDic[playerid])
                     {
-                        if(data.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                        if(data.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                         {
                             ubline.Add(data.currentFrameCount);
                         }
@@ -1051,7 +1051,7 @@ namespace PCRCaculator.Guild
                 int ubSkillId = players[i].UnionBurstSkillId;
                 UnitData unitData = players[i].unitData;
                 List<UnitStateChangeData> ubStates = allUnitStateChangeDic[playerId]
-                    .Where(state => state.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                    .Where(state => state.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                     .OrderBy(state => state.currentFrameCount)
                     .ThenBy(state => state.id)
                     .ToList();
@@ -1117,7 +1117,7 @@ namespace PCRCaculator.Guild
                 {
                     foreach (UnitStateChangeData data in allUnitStateChangeDic[BossId[i]])
                     {
-                        if (data.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                        if (data.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                         {
                             UBDetail detail = new UBDetail
                             {
