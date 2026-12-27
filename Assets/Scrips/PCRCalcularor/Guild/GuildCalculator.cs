@@ -88,7 +88,7 @@ namespace PCRCaculator.Guild
         public Image resultBg;
         private int backTime;
         private string bossProbability;
-        private bool IsGuildBoss => boss[0].enemyId / 100000000 == 4;
+        private bool IsGuildBoss => boss?.Count > 0 && boss[0].enemyId / 100000000 == 4;
         public List<Sprite> resultSprite;
         public List<int> PlayerIds => playerIds;
         public List<int> BossId => bossId;
@@ -1196,20 +1196,14 @@ namespace PCRCaculator.Guild
             };
         }
 
-        private int CalculateBackTime()
+        private int CalculateBackTime() =>
+            ResultSeconds(BattleResult, BattleManager.Instance.BattleLeftTime, IsGuildBoss);
+
+        internal static int ResultSeconds(eBattleResult result, float secondsLeft, bool clanBoss)
         {
-            if (BattleResult == eBattleResult.TIME_OVER)
-            {
-                return 0;
-            }
-
-            var remainingSeconds = Mathf.CeilToInt(Mathf.Max(0.0f, BattleManager.Instance.BattleLeftTime));
-            if (BattleResult == eBattleResult.WIN && IsGuildBoss)
-            {
-                remainingSeconds += 20;
-            }
-
-            return remainingSeconds;
+            if (result == eBattleResult.TIME_OVER) return 0;
+            int remaining = Mathf.CeilToInt(Mathf.Max(0f, secondsLeft));
+            return result == eBattleResult.WIN && clanBoss ? remaining + 20 : remaining;
         }
 
         public static List<ValueChangeData> CreateLineChatData(List<ValueChangeData> data, float deltaXforChat = 1 / 5400.0f)

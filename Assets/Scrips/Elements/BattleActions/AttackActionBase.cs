@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.AttackActionBase
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using Cute;
+﻿using Cute;
 using Elements.Battle;
 using PCRCaculator.Guild;
 using System;
@@ -49,7 +43,23 @@ namespace Elements
           UnitActionController _sourceActionController)
         {
             base.ExecActionOnStart(_skill, _source, _sourceActionController);
-            parts = _source.BossPartsListForBattle.Find(e => e.Index == _skill.ParameterTarget);
+            parts = null;
+            if (!_source.IsPartsBoss) return;
+
+            // A zero-level skill can fall back to the unit's normal attack.
+            // That attack has no numbered part and reads the owner's stats.
+            if (_skill.SkillId == 1 && _skill.ParameterTarget == 0)
+            {
+                parts = _source.GetFirstParts(true);
+                return;
+            }
+
+            foreach (var part in _source.BossPartsListForBattle)
+            {
+                if (part.Index != _skill.ParameterTarget) continue;
+                parts = part;
+                break;
+            }
         }
 
         public override void ExecAction(

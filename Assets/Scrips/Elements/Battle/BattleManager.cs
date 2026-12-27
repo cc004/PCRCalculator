@@ -1,9 +1,3 @@
-// Decompiled with JetBrains decompiler
-// Type: Elements.Battle.BattleManager
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
 using System;
 using Assets.Scrips;
 using Cute;
@@ -48,6 +42,9 @@ namespace Elements.Battle
         }
 
         public ScriptManager scriptMgr;
+#if ENABLE_THREADING
+        [ThreadStatic]
+#endif
         public static int randomCounter;
         private static readonly Predicate<UnitCtrl> s_IsPartsBossPredicate = u => u.IsPartsBoss;
         public AutoubManager ubmanager = new AutoubManager();
@@ -1428,6 +1425,9 @@ namespace Elements.Battle
             effectUpdateList.Remove(FJOPFIJMADE);
         }
 
+#if ENABLE_THREADING
+        [ThreadStatic]
+#endif
         public static Action<RandomData> OnCallRandom;        
 
         //public static float Random(float Min, float Max) => (float)BattleManager.Random((int)((double)Min * 1000.0), (int)((double)Max * 1000.0)) / 1000f;
@@ -1746,8 +1746,8 @@ namespace Elements.Battle
 
         private void setupEnemyProcess()
         {
-            if (EnemyList.FindIndex(JNOIHMMFADD => JNOIHMMFADD.BossSortIsBack) != -1)
-                HasBoss = true;
+            // Only a rear boss in the current wave reserves MAIN_POS_1.
+            HasBoss = EnemyList.Exists(enemy => enemy.BossSortIsBack);
             for (int index = 0; index < EnemyList.Count; ++index)
             {
                 UnitCtrl DAFOBMOGLKA = EnemyList[index];
@@ -4625,6 +4625,8 @@ namespace Elements.Battle
 
         private void ResetPerBattleTransientState()
         {
+            // Unit initialization emits TP events before the battle clock starts.
+            RestFrameCount();
             UnitCtrl.ResetGlobalOperationPoint();
             battleResult = eBattleResult.INVALID_VALUE;
             playerAllDead = false;
@@ -4645,6 +4647,10 @@ namespace Elements.Battle
             isDamageNumHiddenBySkillScreen = false;
             allUnitsFadeOutDone = false;
             idleonlyDone = false;
+            // Player creation reads GetRespawnPos before checkBossBattle runs.
+            BossUnit = null;
+            IsBossBattle = false;
+            HasBoss = false;
             // A reused worker must not carry an unfinished multipart boss into this battle.
             CountIsNotPartsBossReady = 0;
             deltaTimeAccumulated = 0.0f;
@@ -6302,7 +6308,7 @@ namespace Elements.Battle
 
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
-                    : MainManager.Instance.TeamEnhanceData;
+                    : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     _summonData.ConsiderEquipmentAndBonus ? (

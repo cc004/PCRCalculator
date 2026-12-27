@@ -37,6 +37,8 @@ dotnet PCRCalculatorServer.dll --server --host 127.0.0.1 --port 8080
 | `PCRCALC_VERSION_DATA` | `MainManager.VersionData` 的 JSON，覆盖进程所用版本配置 |
 | `PCRCALC_AB_MEMORY` | 默认开启技能特效根节点轻量化，并在战斗单位预制体解析完成后释放对应的 `all_battleunit_*` 解析数据。设为 `0` 并重启进程可恢复完整加载。 |
 
+数据库缓存文件名包含缓存结构版本和数据版本组合。新旧程序共用目录时，各自读取和重建对应的缓存。首次使用新命名时会重建一次，旧文件保留给旧程序。数据来源和完整性校验仍然生效。
+
 版本 JSON 示例中的数值需替换为已准备的数据版本。
 
 ```json
@@ -218,6 +220,8 @@ curl --fail-with-body \
 | `LabyrinthAlphaRupee` | `int` | Alpha 卢比数 |
 | `LabyrinthQuestId`、`LabyrinthDifficulty` | `int` | 迷宫关卡与难度上下文 |
 
+每场模拟单独计算双方强化。返回的我方强化描述来自本场配置。模拟请求不会修改 Unity 中选中的编队、职业精通或技能树。省略 `TalentSkillLevels`、`TalentSkillNodeLevels` 或 `MasterSkillNodeLevels` 与传入该项的空字典等效。属性等级只填写部分键时，其余属性等级为零。技能节点仍按技能树规则展开前置节点。
+
 整数字典的 JSON 键写成字符串，例如 `"RoleMastery": {"1": [10, 20]}`。职能数值对也接受 `{"slotLevel": 10, "enhanceLevel": 20}` 或 `{"Item1": 10, "Item2": 20}`。
 
 要让多次调用的配置可复现，应显式传入所用的强化字典，空配置使用 `{}`。`LabyrinthOwnedUnitIds` 省略或为空时，遗物被动计算回退到出战队伍。兼容字段 `LabyrinthOwnedUnitsCount`、`LabyrinthOwnedUnitRoleCounts`、`LabyrinthOwnedUnitTalentCounts` 仍存在于 DTO，当前初始化路径读取的是 `LabyrinthOwnedUnitIds`。
@@ -263,8 +267,8 @@ curl --fail-with-body \
       "currentDamage": 123456789,
       "criticalEX": 23456789,
       "exceptDamage": 123456789,
-      "backTime": 1,
-      "backTimeText": "剩1s",
+      "backTime": 0,
+      "backTimeText": "剩0s",
       "warnings": [],
       "BattleResult": 2
     },
@@ -287,6 +291,8 @@ curl --fail-with-body \
 | `OptimizationFitness` | `OptimizationTarget` 对应的单场评分，默认 `null` |
 | `TalentLevel`、`TalentSkill`、`TeamSkill` | 运行时强化信息描述 |
 | `Validation` | 当前 DTO 的预留字段，此控制器未填充 |
+
+`OnceResult.backTime` 按实际战斗倒计时向上取整，超时为 0。只有公会战 Boss 胜利时额外增加 20 秒，`backTimeText` 显示“返”。竞技场和其他战斗显示“剩”。开启摘要不改变战斗时长。
 
 当请求包含非空 `BossHpByEnemyId` 时，客户端还会要求响应的 `SupportsBossHpByEnemyId` 为 `true`。旧版服务端可能忽略未知请求字段，升级前会返回错误而不会接受其模拟结果。
 
