@@ -43,13 +43,14 @@ namespace Elements
             // double judgeNum = (double)(_valueDictionary[eValueNumber.VALUE_3] * 0.01f) * BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
             float judgeNum = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3] * 0.01f);
             var randomData = new RandomData(_source, _target.Owner, ActionId, 5, (float)judgeNum);
-            float randomNum = BattleManager.Random(0.0f, 1f, ref randomData);
-
-            if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_source, _target.Owner, _skill, eActionType.BLIND, BattleHeaderController.CurrentFrameCount, out float fix))
-            {
-                randomNum = 1-fix;
-            }
-            if (BattleUtil.LessThanOrApproximately(randomNum, judgeNum) || _target.Owner.IsForceHit(ActionType, ActionDetail2))
+            float randomNum = BattleManager.DrawRoll(ref randomData);
+            var battle = MyGameCtrl.Instance.tempData;
+            bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
+                eActionType.BLIND, BattleHeaderController.CurrentFrameCount) : null;
+            bool pass = forced ?? BattleUtil.LessThanOrApproximately(randomNum, judgeNum);
+            bool byState = !pass && _target.Owner.IsForceHit(ActionType, ActionDetail2);
+            BattleManager.RecordHit(randomData, pass || byState, byState ? "状态必中" : forced.HasValue ? "指定判定" : null);
+            if (pass || byState)
             {
                 AppendIsAlreadyExeced(_target.Owner, _num);
                 _target.Owner.SetAbnormalState(_source, AbnormalStateDic[(eBlindType)base.ActionDetail2], (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_1] : 90f, this, _skill, base.ActionDetail1);

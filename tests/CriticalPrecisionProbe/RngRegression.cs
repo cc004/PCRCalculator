@@ -46,13 +46,14 @@ internal static class RngRegression
             BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(actor)!;
         var log = new List<RandomData>();
         BattleManager.OnCallRandom = log.Add;
+        var attackType = AttackActionBase.eAttackType.PHYSICAL;
         void Test(bool miss, params int[] types)
         {
             log.Clear();
             BattleManager.randomCounter = 0;
             Rng.InitState(8128);
             bool actual = (bool)judge.Invoke(action, new object[] { victim, actor, 0, null, skill, 0f,
-                null, AttackActionBase.eAttackType.PHYSICAL })!;
+                null, attackType })!;
             Check(actual == miss && log.Select(x => x.type).SequenceEqual(types), "accuracy and darkness order");
             Check(log.Select(x => x.randomResult).SequenceEqual(new[] { 46, 336 }.Take(types.Length)),
                 "accuracy events keep original samples");
@@ -86,6 +87,52 @@ internal static class RngRegression
         skill.SkillId = 3016002;
         victim.Owner.IsBoss = victim.Owner.IsOther = true;
         victim.DodgeRate = 0;
+        // Count-blind calls OnDodge before decrement and MISS. Darkness calls it after MISS.
+        var events = new List<(int misses, bool blind, double charges, int draws)>();
+        var count = UnitCtrl.eAbnormalStateCategory.COUNT_BLIND;
+        actor.SetCategoryDataSafe(count, new() { MainValue = 2, SubValue = (int)attackType });
+        victim.Owner.OnDodge = () => events.Add((victim.Misses, skill.CountBlind,
+            actor.GetAbnormalStateMainValue(count), BattleManager.randomCounter));
+        int before = victim.Misses;
+        states[(int)UnitCtrl.eAbnormalState.COUNT_BLIND] = true;
+        Test(true, 2);
+        Test(true, 2);
+        Check(events.SequenceEqual(new[] { (before, false, 2d, 1), (before + 1, true, 1d, 1) }) &&
+            actor.GetAbnormalStateMainValue(count) == 1 && victim.Misses == before + 2, "count-blind callback order");
+        skill.CountBlind = false;
+        states[(int)UnitCtrl.eAbnormalState.COUNT_BLIND] = false;
+        foreach (bool magic in new[] { false, true })
+        {
+            attackType = magic ? AttackActionBase.eAttackType.MAGIC : AttackActionBase.eAttackType.PHYSICAL;
+            int state = (int)(magic ? UnitCtrl.eAbnormalState.MAGIC_DARK : UnitCtrl.eAbnormalState.PHYSICS_DARK);
+            var category = magic ? UnitCtrl.eAbnormalStateCategory.MAGIC_DARK : UnitCtrl.eAbnormalStateCategory.PHYSICAL_DARK;
+            actor.SetCategoryDataSafe(category, new() { MainValue = 0 });
+            states[state] = true;
+            events.Clear();
+            Test(true, 2, 3);
+            Check(events.Single() == (victim.Misses, false, 1d, 2), "dark miss callback follows both rolls and MISS");
+            settings.ForceIgnoreDodge_player = true;
+            Test(false, 2, 3);
+            settings.ForceIgnoreDodge_player = false;
+            actor.SetCategoryDataSafe(category, new() { MainValue = 100 });
+            Test(false, 2, 3);
+            Check(events.Count == 1, "forced and natural hits do not trigger a dodge");
+            states[state] = false;
+        }
+        attackType = AttackActionBase.eAttackType.PHYSICAL;
+        // A real on-dodge subscriber consumes a type-17 draw even when ordinary evasion is zero.
+        victim.Owner.OnDodge = null;
+        victim.Owner.TargetEnemyList = new();
+        victim.Owner.BossPartsListForBattle = new();
+        var trigger = (TriggerAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TriggerAction));
+        trigger.Initialize();
+        trigger.ActionDetail1 = 1;
+        trigger.Value = new() { [eValueNumber.VALUE_1] = 100d };
+        trigger.ExecActionOnStart(new Skill(), victim.Owner, null);
+        skill.CountBlind = true;
+        skill.CountBlindType = attackType;
+        Test(true, 2, 17);
+        skill.CountBlind = false;
         int dodges = 0;
         victim.Owner.OnDodge = () => dodges++;
         Test(false, 2);

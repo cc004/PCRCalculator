@@ -96,15 +96,29 @@ rule.targetNum = Rule.UnitType.BOSS;
 skill.SkillId = 1005003;
 victim.Owner.IsBoss = victim.Owner.IsOther = true;
 const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
-var resolve = typeof(AttackAction).GetMethod("ResolveAttackHit", instance)!;
+var managerForHit = new BattleManager { skipping = true };
+var stateForHit = new TempData { isGuildBattle = true, randomData = settings };
+var mainForHit = new PCRCaculator.MainManager();
+typeof(PCRCaculator.MainManager).GetField("playerSetting", instance)!.SetValue(
+    mainForHit, new PCRCaculator.PlayerSetting { tpCalculationChanged = true });
+new UnityEngine.GameObject().AddComponent(actor);
+actor.Awake();
+new UnityEngine.GameObject().AddComponent(victim.Owner);
+victim.Owner.Awake();
+typeof(UnitCtrl).GetField("staticBattleManager", instance)!.SetValue(victim.Owner, managerForHit);
+typeof(UnitCtrl).GetField("_idleOnly", instance)!.SetValue(victim.Owner, true);
 var states = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", instance)!.GetValue(victim.Owner)!;
-var ratio = typeof(UnitCtrl).GetMethod("LogBarrierRatio", BindingFlags.Static | BindingFlags.NonPublic)!
-    .CreateDelegate<Func<double, double, double, double>>();
 // At 60 Hz the scheduler accumulates float time and advances a frame
 // only on yield. The first eligible hit here has already reached 0.40000013.
 AttackAction NewCast()
 {
-    var action = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+    var action = (ProbeAttack)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ProbeAttack));
+    action.Initialize();
+    action.HitOnceProbDic = new();
+    action.ActionDetail1 = (int)AttackActionBase.eAttackType.PHYSICAL;
+    action.EnergyChargeMultiple = 1;
+    action.UsedChargeEnergyByReceiveDamage = new();
+    typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(action, managerForHit);
     action.ActionExecTimeList = new() { new(), new(), new() };
     action.ActionWeightSum = 3;
     action.ExecTime = new[] { .4f, .7f, 1f };
@@ -123,7 +137,30 @@ DamageData Hit(AttackAction action, Target part, int index, int frame,
         DamageType = DamageData.eDamageType.ATK, TotalDamageForLogBarrier = rawTotal,
         CriticalRate = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
     };
-    resolve.Invoke(action, new object[] { damage, skill, index, selector, settings, frame, true, actionTime });
+    action.IgnoreTriggerCausedByTrigger = true;
+    ((ProbeAttack)action).Input = damage;
+    part.DodgeRate = 0;
+    skill.ActionParameters = new() { action };
+    var values = new ValueDictionary { [eValueNumber.VALUE_5] = selector };
+    var previousGame = MyGameCtrl.Instance;
+    var previousData = previousGame?.tempData;
+    var previousMain = PCRCaculator.MainManager.Instance;
+    int previousFrame = BattleHeaderController.CurrentFrameCount;
+    try
+    {
+        MyGameCtrl.Instance ??= new MyGameCtrl();
+        MyGameCtrl.Instance.tempData = stateForHit;
+        PCRCaculator.MainManager.Instance = mainForHit;
+        BattleHeaderController.CurrentFrameCount = frame;
+        action.ExecAction(actor, part, index, null, skill, actionTime, null, values, null);
+    }
+    finally
+    {
+        BattleHeaderController.CurrentFrameCount = previousFrame;
+        PCRCaculator.MainManager.Instance = previousMain;
+        MyGameCtrl.Instance = previousGame;
+        if (previousGame != null) previousGame.tempData = previousData;
+    }
     var segments = action.CriticalDataDictionary[part];
     Check((long)damage.TotalDamageForLogBarrier == segments.Sum(x => (long)x.ExpectedDamage), "one coherent first roll");
     Check(damage.IsLogBarrierCritical == segments[index].IsCritical &&
@@ -134,14 +171,14 @@ DamageData Hit(AttackAction action, Target part, int index, int frame,
 void Attack(int frame, bool globalCrit, string expected, long barrierTotal,
     UnitCtrl.eAbnormalState shield = UnitCtrl.eAbnormalState.NONE, string shieldFrames = "000",
     double selector = 0, double multiplier = 1.5, float rate = .5f, bool natural = false,
-    long rawTotal = 300, (long damage, long tp)[] scaled = null, int[] frames = null)
+    int[] frames = null)
 {
     frames ??= new[] { 400, 417, 435 };
     rule.startFream = rule.endFream = frame;
     rule.resuleType = globalCrit ? Rule.ResultType.FORCE_NORMAL : Rule.ResultType.FORCE_CRI;
     settings.ForceCritical_player = globalCrit && !natural;
     settings.ForceNoCritical_player = !globalCrit && !natural;
-    long normalHit = rawTotal / 3 / 2; // Equal weights, DEF 100, TP DEF 0.
+    const long normalHit = 50; // Equal weights, DEF 100, TP DEF 0.
     var draws = new List<RandomData>();
     var previous = BattleManager.OnCallRandom;
     BattleManager.OnCallRandom = draws.Add;
@@ -158,10 +195,12 @@ void Attack(int frame, bool globalCrit, string expected, long barrierTotal,
         {
             if (shield != UnitCtrl.eAbnormalState.NONE)
                 states[(int)shield] = shieldFrames[i] == '1';
-            hits[i] = Hit(action, victim, i, frames[i], selector, multiplier, rate, rawTotal);
-            Check(draws.Count == 3 && BattleManager.randomCounter == 3, "only the first hit draws all three rolls");
-            var roll = draws[i];
-            Check(roll.type == 1 && roll.id == i && roll.criticalSegment == i + 1 &&
+            hits[i] = Hit(action, victim, i, frames[i], selector, multiplier, rate);
+            Check(draws.Count == 5 + 2 * i && BattleManager.randomCounter == draws.Count,
+                "dodge, first pre-roll only, then settlement");
+            Check(draws[i == 0 ? 0 : 3 + 2 * i].type == 2 && draws[^1].type == 0, "draw order");
+            var roll = draws[i + 1];
+            Check(roll.type == 1 && roll.id == i + 1 && roll.criticalSegment == i + 1 &&
                 roll.criticalResult == (expected[i] == '1'), "locked pre-roll event");
         }
 
@@ -174,13 +213,6 @@ void Attack(int frame, bool globalCrit, string expected, long barrierTotal,
             Check((long)damage.LogBarrierExpectedDamage == hit &&
                 (long)damage.LogBarrierExpectedDamageForEnergyCalc == hit * 2, $"damage and TP at {frames[i]}");
             Check((long)damage.TotalDamageForLogBarrier == barrierTotal, $"cached barrier total at {frames[i]}");
-            if (scaled != null)
-            {
-                double factor = ratio((long)damage.TotalDamageForLogBarrier, 100_000, 10_000_000);
-                Check(BattleUtil.DoubleToLong((long)damage.LogBarrierExpectedDamage * factor) == scaled[i].damage &&
-                    BattleUtil.DoubleToLong((long)damage.LogBarrierExpectedDamageForEnergyCalc * factor) == scaled[i].tp,
-                    $"global barrier damage and TP at {frames[i]}");
-            }
         }
     }
     finally { BattleManager.OnCallRandom = previous; }
@@ -206,14 +238,6 @@ Attack(400, false, "100", 250, UnitCtrl.eAbnormalState.LOG_ALL_BARRIR, "011");
 Attack(435, false, "001", 250, UnitCtrl.eAbnormalState.LOG_ATK_BARRIR, "110");
 Attack(400, false, "100", 250, UnitCtrl.eAbnormalState.LOG_ALL_BARRIR, "110");
 Attack(417, true, "101", 350, UnitCtrl.eAbnormalState.LOG_ALL_BARRIR, "010");
-
-// Crossing the global threshold in either direction affects even the first hit.
-Attack(417, true, "101", 9_800_000, rawTotal: 8_400_000,
-    scaled: new[] { (4_200_000L, 8_400_000L), (1_400_000L, 2_800_000L), (4_200_000L, 8_400_000L) });
-Attack(417, false, "010", 12_500_000, rawTotal: 15_000_000,
-    scaled: new[] { (2_065_161L, 4_130_323L), (6_195_485L, 12_390_971L), (2_065_161L, 4_130_323L) });
-Check(ratio(9_999_999, 100_000, 10_000_000) == 1d && ratio(10_000_000, 100_000, 10_000_000) == 1d
-    && ratio(10_000_001, 100_000, 10_000_000) < 1d, "strict global threshold");
 
 rule.fixTimeExec = false;
 Attack(417, false, "111", 450);
@@ -285,7 +309,7 @@ Check((long)initial.TotalDamageForLogBarrier == 250 && frozen[1].IsCritical, "fu
 rule.startFream = rule.endFream = 435;
 Check(Hit(locked, victim, 1, 418).IsLogBarrierCritical && !Hit(locked, victim, 2, 435).IsLogBarrierCritical,
     "actual impact does not rematch a frame rule");
-Check(BattleManager.randomCounter == 3, "no new roll at settlement");
+Check(BattleManager.randomCounter == 9, "two draws per hit and one set of three pre-rolls");
 rule.startFream = rule.endFream = 417;
 var other = new Target { Owner = victim.Owner, Index = 2 };
 Check((long)Hit(locked, other, 0, 401).TotalDamageForLogBarrier == 150 &&
@@ -327,8 +351,8 @@ void CheckCriticalTrace()
             recorder.AllRandomDataList = new();
             settings.randomSpecialDatas = new(rules);
             Hit(NewCast(), victim, 0, 400);
-            Check(BattleManager.randomCounter == 3, "recording must not draw");
-            return recorder.AllRandomDataList;
+            Check(BattleManager.randomCounter == 5, "recording must not draw");
+            return recorder.AllRandomDataList.Where(row => row.type == 1).ToList();
         }
         var natural = Capture();
         var forced = Capture(lower, window);
@@ -353,12 +377,12 @@ void CheckCriticalTrace()
         settings.randomSpecialDatas = new() { lower, window };
         recorder.AllRandomDataList.Clear();
         Hit(NewCast(), victim, 1, 417, actionTime: .70000005f);
-        var missed = recorder.AllRandomDataList[0].criticalDecision;
+        var missed = recorder.AllRandomDataList[1].criticalDecision;
         Check(missed.MatchFrame == null && missed.RuleNumber == 1 && missed.Origin == CriticalDecision.Source.Special,
             "a missed segment cannot use a later frame");
         recorder.AllRandomDataList.Clear();
         Hit(NewCast(), victim, 0, 400, selector: 2);
-        var guaranteed = recorder.AllRandomDataList[1].criticalDecision;
+        var guaranteed = recorder.AllRandomDataList[2].criticalDecision;
         Check(guaranteed.Origin == CriticalDecision.Source.Guaranteed && guaranteed.RuleNumber == 0, "guarantee beats preset");
         recorder.AllRandomDataList.Clear();
         Hit(NewCast(), victim, 0, 400, multiplier: 0);
@@ -381,30 +405,42 @@ CheckCriticalTrace();
 
 // Exercise the real HP, TP and critical callbacks. The full first roll is
 // 5,000 + 15,000 + 5,000. TP uses the other DEF and a 0.001 charge ratio.
-void Settlement(string shield, long threshold, long[] damage, double[] tp)
+void Settlement(string shield, long threshold, long[] damage, double[] tp,
+    long rawTotal = 30000, long coefficient = 5000, bool invert = false)
 {
-    var battle = new BattleManager { skipping = true, allLogBarrierStartValue = threshold, allLogBarrierEffectValue = 5000 };
+    var battle = new BattleManager { skipping = true, allLogBarrierStartValue = threshold, allLogBarrierEffectValue = coefficient };
     var part = new Target();
     var unit = part.Owner;
+    // Suppress only the idle animation in the headless scene.
+    typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
+    typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
     new UnityEngine.GameObject().AddComponent(unit);
     unit.Awake();
     unit.IsOther = true;
     rule.targetNum = Rule.UnitType.ALLPLAYER;
     var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", instance)!.GetValue(unit)!;
     typeof(UnitCtrl).GetField("staticBattleManager", instance)!.SetValue(unit, battle);
-    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 1_000_000L);
-    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1_000_000L);
-    typeof(UnitCtrl).GetProperty("skillStackValDmg", instance)!.SetValue(unit, .001d);
+    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100_000_000L);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)100_000_000L);
+    typeof(UnitCtrl).GetProperty("skillStackValDmg", instance)!.SetValue(unit, rawTotal > 30000 ? .000001d : .001d);
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.LOG_ALL_BARRIR, new() { MainValue = 5000, SubValue = 10000 });
     var cast = NewCast();
-    skill.ActionParameters = new() { cast };
     skill.AweValue = 1d;
+    cast.TriggerCall = true;
+    cast.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+    bool gaveCritical = false;
+    actor.OnGiveCriticalDamage = () =>
+    {
+        Check(skill.DamagedPartsList.Contains(part), "damage precedes the critical callback");
+        gaveCritical = true;
+    };
+    actor.OnActionByCritical = () => Check(gaveCritical, "critical trigger precedes action trigger");
     var callbacks = new List<(long, bool)>();
     unit.OnDamage = (_, amount, critical) => callbacks.Add((amount, critical));
     rule.startFream = rule.endFream = 417;
-    rule.resuleType = Rule.ResultType.FORCE_CRI;
-    settings.ForceNoCritical_player = true;
-    settings.ForceCritical_player = false;
+    rule.resuleType = invert ? Rule.ResultType.FORCE_NORMAL : Rule.ResultType.FORCE_CRI;
+    settings.ForceNoCritical_player = !invert;
+    settings.ForceCritical_player = invert;
     BattleManager.randomCounter = 0;
     var draws = new List<RandomData>();
     BattleManager.OnCallRandom = draws.Add;
@@ -412,21 +448,111 @@ void Settlement(string shield, long threshold, long[] damage, double[] tp)
     {
         flags[(int)UnitCtrl.eAbnormalState.LOG_ALL_BARRIR] = shield[i] == '1';
         if (i == 1) rule.startFream = rule.endFream = 500;
-        var input = Hit(cast, part, i, i == 0 ? 400 : i == 1 ? 418 : 435, rawTotal: 30000);
-        input.IgnoreStrikeBackAndAllUnitDamageCutTrigger = true;
+        skill.DamagedPartsList.Clear();
+        gaveCritical = false;
         long start = unit.Hp;
-        long dealt = unit.SetDamage(input, true, cast.ActionId, _hasEffect: false, _skill: skill, _noMotion: true);
-        Check(dealt == damage[i] && start - unit.Hp == dealt && callbacks.Count == i + 1 &&
-            callbacks[i] == (dealt, i == 1), $"settled damage {shield} segment {i}");
-        Check(Math.Abs(unit.Energy - tp[i]) < 1e-8, $"settled TP {shield} segment {i}");
-        Check(BattleManager.randomCounter == 4 + i, "one settlement draw, no second pre-roll");
-        Check(draws[3 + i].preRollId == draws[i].id, "settlement refers to this segment's original roll");
-        var trace = draws[i].criticalDecision;
+        Hit(cast, part, i, i == 0 ? 400 : i == 1 ? 418 : 435, rawTotal: rawTotal);
+        Check(gaveCritical == ((i == 1) != invert), "critical callback only for a critical segment");
+        long dealt = start - unit.Hp;
+        Check(dealt == damage[i] && callbacks.Count == i + 1 &&
+            callbacks[i] == (dealt, (i == 1) != invert), $"settled damage {shield} segment {i} damage {dealt} TP {(double)unit.Energy:R}");
+        Check(Math.Abs(unit.Energy - tp[i]) < 1e-8, $"settled TP {shield} segment {i} damage {dealt} TP {(double)unit.Energy:R}");
+        Check(BattleManager.randomCounter == 5 + 2 * i, "one dodge and settlement draw, no second pre-roll");
+        Check(draws[4 + 2 * i].preRollId == draws[1 + i].id, "settlement refers to this segment's original roll");
+        var trace = draws[1 + i].criticalDecision;
         Check(trace.Origin == (i == 1 ? CriticalDecision.Source.Frame : CriticalDecision.Source.Global) &&
             trace.MatchFrame == new[] { 400, 417, 435 }[i] && trace.RuleNumber == (i == 1 ? 1 : 0),
             "settlement keeps the original decision after rule edits and timing changes");
     }
-    RandomSheetCheck.CheckSettlement(draws);
+    actor.OnGiveCriticalDamage = null;
+    actor.OnActionByCritical = null;
+    if (!invert) RandomSheetCheck.CheckSettlement(draws.Where(row => row.type != 2).ToList());
+}
+
+void CheckStatusApplication()
+{
+    var part = new Target();
+    var unit = part.Owner;
+    new UnityEngine.GameObject().AddComponent(unit);
+    unit.Awake();
+    unit.IsBoss = true;
+    var battle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
+    var routines = new Elements.CoroutineManager();
+    routines.Init(new());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+    typeof(UnitCtrl).GetField("staticBattleManager", instance)!.SetValue(unit, battle);
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CURSE, new());
+    var dot = (SlipDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SlipDamageAction));
+    dot.Initialize();
+    dot.ActionEffectList = new();
+    dot.ActionId = 105100201;
+    dot.ActionType = eActionType.SLIP_DAMAGE;
+    dot.ActionDetail1 = 3;
+    dot.AppendTargetNum(unit, 0);
+    dot.Value = new() { [eValueNumber.VALUE_6] = 0d };
+    dot.MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction {
+        actionid = dot.ActionId, type = 9, details = new[] { 3, 0, 0 }, values = new[] { 2.4, 2.4, 12d, 0d, 0d, 0d, 0d }
+    });
+    dot.SetLevel(9);
+    string message = null;
+    int draws = BattleManager.randomCounter;
+    dot.ExecAction(actor, part, 0, null, new Skill { SkillId = 1051002, Level = 9 }, 0f, null, dot.Value, text => message = text);
+    Check(unit.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.CURSE) == 24 && message.Contains("参数1：24") &&
+        BattleManager.randomCounter == draws + 1, "curse coefficient rounds at application");
+
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
+    var silence = (SilenceAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SilenceAction));
+    silence.Initialize();
+    silence.ActionEffectList = new();
+    silence.ActionId = 111501310;
+    silence.ActionType = eActionType.SILENCE;
+    silence.ActionDetail1 = silence.ActionDetail2 = 1;
+    silence.AppendTargetNum(unit, 0);
+    var values = new ValueDictionary { [eValueNumber.VALUE_1] = 2d, [eValueNumber.VALUE_3] = 0d };
+    draws = BattleManager.randomCounter;
+    silence.ExecAction(unit, part, 0, null, new Skill { SkillId = 1115013, Level = 1 }, 0f, null, values);
+    Check(unit.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && BattleManager.randomCounter == draws + 1,
+        "guaranteed UB silence still consumes its roll");
+
+    var blind = (BlindAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BlindAction));
+    blind.Initialize();
+    blind.ActionType = eActionType.BLIND;
+    blind.AppendTargetNum(unit, 0);
+    Check(blind.JudgeLastAndNotExeced(unit, 0), "dispatch final blind target");
+    var priorRules = settings.randomSpecialDatas;
+    settings.randomSpecialDatas = new() { new Rule { sourceNum = Rule.UnitType.ALLPLAYER,
+        targetNum = Rule.UnitType.BOSS, sourceSkillNum = Rule.skillNameType.SKILL2,
+        sourceSkillType = Rule.skillType.BLIND, resuleType = Rule.ResultType.FORCE_MISS } };
+    unit.IsOther = true;
+    values[eValueNumber.VALUE_3] = 100d;
+    draws = BattleManager.randomCounter;
+    blind.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);
+    Check(message == "MISS" && BattleManager.randomCounter == draws + 1, $"blind miss wins over 100 percent: {message}, draws {BattleManager.randomCounter-draws}");
+    settings.randomSpecialDatas = priorRules;
+
+    var speed = (ChangeSpeedAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ChangeSpeedAction));
+    speed.Initialize();
+    speed.ActionType = eActionType.CHANGE_SPEED;
+    speed.ActionDetail1 = (int)ChangeSpeedAction.eChangeSpeedType.CRYSTALIZE;
+    speed.ActionDetail2 = (int)ChangeSpeedAction.eCancelTriggerType.MAX_HP;
+    speed.AppendTargetNum(unit, 0);
+    Check(speed.JudgeLastAndNotExeced(unit, 0), "dispatch final crystal target");
+    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100L);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)99L);
+    values[eValueNumber.VALUE_6] = 99d;
+    unit.AbnormalStateForceHitData[eActionType.CHANGE_SPEED] = new() { speed.ActionDetail1 };
+    draws = BattleManager.randomCounter;
+    message = null;
+    speed.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);
+    Check(message == "MISS" && BattleManager.randomCounter == draws + 1,
+        "the HP cutoff blocks guaranteed crystal at the exact threshold");
+    var attack = NewCast();
+    var multiplier = typeof(AttackAction).GetMethod("getCriticalDamageRate", instance)!;
+    values[eValueNumber.VALUE_6] = 1e-17;
+    Check((double)multiplier.Invoke(attack, new object[] { values })! == 1d, "near-zero critical coefficient");
+    values[eValueNumber.VALUE_6] = .5d;
+    Check((double)multiplier.Invoke(attack, new object[] { values })! == .5d, "normal critical coefficient");
 }
 
 var savedRandomCallback = BattleManager.OnCallRandom;
@@ -434,17 +560,24 @@ var oldGame = MyGameCtrl.Instance;
 var oldMain = PCRCaculator.MainManager.Instance;
 try
 {
-    new UnityEngine.GameObject().AddComponent(actor);
-    actor.Awake();
     MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData { isGuildBattle = true, randomData = settings } };
-    PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
-    typeof(PCRCaculator.MainManager).GetField("playerSetting", instance)!.SetValue(
-        PCRCaculator.MainManager.Instance, new PCRCaculator.PlayerSetting { tpCalculationChanged = true });
+    PCRCaculator.MainManager.Instance = mainForHit;
+    CheckStatusApplication();
     // 25,000 with the local shield becomes 10,000 + 5,000 * ln(4).
     // At a global threshold of 20,000 only the unshielded first segment is scaled globally.
     Settlement("011", 20000, new long[] { 4693, 10158, 3386 }, new[] { 9.386, 29.703, 36.475 });
     Settlement("011", 25000, new long[] { 5000, 10158, 3386 }, new[] { 10d, 30.317, 37.089 });
     Settlement("110", 25001, new long[] { 3386, 10158, 5000 }, new[] { 6.772, 27.089, 37.089 });
+    // Total 25,000. The ratio is just below one when the threshold is lower by one.
+    Settlement("000", 25001, new long[] { 5000, 15000, 5000 }, new[] { 10d, 40d, 50d });
+    Settlement("000", 25000, new long[] { 5000, 15000, 5000 }, new[] { 10d, 40d, 50d });
+    Settlement("000", 24999, new long[] { 4999, 14999, 4999 }, new[] { 9.999, 39.998, 49.997 });
+    // Forcing the middle hit off/on puts the cached total on opposite sides of 10,000,000.
+    Settlement("000", 10_000_000, new long[] { 4_200_000, 1_400_000, 4_200_000 },
+        new[] { 8.4, 11.2, 19.6 }, 8_400_000, 100_000, invert: true);
+    // The middle segment's TP damage is independently capped at 9,999,999 before scaling.
+    Settlement("000", 10_000_000, new long[] { 2_065_161, 6_195_485, 2_065_161 },
+        new[] { 4.130, 14.129, 18.259 }, 15_000_000, 100_000);
     Settlement("000", 10000, new long[] { 3386, 10158, 3386 }, new[] { 6.772, 27.089, 33.861 });
 }
 finally
@@ -470,6 +603,7 @@ Check((long)Hit(paused, victim, 0, 415).TotalDamageForLogBarrier == 450, "frozen
 
 RngRegression.Run(new UnitCtrl(), new Target(), new Skill(), NewCast());
 RandomSheetCheck.Run(NewCast());
+DodgeAndUpperLimitCheck.Run();
 Console.WriteLine("PASS CriticalPrecisionProbe");
 
 sealed class Target : BasePartsData
@@ -479,6 +613,18 @@ sealed class Target : BasePartsData
     public override LongWithEx GetDefZeroForDamagedEnergy() => 0;
     public float DodgeRate { get; set; } = 1f;
     public override float GetDodgeRate(long accuracy) => DodgeRate;
-    public override void SetMissAtk(UnitCtrl source, eMissLogType kind, eDamageEffectType effect, float scale) { }
+    public int Misses { get; private set; }
+    public override void SetMissAtk(UnitCtrl source, eMissLogType kind, eDamageEffectType effect, float scale) => Misses++;
     public override int GetLevel() => 116;
+}
+
+
+// Supply a controlled pre-defence amount at the existing virtual boundary.
+// ExecAction, dodge, pre-roll, defence, shields and SetDamage all run normally.
+sealed class ProbeAttack : AttackAction
+{
+    public DamageData Input;
+    protected override DamageData createDamageData(UnitCtrl source, BasePartsData target, int index,
+        ValueDictionary values, eAttackType type, bool critical, Skill skill, eActionType actionType, bool physical)
+        => Input;
 }

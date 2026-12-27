@@ -24,8 +24,7 @@ namespace Elements
 
             if (this.Value != null && this.Value.TryGetValue(0, out DoubleWithEx val))
             {
-                long intVal = double.IsPositiveInfinity(val) ? long.MinValue : (long)val;
-                attackAction.AdditionalCritical = intVal;
+                attackAction.AdditionalCritical = BattleUtil.DoubleToLong((double)val);
             }
         }
 

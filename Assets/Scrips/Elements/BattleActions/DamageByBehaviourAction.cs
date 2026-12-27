@@ -41,7 +41,7 @@ namespace Elements
 			if (BattleManager.Random(0f, 1f, ref randomData) < pp)
 			{
 				AppendIsAlreadyExeced(_target.Owner, _num);
-				_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)base.ActionDetail1], (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);
+				_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)base.ActionDetail1], (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]), _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);
 				return;
 			}
 			ActionExecedData actionExecedData = base.AlreadyExecedData[_target.Owner][_num];

@@ -110,10 +110,11 @@ namespace Elements
         }
         float slipDamageExtendValue = _target.Owner.GetSlipDamageExtendValue();
         int stackMax = eAbnormalState == UnitCtrl.eAbnormalState.STACKABLE_SLIP ? BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_7]) : 0;
-        targetOwner.SetAbnormalState(_source, eAbnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] * slipDamageExtendValue : 90f, this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1], _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, _reduceEnergyRate: 0f, _showsIcon: _valueDictionary[eValueNumber.VALUE_6] == 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState, _stackMax: stackMax);
+        int mainValue = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]);
+        targetOwner.SetAbnormalState(_source, eAbnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] * slipDamageExtendValue : 90f, this, _skill, mainValue, _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, _reduceEnergyRate: 0f, _showsIcon: _valueDictionary[eValueNumber.VALUE_6] == 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState, _stackMax: stackMax);
 
 
-        callback?.Invoke("DOT伤害，参数1：" + (int)_valueDictionary[eValueNumber.VALUE_1] + "，参数2：" + (int)_valueDictionary[eValueNumber.VALUE_5]);
+        callback?.Invoke("DOT伤害，参数1：" + mainValue + "，参数2：" + (int)_valueDictionary[eValueNumber.VALUE_5]);
       }
       else
       {

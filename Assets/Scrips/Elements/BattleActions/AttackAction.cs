@@ -72,7 +72,7 @@ namespace Elements
                 HitOnceKeyList.Add(_target);
             }
             bool flag = judgeMiss(_target, _source, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, actionDetail1);
-            if (flag && base.battleManager.DodgeTPRecoverRatio == 0)
+            if (flag && BattleUtil.Approximately(battleManager.DodgeTPRecoverRatio, 0d))
             {
                 //add scripts
                 string describe = "MISS";
@@ -95,17 +95,186 @@ namespace Elements
                 }
             }
             DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, _isCritical, _skill, eActionType.ATTACK, isPhysicalForTarget);
-            var battle = MyGameCtrl.Instance.tempData;
-            var settings = battle.isGuildBattle ? battle.randomData : null;
-            ResolveAttackHit(damageData, _skill, _num, x, settings, BattleHeaderController.CurrentFrameCount,
-                MainManager.Instance.PlayerSetting.tpCalculationChanged, _starttime);
+            if (!CriticalDataDictionary.TryGetValue(_target, out var criticalDataList))
+            {
+                bool isDamagedEnergyCalculationChanged = MainManager.Instance.PlayerSetting.tpCalculationChanged;
+                // MZQ presets bind at the first eligible hit. The client rolls once per target part.
+                var battle = MyGameCtrl.Instance.tempData;
+                var settings = battle.isGuildBattle ? battle.randomData : null;
+                int frame = BattleHeaderController.CurrentFrameCount;
+                bool? global = null;
+                if (settings != null)
+                {
+                    if (_target.Owner.IsOther ? settings.ForceNoCritical_player : settings.ForceNoCritical_enemy) global = false;
+                    if (_target.Owner.IsOther && settings.ForceCritical_player) global = true;
+                }
+                bool timed = _num + 1 < ActionExecTimeList.Count &&
+                    settings?.NeedsAttackClock(_source, _target.Owner, _skill, frame) == true;
+                var clock = timed ? new BattleManager.AttackClock(battleManager, frame, _starttime) : default;
+                int firstNumber = 0;
+                var first = settings?.AttackRule(_source, _target.Owner, _skill, frame, true, out firstNumber);
+                int earlierNumber = firstNumber;
+                var earlier = _num > 0 && first?.fixTimeExec == true
+                    ? settings.AttackRule(_source, _target.Owner, _skill, null, true, out earlierNumber) : first;
+
+                LongWithEx num1 = 0;
+                criticalDataList = new CriticalData[ActionExecTimeList.Count];
+                for (int index = 0; index < ActionExecTimeList.Count; ++index)
+                {
+                    // Earlier misses participate in the cached total but have no frame to match.
+                    var rule = index < _num ? earlier : first;
+                    int ruleNumber = index < _num ? earlierNumber : firstNumber;
+                    if (timed && index > _num)
+                    {
+                        frame = clock.Next(ExecTime != null && index < ExecTime.Length
+                            ? ExecTime[index] : ActionExecTimeList[index].Time);
+                        rule = settings.AttackRule(_source, _target.Owner, _skill, frame, true, out ruleNumber);
+                    }
+                    bool guaranteedCritical = BattleUtil.GuaranteedCriticalSegment(x, index);
+                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRate;
+                    var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
+                    float num2 = BattleManager.DrawRoll(ref data);
+                    ref var criticalData = ref criticalDataList[index];
+                    criticalData.PreRollId = data.id;
+                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(
+                        damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
+                    criticalData.ExpectedDamageNotCritical = criticalData.ExpectedDamage;
+                    if (guaranteedCritical)
+                    {
+                        criticalData.critVar = 1d;
+                        criticalData.IsCritical = true;
+                    }
+                    else if (BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
+                    {
+                        criticalData.IsCritical = rule?.ForcesCritical ?? global ?? BattleUtil.IsCritical(num2, criticalRate);
+                        criticalData.critVar = BattleUtil.CriticalVariable(criticalRate, criticalData.IsCritical,
+                            rule != null || global.HasValue, data.id);
+                    }
+                    else
+                    {
+                        criticalData.critVar = 0d;
+                        criticalData.IsCritical = false;
+                    }
+
+                    if (BattleManager.OnCallRandom != null)
+                    {
+                        int? matchFrame = index == _num || (timed && index > _num) ? frame : (int?)null;
+                        if (guaranteedCritical) data.criticalDecision.Origin = CriticalDecision.Source.Guaranteed;
+                        else if (!BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
+                            data.criticalDecision.Origin = CriticalDecision.Source.NoMultiplier;
+                        else data.criticalDecision = CriticalDecision.Capture(matchFrame, global.HasValue, rule, ruleNumber);
+                        BattleManager.RecordCritical(data, criticalData.IsCritical, index + 1);
+                    }
+                    criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * (1 + criticalData.critVar * (2.0 * damageData.CriticalDamageRate - 1)));
+
+                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
+
+                    if (!damageData.IgnoreDef)
+                    {
+                        var damageType = damageData.DamageType;
+                        if (damageData.Target.Owner.ReduceDamageByHigherDefData != null && damageData.Target.Owner.ReduceDamageByHigherDefData.Enable)
+                        {
+                            var def = damageData.Target.GetDefZero();
+                            var magicDef = damageData.Target.GetMagicDefZero();
+                            if (def != magicDef)
+                            {
+                                damageType = def > magicDef ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
+                            }
+                        }
+                        switch (damageType)
+                        {
+                            case DamageData.eDamageType.ATK:
+                                var defZero = damageData.Target.GetDefZero();
+                                var num3 = (defZero - damageData.DefPenetrate).Max(0);
+                                var defenseRate = 1.0 - (DoubleWithEx)num3 / (defZero + 100.0);
+                                criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * defenseRate);
+                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * defenseRate);
+
+                                if (!isDamagedEnergyCalculationChanged)
+                                {
+                                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
+                                }
+
+                                break;
+                            case DamageData.eDamageType.MGC:
+                                var magicDefZero = damageData.Target.GetMagicDefZero();
+                                var num4 = (magicDefZero - damageData.DefPenetrate).Max(0);
+                                var magicDefenseRate = 1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0);
+                                criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * magicDefenseRate);
+                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * magicDefenseRate);
+
+                                if (!isDamagedEnergyCalculationChanged)
+                                {
+                                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
+                                }
+
+                                break;
+                        }
+
+                        if (isDamagedEnergyCalculationChanged)
+                        {
+                            switch (damageType)
+                            {
+                                case DamageData.eDamageType.ATK:
+                                    var defZero = damageData.Target.GetDefZeroForDamagedEnergy();
+                                    var num3 = (defZero - damageData.DefPenetrate).Max(0);
+                                    criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * (1.0 - (DoubleWithEx)num3 / (defZero + 100.0)));
+
+                                    break;
+                                case DamageData.eDamageType.MGC:
+                                    var magicDefZero = damageData.Target.GetMagicDefZeroForDamagedEnergy();
+                                    var num4 = (magicDefZero - damageData.DefPenetrate).Max(0);
+
+                                    criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * (1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0)));
+
+                                    break;
+                            }
+                        }
+                    }
+
+                    var unit = damageData.Source;
+                    if (damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK)
+                        unit = damageData.StrikeBackSource;
+                    var talentDamageRate = _target.Owner.CalcTalentDamageRate(
+                        damageData.ActionType,
+                        unit,
+                        damageData.Target,
+                        damageData.TargetIncludeMyTeam,
+                        damageData.IgnoreTalentBonusForRatioSlip,
+                        out bool isNoDamageByResist
+                    );
+                    criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * talentDamageRate);
+                    criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * talentDamageRate);
+                    criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * talentDamageRate);
+                    criticalData.ExpectedIsNoDamageByResist = isNoDamageByResist;
+                    criticalData.CriticalRate = damageData.CriticalDamageRate;
+                    num1 += criticalData.ExpectedDamage;
+                }
+                CriticalDataDictionary.Add(_target, criticalDataList);
+                TotalDamageDictionary.Add(_target, num1);
+            }
+
             if (_isCritical) damageData.CriticalRate = 1f;
+            ref var hit = ref criticalDataList[_num];
+            damageData.AttackSegment = _num + 1;
+            damageData.AttackRollId = hit.PreRollId;
+            damageData.critVar = hit.critVar;
+            damageData.IsLogBarrierCritical = hit.IsCritical;
+            damageData.LogBarrierExpectedDamage = hit.ExpectedDamage;
+            damageData.LogBarrierExpectedDamageForEnergyCalc = hit.ExpectedDamageForEnergyCalc;
+            damageData.LogBarrierExpectedIsNoDamageByResist = hit.ExpectedIsNoDamageByResist;
+            damageData.TotalDamageForLogBarrier = TotalDamageDictionary[_target];
             if (flag)
             {
-                _target.Owner.RecoverDodgeTP(damageData.DamageType, (int)damageData.Damage, damageData.ActionType, false, (int)base.CriticalDataDictionary[_target][_num].ExpectedDamageNotCritical, (int)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple);
+                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,
+                    damageData.ActionType, damageData.TargetIncludeMyTeam, (long)hit.ExpectedDamageNotCritical,
+                    (long)damageData.TotalDamageForLogBarrier, damageData.Source, damageData.IgnoreDef,
+                    damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple,
+                    IgnoreTriggerCausedByTrigger, this);
                 return;
             }
 
+            damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger = IgnoreTriggerCausedByTrigger;
             _target.Owner.lastBarrier = null;
             if (_target.Owner.SetDamage(damageData, true, ActionId, OnDamageHit, _skill: _skill, _onDefeat: OnDefeatEnemy, _damageWeight: ActionExecTimeList[_num].Weight, _damageWeightSum: ActionWeightSum, _energyChargeMultiple: EnergyChargeMultiple, callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) != 0L)
                 HitOnceDic[_target] = true;
@@ -115,142 +284,7 @@ namespace Elements
             //_target.ShowHitEffect(_source.ToadDatas.Count > 0 ? _skill.WeaponType : _source.WeaponSeType, _skill, _source.IsLeftDir);
         }
 
-        internal void ResolveAttackHit(DamageData damageData, Skill skill, int hitIndex, double selector,
-            GuildRandomData settings, int frame, bool separateEnergyDef, float actionTime)
-        {
-            var target = damageData.Target;
-            if (!CriticalDataDictionary.TryGetValue(target, out var segments))
-            {
-                bool enemy = target.Owner.IsOther;
-                bool? global = null;
-                if (settings != null)
-                {
-                    if (enemy ? settings.ForceNoCritical_player : settings.ForceNoCritical_enemy) global = false;
-                    if (enemy && settings.ForceCritical_player) global = true;
-                }
-
-                int count = ActionExecTimeList.Count;
-                bool timed = hitIndex + 1 < count &&
-                    settings?.NeedsAttackClock(damageData.Source, target.Owner, skill, frame) == true;
-                var clock = timed ? new BattleManager.AttackClock(battleManager, frame, actionTime) : default;
-                int firstNumber = 0;
-                var first = settings?.AttackRule(damageData.Source, target.Owner, skill, frame, true, out firstNumber);
-                int earlierNumber = firstNumber;
-                var earlier = hitIndex > 0 && first?.fixTimeExec == true
-                    ? settings.AttackRule(damageData.Source, target.Owner, skill, null, true, out earlierNumber) : first;
-                LongWithEx total = 0;
-                segments = new CriticalData[count];
-                for (int index = 0; index < count; ++index)
-                {
-                    // Missed earlier indices still contribute to the original
-                    // target total, but have no eligible impact frame to bind.
-                    var rule = index < hitIndex ? earlier : first;
-                    int ruleNumber = index < hitIndex ? earlierNumber : firstNumber;
-                    if (timed && index > hitIndex)
-                    {
-                        float scheduled = ExecTime != null && index < ExecTime.Length
-                            ? ExecTime[index] : ActionExecTimeList[index].Time;
-                        frame = clock.Next(scheduled);
-                        rule = settings.AttackRule(damageData.Source, target.Owner, skill, frame, true, out ruleNumber);
-                    }
-                    bool guaranteed = BattleUtil.GuaranteedCriticalSegment(selector, index);
-                    float rate = guaranteed ? 1f : damageData.CriticalRate;
-                    var data = new RandomData(damageData.Source, target.Owner, ActionId, 1, rate, damageData.CriticalDamageRate);
-                    float roll = BattleManager.DrawRoll(ref data);
-                    var amount = BattleUtil.DoubleToLong(damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
-                    var segment = PreRoll(damageData, amount, separateEnergyDef, guaranteed, rate, roll, data.id,
-                        global, rule?.ForcesCritical);
-                    if (BattleManager.OnCallRandom != null)
-                    {
-                        // Earlier misses have no matching frame. Without a time window we never
-                        // project later frames just to fill the diagnostic column.
-                        int? matchFrame = index == hitIndex || (timed && index > hitIndex) ? frame : (int?)null;
-                        if (guaranteed) data.criticalDecision.Origin = CriticalDecision.Source.Guaranteed;
-                        else if (!BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
-                            data.criticalDecision.Origin = CriticalDecision.Source.NoMultiplier;
-                        else data.criticalDecision = CriticalDecision.Capture(matchFrame, global.HasValue, rule, ruleNumber);
-                        BattleManager.RecordCritical(data, segment.IsCritical, index + 1);
-                    }
-                    total += segment.ExpectedDamage;
-                    segments[index] = segment;
-                }
-                CriticalDataDictionary.Add(target, segments);
-                TotalDamageDictionary.Add(target, total);
-            }
-
-            damageData.AttackSegment = hitIndex + 1;
-            ApplyHit(damageData, segments[hitIndex], TotalDamageDictionary[target]);
-        }
-
-        private static CriticalData PreRoll(DamageData damage, LongWithEx amount, bool separateEnergyDef,
-            bool guaranteed, float rate, float roll, int randomId, bool? global, bool? forced)
-        {
-            var target = damage.Target;
-            // Snapshot the first hit's modifiers. Each outcome must round after critical,
-            // defence and talent separately, including the independent damage used for TP.
-            DoubleWithEx defense = 1d, energyDefense = 1d;
-            if (!damage.IgnoreDef)
-            {
-                var type = damage.DamageType;
-                if (target.Owner.ReduceDamageByHigherDefData?.Enable == true)
-                {
-                    var physical = target.GetDefZero();
-                    var magic = target.GetMagicDefZero();
-                    if (physical != magic)
-                        type = physical > magic ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
-                }
-                if (type == DamageData.eDamageType.ATK || type == DamageData.eDamageType.MGC)
-                {
-                    bool physical = type == DamageData.eDamageType.ATK;
-                    var def = physical ? target.GetDefZero() : target.GetMagicDefZero();
-                    defense = 1d - (DoubleWithEx)(def - damage.DefPenetrate).Max(0) / (def + 100d);
-                    energyDefense = defense;
-                    if (separateEnergyDef)
-                    {
-                        var energyDef = physical ? target.GetDefZeroForDamagedEnergy() : target.GetMagicDefZeroForDamagedEnergy();
-                        energyDefense = 1d - (DoubleWithEx)(energyDef - damage.DefPenetrate).Max(0) / (energyDef + 100d);
-                    }
-                }
-            }
-            double talent = target.Owner.CalcTalentDamageRate(damage.ActionType, damage.Source, target,
-                damage.TargetIncludeMyTeam, damage.IgnoreTalentBonusForRatioSlip, out bool resisted);
-
-            CriticalData Compute(bool critical, DoubleWithEx variable)
-            {
-                var hit = BattleUtil.DoubleToLong((DoubleWithEx)amount * (1d + variable * (2d * damage.CriticalDamageRate - 1d)));
-                var actual = damage.IgnoreDef ? hit : BattleUtil.DoubleToLong((DoubleWithEx)hit * defense);
-                var energy = separateEnergyDef && !damage.IgnoreDef
-                    ? BattleUtil.DoubleToLong((DoubleWithEx)hit * energyDefense) : actual;
-                return new CriticalData
-                {
-                    PreRollId = randomId,
-                    IsCritical = critical, critVar = variable, CriticalRate = damage.CriticalDamageRate,
-                    ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)actual * talent),
-                    ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)energy * talent),
-                    ExpectedIsNoDamageByResist = resisted
-                };
-            }
-
-            if (guaranteed || !BattleUtil.HasCriticalMultiplier(damage.CriticalDamageRate))
-                return Compute(guaranteed, guaranteed ? 1d : 0d);
-            bool critical = forced ?? global ?? BattleUtil.IsCritical(roll, rate);
-            return Compute(critical, BattleUtil.CriticalVariable(rate, critical, forced.HasValue || global.HasValue, randomId));
-        }
-
-        private static void ApplyHit(DamageData damage, CriticalData hit, LongWithEx total)
-        {
-            damage.critVar = hit.critVar;
-            damage.IsLogBarrierCritical = hit.IsCritical;
-            damage.AttackRollId = hit.PreRollId;
-            damage.LogBarrierExpectedDamage = hit.ExpectedDamage;
-            damage.LogBarrierExpectedDamageForEnergyCalc = hit.ExpectedDamageForEnergyCalc;
-            damage.LogBarrierExpectedIsNoDamageByResist = hit.ExpectedIsNoDamageByResist;
-            // CN 11.7.2 reads the first roll's target total on every hit, even
-            // without a state barrier. No hit is substituted at settlement.
-            damage.TotalDamageForLogBarrier = total;
-        }
-
-        protected override double getCriticalDamageRate(ValueDictionary _valueDictionary) => _valueDictionary[eValueNumber.VALUE_6] == 0.0 ? 1f : _valueDictionary[eValueNumber.VALUE_6];
+        protected override double getCriticalDamageRate(ValueDictionary _valueDictionary) => BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_6], 0d) ? 1d : _valueDictionary[eValueNumber.VALUE_6];
 
         public override void SetLevel(float _level)
         {
@@ -261,7 +295,7 @@ namespace Elements
         protected override DamageData createDamageData(UnitCtrl _source, BasePartsData _target, int _num, ValueDictionary _valueDictionary, AttackActionBase.eAttackType _actionDetail1, bool _isCritical, Skill _skill, eActionType _actionTypeForSource, bool _isPhysicalForTarget)
         {
             DamageData damageData = base.createDamageData(_source, _target, _num, _valueDictionary, _actionDetail1, _isCritical, _skill, _actionTypeForSource, _isPhysicalForTarget);
-            int num = (int)_valueDictionary[eValueNumber.VALUE_7];
+            long num = BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_7]);
             if (num > 0)
             {
                 damageData.DefPenetrate += num;

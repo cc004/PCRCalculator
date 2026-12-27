@@ -44,15 +44,7 @@ namespace Elements
         {
             base.ExecActionOnStart(_skill, _source, _sourceActionController);
             parts = null;
-            if (!_source.IsPartsBoss) return;
-
-            // A zero-level skill can fall back to the unit's normal attack.
-            // That attack has no numbered part and reads the owner's stats.
-            if (_skill.SkillId == 1 && _skill.ParameterTarget == 0)
-            {
-                parts = _source.GetFirstParts(true);
-                return;
-            }
+            if (_source.BossPartsListForBattle == null) return;
 
             foreach (var part in _source.BossPartsListForBattle)
             {
@@ -74,6 +66,9 @@ namespace Elements
         {
         }
 
+        private InvalidOperationException MissingPart(UnitCtrl source, Skill skill) =>
+            new InvalidOperationException($"找不到攻击部位，单位 {source.UnitId}，技能 {skill.SkillId}，动作 {ActionId}，部位 {skill.ParameterTarget}");
+
         protected bool judgeMiss(
           BasePartsData _target,
           UnitCtrl _source,
@@ -88,7 +83,7 @@ namespace Elements
             var settings = battle.isGuildBattle ? battle.randomData : null;
             bool forceHit = settings != null && (_source.IsOther
                 ? settings.ForceIgnoreDodge_enemy : settings.ForceIgnoreDodge_player);
-            long accuracy = _source.IsPartsBoss ? parts.GetAccuracyZero() : (int)_source.AccuracyZero;
+            long accuracy = _source.IsPartsBoss ? (parts ?? throw MissingPart(_source, _skill)).GetAccuracyZero() : (int)_source.AccuracyZero;
             float dodgeRate = _target.GetDodgeRate(accuracy);
             var data = new RandomData(_source, _target.Owner, ActionId, 2, dodgeRate);
             float roll = BattleManager.DrawRoll(ref data);
@@ -110,7 +105,7 @@ namespace Elements
             if (alreadyBlind || applyBlind)
             {
                 if (forceHit) return false;
-                if (dodge) _target.Owner.OnDodge.Call();
+                _target.Owner.OnDodge.Call();
                 if (applyBlind)
                 {
                     _skill.CountBlind = true;
@@ -146,6 +141,7 @@ namespace Elements
                 return false;
             ActionExecTime actionExecTime = ActionExecTimeList[_num];
             _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, actionExecTime.DamageNumType, actionExecTime.DamageNumScale);
+            _target.Owner.OnDodge.Call();
             return true;
         }
 
@@ -224,7 +220,7 @@ namespace Elements
         {
             bool flag = judgeIsPhysical(_actionDetail1);
             LongWithEx num = 0;
-            long num2 = AdditionalCritical;
+            long num2;
             int num3 = 0;
             if (!_source.IsPartsBoss)
             {
@@ -239,6 +235,7 @@ namespace Elements
             }
             else
             {
+                if (parts == null) throw MissingPart(_source, _skill);
                 num = (flag ? parts.GetAtkZero() : parts.GetMagicStrZero());
                 num2 = (flag ? parts.GetPhysicalCriticalZero() : parts.GetMagicCriticalZero());
 
@@ -249,6 +246,10 @@ namespace Elements
 
                 num3 = parts.GetLevel();
             }
+
+            if (CriticalReference == eCriticalReference.MAGIC || CriticalReference == eCriticalReference.PHYSICAL ||
+                CriticalReference == eCriticalReference.SUM)
+                num2 += AdditionalCritical;
 
             if (UseCopyAtkParam)
                 num = CopyAtk;

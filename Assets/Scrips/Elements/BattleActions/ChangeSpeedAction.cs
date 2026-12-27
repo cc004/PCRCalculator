@@ -156,18 +156,19 @@ namespace Elements
             // double pp = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
             double pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
             var randomData = new RandomData(_source, _target.Owner, ActionId, 6, pp);
-            float num = BattleManager.Random(0.0f, 1f, ref randomData);
-            //start add
-            if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_source, _target.Owner, _skill, ActionType, BattleHeaderController.CurrentFrameCount, out float fix))
-            {
-                num = 1 - fix;
-            }
+            float num = BattleManager.DrawRoll(ref randomData);
+            var battle = MyGameCtrl.Instance.tempData;
+            bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
+                ActionType, BattleHeaderController.CurrentFrameCount) : null;
             UnitCtrl.eAbnormalState abnormalState = ChangeSpeedAction.AbnormalStateDic[(ChangeSpeedAction.eChangeSpeedType)base.ActionDetail1];
             UnitCtrl owner = _target.Owner;
+            bool blockedByHp = ActionDetail2 == 2 && BattleUtil.LessThanOrApproximately(
+                (double)_valueDictionary[eValueNumber.VALUE_6] / 100d, (double)owner.Hp / owner.MaxHp);
             var flag = false;
             SealData unableStateGuardData = owner.UnableStateGuardData;
             if (_source.IsOther != _target.Owner.IsOther && UnitCtrl.IsUnableAbnormalState(abnormalState) && _target.Owner.OnSetCrowndControlForLoopTriggerListCall())
             {
+                BattleManager.RecordHit(randomData, false, "控制免疫");
                 action($"目标处于行动不能，击飞，拉拽免疫效果，技能无效!");
                 return;
             }
@@ -179,7 +180,12 @@ namespace Elements
                 }
                 flag = true;
             }
-            if (!flag && (num < pp || TargetAssignment == eTargetAssignment.OWNER_SITE))
+            bool pass = (forced ?? num < pp) || TargetAssignment == eTargetAssignment.OWNER_SITE;
+            bool byState = !pass && owner.IsForceHit(ActionType, ActionDetail1);
+            bool hit = !flag && !blockedByHp && (pass || byState);
+            BattleManager.RecordHit(randomData, hit, blockedByHp ? "血量限制" : flag ? "控制免疫" :
+                byState ? "状态必中" : forced.HasValue ? "指定判定" : null);
+            if (hit)
             {
                 AppendIsAlreadyExeced(_target.Owner, _num);
                 UnitCtrl.eAbnormalState abnormalState2 = AbnormalStateDic[(eChangeSpeedType)ActionDetail1];
