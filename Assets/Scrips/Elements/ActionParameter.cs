@@ -129,12 +129,8 @@ namespace Elements
 
         public List<BasePartsData> HitOnceKeyList { get; set; }
 
-        private Dictionary<BasePartsData, CriticalData[]> criticalData;
-        public Dictionary<BasePartsData, CriticalData[]> CriticalDataDictionary
-        {
-            get => criticalData ??= new Dictionary<BasePartsData, CriticalData[]>();
-            set => criticalData = value;
-        }
+        public Dictionary<BasePartsData, List<CriticalData>> CriticalDataDictionary { get; set; } =
+            new Dictionary<BasePartsData, List<CriticalData>>();
 
         public Dictionary<eStateIconType, List<UnitCtrl>> UsedChargeEnergyByReceiveDamage { get; set; } =
             new Dictionary<eStateIconType, List<UnitCtrl>>();
@@ -165,18 +161,8 @@ namespace Elements
         public Dictionary<BasePartsData, double> ReductionDamageDictionaryAllForEnergy { get; set; } =
             new Dictionary<BasePartsData, double>();
 
-        private Dictionary<BasePartsData, LongWithEx> totalDamage;
-        public Dictionary<BasePartsData, LongWithEx> TotalDamageDictionary
-        {
-            get => totalDamage ??= new Dictionary<BasePartsData, LongWithEx>();
-            set => totalDamage = value;
-        }
-
-        protected void ResetCriticalRolls()
-        {
-            criticalData?.Clear();
-            totalDamage?.Clear();
-        }
+        public Dictionary<BasePartsData, LongWithEx> TotalDamageDictionary { get; set; } =
+            new Dictionary<BasePartsData, LongWithEx>();
 
         public ValueDictionary AdditionalValue { get; set; }
 

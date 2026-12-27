@@ -1,6 +1,6 @@
 ﻿namespace Elements
 {
-    public struct CriticalData
+    public class CriticalData
     {
         public DoubleWithEx critVar { get; set; }
         public double CriticalRate { get; set; }

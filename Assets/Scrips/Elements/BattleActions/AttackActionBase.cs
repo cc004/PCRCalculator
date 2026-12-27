@@ -34,7 +34,8 @@ namespace Elements
             base.ReadyAction(_source, _sourceActionController, _skill);
             for (int index = 0; index < HitOnceKeyList.Count; ++index)
                 HitOnceDic[HitOnceKeyList[index]] = false;
-            ResetCriticalRolls();
+            CriticalDataDictionary.Clear();
+            TotalDamageDictionary.Clear();
         }
 
         public override void ExecActionOnStart(
@@ -81,9 +82,8 @@ namespace Elements
         {
             var battle = MyGameCtrl.Instance.tempData;
             var settings = battle.isGuildBattle ? battle.randomData : null;
-            bool forceHit = settings != null && (_source.IsOther
-                ? settings.ForceIgnoreDodge_enemy : settings.ForceIgnoreDodge_player);
-            long accuracy = _source.IsPartsBoss ? (parts ?? throw MissingPart(_source, _skill)).GetAccuracyZero() : (int)_source.AccuracyZero;
+            bool forceHit = settings?.IgnoresDodge(_source) == true;
+            long accuracy = _source.IsPartsBoss ? (parts ?? throw MissingPart(_source, _skill)).GetAccuracyZero() : _source.AccuracyZero;
             float dodgeRate = _target.GetDodgeRate(accuracy);
             var data = new RandomData(_source, _target.Owner, ActionId, 2, dodgeRate);
             float roll = BattleManager.DrawRoll(ref data);
@@ -120,10 +120,10 @@ namespace Elements
                 _target.Owner.OnDodge.Call();
                 return true;
             }
-            return judgeDarkMiss(UnitCtrl.eAbnormalState.PHYSICS_DARK, _actionDetail1, _target, _source, _num, forceHit)
-                || judgeDarkMiss(UnitCtrl.eAbnormalState.MAGIC_DARK, _actionDetail1, _target, _source, _num, forceHit);
+            return judgeDarkMiss(UnitCtrl.eAbnormalState.PHYSICS_DARK, _actionDetail1, _target, _source, _num)
+                || judgeDarkMiss(UnitCtrl.eAbnormalState.MAGIC_DARK, _actionDetail1, _target, _source, _num);
         }
-        private bool judgeDarkMiss(UnitCtrl.eAbnormalState _abnormalState, eAttackType _attackType, BasePartsData _target, UnitCtrl _source, int _num, bool forceHit)
+        private bool judgeDarkMiss(UnitCtrl.eAbnormalState _abnormalState, eAttackType _attackType, BasePartsData _target, UnitCtrl _source, int _num)
         {
             if (!_source.IsAbnormalState(_abnormalState))
                 return false;
@@ -134,10 +134,7 @@ namespace Elements
             UnitCtrl.eAbnormalStateCategory _abnormalStateCategory = flag ? UnitCtrl.eAbnormalStateCategory.PHYSICAL_DARK : UnitCtrl.eAbnormalStateCategory.MAGIC_DARK;
             double pp = 1.0 - _source.GetAbnormalStateMainValue(_abnormalStateCategory) / 100.0;
             var randomData = new RandomData(_source, _target.Owner, ActionId, 3, (float)pp);
-            float roll = BattleManager.DrawRoll(ref randomData);
-            bool hit = forceHit || roll >= pp;
-            BattleManager.RecordHit(randomData, hit, forceHit ? "全局必中" : null);
-            if (hit)
+            if (!BattleManager.RollDarkMiss(ref randomData, _source, pp))
                 return false;
             ActionExecTime actionExecTime = ActionExecTimeList[_num];
             _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, actionExecTime.DamageNumType, actionExecTime.DamageNumScale);

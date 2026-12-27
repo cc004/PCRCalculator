@@ -229,7 +229,7 @@ static class DodgeAndUpperLimitCheck
                 var part = new DodgePart(NewUnit(battle), 100) { DodgeRate = miss ? 1f : 0f };
                 part.talentWeaknessPercent = new() { [1] = weakness };
                 var unit = part.Owner;
-                typeof(UnitCtrl).GetProperty("skillStackValDmg", Private)!.SetValue(unit, .0001d);
+                typeof(UnitCtrl).GetProperty("SkillStackValDmg", Private | BindingFlags.IgnoreCase)!.SetValue(unit, .0001d);
                 typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
                 typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
                 var cast = NewCast(new ProbeUpperLimit(), battle, eActionType.UPPER_LIMIT_ATTACK, weight);
@@ -319,7 +319,7 @@ static class DodgeAndUpperLimitCheck
         typeof(UnitCtrl).GetField("staticBattleManager", Private)!.SetValue(unit, battle);
         typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.MaxHp))!.SetValue(unit, InitialHp);
         typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(unit, (LongWithEx)InitialHp);
-        typeof(UnitCtrl).GetProperty("skillStackValDmg", Private)!.SetValue(unit, .1d);
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", Private | BindingFlags.IgnoreCase)!.SetValue(unit, .1d);
         return unit;
     }
 

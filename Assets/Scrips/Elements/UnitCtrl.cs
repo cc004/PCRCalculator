@@ -10072,7 +10072,8 @@ this.updateCurColor();
         {
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
             float random = BattleManager.DrawRoll(ref data);
-            bool _critical;
+            bool hasMultiplier = BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate);
+            bool _critical = hasMultiplier && BattleUtil.IsCritical(random, _damageData.CriticalRate);
             if (_damageData.ActionType == eActionType.ATTACK)
             {
                 // Keep the damage RNG draw, but use only the original segment's
@@ -10080,7 +10081,7 @@ this.updateCurColor();
                 _critical = _damageData.IsLogBarrierCritical;
                 if (_damageData.AttackSegment > 0) data.preRollId = _damageData.AttackRollId;
             }
-            else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
+            else if (hasMultiplier)
             {
                 var battle = MyGameCtrl.Instance.tempData;
                 var settings = battle.isGuildBattle ? battle.randomData : null;
@@ -10108,7 +10109,8 @@ this.updateCurColor();
                     }
                 }
                 else data.criticalDecision.Origin = CriticalDecision.Source.Natural;
-                _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, criticalRandomOverridden);
+                if (criticalRandomOverridden)
+                    _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, true);
                 _damageData.critVar = BattleUtil.CriticalVariable(_damageData.CriticalRate, _critical,
                     criticalRandomOverridden, data.id);
             }

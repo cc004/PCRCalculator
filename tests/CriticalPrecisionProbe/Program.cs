@@ -135,7 +135,8 @@ DamageData Hit(AttackAction action, Target part, int index, int frame,
     {
         Source = actor, Target = part, ActionType = eActionType.ATTACK,
         DamageType = DamageData.eDamageType.ATK, TotalDamageForLogBarrier = rawTotal,
-        CriticalRate = rate, CriticalRateForLogBarrier = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
+        CriticalRate = selector < 0 || selector == index + 1 ? 1f : rate,
+        CriticalRateForLogBarrier = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
     };
     action.IgnoreTriggerCausedByTrigger = true;
     ((ProbeAttack)action).Input = damage;
@@ -290,11 +291,12 @@ Check(NeedsClock(400), "skip empty rules without losing a later override");
 settings.randomSpecialDatas = new() { rule };
 
 var reset = NewCast();
-var resetRolls = typeof(ActionParameter).GetMethod("ResetCriticalRolls", instance)!;
-resetRolls.Invoke(reset, null);
+reset.ExecedMultiBossList = new();
+reset.AllSealDamageCutExecValueDic = new();
+reset.ReadyAction(actor, null, skill);
 Hit(reset, victim, 0, 400);
 var firstRolls = reset.CriticalDataDictionary[victim];
-resetRolls.Invoke(reset, null);
+reset.ReadyAction(actor, null, skill);
 Check(reset.CriticalDataDictionary.Count == 0 && reset.TotalDamageDictionary.Count == 0, "reset clears both roll stores");
 Hit(reset, victim, 0, 440);
 Check(!ReferenceEquals(firstRolls, reset.CriticalDataDictionary[victim]), "new cast has its own rolls");
@@ -422,7 +424,7 @@ void Settlement(string shield, long threshold, long[] damage, double[] tp,
     typeof(UnitCtrl).GetField("staticBattleManager", instance)!.SetValue(unit, battle);
     typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100_000_000L);
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)100_000_000L);
-    typeof(UnitCtrl).GetProperty("skillStackValDmg", instance)!.SetValue(unit, rawTotal > 30000 ? .000001d : .001d);
+    typeof(UnitCtrl).GetProperty("SkillStackValDmg", instance | BindingFlags.IgnoreCase)!.SetValue(unit, rawTotal > 30000 ? .000001d : .001d);
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.LOG_ALL_BARRIR, new() { MainValue = 5000, SubValue = 10000 });
     var cast = NewCast();
     skill.AweValue = 1d;

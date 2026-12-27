@@ -218,6 +218,9 @@ namespace PCRCaculator.Guild
         internal GuildRandomSpecialData AttackRule(UnitCtrl source, UnitCtrl target, Skill skill, int? frame, bool critical, out int ruleNumber)
             => FindRule(source, target, skill, eActionType.ATTACK, frame, critical, out ruleNumber);
 
+        internal bool IgnoresDodge(UnitCtrl source) =>
+            source.IsOther ? ForceIgnoreDodge_enemy : ForceIgnoreDodge_player;
+
         internal bool? ForcedHit(UnitCtrl source, UnitCtrl target, Skill skill, eActionType type, int frame)
         {
             // Upper-limit attacks use the same guild "attack" selector.

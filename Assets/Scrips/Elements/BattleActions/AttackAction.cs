@@ -95,7 +95,7 @@ namespace Elements
                 }
             }
             DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, _isCritical, _skill, eActionType.ATTACK, isPhysicalForTarget);
-            if (!CriticalDataDictionary.TryGetValue(_target, out var criticalDataList))
+            if (!TotalDamageDictionary.TryGetValue(_target, out var total))
             {
                 bool isDamagedEnergyCalculationChanged = MainManager.Instance.PlayerSetting.tpCalculationChanged;
                 // MZQ presets bind at the first eligible hit. The client rolls once per target part.
@@ -117,8 +117,8 @@ namespace Elements
                 var earlier = _num > 0 && first?.fixTimeExec == true
                     ? settings.AttackRule(_source, _target.Owner, _skill, null, true, out earlierNumber) : first;
 
-                LongWithEx num1 = 0;
-                criticalDataList = new CriticalData[ActionExecTimeList.Count];
+                total = 0;
+                var criticalDataList = new List<CriticalData>(ActionExecTimeList.Count);
                 for (int index = 0; index < ActionExecTimeList.Count; ++index)
                 {
                     // Earlier misses participate in the cached total but have no frame to match.
@@ -134,7 +134,7 @@ namespace Elements
                     float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRateForLogBarrier;
                     var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
                     float num2 = BattleManager.DrawRoll(ref data);
-                    ref var criticalData = ref criticalDataList[index];
+                    var criticalData = new CriticalData();
                     criticalData.PreRollId = data.id;
                     criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(
                         damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
@@ -248,13 +248,14 @@ namespace Elements
                     criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * talentDamageRate);
                     criticalData.ExpectedIsNoDamageByResist = isNoDamageByResist;
                     criticalData.CriticalRate = damageData.CriticalDamageRate;
-                    num1 += criticalData.ExpectedDamage;
+                    total += criticalData.ExpectedDamage;
+                    criticalDataList.Add(criticalData);
                 }
                 CriticalDataDictionary.Add(_target, criticalDataList);
-                TotalDamageDictionary.Add(_target, num1);
+                TotalDamageDictionary.Add(_target, total);
             }
 
-            ref var hit = ref criticalDataList[_num];
+            var hit = CriticalDataDictionary[_target][_num];
             damageData.AttackSegment = _num + 1;
             damageData.AttackRollId = hit.PreRollId;
             damageData.critVar = hit.critVar;
@@ -262,7 +263,7 @@ namespace Elements
             damageData.LogBarrierExpectedDamage = hit.ExpectedDamage;
             damageData.LogBarrierExpectedDamageForEnergyCalc = hit.ExpectedDamageForEnergyCalc;
             damageData.LogBarrierExpectedIsNoDamageByResist = hit.ExpectedIsNoDamageByResist;
-            damageData.TotalDamageForLogBarrier = TotalDamageDictionary[_target];
+            damageData.TotalDamageForLogBarrier = total;
             if (flag)
             {
                 _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,

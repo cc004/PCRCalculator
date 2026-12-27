@@ -71,9 +71,13 @@ namespace Elements
       int numberOfShake2 = numberOfShake;
       if (numberOfShake1 != numberOfShake2 && ShakeType == ShakeType.RANDOM)
       {
-          // The angle is unused. Draw once and keep the position in the log.
-          var data = new RandomData(owner, null, skill?.SkillId ?? 0, RandomData.RandomShake, 0);
-          Battle.BattleManager.Random(0, 360, ref data);
+          float angle = UnityEngine.Random.Range(0f, 360f);
+          var data = new RandomData(owner, null, skill?.SkillId ?? 0, RandomData.RandomShake, 0)
+          {
+              id = Battle.BattleManager.randomCounter++,
+              randomResult = (int)angle
+          };
+          Battle.BattleManager.OnCallRandom?.Invoke(data);
       }
       //CurrentShakePos = new Vector3(CurrentAmplutude * Mathf.Sin((float) (curVal * 2.0 * 3.14159274101257) * timer) * Mathf.Cos((float) (Rotation / 180.0 * 3.14159274101257)), CurrentAmplutude * Mathf.Sin((float) (curVal * 2.0 * 3.14159274101257) * timer) * Mathf.Sin((float) (Rotation / 180.0 * 3.14159274101257)), 0.0f);
       if (timer <= (double) Duration)
