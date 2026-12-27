@@ -131,6 +131,14 @@ namespace Elements
       }
     }
 
+    public override void SetLevel(float _level)
+    {
+      base.SetLevel(_level);
+      Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;
+      Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;
+      Value[eValueNumber.VALUE_5] = MasterData.action_value_5;
+    }
+
     internal static bool ResolveHit(GuildRandomData settings, UnitCtrl source, UnitCtrl target, Skill skill,
         int frame, RandomData data, int detail, float roll, bool blockedByHp)
     {
@@ -142,14 +150,6 @@ namespace Elements
       BattleManager.RecordHit(data, hit, blockedByHp ? "血量限制" : byState ? "状态必中" :
           forced.HasValue ? "指定判定" : null);
       return hit;
-    }
-
-    public override void SetLevel(float _level)
-    {
-      base.SetLevel(_level);
-      Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;
-      Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;
-      Value[eValueNumber.VALUE_5] = MasterData.action_value_5;
     }
 
     public enum eSlipDamageType
