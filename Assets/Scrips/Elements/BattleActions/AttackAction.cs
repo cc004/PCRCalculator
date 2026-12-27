@@ -71,7 +71,7 @@ namespace Elements
                 HitOnceDic.Add(_target, false);
                 HitOnceKeyList.Add(_target);
             }
-            bool flag = judgeMiss(_target, _source, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, actionDetail1);
+            bool flag = judgeMiss(_target, _source, _num, _skill, actionDetail1);
             if (flag && BattleUtil.Approximately(battleManager.DodgeTPRecoverRatio, 0d))
             {
                 //add scripts
@@ -135,7 +135,6 @@ namespace Elements
                     var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
                     float num2 = BattleManager.DrawRoll(ref data);
                     var criticalData = new CriticalData();
-                    criticalData.PreRollId = data.id;
                     criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(
                         damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
                     criticalData.ExpectedDamageNotCritical = criticalData.ExpectedDamage;
@@ -158,6 +157,7 @@ namespace Elements
 
                     if (BattleManager.OnCallRandom != null)
                     {
+                        AttackRoll.Record(criticalData, data.id, index + 1);
                         int? matchFrame = index == _num || (timed && index > _num) ? frame : (int?)null;
                         if (guaranteedCritical) data.criticalDecision.Origin = CriticalDecision.Source.Guaranteed;
                         else if (!BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
@@ -256,8 +256,6 @@ namespace Elements
             }
 
             var hit = CriticalDataDictionary[_target][_num];
-            damageData.AttackSegment = _num + 1;
-            damageData.AttackRollId = hit.PreRollId;
             damageData.critVar = hit.critVar;
             damageData.IsLogBarrierCritical = hit.IsCritical;
             damageData.LogBarrierExpectedDamage = hit.ExpectedDamage;
@@ -275,6 +273,7 @@ namespace Elements
             }
 
             damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger = IgnoreTriggerCausedByTrigger;
+            if (BattleManager.OnCallRandom != null) AttackRoll.Link(hit, damageData);
             _target.Owner.lastBarrier = null;
             if (_target.Owner.SetDamage(damageData, true, ActionId, OnDamageHit, _skill: _skill, _onDefeat: OnDefeatEnemy, _damageWeight: ActionExecTimeList[_num].Weight, _damageWeightSum: ActionWeightSum, _energyChargeMultiple: EnergyChargeMultiple, callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) != 0L)
                 HitOnceDic[_target] = true;

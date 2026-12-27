@@ -87,7 +87,8 @@ namespace Elements
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       if (ActionDetail3 != 0)
         EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
-      float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+      var data = new RandomData(_source, _target.Owner, ActionId, 15, 0);
+      float roll = BattleManager.DrawRoll(ref data);
       bool flag = false;
       UnitCtrl targetOwner = _target.Owner;
       UnitCtrl.eAbnormalState eAbnormalState = abnormalStateDic[(eSlipDamageType)base.ActionDetail1];
@@ -96,9 +97,10 @@ namespace Elements
       {
         flag = BattleUtil.LessThanOrApproximately(_valueDictionary[eValueNumber.VALUE_7] / 100f, (double)targetOwner.Hp / targetOwner.MaxHp);
       }
+      data.targetResult = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
       var battle = MyGameCtrl.Instance.tempData;
-      if (RollHit(battle.isGuildBattle ? battle.randomData : null, _source, targetOwner, _skill,
-          BattleHeaderController.CurrentFrameCount, ActionId, ActionDetail1, pp, flag))
+      if (ResolveHit(battle.isGuildBattle ? battle.randomData : null, _source, targetOwner, _skill,
+          BattleHeaderController.CurrentFrameCount, data, ActionDetail1, roll, flag))
       {
         AppendIsAlreadyExeced(_target.Owner, _num);
         //_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)ActionDetail1], AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1], _valueDictionary[eValueNumber.VALUE_5], _reduceEnergyRate: 0.0f);
@@ -129,16 +131,13 @@ namespace Elements
       }
     }
 
-    internal static bool RollHit(GuildRandomData settings, UnitCtrl source, UnitCtrl target, Skill skill,
-        int frame, int actionId, int detail, float chance, bool blockedByHp)
+    internal static bool ResolveHit(GuildRandomData settings, UnitCtrl source, UnitCtrl target, Skill skill,
+        int frame, RandomData data, int detail, float roll, bool blockedByHp)
     {
       const eActionType type = eActionType.SLIP_DAMAGE;
-      var data = new RandomData(source, target, actionId, 15, chance);
-      float roll = BattleManager.DrawRoll(ref data);
-      // Draw even for an override or an HP block. A level bonus may raise chance above one.
       bool? forced = settings?.ForcedHit(source, target, skill, type, frame);
-      bool passed = forced ?? roll < chance;
-      bool byState = !blockedByHp && !passed && target.IsForceHit(type, detail);
+      bool passed = forced ?? roll < data.targetResult;
+      bool byState = target.IsForceHit(type, detail) && !passed && !blockedByHp;
       bool hit = !blockedByHp && (passed || byState);
       BattleManager.RecordHit(data, hit, blockedByHp ? "血量限制" : byState ? "状态必中" :
           forced.HasValue ? "指定判定" : null);

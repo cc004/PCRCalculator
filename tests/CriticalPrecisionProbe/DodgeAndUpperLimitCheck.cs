@@ -29,6 +29,7 @@ static class DodgeAndUpperLimitCheck
             UnityEngine.Random.InitState(8128);
             CheckAttackDodge();
             CheckUpperLimit();
+            CheckDodgeEnergyDefense();
             CheckRatioAndReference();
             CheckTriggeredCounter();
         }
@@ -122,14 +123,21 @@ static class DodgeAndUpperLimitCheck
         DamageData Physical(bool guaranteed) => (DamageData)create.Invoke(attack, new object[] {
             source, part, 0, values, AttackActionBase.eAttackType.PHYSICAL, guaranteed, skill, eActionType.ATTACK, true })!;
         attack.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+        part.LevelReads = 0;
+        Physical(false);
+        Check(part.LevelReads == 2, "natural segment and shared critical rate query the level independently");
+        part.LevelReads = 0;
         var single = Physical(true);
+        Check(part.LevelReads == 1, "guaranteed segment still queries the shared rate");
         Check(single.CriticalRate == 1f && single.CriticalRateForLogBarrier == damage.CriticalRate &&
             single.CriticalRateForLogBarrier < 1f, "guaranteed segment preserves the shared roll rate");
         source.everyAttackCriticalData = new()
         {
             [EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL] = new EveryAttackCriticalData { Enable = true }
         };
+        part.LevelReads = 0;
         var every = Physical(false);
+        Check(part.LevelReads == 0, "all segments guaranteed skip both critical rate queries");
         Check(every.CriticalRate == 1f && every.CriticalRateForLogBarrier == 1f,
             "every-attack critical applies before rolling the segments");
         attack.TargetAssignment = eTargetAssignment.OWNER_SITE;
@@ -213,6 +221,23 @@ static class DodgeAndUpperLimitCheck
         cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
         Check(cast.CriticalDataDictionary.Count == 0 && BattleManager.randomCounter == counter + 1,
             "effectively zero dodge TP stops before the ordinary critical pre-roll");
+    }
+
+    private static void CheckDodgeEnergyDefense()
+    {
+        var battle = NewBattle(.5d);
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        foreach (var type in new[] { DamageData.eDamageType.ATK, DamageData.eDamageType.MGC })
+        {
+            var unit = NewUnit(battle);
+            var part = new DodgePart(unit, 100) { EnergyDefense = 300, talentWeaknessPercent = new() { [1] = 100 } };
+            var action = NewCast(new ProbeUpperLimit(), battle, eActionType.UPPER_LIMIT_ATTACK, 1d);
+            var skill = new Skill { ActionParameters = new() { action }, AweValue = 1d };
+            unit.RecoverDodgeTP(type, 1200, action.ActionType, false, 0, 0, false, source,
+                false, part, 0, null, skill, 1d, false, action);
+            Check((double)unit.Energy == 15d, $"{type} dodge TP uses energy defense");
+        }
     }
 
     private static void CheckUpperLimit()
@@ -363,9 +388,17 @@ static class DodgeAndUpperLimitCheck
         }
 
         public override LongWithEx GetDefZero() => defense;
-        public override LongWithEx GetDefZeroForDamagedEnergy() => defense;
+        public long? EnergyDefense;
+        public override LongWithEx GetMagicDefZero() => defense;
+        public override LongWithEx GetDefZeroForDamagedEnergy() => EnergyDefense ?? defense;
+        public override LongWithEx GetMagicDefZeroForDamagedEnergy() => EnergyDefense ?? defense;
         public override float GetDodgeRate(long accuracy) => DodgeRate;
-        public override int GetLevel() => 123;
+        public int LevelReads;
+        public override int GetLevel()
+        {
+            LevelReads++;
+            return 123;
+        }
         public override void SetMissAtk(UnitCtrl source, eMissLogType kind, eDamageEffectType effect, float scale) { }
     }
 

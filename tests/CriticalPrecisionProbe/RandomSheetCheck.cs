@@ -96,13 +96,10 @@ internal static class RandomSheetCheck
         settings.randomSpecialDatas = new() { rule };
         var judge = typeof(AttackActionBase).GetMethod("judgeMiss", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Rng.InitState(8128);
-        var miss = (bool)judge.Invoke(action, new object[] { part, actor, 0, null, skill, 0f, null,
-            AttackActionBase.eAttackType.PHYSICAL })!;
+        var miss = (bool)judge.Invoke(action, new object[] { part, actor, 0, skill, AttackActionBase.eAttackType.PHYSICAL })!;
         rule.sourceSkillType = Rule.skillType.SLIP_DAMAGE;
         rule.resuleType = Rule.ResultType.FORCE_MISS;
-        var dot = typeof(SlipDamageAction).GetMethod("RollHit", Hidden)!
-            .CreateDelegate<Func<GuildRandomData, UnitCtrl, UnitCtrl, Skill, int, int, int, float, bool, bool>>();
-        Check(!miss && !dot(settings, actor, part.Owner, skill, 237, 104001205, 1, 2f, false),
+        Check(!miss && !RngRegression.RollDot(settings, actor, part.Owner, skill, 237, 104001205, 1, 2f, false),
             "effective decisions are opposite to raw thresholds");
         rows.Add(new RandomData { type = 15, randomResult = 0, targetResult = 2 });
         using var saved = RoundTrip(rows);

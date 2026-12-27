@@ -25,9 +25,12 @@ namespace Elements
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       bool forced = _target.Owner.IsForceHit(eActionType.SILENCE, ActionDetail1)
           || ((eSilenceType)ActionDetail1 == eSilenceType.UB && ActionDetail2 == 1);
-      float pp = forced ? 1f : BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
-      var randomData = new RandomData(_source, _target.Owner, ActionId, 14, pp);
-      float roll = BattleManager.Random(0.0f, 1f, ref randomData);
+      var randomData = new RandomData(_source, _target.Owner, ActionId, 14, 0);
+      float roll = BattleManager.DrawRoll(ref randomData);
+      float pp = forced ? 1f : BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target,
+          IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
+      randomData.targetResult = pp;
+      BattleManager.RecordHit(randomData, forced || roll < pp, forced ? "必中" : null);
       if (forced || roll < pp)
       {
         UnitCtrl.eAbnormalState _abnormalState = UnitCtrl.eAbnormalState.SILENCE;

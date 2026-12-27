@@ -1456,15 +1456,6 @@ namespace Elements.Battle
         // Defer publication until the decision is known, without drawing again.
         internal static float DrawRoll(ref RandomData data) => DrawRandom(0, 1000, ref data) / 1000f;
 
-        internal static bool RollDarkMiss(ref RandomData data, UnitCtrl source, double probability)
-        {
-            var battle = MyGameCtrl.Instance.tempData;
-            bool forceHit = battle.isGuildBattle && battle.randomData?.IgnoresDodge(source) == true;
-            bool miss = DrawRoll(ref data) < probability && !forceHit;
-            RecordHit(data, !miss, forceHit ? "全局必中" : null);
-            return miss;
-        }
-
         internal static void RecordHit(RandomData data, bool hit, string reason)
         {
             data.hitResult = hit;

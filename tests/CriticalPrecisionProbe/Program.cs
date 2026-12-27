@@ -58,13 +58,11 @@ var rule = new Rule
     fixTimeExec = true, startFream = 237, endFream = 237, resuleType = Rule.ResultType.FORCE_MISS
 };
 var settings = new GuildRandomData { randomSpecialDatas = new() { rule } };
-var rollDot = typeof(SlipDamageAction).GetMethod("RollHit", BindingFlags.Static | BindingFlags.NonPublic)!
-    .CreateDelegate<Func<GuildRandomData, UnitCtrl, UnitCtrl, Skill, int, int, int, float, bool, bool>>();
 bool Dot(int frame, float chance, bool blocked = false)
 {
     UnityEngine.Random.InitState(8128);
     int before = BattleManager.randomCounter;
-    bool hit = rollDot(settings, actor, victim.Owner, skill, frame, 104001205, 1, chance, blocked);
+    bool hit = RngRegression.RollDot(settings, actor, victim.Owner, skill, frame, 104001205, 1, chance, blocked);
     Check(BattleManager.randomCounter == before + 1 && UnityEngine.Random.Range(0, 1000) == 336,
         "DOT always consumes exactly one roll");
     return hit;
@@ -614,7 +612,12 @@ sealed class Target : BasePartsData
     public override LongWithEx GetDefZero() => 100;
     public override LongWithEx GetDefZeroForDamagedEnergy() => 0;
     public float DodgeRate { get; set; } = 1f;
-    public override float GetDodgeRate(long accuracy) => DodgeRate;
+    public int DodgeReads;
+    public override float GetDodgeRate(long accuracy)
+    {
+        DodgeReads++;
+        return DodgeRate;
+    }
     public int Misses { get; private set; }
     public override void SetMissAtk(UnitCtrl source, eMissLogType kind, eDamageEffectType effect, float scale) => Misses++;
     public override int GetLevel() => 116;

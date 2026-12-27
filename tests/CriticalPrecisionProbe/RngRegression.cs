@@ -7,6 +7,21 @@ using Rng = UnityEngine.Random;
 
 internal static class RngRegression
 {
+    private delegate float Draw(ref RandomData data);
+    private static readonly Draw DrawRoll = typeof(BattleManager).GetMethod("DrawRoll", BindingFlags.Static | BindingFlags.NonPublic)!
+        .CreateDelegate<Draw>();
+    private static readonly Func<GuildRandomData, UnitCtrl, UnitCtrl, Skill, int, RandomData, int, float, bool, bool> ResolveHit =
+        typeof(SlipDamageAction).GetMethod("ResolveHit", BindingFlags.Static | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<GuildRandomData, UnitCtrl, UnitCtrl, Skill, int, RandomData, int, float, bool, bool>>();
+
+    internal static bool RollDot(GuildRandomData settings, UnitCtrl actor, UnitCtrl target, Skill skill,
+        int frame, int actionId, int detail, float chance, bool blocked)
+    {
+        var data = new RandomData(actor, target, actionId, 15, chance);
+        float roll = DrawRoll(ref data);
+        return ResolveHit(settings, actor, target, skill, frame, data, detail, roll, blocked);
+    }
+
     private static void Check(bool ok, string label)
     {
         if (!ok) throw new InvalidOperationException(label);
@@ -52,8 +67,7 @@ internal static class RngRegression
             log.Clear();
             BattleManager.randomCounter = 0;
             Rng.InitState(8128);
-            bool actual = (bool)judge.Invoke(action, new object[] { victim, actor, 0, null, skill, 0f,
-                null, attackType })!;
+            bool actual = (bool)judge.Invoke(action, new object[] { victim, actor, 0, skill, attackType })!;
             Check(actual == miss && log.Select(x => x.type).SequenceEqual(types), "accuracy and darkness order");
             Check(log.Select(x => x.randomResult).SequenceEqual(new[] { 46, 336 }.Take(types.Length)),
                 "accuracy events keep original samples");
@@ -73,7 +87,9 @@ internal static class RngRegression
         Test(false, 2, 3);
         skill.CountBlind = true;
         skill.CountBlindType = AttackActionBase.eAttackType.PHYSICAL;
+        int beforeBlind = victim.DodgeReads;
         Test(false, 2);
+        Check(victim.DodgeReads == beforeBlind, "count blind resolves before probing dodge");
         skill.CountBlind = false;
         states[(int)UnitCtrl.eAbnormalState.PHYSICS_DARK] = false;
         settings.ForceIgnoreDodge_player = settings.ForceIgnoreDodge_enemy = false;

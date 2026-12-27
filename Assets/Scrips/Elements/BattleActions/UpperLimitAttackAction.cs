@@ -22,14 +22,11 @@ namespace Elements
             eAttackType actionDetail1 = (eAttackType)ActionDetail1;
             if (!HitOnceDic.ContainsKey(_target))
                 HitOnceDic.Add(_target, false);
-            bool flag = judgeMiss(_target, _source, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, actionDetail1);
+            bool flag = judgeMiss(_target, _source, _num, _skill, actionDetail1);
             if (flag && BattleUtil.Approximately(battleManager.DodgeTPRecoverRatio, 0d))
             {
                 return;
             }
-            //if (judgeMiss(_target, _source, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, actionDetail1))
-            //    return;
-            //DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, false, _skill, eActionType.UPPER_LIMIT_ATTACK);
             DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, _isCritical: false, _skill, eActionType.UPPER_LIMIT_ATTACK, judgeIsPhysical(actionDetail1));
             Func<long, double, long> upperLimitFunc = delegate (long _damage, double _criticalRate)
             {

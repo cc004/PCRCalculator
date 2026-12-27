@@ -9957,7 +9957,9 @@ this.updateCurColor();
             {
                 if (!_ignoreDef && (_damageType == DamageData.eDamageType.ATK || _damageType == DamageData.eDamageType.MGC))
                 {
-                    double defense = _damageType == DamageData.eDamageType.ATK ? _target.GetDefZero() : _target.GetMagicDefZero();
+                    double defense = _damageType == DamageData.eDamageType.ATK
+                        ? _target.GetDefZeroForDamagedEnergy()
+                        : _target.GetMagicDefZeroForDamagedEnergy();
                     num *= 1.0 - Math.Max(0.0, defense - _defPenetrate) / (defense + 100.0);
                 }
                 num *= CalcTalentDamageRate(_actionType, _source, _target, _targetIncludeMyTeam, false,
@@ -10080,7 +10082,7 @@ this.updateCurColor();
                 // Keep the damage RNG draw, but use only the original segment's
                 // decision for damage, critical callbacks and CriticalPartsList.
                 _critical = _damageData.IsLogBarrierCritical;
-                if (_damageData.AttackSegment > 0) data.preRollId = _damageData.AttackRollId;
+                if (BattleManager.OnCallRandom != null) AttackRoll.Consume(_damageData, ref data);
             }
             else if (hasMultiplier)
             {
@@ -10122,8 +10124,8 @@ this.updateCurColor();
                 _damageData.critVar = 0f;
             }
 
-            BattleManager.RecordCritical(data, _critical, _damageData.AttackSegment);
-            var num1 = SetDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
+            BattleManager.RecordCritical(data, _critical, data.criticalSegment);
+            var num1 = setDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
                 _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);
             if (_skill != null && isHit && _byAttack && OnDamageForExecToSource != null)
             {
@@ -10304,7 +10306,7 @@ this.updateCurColor();
                 if (_critical)
                     _damageData.Source.OnActionByCritical.Call();
             }
-            applyChargeEnergyByReceiveDamage(_damageData.ActionType, (int)num1, _damageData.IsAlwaysChargeEnegry, _usedChargeEnergyByReceiveDamage);
+            applyChargeEnergyByReceiveDamage(_damageData.ActionType, (long)num1, _damageData.IsAlwaysChargeEnegry, _usedChargeEnergyByReceiveDamage);
             applySealByReceiveDamage(_damageData.ActionType, num1);
             if (num1 > 0L && _critical && _skill?.CriticalPartsList != null)
                 _skill.CriticalPartsList.Add(_damageData.Target);
@@ -10511,7 +10513,7 @@ this.updateCurColor();
         }
 
         private static readonly WaitForSeconds LARGE_NUM_SHOW_TIME = new WaitForSeconds(0.2f);
-        public LongWithEx SetDamageImpl(
+        private LongWithEx setDamageImpl(
           DamageData _damageData,
           bool _byAttack,
           ActionParameter.OnDamageHitDelegate _onDamageHit,

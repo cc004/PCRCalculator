@@ -36,9 +36,12 @@ namespace Elements
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			if (ActionDetail3 != 0)
                 EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
-			double pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
-			var randomData = new PCRCaculator.Guild.RandomData(_source,_target.Owner,ActionId,79,0);
-			if (BattleManager.Random(0f, 1f, ref randomData) < pp)
+			var randomData = new PCRCaculator.Guild.RandomData(_source, _target.Owner, ActionId, 79, 0);
+			float roll = BattleManager.DrawRoll(ref randomData);
+			float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+			randomData.targetResult = pp;
+			BattleManager.RecordHit(randomData, roll < pp, null);
+			if (roll < pp)
 			{
 				AppendIsAlreadyExeced(_target.Owner, _num);
 				_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)base.ActionDetail1], (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]), _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);

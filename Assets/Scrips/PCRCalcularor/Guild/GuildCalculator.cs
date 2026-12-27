@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using Elements;
@@ -1976,6 +1977,36 @@ namespace PCRCaculator.Guild
                 case Source.FrameAndCount: return "按帧及次数指定";
                 default: return null;
             }
+        }
+    }
+
+    // Only the random trace needs the link between pre-roll and settlement.
+    internal sealed class AttackRoll
+    {
+        private static readonly ConditionalWeakTable<object, AttackRoll> Rolls = new();
+        private readonly int id;
+        private readonly int segment;
+
+        private AttackRoll(int id, int segment)
+        {
+            this.id = id;
+            this.segment = segment;
+        }
+
+        internal static void Record(CriticalData hit, int id, int segment) =>
+            Rolls.Add(hit, new AttackRoll(id, segment));
+
+        internal static void Link(CriticalData hit, DamageData damage)
+        {
+            if (Rolls.TryGetValue(hit, out var roll)) Rolls.Add(damage, roll);
+        }
+
+        internal static void Consume(DamageData damage, ref RandomData data)
+        {
+            if (!Rolls.TryGetValue(damage, out var roll)) return;
+            Rolls.Remove(damage);
+            data.preRollId = roll.id;
+            data.criticalSegment = roll.segment;
         }
     }
 

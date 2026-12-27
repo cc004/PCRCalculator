@@ -70,28 +70,14 @@ namespace Elements
         private InvalidOperationException MissingPart(UnitCtrl source, Skill skill) =>
             new InvalidOperationException($"找不到攻击部位，单位 {source.UnitId}，技能 {skill.SkillId}，动作 {ActionId}，部位 {skill.ParameterTarget}");
 
-        protected bool judgeMiss(
-          BasePartsData _target,
-          UnitCtrl _source,
-          int _num,
-          UnitActionController _sourceActionController,
-          Skill _skill,
-          float _starttime,
-          Dictionary<int, bool> _enabledChildAction,
-          eAttackType _actionDetail1)
+        protected bool judgeMiss(BasePartsData _target, UnitCtrl _source, int _num, Skill _skill, eAttackType _actionDetail1)
         {
+            var data = new RandomData(_source, _target.Owner, ActionId, 2, 0);
+            float roll = BattleManager.DrawRoll(ref data);
+            long accuracy = _source.IsPartsBoss ? (parts ?? throw MissingPart(_source, _skill)).GetAccuracyZero() : _source.AccuracyZero;
             var battle = MyGameCtrl.Instance.tempData;
             var settings = battle.isGuildBattle ? battle.randomData : null;
             bool forceHit = settings?.IgnoresDodge(_source) == true;
-            long accuracy = _source.IsPartsBoss ? (parts ?? throw MissingPart(_source, _skill)).GetAccuracyZero() : _source.AccuracyZero;
-            float dodgeRate = _target.GetDodgeRate(accuracy);
-            var data = new RandomData(_source, _target.Owner, ActionId, 2, dodgeRate);
-            float roll = BattleManager.DrawRoll(ref data);
-            bool? forced = forceHit ? true : settings?.ForcedHit(_source, _target.Owner, _skill,
-                ActionType, BattleHeaderController.CurrentFrameCount);
-            bool dodge = forced.HasValue ? !forced.Value :
-                _actionDetail1 == eAttackType.PHYSICAL && roll < dodgeRate;
-            // Count-blind precedes dodge. A global hit does not consume its charge.
             bool alreadyBlind = _skill.CountBlind && _skill.CountBlindType == _actionDetail1;
             bool applyBlind = false;
             if (!alreadyBlind && _source.IsAbnormalState(UnitCtrl.eAbnormalState.COUNT_BLIND))
@@ -99,11 +85,9 @@ namespace Elements
                 _skill.CountBlindType = (eAttackType)_source.GetAbnormalStateSubValue(UnitCtrl.eAbnormalStateCategory.COUNT_BLIND);
                 applyBlind = _skill.CountBlindType == _actionDetail1;
             }
-            bool blinded = !forceHit && (alreadyBlind || applyBlind);
-            BattleManager.RecordHit(data, !blinded && !dodge, forceHit ? "全局必中" :
-                blinded ? "次数致盲" : forced.HasValue ? "指定判定" : null);
             if (alreadyBlind || applyBlind)
             {
+                BattleManager.RecordHit(data, forceHit, forceHit ? "全局必中" : "次数致盲");
                 if (forceHit) return false;
                 _target.Owner.OnDodge.Call();
                 if (applyBlind)
@@ -114,6 +98,13 @@ namespace Elements
                 _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, ActionExecTimeList[_num].DamageNumType, ActionExecTimeList[_num].DamageNumScale);
                 return true;
             }
+            float dodgeRate = _target.GetDodgeRate(accuracy);
+            data.targetResult = dodgeRate;
+            bool? forced = forceHit ? true : settings?.ForcedHit(_source, _target.Owner, _skill,
+                ActionType, BattleHeaderController.CurrentFrameCount);
+            bool dodge = forced.HasValue ? !forced.Value :
+                _actionDetail1 == eAttackType.PHYSICAL && roll < dodgeRate;
+            BattleManager.RecordHit(data, !dodge, forceHit ? "全局必中" : forced.HasValue ? "指定判定" : null);
             if (dodge)
             {
                 _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK, ActionExecTimeList[_num].DamageNumType, ActionExecTimeList[_num].DamageNumScale);
@@ -132,9 +123,15 @@ namespace Elements
             if (_attackType != eAttackType)
                 return false;
             UnitCtrl.eAbnormalStateCategory _abnormalStateCategory = flag ? UnitCtrl.eAbnormalStateCategory.PHYSICAL_DARK : UnitCtrl.eAbnormalStateCategory.MAGIC_DARK;
-            double pp = 1.0 - _source.GetAbnormalStateMainValue(_abnormalStateCategory) / 100.0;
-            var randomData = new RandomData(_source, _target.Owner, ActionId, 3, (float)pp);
-            if (!BattleManager.RollDarkMiss(ref randomData, _source, pp))
+            var randomData = new RandomData(_source, _target.Owner, ActionId, 3, 0);
+            float roll = BattleManager.DrawRoll(ref randomData);
+            double probability = 1.0 - _source.GetAbnormalStateMainValue(_abnormalStateCategory) / 100.0;
+            randomData.targetResult = probability;
+            var battle = MyGameCtrl.Instance.tempData;
+            bool forceHit = battle.isGuildBattle && battle.randomData?.IgnoresDodge(_source) == true;
+            bool miss = roll < probability && !forceHit;
+            BattleManager.RecordHit(randomData, !miss, forceHit ? "全局必中" : null);
+            if (!miss)
                 return false;
             ActionExecTime actionExecTime = ActionExecTimeList[_num];
             _target.SetMissAtk(_source, eMissLogType.DODGE_ATTACK_DARK, actionExecTime.DamageNumType, actionExecTime.DamageNumScale);
@@ -283,7 +280,6 @@ namespace Elements
             double num8 = _target.Owner.ReceiveCriticalDamageRateOrMin / 100.0;
             criticalDamageRate *= Math.Max(0.5, num7 * num8);
 
-            float criticalRate = everyCritical ? 1f : BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel());
             DamageData damageData = new DamageData
             {
                 TotalDamageForLogBarrier = num4,
@@ -291,12 +287,12 @@ namespace Elements
                 Target = _target,
                 Source = _source,
                 DamageType = (_isPhysicalForTarget ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC),
-                CriticalRate = _isCritical ? 1f : criticalRate,
-                CriticalRateForLogBarrier = criticalRate,
+                CriticalRate = _isCritical || everyCritical ? 1f : BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel()),
+                CriticalRateForLogBarrier = everyCritical ? 1f : BattleUtil.GetCriticalRate(num2, num3, _target.GetLevel()),
                 DamegeEffectType = base.ActionExecTimeList[_num].DamageNumType,
                 DamegeNumScale = base.ActionExecTimeList[_num].DamageNumScale,
                 DefPenetrate = (_isPhysicalForTarget ? _source.PhysicalPenetrateZero : _source.MagicPenetrateZero),
-                LifeSteal = (_source.IsPartsBoss ? parts.GetLifeStealZero() : ((int)_source.LifeStealZero)),
+                LifeSteal = _source.IsPartsBoss ? parts.GetLifeStealZero() : _source.LifeStealZero,
                 CriticalDamageRate = criticalDamageRate,
                 TargetIncludeMyTeam = TargetAssignment != eTargetAssignment.OTHER_SIDE || IsEnvironmentAbnormalState,
                 ActionType = _actionType,

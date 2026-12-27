@@ -30,8 +30,6 @@ namespace Elements
         IgnoreTalentBonusForRatioSlip = false;
         IgnoreStrikeBackAndAllUnitDamageCutTrigger = false;
         IgnoreLogBarrier = false;
-        AttackSegment = 0;
-        AttackRollId = 0;
         IsLogBarrierCritical = false;
         LogBarrierExpectedIsNoDamageByResist = false;
         IgnoreDef = false;
@@ -56,8 +54,6 @@ namespace Elements
 
     public LongWithEx TotalDamageForLogBarrier { get; set; }
 
-    internal int AttackSegment;
-    internal int AttackRollId;
     public bool IsLogBarrierCritical { get; set; }
 
     public bool TargetIncludeMyTeam { get; set; }

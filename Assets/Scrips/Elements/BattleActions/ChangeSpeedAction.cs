@@ -153,13 +153,8 @@ namespace Elements
                     break;
             }
 
-            // double pp = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
-            double pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
-            var randomData = new RandomData(_source, _target.Owner, ActionId, 6, pp);
+            var randomData = new RandomData(_source, _target.Owner, ActionId, 6, 0);
             float num = BattleManager.DrawRoll(ref randomData);
-            var battle = MyGameCtrl.Instance.tempData;
-            bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
-                ActionType, BattleHeaderController.CurrentFrameCount) : null;
             UnitCtrl.eAbnormalState abnormalState = ChangeSpeedAction.AbnormalStateDic[(ChangeSpeedAction.eChangeSpeedType)base.ActionDetail1];
             UnitCtrl owner = _target.Owner;
             bool blockedByHp = ActionDetail2 == 2 && BattleUtil.LessThanOrApproximately(
@@ -180,8 +175,13 @@ namespace Elements
                 }
                 flag = true;
             }
+            float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+            randomData.targetResult = pp;
+            var battle = MyGameCtrl.Instance.tempData;
+            bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
+                ActionType, BattleHeaderController.CurrentFrameCount) : null;
             bool pass = (forced ?? num < pp) || TargetAssignment == eTargetAssignment.OWNER_SITE;
-            bool byState = !pass && owner.IsForceHit(ActionType, ActionDetail1);
+            bool byState = owner.IsForceHit(eActionType.CHANGE_SPEED, ActionDetail1) && !pass;
             bool hit = !flag && !blockedByHp && (pass || byState);
             BattleManager.RecordHit(randomData, hit, blockedByHp ? "血量限制" : flag ? "控制免疫" :
                 byState ? "状态必中" : forced.HasValue ? "指定判定" : null);
