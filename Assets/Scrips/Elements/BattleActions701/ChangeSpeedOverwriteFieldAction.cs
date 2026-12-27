@@ -45,7 +45,7 @@ namespace Elements
 		}
 
 		// Token: 0x06003D81 RID: 15745 RVA: 0x001018D8 File Offset: 0x001018D8
-		public override void SetLevel(float _level)
+		public override void SetLevel(int _level)
 		{
 			base.SetLevel(_level);
 			base.Value[eValueNumber.VALUE_1] = base.MasterData.action_value_1 + (double)_level * base.MasterData.action_value_2;

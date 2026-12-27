@@ -259,7 +259,7 @@ namespace Elements
 
         protected override double getCriticalDamageRate(ValueDictionary _valueDictionary) => _valueDictionary[eValueNumber.VALUE_6] == 0.0 ? 1f : _valueDictionary[eValueNumber.VALUE_6];
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

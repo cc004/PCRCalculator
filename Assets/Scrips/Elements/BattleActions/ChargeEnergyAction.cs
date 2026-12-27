@@ -52,7 +52,7 @@ namespace Elements
             _target.Owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, _energy, _hasEffect: ActionDetail1 == 1 || ActionDetail1 == 4, _source: _source, _effectType: EffectType,action:action, _useRecoveryRate: ActionDetail1 != 4);
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + Math.Ceiling(MasterData.action_value_2 * _level);

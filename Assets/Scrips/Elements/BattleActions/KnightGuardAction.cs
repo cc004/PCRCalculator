@@ -58,7 +58,7 @@ namespace Elements
             action($"为{_target.Owner.UnitNameEx}添加战续效果，在{_valueDictionary[eValueNumber.VALUE_6]}内死亡则恢复{_knightGuardData.Value}HP");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

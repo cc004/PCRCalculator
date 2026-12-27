@@ -64,7 +64,7 @@ namespace Elements
             action?.Invoke($"为{targetOwner.UnitNameEx}添加根性效果，死亡前恢复{healValue}HP，持续{_valueDictionary[eValueNumber.VALUE_5]}秒");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

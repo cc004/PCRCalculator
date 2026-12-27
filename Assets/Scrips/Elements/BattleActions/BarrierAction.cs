@@ -49,7 +49,7 @@ namespace Elements
             action?.Invoke("生成可以" + ((eBarrierType)ActionDetail1).GetDescription() + "的护盾，数值" + intReverseTruncate + "持续时间" + _valueDictionary[eValueNumber.VALUE_3]);
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

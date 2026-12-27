@@ -47,7 +47,7 @@ namespace Elements
         }
 
         // RVA: 0x12A4E50 Offset: 0x12A4E50 VA: 0x7FFD9D344E50 Slot: 9
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
 
         }

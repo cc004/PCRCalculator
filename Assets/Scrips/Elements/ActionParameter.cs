@@ -270,9 +270,9 @@ namespace Elements
         }
 
 
-        public virtual void SetLevel(float _level)
+        public virtual void SetLevel(int _level)
         {
-            this._level = (int)_level;
+            this._level = _level;
         }
 
         public virtual void ReadyAction(

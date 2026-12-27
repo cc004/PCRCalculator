@@ -127,6 +127,6 @@ namespace Elements
       effect.ExecAppendCoroutine();
     }*/
 
-    public override void SetLevel(float _level) => base.SetLevel(_level);
+    public override void SetLevel(int _level) => base.SetLevel(_level);
   }
 }
