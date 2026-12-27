@@ -9,9 +9,6 @@ namespace Elements
   {
     internal const long MaxBattleParameter = 2_000_000_000L;
 
-    internal static LongWithEx GetEffectiveParameter(LongWithEx baseValue, LongWithEx additionalBuff) =>
-        (baseValue.Max(0) + additionalBuff).Min(MaxBattleParameter);
-
     // The segment selector is truncated, while any negative value guarantees all hits.
     internal static bool GuaranteedCriticalSegment(double selector, int index) =>
         selector < 0d || (int)selector == index + 1;
@@ -216,37 +213,11 @@ namespace Elements
       return damage * ratio;
     }
 
-    internal static void ScaleRecovery(ref LongWithEx amount, ref LongWithEx skillDrain,
-        double sourceFactor, double targetReduction)
+    public static double CalcAttenuationForEnergy(double _start, double _additional)
     {
-      double factor = sourceFactor * (1d - targetReduction);
-      amount = DoubleToLong(factor * amount);
-      skillDrain = DoubleToLong(factor * skillDrain);
-    }
-
-    // The -1 row is the overflow rate. Split only this gain across ascending thresholds.
-    public static DoubleWithEx ApplyRecoveryAttenuation(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
-        DoubleWithEx previous, DoubleWithEx amount)
-    {
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
-      if (tiers.Length == 1) return tiers[0].correction_value == 1d ? amount : amount * tiers[0].correction_value;
-#if !DONT_USE_EX
-      if (!previous.IsConstant || !amount.IsConstant)
-      {
-        // Keep the running sum in the same expression graph as the gain.
-        DoubleWithEx result = 0d;
-        for (int i = 1; i < tiers.Length; i++)
-        {
-          double limit = tiers[i].limit_value;
-          var portion = (previous + amount).Min(limit) - previous.Min(limit);
-          result += portion * tiers[i].correction_value;
-          previous += portion;
-          amount -= portion;
-        }
-        return result + amount * tiers[0].correction_value;
-      }
-#endif
-      double used = previous, remaining = amount, total = 0d;
+      var tiers = PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation;
+      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
+      double used = _start, remaining = _additional, total = 0d;
       for (int i = 1; i < tiers.Length; i++)
       {
         var tier = tiers[i];
@@ -260,7 +231,67 @@ namespace Elements
       return total + remaining * tiers[0].correction_value;
     }
 
-    public static double DoubleToPerMille(double _value)
+    public static long CalcAttenuationForLifeSteal(long _start, long _additional)
+    {
+      var tiers = PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation;
+      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
+      double total = 0d;
+      double rate = tiers[0].correction_value;
+      for (int i = 1; i < tiers.Length; i++)
+      {
+        var tier = tiers[i];
+        if (tier.limit_value <= _start) continue;
+        long available = tier.limit_value - _start;
+        if (_additional <= available)
+        {
+          rate = tier.correction_value;
+          break;
+        }
+        total += available * tier.correction_value;
+        _additional -= available;
+        _start = tier.limit_value;
+      }
+      return DoubleToLongReverseTruncate(total + _additional * rate);
+    }
+
+#if !DONT_USE_EX
+    // Preserve expressions when a random outcome has not been resolved yet.
+    internal static DoubleWithEx CalcAttenuationForEnergy(DoubleWithEx _start, DoubleWithEx _additional) =>
+        _start.IsConstant && _additional.IsConstant
+            ? CalcAttenuationForEnergy((double)_start, (double)_additional)
+            : AttenuateExpression(PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation, _start, _additional);
+
+    internal static LongWithEx CalcAttenuationForLifeSteal(LongWithEx _start, LongWithEx _additional)
+    {
+      var start = (DoubleWithEx)_start;
+      var additional = (DoubleWithEx)_additional;
+      if (start.IsConstant && additional.IsConstant)
+        return CalcAttenuationForLifeSteal((long)_start, (long)_additional);
+      return DoubleToLongReverseTruncate(AttenuateExpression(
+          PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation, start, additional));
+    }
+
+    private static DoubleWithEx AttenuateExpression(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
+        DoubleWithEx previous, DoubleWithEx amount)
+    {
+      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
+      DoubleWithEx result = 0d;
+      for (int i = 1; i < tiers.Length; i++)
+      {
+        double limit = tiers[i].limit_value;
+        var portion = (previous + amount).Min(limit) - previous.Min(limit);
+        result += portion * tiers[i].correction_value;
+        previous += portion;
+        amount -= portion;
+      }
+      return result + amount * tiers[0].correction_value;
+    }
+#endif
+
+    internal static double ClampEnergy(double value, double maximum) =>
+        DoubleToPerMile(System.Math.Max(0d, System.Math.Min(value, maximum)));
+
+    public static double DoubleToPerMile(double _value)
     {
       return DoubleToLong(_value * 1000d) / 1000d;
     }

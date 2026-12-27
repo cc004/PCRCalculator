@@ -3161,7 +3161,9 @@ namespace PCRCaculator.Guild
         {
             if (enemy.unit_id < 300000 || enemy.unit_id > 399999)
                 return enemy.baseData.RealHp;
-            return group.isViolent ? Math.Max(0L, enemy.baseData.RealHp / 2 - 1) : enemy.baseData.GetTruncatedParameter(eParamType.HP);
+            if (group.isViolent) return Math.Max(0L, enemy.baseData.RealHp / 2 - 1);
+            long current = enemy.baseData.GetTruncatedParameter(eParamType.HP);
+            return current == 0 ? enemy.baseData.RealHp : current;
         }
 
 #if UNITY_5_3_OR_NEWER

@@ -52,7 +52,7 @@ namespace Elements
       long recoveryRate = _source.IsPartsBoss ? parts.GetHpRecoverRateZero() : _source.HpRecoveryRateZero;
       long totalHeal = BattleUtil.DoubleToLong((recoveryRate + 100.0) * baseHeal * (healEnhance + 10000.0) / 100.0 / 10000.0);
       long healPerHit = BattleUtil.DoubleToLong((totalHeal / ExecTime.Length) * (double)_skill.AweValue);
-      _target.Owner.SetRecovery(healPerHit, 0, flag ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC, _source, UnitCtrl.GetHealDownValue(_source), EffectType == eEffectType.COMMON, _target: _target, _releaseToad: true, action: action);
+      _target.Owner.SetRecovery(healPerHit, 0, flag ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC, _source, _healDownValue: UnitCtrl.GetHealDownValue(_source), _isEffect: EffectType == eEffectType.COMMON, _target: _target, _releaseToad: true, action: action);
 
     }
 

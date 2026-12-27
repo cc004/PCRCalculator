@@ -47,7 +47,7 @@ namespace Elements
 			{
 				if (sealData.GetCurrentCount() != 0)
 				{
-					targetUnit.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, chargeValue, chargeType == eChargeType.INCREASE, _source);
+					targetUnit.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, chargeValue, _hasEffect: chargeType == eChargeType.INCREASE, _source: _source);
 					sealData.RemoveSeal(1, _isPassiveSeal: true);
 				}
 			};
