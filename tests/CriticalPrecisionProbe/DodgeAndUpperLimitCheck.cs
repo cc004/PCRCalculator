@@ -261,7 +261,8 @@ static class DodgeAndUpperLimitCheck
                 long damage = InitialHp - unit.Hp;
                 double tp = unit.Energy;
                 long cappedDamage = critical && !miss ? expected * 3 : expected;
-                double expectedTp = EnergyPrecision.Normalize(cappedDamage * .0001d * (miss ? .5d : 1d), 1000d);
+                double gain = cappedDamage * .0001d * (miss ? .5d : 1d);
+                double expectedTp = BattleUtil.DoubleToLong(Math.Clamp(gain, 0d, 1000d) * 1000d) / 1000d;
                 Check(damage == (miss ? 0 : cappedDamage) && tp == expectedTp,
                     $"upper-limit raw {raw}, weight {weight:R}, miss {miss}: damage {damage}, TP {tp:R}");
                 if (sealCut != 0d)
