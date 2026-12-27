@@ -32,25 +32,26 @@ namespace Elements
       return !_unit.IsNoDamageMotion();
     }
 
-    public override void OnExit(BasePartsData _parts, UnitCtrl _source)
+    public override void OnExit(BasePartsData _parts)
     {
-      base.OnExit(_parts, _source);
+      base.OnExit(_parts);
       TargetAction.ResetHitData();
-      _parts.Owner.DisableAbnormalStateById(TargetAction.AbnormalStateFieldAction.TargetAbnormalState, TargetAction.ActionId, false);
+      _parts.Owner.DisableAbnormalStateById(TargetAction.AbnormalStateFieldAction.TargetAbnormalState, TargetAction.ActionId, false, fieldIndex);
     }
 
-    public override void OnEnter(BasePartsData _parts, UnitCtrl _source)
+    public override void OnEnter(BasePartsData _parts)
     {
       UnitCtrl owner = _parts.Owner;
       if (TargetAction.IsChangeSpeedAction() && owner.OverwriteSpeedDataCount > 0)
       {
         return;
       }
-      base.OnEnter(_parts, _source);
+      base.OnEnter(_parts);
       if (owner.IsSummonOrPhantom)
         TargetAction.AppendTargetNum(owner, 0);
       if (!TargetAction.IsAppendTargetNum(owner))
         TargetAction.AppendTargetNum(owner, 0);
+      TargetAction.SourceFieldIndex = fieldIndex;
       SourceActionController.ExecAction(TargetAction, Skill, _parts, 0, 0.0f, _ignoreProtect: true);
     }
 

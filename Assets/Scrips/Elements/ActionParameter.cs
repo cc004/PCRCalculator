@@ -68,6 +68,7 @@ namespace Elements
         public int ActionDetail3 { get; set; }
 
         public int ActionId { get; set; }
+        public int SourceFieldIndex { get; set; } = -1;
 
         public List<BasePartsData> TargetList { get; set; }
 

@@ -31,10 +31,10 @@
 		// Token: 0x17000D13 RID: 3347
 		// (get) Token: 0x06003D78 RID: 15736 RVA: 0x0010155C File Offset: 0x0010155C
 		// (set) Token: 0x06003D79 RID: 15737 RVA: 0x00101564 File Offset: 0x00101564
-		public float EffectValue { get; private set; }
+		public double EffectValue { get; private set; }
 
 		// Token: 0x06003D7A RID: 15738 RVA: 0x00101570 File Offset: 0x00101570
-		public OverwriteAbnormalStateData(BasePartsData _parts, UnitCtrl _source, Skill _skill, ActionParameter _actionParameter, UnitCtrl.eOverwriteAbnormalState _abnormalState, float _effectValue)
+		public OverwriteAbnormalStateData(BasePartsData _parts, UnitCtrl _source, Skill _skill, ActionParameter _actionParameter, UnitCtrl.eOverwriteAbnormalState _abnormalState, double _effectValue)
 		{
 			this.TargetParts = _parts;
 			this.Source = _source;

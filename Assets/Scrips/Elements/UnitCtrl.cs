@@ -71,7 +71,7 @@ namespace Elements
             }
             this.activeOverwriteAbnormalState(_data);
         }
-        public void RemoveOverwriteAbnormalState(int _counter)
+        public void RemoveOverwriteAbnormalState(int _counter, int _fieldIndex)
         {
             Dictionary<int, OverwriteAbnormalStateData>.KeyCollection keys = this.overwriteSpeedData.Keys;
             if (keys.Count == 0)
@@ -81,7 +81,7 @@ namespace Elements
             OverwriteAbnormalStateData overwriteAbnormalStateData = this.overwriteSpeedData[_counter];
             this.overwriteSpeedData.Remove(_counter);
             UnitCtrl.eAbnormalState abnormalState = UnitCtrl.GetAbnormalState(overwriteAbnormalStateData.AbnormalState);
-            DisableAbnormalStateById(abnormalState, overwriteAbnormalStateData.ActionParameter.ActionId, false);
+            DisableAbnormalStateById(abnormalState, overwriteAbnormalStateData.ActionParameter.ActionId, false, _fieldIndex);
         }
         public void RemoveOverwriteAbnormalStateOld(int _counter)
         {
@@ -5708,6 +5708,7 @@ this.updateCurColor();
                             SubValue = _value2,
                             Time = _effectTime,
                             ActionId = (_action?.ActionId ?? 0),
+                            SourceFieldIndex = _action?.SourceFieldIndex ?? -1,
                             IsDamageRelease = _isDamageRelease,
                             ShowsIcon = _showsIcon,
                             Skill = _skill,
@@ -5732,6 +5733,7 @@ this.updateCurColor();
                         stateCategoryData.StackNum = 1;
                     stateCategoryData.EnergyReduceRate = _reduceEnergyRate;
                     stateCategoryData.ActionId = _action == null ? 0 : _action.ActionId;
+                    stateCategoryData.SourceFieldIndex = _action?.SourceFieldIndex ?? -1;
                     stateCategoryData.IsEnergyReduceMode = _reduceEnergy;
                     stateCategoryData.Skill = _skill;
                     stateCategoryData.Source = _source;
@@ -6109,7 +6111,7 @@ this.updateCurColor();
             GetCategoryDataSafe(abnormalStateCategory).IsReleasedByDamage = _isReleasedByDamage;
             EnableAbnormalState(_abnormalState, false);
         }*/
-        public void DisableAbnormalStateById(eAbnormalState _abnormalState, int _actionId, bool _isReleasedByDamage)
+        public void DisableAbnormalStateById(eAbnormalState _abnormalState, int _actionId, bool _isReleasedByDamage, int _sourceFieldIndex = -1)
         {
             if (CanOverlapAbnormalState(_abnormalState))
             {
@@ -6118,7 +6120,8 @@ this.updateCurColor();
                 {
                     int key = list[num];
                     AbnormalStateCategoryData abnormalStateCategoryData = overlapAbnormalStateData[key];
-                    if (abnormalStateCategoryData.enable && abnormalStateCategoryData.ActionId == _actionId)
+                    if (abnormalStateCategoryData.enable && abnormalStateCategoryData.ActionId == _actionId &&
+                        (_sourceFieldIndex == -1 || abnormalStateCategoryData.SourceFieldIndex == _sourceFieldIndex))
                     {
                         if (_abnormalState == eAbnormalState.SLOW)
                             button?.SetAbnormalIcons(this, eStateIconType.SLOW, false, extraKey: overlapAbnormalStateData[key]);
@@ -6133,9 +6136,10 @@ this.updateCurColor();
             else
             {
                 eAbnormalStateCategory abnormalStateCategory = GetAbnormalStateCategory(_abnormalState);
-                if (GetCategoryDataSafe(abnormalStateCategory).ActionId == _actionId)
+                var data = GetCategoryDataSafe(abnormalStateCategory);
+                if (data.ActionId == _actionId && (_sourceFieldIndex == -1 || data.SourceFieldIndex == _sourceFieldIndex))
                 {
-                    GetCategoryDataSafe(abnormalStateCategory).IsReleasedByDamage = _isReleasedByDamage;
+                    data.IsReleasedByDamage = _isReleasedByDamage;
                     EnableAbnormalState(_abnormalState, _enable: false);
                 }
             }
