@@ -49,6 +49,17 @@ Check(job.MoveNext() && timer.Timer > 0, "wait before first tick");
 Check(job.MoveNext() && timer.Timer == 0, "survive exact zero");
 Check(!job.MoveNext(), "expire below zero");
 
+var moving = (MoveAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MoveAction));
+typeof(MoveAction).GetProperty("initialState", hidden)!.SetValue(moving, UnitCtrl.ActionState.SKILL);
+var controller = new UnitActionController();
+var interrupted = new Skill { SkillId = 42 };
+var nextSkill = new Skill { SkillId = 43 };
+typeof(UnitActionController).GetProperty("skillDictionary")!.SetValue(controller,
+    new Dictionary<int, Skill> { [42] = interrupted, [43] = nextSkill });
+var returnEnd = (System.Collections.IEnumerator)typeof(MoveAction).GetMethod("moveType4ReturnEnd", hidden)!
+    .Invoke(moving, new object[] { controller, new UnitCtrl(), interrupted })!;
+Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interrupted return cancels only the moving skill");
+
 BattleFrameBoundaryCheck.Run();
 
 var shot = new Shot();

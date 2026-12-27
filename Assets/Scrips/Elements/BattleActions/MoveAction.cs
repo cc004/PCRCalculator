@@ -15,6 +15,7 @@ namespace Elements
         private const float MOVE_POSITION_Y = 1f;
 
         private ActionParameter endAction { get; set; }
+        private UnitCtrl.ActionState initialState { get; set; }
 
         public override void ExecActionOnStart(
           Skill _skill,
@@ -77,10 +78,12 @@ namespace Elements
                 case 5:
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 1, _isLoop: true);
                     _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 1, false);
+                    initialState = _source.CurrentState;
                     _sourceActionController.AppendCoroutine(targetMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _target, _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
                     break;
                 case 6:
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 1, _isLoop: true);
+                    initialState = _source.CurrentState;
                     _sourceActionController.AppendCoroutine(absoluteMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
                     break;
                 case 7:
@@ -123,6 +126,11 @@ namespace Elements
             float startPosx = sourceTransform.localPosition.x;
             while (true)
             {
+                if (_source.CurrentState != initialState)
+                {
+                    _sourceUnitActionController.CancelAction(_skill.SkillId);
+                    yield break;
+                }
                 sourceTransform.localPosition += new Vector3((!_source.IsLeftDir ? _speed : -_speed) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
                 if (Mathf.Abs(startPosx - sourceTransform.localPosition.x) < (double)_distance)
                     yield return null;
@@ -148,23 +156,27 @@ namespace Elements
             FixedTransformMonoBehavior.FixedTransform sourceTransform = _sourceUnitActionController.transform;
             bool isRight = sourceTransform.position.x < (double)_target.GetPosition().x;
             bool isUnionBurst = _skill.SkillId == _source.UnionBurstSkillId;
-            while (!_source.IsCancelActionState(isUnionBurst) && (isUnionBurst || !_source.IsUnableActionState()))
+            while (_source.CurrentState == initialState && !_source.IsCancelActionState(isUnionBurst) &&
+                   (isUnionBurst || !_source.IsUnableActionState()))
             {
                 sourceTransform.localPosition += new Vector3((!isRight ? -_sub : _sub) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
                 if ((_target.GetLocalPosition().x - (double)sourceTransform.localPosition.x) * (isRight ? 1.0 : -1.0) <= _main)
                 {
                     _sourceUnitActionController.MoveEnd = true;
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 2);
-                    for (int index = 0; index < _skill.LoopEffectObjs.Count; ++index)
-                        _skill.LoopEffectObjs[index].SetTimeToDie(true);
-                    _skill.LoopEffectObjs.Clear();
-                    _skill.LoopEffectAlreadyDone = true;
+                    killLoopEffectObjects(_skill);
                     _sourceUnitActionController.AppendCoroutine(moveAction.moveByVerocityEnd(_sourceUnitActionController, _source, _skill, _sub), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
                     yield break;
                 }
 
                 yield return null;
             }
+            killLoopEffectObjects(_skill);
+            _sourceUnitActionController.CancelAction(_skill.SkillId);
+        }
+
+        private void killLoopEffectObjects(Skill _skill)
+        {
             for (int index = 0; index < _skill.LoopEffectObjs.Count; ++index)
                 _skill.LoopEffectObjs[index].SetTimeToDie(true);
             _skill.LoopEffectObjs.Clear();
@@ -183,8 +195,13 @@ namespace Elements
                 _sourceActionController.ExecUnitActionWithDelay(endAction, _skill, false, false);
             }
             _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 2, false);
-            while (_source.UnitSpineCtrl.IsPlayAnimeBattle)
+            while (_source.CurrentState == initialState && _source.UnitSpineCtrl.IsPlayAnimeBattle)
                 yield return null;
+            if (_source.CurrentState != initialState)
+            {
+                _sourceActionController.CancelAction(_skill.SkillId);
+                yield break;
+            }
             if (_source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 3))
             {
                 _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 3, _isLoop: true);
@@ -205,6 +222,11 @@ namespace Elements
             bool isRight = sourceTransform.localPosition.x < (double)_skill.OwnerReturnPosition.x;
             while (true)
             {
+                if (_source.CurrentState != initialState)
+                {
+                    _sourceActionController.CancelAction(_skill.SkillId);
+                    yield break;
+                }
                 sourceTransform.localPosition += new Vector3((!isRight ? -_velocity : _velocity) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
                 if ((_skill.OwnerReturnPosition.x - (double)sourceTransform.localPosition.x) * (isRight ? 1.0 : -1.0) >= 0.0 && !BattleUtil.Approximately(_skill.OwnerReturnPosition.x, sourceTransform.localPosition.x))
                     yield return null;
@@ -215,15 +237,18 @@ namespace Elements
             localPosition.x = _skill.OwnerReturnPosition.x;
             sourceTransform.localPosition = localPosition;
             _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 4);
-            _sourceActionController.AppendCoroutine(moveAction.moveType4ReturnEnd(_source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+            _sourceActionController.AppendCoroutine(moveAction.moveType4ReturnEnd(_sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
         }
 
-        private IEnumerator moveType4ReturnEnd(UnitCtrl _source, Skill _skill)
+        private IEnumerator moveType4ReturnEnd(UnitActionController _sourceActionController, UnitCtrl _source, Skill _skill)
         {
             MoveAction moveAction = this;
-            while (_source.UnitSpineCtrl.IsPlayAnimeBattle)
+            while (_source.CurrentState == initialState && _source.UnitSpineCtrl.IsPlayAnimeBattle)
                 yield return null;
-            _source.SkillEndProcess();
+            if (_source.CurrentState != initialState)
+                _sourceActionController.CancelAction(_skill.SkillId);
+            else
+                _source.SkillEndProcess();
             if (_skill.BlackoutEndWithMotion)
                 moveAction.battleManager.SetBlackoutTimeZero();
         }
