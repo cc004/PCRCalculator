@@ -24,7 +24,8 @@ namespace PCRCaculator
 
     public static class DatabaseCacheContract
     {
-        public const int CurrentSchemaVersion = 20;
+        // v20 and v21 predate the combined growth and battle-mode layout.
+        public const int CurrentSchemaVersion = 22;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -130,7 +131,7 @@ namespace PCRCaculator
                     pair.Value.ratitydatas_rate == null ||
                     pair.Value.ratitydatas_rate.Count == 0 ||
                     pair.Value.raritydatas.Count != pair.Value.ratitydatas_rate.Count ||
-                    pair.Value.ratitydatas_rate.Any(data => data == null)))
+                    pair.Value.ratitydatas_rate.Any(data => data?.Length != 17)))
                 return Reject("unitRarityDic 包含不完整条目", out reason);
             if (cache.skillDataDic.Any(pair =>
                     pair.Value?.skillactions == null || pair.Value.skillactions.Length != 20 ||

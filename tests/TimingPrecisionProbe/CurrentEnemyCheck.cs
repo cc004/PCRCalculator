@@ -24,7 +24,7 @@ internal static class CurrentEnemyCheck
 
     internal static void Run()
     {
-        Check(DatabaseCacheContract.CurrentSchemaVersion > 17, "old and experimental enemy indexes must miss");
+        Check(DatabaseCacheContract.CurrentSchemaVersion > 21, "reject pre-growth battle-mode caches");
         var source = new UnitCtrl();
         source.DummyPartsData = new BasePartsData { Owner = source };
         var part = new PartsData { Owner = source, Index = 2 };

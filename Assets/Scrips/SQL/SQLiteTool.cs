@@ -1377,7 +1377,7 @@ namespace PCRCaculator.SQL
                 skillData.loopEnd = pattern.loop_end;
                 skillData.atkPatterns = pattern.GetAllPatterns().ToArray();
                 List<BaseData> d1 = new List<BaseData>();
-                List<BaseData> d2 = new List<BaseData>();
+                var d2 = new List<double[]>();
                 foreach (var t6 in pair.Value)
                 {
                     d1.Add(t6.GetBaseData());

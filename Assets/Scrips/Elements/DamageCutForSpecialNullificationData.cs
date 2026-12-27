@@ -138,8 +138,8 @@ namespace Elements
                     continue;
                 if (!judgeIsCountTarget(unit))
                     continue;
-                float targetX = _target.transform.position.x;
-                float unitX = unit.transform.position.x;
+                float targetX = _target.transform.localPosition.x;
+                float unitX = unit.transform.localPosition.x;
                 if (_target.IsLeftDir)
                 {
                     if (targetX > unitX)
