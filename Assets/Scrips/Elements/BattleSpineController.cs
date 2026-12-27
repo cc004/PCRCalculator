@@ -267,7 +267,11 @@ namespace Elements
 
         public void SetAnimeEventDelegateForBattle(Action _callBack, int _motionPrefix = -1)
         {
-            Timeline timeline = state.Data.skeletonData.FindAnimation(ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMEGE, _motionPrefix)).timelines.Find(e => e is EventTimeline);
+            var name = ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMEGE, _motionPrefix);
+            var animation = state.Data.skeletonData.FindAnimation(name);
+            if (animation == null)
+                throw new InvalidOperationException($"Spine 皮肤 {skinId} 缺少受击动画 {name}。");
+            Timeline timeline = animation.timelines.Find(e => e is EventTimeline);
             stopStateEvent = _callBack;
             if (timeline == null)
                 return;

@@ -877,45 +877,26 @@ namespace Elements
                 battleSpeed.SpeedUpFlag = true;
             }
         }
+        internal static SpineResourceSet ResolveBattleSpine(PCRCaculator.UnitData data)
+        {
+            int skinId;
+            if (data.unitId == PCRCaculator.UnitData.JitaUnitId && data.rarity == 6)
+                skinId = UnitUtility.GetSkinId(PCRCaculator.UnitData.JitaSixStarBattlePrefabId, data.rarity);
+            else if (data.unitId > 300000 && data.unitId < 400000)
+                skinId = ABExTool.GetPrefabId(data.unitId);
+            else
+                skinId = UnitUtility.GetSkinId(data.PrefabId, data.rarity);
+
+            // Shared skeletons name their animations after the loaded resource.
+            // The original unit ID still selects battle parameters and skills.
+            return new SpineResourceSet(ResourceDefineSpine.GetResource(eSpineType.SD_NORMAL_BOUND), skinId, 0, 0);
+        }
+
         private void CreateUnitSpine(PCRCaculator.UnitData data,int idx, bool isplayer,eUnitRespawnPos respawnPos, Action callBack)
         {
-            int prefab = mainManager.UnitRarityDic.TryGetValue(data.unitId, out var val) ? val.detailData.prefabIdBattle : 0;
-            var unitid = data.unitId;
-            //SkeletonDataAsset dataAsset = ScriptableObject.CreateInstance<SkeletonDataAsset>();
-            //dataAsset = Resources.Load<SkeletonDataAsset>("Unit/" + unitid + "/" + unitid + "_SkeletonData");
-            //if(dataAsset == null)
-            //{
-            int skinID = UnitUtility.GetSkinId(data.PrefabId, data.rarity /* force use 3x skin */);
-            int unitid2 = unitid, prefabOverride = -1;
-            string skin = null, p0 = null;
-
-            // Temporary fix: this labyrinth enemy reuses the 261000 Spine assets,
-            // whose animation names are also prefixed with 261000 rather than its unit id.
-            if (!isplayer && unitid == 261001 && data.PrefabId == 261000)
-            {
-                unitid2 = data.PrefabId;
-            }
-
-            if (unitid == 105701 && data.rarity == 6)
-            {
-                skinID = 170361;
-                unitid2 = 170301;
-            }
-            if (unitid > 300000 && unitid < 400000)
-            {
-                skinID = ABExTool.GetPrefabId(unitid);
-            }
-            if (unitid > 600000 && unitid < 700000)
-            {
-                unitid2 = data.PrefabId;
-            }
-            // if (prefab != 0)
-            // {
-            //     prefabOverride = UnitUtility.GetSkinId(prefab, 3);
-            // }
-
-            var dataAsset = SpineCreator.Instance.Createskeletondata(skinID, SPINE_SCALE, true, prefabOverride: prefabOverride);
-            //}
+            int unitid = data.unitId;
+            var resourceSet = ResolveBattleSpine(data);
+            var dataAsset = SpineCreator.Instance.Createskeletondata(resourceSet.SkinId, SPINE_SCALE, true);
             if(dataAsset == null)
             {
                 MainManager.Instance.WindowConfigMessage("角色" + unitid + "的骨骼动画数据丢失！",null);
@@ -936,8 +917,6 @@ namespace Elements
             battleSpineController.gameObject.transform.SetParent(unitCtrl.transform.TargetTransform, false);
             //battleSpineController.gameObject.name = "rotate_center";
             battleSpineController.gameObject.name = "" + data.unitId+"-"+data.GetNicName();
-            SpineResourceInfo info = ResourceDefineSpine.GetResource(eSpineType.SD_NORMAL_BOUND);
-            SpineResourceSet resourceSet = new SpineResourceSet(info, unitid2, 0, 0);
             resourceSet.Skelton = dataAsset;
 
             battleSpineController.Create(resourceSet);
