@@ -198,7 +198,20 @@ var enhanced = new UnitCtrl();
 const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
-var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
+{
+    var key = eParamType.PHYSICAL_PENETRATE;
+    var content = new LabyrinthEnhanceParameter(new() { [key] = int.MinValue }, new() { [key] = 7 });
+    var extra = new ExtraEnhanceParameterContainer(null, content);
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    content.LabyrinthBuffParameterDictionary[key] = 11;
+    content.LabyrinthRelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
+    Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+}
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
 typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);

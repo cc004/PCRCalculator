@@ -5,6 +5,14 @@ namespace Elements
 {
   public class UnitDefine
   {
+    public enum eParameterEnhanceType
+    {
+      KNIGHT_ENHANCE = 0,
+      ROLE = 1,
+      LABYRINTH = 2,
+      RELIC = 3
+    }
+
     public const int SKIN_CHANGE_RARITY = 3;
     public const int SKIN_CHANGE_RARITY_6 = 6;
     public const int INVALID_CRAFT_COST = -1;

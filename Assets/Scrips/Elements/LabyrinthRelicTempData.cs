@@ -71,12 +71,12 @@ namespace Elements
             }
         }
 
-        public IReadOnlyDictionary<eParamType, long> CreatePassiveParameterDictionary(
+        public Dictionary<eParamType, int> CreatePassiveParameterDictionary(
             IEnumerable<int> relicIds,
             IEnumerable<PCRCaculator.UnitData> ownUnits,
             int alphaRupee)
         {
-            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || relicIds == null)
                 return result;
@@ -115,7 +115,7 @@ namespace Elements
 
                     int enhanceValue = CalcEnhanceValue(effect, ownUnitList, relicMarkCounts, alphaRupee);
                     if (result.TryGetValue(paramType, out var currentValue))
-                        result[paramType] = unchecked((int)currentValue + enhanceValue);
+                        result[paramType] = unchecked(currentValue + enhanceValue);
                     else
                         result[paramType] = enhanceValue;
                 }
@@ -497,9 +497,9 @@ namespace Elements
         private const int ParameterEffectType = 1;
         private const int TalentBonusEffectType = 2;
 
-        public IReadOnlyDictionary<eParamType, long> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
+        public Dictionary<eParamType, int> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
         {
-            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || enhancedNodeIds == null)
                 return result;
@@ -537,7 +537,7 @@ namespace Elements
                 }
 
                 if (result.TryGetValue(paramType, out var currentValue))
-                    result[paramType] = unchecked((int)currentValue + enhanceValue);
+                    result[paramType] = unchecked(currentValue + enhanceValue);
                 else
                     result[paramType] = enhanceValue;
             }
