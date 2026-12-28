@@ -46,7 +46,7 @@ namespace Elements
                     if (_num % 2 == 0)
                     {
                         sourceTransform.SetLocalPosX(_target.GetBottomTransformLocalPosition().x + _target.GetLocalPosition().x);
-                        if ((double)_valueDictionary[eValueNumber.VALUE_3] == 1.0)
+                        if (BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_3], 1d))
                             sourceTransform.SetLocalPosY(_target.GetLocalPosition().y);
                         sourceTransform.localPosition += calculatePosotion(_source, _target, _sourceActionController, _valueDictionary);
                         break;
