@@ -56,7 +56,7 @@ namespace Elements
                 case 2:
                     if (_num % 2 == 0)
                     {
-                        sourceTransform.localPosition += new Vector3((float)(_source.IsLeftDir ? -_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1]), 0.0f, 0.0f);
+                        sourceTransform.localPosition += new Vector3(_source.IsLeftDir ? -(float)_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1], 0.0f, 0.0f);
                         OnActionEnd = () =>
                         {
                             sourceTransform.localPosition = _skill.OwnerReturnPosition;
@@ -70,26 +70,26 @@ namespace Elements
                 case 3:
                     _source.transform.SetLocalPosX(_target.GetBottomTransformLocalPosition().x + _target.GetLocalPosition().x);
                     _source.transform.localPosition += calculatePosotion(_source, _target, _sourceActionController, _valueDictionary);
-                    _sourceActionController.AppendCoroutine(resetPositionY(_skill, _source), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+                    _sourceActionController.AppendCoroutine(resetPositionY(_skill, _source), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
                     break;
                 case 4:
-                    _source.transform.localPosition += new Vector3((float)(_source.IsLeftDir ? -_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1]), 0.0f, 0.0f);
+                    _source.transform.localPosition += new Vector3(_source.IsLeftDir ? -(float)_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1], 0.0f, 0.0f);
                     break;
                 case 5:
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 1, _isLoop: true);
                     _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 1, false);
                     initialState = _source.CurrentState;
-                    _sourceActionController.AppendCoroutine(targetMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _target, _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+                    _sourceActionController.AppendCoroutine(targetMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _target, _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
                     break;
                 case 6:
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 1, _isLoop: true);
                     initialState = _source.CurrentState;
-                    _sourceActionController.AppendCoroutine(absoluteMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+                    _sourceActionController.AppendCoroutine(absoluteMoveByVerocity((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], _sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
                     break;
                 case 7:
                     if (_num % 2 == 0)
                     {
-                        sourceTransform.localPosition += new Vector3((float)(_source.IsOther ? -_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1]), 0.0f, 0.0f);
+                        sourceTransform.localPosition += new Vector3(_source.IsOther ? -(float)_valueDictionary[eValueNumber.VALUE_1] : (float)_valueDictionary[eValueNumber.VALUE_1], 0.0f, 0.0f);
                         _source.SetDirectionAuto();
                         break;
                     }
@@ -103,11 +103,10 @@ namespace Elements
                 case eMoveType.TARGET_POS:
                 case eMoveType.ABSOLUTE_POS:
                 case eMoveType.ABSOLUTE_MOVE_DONOT_USE_DIRECTION:
-                    if (sourceTransform.localPosition.x > (double)BattleDefine.BATTLE_FIELD_SIZE)
+                    if (sourceTransform.localPosition.x > BattleDefine.BATTLE_FIELD_SIZE)
                         sourceTransform.SetLocalPosX(BattleDefine.BATTLE_FIELD_SIZE);
-                    if (sourceTransform.localPosition.x >= -(double)BattleDefine.BATTLE_FIELD_SIZE)
-                        break;
-                    sourceTransform.SetLocalPosX(-BattleDefine.BATTLE_FIELD_SIZE);
+                    if (sourceTransform.localPosition.x < -BattleDefine.BATTLE_FIELD_SIZE)
+                        sourceTransform.SetLocalPosX(-BattleDefine.BATTLE_FIELD_SIZE);
                     break;
             }
             action?.Invoke($"移动, {((eMoveType)ActionDetail1).GetDescription()}");
@@ -131,15 +130,14 @@ namespace Elements
                     _sourceUnitActionController.CancelAction(_skill.SkillId);
                     yield break;
                 }
-                sourceTransform.localPosition += new Vector3((!_source.IsLeftDir ? _speed : -_speed) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
-                if (Mathf.Abs(startPosx - sourceTransform.localPosition.x) < (double)_distance)
-                    yield return null;
-                else
+                sourceTransform.localPosition += new Vector3((!_source.IsLeftDir ? _speed : -_speed) * battleManager.DeltaTime, 0.0f, 0.0f);
+                if (Mathf.Abs(startPosx - sourceTransform.localPosition.x) >= _distance)
                     break;
+                yield return null;
             }
             _sourceUnitActionController.MoveEnd = true;
             _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 2);
-            _sourceUnitActionController.AppendCoroutine(moveAction.moveByVerocityEnd(_sourceUnitActionController, _source, _skill, _speed), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+            _sourceUnitActionController.AppendCoroutine(moveAction.moveByVerocityEnd(_sourceUnitActionController, _source, _skill, _speed), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
         }
 
         private IEnumerator targetMoveByVerocity(
@@ -154,18 +152,18 @@ namespace Elements
             _main += _target.GetBodyWidth() / 2f;
             _sourceUnitActionController.MoveEnd = false;
             FixedTransformMonoBehavior.FixedTransform sourceTransform = _sourceUnitActionController.transform;
-            bool isRight = sourceTransform.position.x < (double)_target.GetPosition().x;
+            bool isRight = sourceTransform.position.x < _target.GetPosition().x;
             bool isUnionBurst = _skill.SkillId == _source.UnionBurstSkillId;
             while (_source.CurrentState == initialState && !_source.IsCancelActionState(isUnionBurst) &&
                    (isUnionBurst || !_source.IsUnableActionState()))
             {
-                sourceTransform.localPosition += new Vector3((!isRight ? -_sub : _sub) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
-                if ((_target.GetLocalPosition().x - (double)sourceTransform.localPosition.x) * (isRight ? 1.0 : -1.0) <= _main)
+                sourceTransform.localPosition += new Vector3((!isRight ? -_sub : _sub) * battleManager.DeltaTime, 0.0f, 0.0f);
+                if ((_target.GetLocalPosition().x - sourceTransform.localPosition.x) * (isRight ? 1f : -1f) <= _main)
                 {
                     _sourceUnitActionController.MoveEnd = true;
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 2);
                     killLoopEffectObjects(_skill);
-                    _sourceUnitActionController.AppendCoroutine(moveAction.moveByVerocityEnd(_sourceUnitActionController, _source, _skill, _sub), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+                    _sourceUnitActionController.AppendCoroutine(moveAction.moveByVerocityEnd(_sourceUnitActionController, _source, _skill, _sub), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
                     yield break;
                 }
 
@@ -205,7 +203,7 @@ namespace Elements
             if (_source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 3))
             {
                 _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 3, _isLoop: true);
-                _sourceActionController.AppendCoroutine(moveByVerocityReturn(_sourceActionController, _source, _skill, _velocity), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+                _sourceActionController.AppendCoroutine(moveByVerocityReturn(_sourceActionController, _source, _skill, _velocity), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
             }
             else
                 _source.SkillEndProcess();
@@ -219,7 +217,7 @@ namespace Elements
         {
             MoveAction moveAction = this;
             FixedTransformMonoBehavior.FixedTransform sourceTransform = _sourceActionController.transform;
-            bool isRight = sourceTransform.localPosition.x < (double)_skill.OwnerReturnPosition.x;
+            bool isRight = sourceTransform.localPosition.x < _skill.OwnerReturnPosition.x;
             while (true)
             {
                 if (_source.CurrentState != initialState)
@@ -227,17 +225,17 @@ namespace Elements
                     _sourceActionController.CancelAction(_skill.SkillId);
                     yield break;
                 }
-                sourceTransform.localPosition += new Vector3((!isRight ? -_velocity : _velocity) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
-                if ((_skill.OwnerReturnPosition.x - (double)sourceTransform.localPosition.x) * (isRight ? 1.0 : -1.0) >= 0.0 && !BattleUtil.Approximately(_skill.OwnerReturnPosition.x, sourceTransform.localPosition.x))
-                    yield return null;
-                else
+                sourceTransform.localPosition += new Vector3((!isRight ? -_velocity : _velocity) * battleManager.DeltaTime, 0.0f, 0.0f);
+                if ((_skill.OwnerReturnPosition.x - sourceTransform.localPosition.x) * (isRight ? 1f : -1f) < 0f ||
+                    BattleUtil.Approximately(_skill.OwnerReturnPosition.x, sourceTransform.localPosition.x))
                     break;
+                yield return null;
             }
             Vector3 localPosition = sourceTransform.localPosition;
             localPosition.x = _skill.OwnerReturnPosition.x;
             sourceTransform.localPosition = localPosition;
             _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 4);
-            _sourceActionController.AppendCoroutine(moveAction.moveType4ReturnEnd(_sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+            _sourceActionController.AppendCoroutine(moveAction.moveType4ReturnEnd(_sourceActionController, _source, _skill), ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
         }
 
         private IEnumerator moveType4ReturnEnd(UnitActionController _sourceActionController, UnitCtrl _source, Skill _skill)
@@ -272,7 +270,13 @@ namespace Elements
           UnitCtrl _source,
           BasePartsData _target,
           UnitActionController _sourceActionController,
-          ValueDictionary _valueDictionary) => new Vector3((float)((_source.IsLeftDir ? 1.0 : -1.0) * ((double)_valueDictionary[eValueNumber.VALUE_1] + Math.Sign(_valueDictionary[eValueNumber.VALUE_1]) * (_target.GetBodyWidth() / 2.0 + _source.BodyWidth / 2.0))), 0.0f, 0.0f);
+          ValueDictionary _valueDictionary)
+        {
+            float distance = (float)_valueDictionary[eValueNumber.VALUE_1];
+            float sign = Math.Sign((double)_valueDictionary[eValueNumber.VALUE_1]);
+            float offset = distance + sign * (_target.GetBodyWidth() / 2f + _source.BodyWidth / 2f);
+            return new Vector3((_source.IsLeftDir ? 1f : -1f) * offset, 0f, 0f);
+        }
 
         private enum eMoveType
         {

@@ -110,6 +110,13 @@ Check(job.MoveNext() && timer.Timer > 0, "wait before first tick");
 Check(job.MoveNext() && timer.Timer == 0, "survive exact zero");
 Check(!job.MoveNext(), "expire below zero");
 
+var moveOffset = typeof(MoveAction).GetMethod("calculatePosotion", BindingFlags.Static | BindingFlags.NonPublic)!
+    .CreateDelegate<Func<UnitCtrl, BasePartsData, UnitActionController, ValueDictionary, Vector3>>();
+var moveValues = new ValueDictionary { [eValueNumber.VALUE_1] = 16_777_217d };
+var movePart = new BasePartsData { Owner = new UnitCtrl { BodyWidth = 2f } };
+Check(moveOffset(new UnitCtrl(), movePart, null, moveValues).x == -16_777_216f,
+    "round the move distance to Single before adding the two half widths");
+
 var moving = (MoveAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MoveAction));
 typeof(MoveAction).GetProperty("initialState", hidden)!.SetValue(moving, UnitCtrl.ActionState.SKILL);
 var controller = new UnitActionController();
