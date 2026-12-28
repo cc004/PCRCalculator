@@ -124,6 +124,23 @@ finally
     BattleManager.Instance = previousManager;
 }
 
+var fieldTarget = new UnitCtrl();
+const BindingFlags fieldFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+var indices = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
+    .GetField("overlapAbnormalStateIndexList", fieldFlags)!.GetValue(fieldTarget)!;
+var fieldStates = (Dictionary<int, AbnormalStateCategoryData>)typeof(UnitCtrl)
+    .GetField("overlapAbnormalStateData", fieldFlags)!.GetValue(fieldTarget)!;
+var haste = UnitCtrl.eAbnormalState.HASTE;
+indices[haste] = new List<int> { 1, 2 };
+fieldStates[1] = new() { enable = true, ActionId = 42, SourceFieldIndex = 4 };
+fieldStates[2] = new() { enable = true, ActionId = 42, SourceFieldIndex = 5 };
+fieldTarget.DisableAbnormalStateById(haste, 42, false, 4);
+Check(indices[haste].SequenceEqual(new[] { 2 }), "exiting an older field preserves the newer copy");
+fieldTarget.DisableAbnormalStateById(haste, 42, false);
+Check(indices[haste].Count == 0, "non-field removal still matches by action");
+var overwrite = new OverwriteAbnormalStateData(null, fieldTarget, null, null, default, 1.00000003d);
+Check(overwrite.EffectValue == 1.00000003d, "field speed stays double");
+
 Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData

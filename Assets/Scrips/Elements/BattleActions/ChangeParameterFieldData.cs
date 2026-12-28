@@ -11,7 +11,7 @@ namespace Elements
 
         public UnitCtrl.BuffParamKind BuffParamKind { get; set; }
 
-        public eEffectType EffectType { get; set; }
+        public eFieldEffectType EffectType { get; set; }
 
         public double Value { get; set; }
 
@@ -48,7 +48,7 @@ namespace Elements
                 BasePartsData basePartsData = list[j];
                 if (TargetSet.Contains(basePartsData))
                 {
-                    OnExit(basePartsData, _unit);
+                    OnExit(basePartsData);
                 }
             }
         }
@@ -57,11 +57,11 @@ namespace Elements
         {
             /*switch (this.EffectType)
             {
-              case ChangeParameterFieldData.eEffectType.DEBUFF:
+              case ChangeParameterFieldData.eFieldEffectType.DEBUFF:
                 this.skillEffect = this.IPEGKPHMBBN.GetEffect(Singleton<LCEGKJFKOPD>.Instance.CBGICKAAHBB);
                 this.initializeSkillEffect();
                 break;
-              case ChangeParameterFieldData.eEffectType.UNIQUE:
+              case ChangeParameterFieldData.eFieldEffectType.UNIQUE:
                 this.skillEffect = this.IPEGKPHMBBN.GetEffect(this.PPOJKIDHGNJ.IsLeftDir ? this.LALMMFAOJDP : this.HGMNJJBLJIO);
                 this.initializeSkillEffect();
                 break;
@@ -76,9 +76,9 @@ namespace Elements
         {
         }
 
-        public override void OnExit(BasePartsData _parts, UnitCtrl _source)
+        public override void OnExit(BasePartsData _parts)
         {
-            base.OnExit(_parts, _source);
+            base.OnExit(_parts);
             AlreadyExecedTargetCount[_parts.Owner]--;
             if (AlreadyExecedTargetCount[_parts.Owner] != 0)
                 return;
@@ -90,16 +90,16 @@ namespace Elements
             }
             else
                 dictionary.Add(_parts.Owner.DummyPartsData, BuffDebuffAction.CalculateBuffDebuffParam(_parts, Value, ValueType, BuffParamKind, !IsBuff));
-            _parts.Owner.EnableBuffParam(BuffParamKind, dictionary, _enable: false, _source, IsBuff, _additional: false, ShowsIcon, extraKey: this);
+            _parts.Owner.EnableBuffParam(BuffParamKind, dictionary, _enable: false, Source, IsBuff, _additional: false, ShowsIcon, extraKey: this);
             _parts.Owner.DisableBuffDebuffField(node[_parts.Owner]);
         }
 
         private Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>> node = new Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>>();
 
-        public override void OnEnter(BasePartsData _parts, UnitCtrl _source)
+        public override void OnEnter(BasePartsData _parts)
         {
             UnitCtrl owner = _parts.Owner;
-            base.OnEnter(_parts, _source);
+            base.OnEnter(_parts);
             if (AlreadyExecedTargetCount.ContainsKey(_parts.Owner))
             {
                 AlreadyExecedTargetCount[_parts.Owner]++;
@@ -118,8 +118,8 @@ namespace Elements
                 dictionary.Add(_parts.Owner.DummyPartsData, BuffDebuffAction.CalculateBuffDebuffParam(_parts, Value, ValueType, BuffParamKind, !IsBuff));
 
             owner.fieldTime = remaining;
-            owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, _source, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false);
-            owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, _source, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this);
+            owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, Source, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false);
+            owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, Source, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this);
             node[owner] = owner.EnableBuffDebuffField(this);
     }
 
@@ -129,7 +129,7 @@ namespace Elements
             PERCENTAGE = 2,
         }
 
-        public enum eEffectType
+        public enum eFieldEffectType
         {
             NONE,
             BUFF,

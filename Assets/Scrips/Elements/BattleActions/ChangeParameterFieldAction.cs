@@ -54,7 +54,7 @@ namespace Elements
                 : eFieldTargetType.ENEMY;
             parameterFieldData.PauseTarget = _skill.BlackOutTime > 0.0 ? _source : null;
             parameterFieldData.TargetTalentId = (int)_valueDictionary[eValueNumber.VALUE_7];
-            parameterFieldData.EffectType = (ChangeParameterFieldData.eEffectType)ActionDetail3;
+            parameterFieldData.EffectType = (ChangeParameterFieldData.eFieldEffectType)ActionDetail3;
             parameterFieldData.TargetList = new List<BasePartsData>();
             parameterFieldData.TargetSet = new HashSet<BasePartsData>();
             parameterFieldData.Value = intReverseTruncate;

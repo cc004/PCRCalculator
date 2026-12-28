@@ -32,7 +32,7 @@ namespace Elements
 				AbnormalState = eOverwriteAbnormalState,
 				TargetList = new List<BasePartsData>(),
                 TargetSet = new HashSet<BasePartsData>(),
-                EffectValue = (float)base.Value[eValueNumber.VALUE_1],
+                EffectValue = (double)base.Value[eValueNumber.VALUE_1],
 				Source = _source,
 				Skill = _skill,
 				ActionParameter = this,
