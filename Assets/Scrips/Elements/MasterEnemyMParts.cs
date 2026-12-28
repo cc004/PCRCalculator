@@ -106,37 +106,26 @@ namespace Elements
 
         public class EnemyMParts
         {
-            /*protected int _enemy_id;
-            protected int _child_enemy_parameter_1;
-            protected int _child_enemy_parameter_2;
-            protected int _child_enemy_parameter_3;
-            protected int _child_enemy_parameter_4;
-            protected int _child_enemy_parameter_5;*/
+            private const int MAX_PARAMETRE_NUM = 5;
+            private readonly int[] childEnemyParameter = new int[MAX_PARAMETRE_NUM];
 
-            public int enemy_id;// => this._enemy_id;
+            public int enemy_id { get; }
+            public int child_enemy_parameter_1 { get; }
+            public int child_enemy_parameter_2 { get; }
+            public int child_enemy_parameter_3 { get; }
+            public int child_enemy_parameter_4 { get; }
+            public int child_enemy_parameter_5 { get; }
 
-            public int child_enemy_parameter_1;// => this._child_enemy_parameter_1;
-
-            public int child_enemy_parameter_2;// => this._child_enemy_parameter_2;
-
-            public int child_enemy_parameter_3;// => this._child_enemy_parameter_3;
-
-            public int child_enemy_parameter_4;// => this._child_enemy_parameter_4;
-
-            public int child_enemy_parameter_5;// => this._child_enemy_parameter_5;
-
-            public int GetChildUnitId(int _index)
+            private void SetUp()
             {
-                switch (_index)
-                {
-                    case 1: return child_enemy_parameter_1;
-                    case 2: return child_enemy_parameter_2;
-                    case 3: return child_enemy_parameter_3;
-                    case 4: return child_enemy_parameter_4;
-                    case 5: return child_enemy_parameter_5;
-                    default: throw new System.IndexOutOfRangeException();
-                }
+                childEnemyParameter[0] = child_enemy_parameter_1;
+                childEnemyParameter[1] = child_enemy_parameter_2;
+                childEnemyParameter[2] = child_enemy_parameter_3;
+                childEnemyParameter[3] = child_enemy_parameter_4;
+                childEnemyParameter[4] = child_enemy_parameter_5;
             }
+
+            public int GetChildUnitId(int _index) => childEnemyParameter[_index - 1];
 
             public EnemyMParts(
               int enemy_id = 0,
@@ -152,6 +141,7 @@ namespace Elements
                 this.child_enemy_parameter_3 = child_enemy_parameter_3;
                 this.child_enemy_parameter_4 = child_enemy_parameter_4;
                 this.child_enemy_parameter_5 = child_enemy_parameter_5;
+                SetUp();
             }
         }
     }
