@@ -26,6 +26,10 @@ Check(BattleUtil.DoubleToLong(2_147_483_648.9999995) == 2_147_483_649L, "64-bit 
 Check(BattleUtil.DoubleToIntReverseTruncate(1000.00001) == 1001, "positive reverse");
 Check(BattleUtil.DoubleToLongReverseTruncate(-1000.00001) == -1001L, "negative reverse");
 Check(BattleUtil.DoubleToLongReverseTruncate(Math.BitIncrement(1000d)) == 1000L, "near integer");
+Check(BattleUtil.DoubleToIntReverseTruncate(-2.125d) == -3, "int reverse uses floor below zero");
+Check(BattleUtil.DoubleToLongReverseTruncate(4_294_967_296.25d) == 4_294_967_297L &&
+      BattleUtil.DoubleToLongReverseTruncate(Math.BitDecrement(-4_294_967_296d)) == -4_294_967_296L,
+      "keep the whole part and rounded result in Int64");
 Check(BattleUtil.DoubleToPerMile(3_123_456.7891) == 3_123_456.789, "uncapped per mille");
 Check((double)BattleUtil.ReverseTruncateParameter(-1000.00001) == -1001, "shield parameter");
 

@@ -179,14 +179,14 @@ namespace Elements
     {
       int whole = (int)_num;
       if (Approximately(whole, _num)) return whole;
-      return (int)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToInt(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
 
     public static long DoubleToLongReverseTruncate(double _num)
     {
       long whole = (long)_num;
       if (Approximately(whole, _num)) return whole;
-      return (long)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToLong(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
 
     public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
