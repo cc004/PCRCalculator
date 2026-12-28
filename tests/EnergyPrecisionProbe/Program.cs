@@ -25,6 +25,38 @@ Check(clamp(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, "multiply before tru
 Check(BattleUtil.LessThanOrApproximately(1000d, 999.9999999999997) && !BattleUtil.LessThanOrApproximately(1000d, 999.999), "UB comparison");
 Check(clamp(999.5d, 1000d) == 999.5d, "real deficit");
 
+{
+    var routines = new CoroutineManager();
+    routines.Init(new());
+    var areaBattle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(areaBattle, routines);
+    var owner = new UnitCtrl { PlayingNoCutinMotion = true };
+    typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(owner, areaBattle);
+    var timer = new ContinuousAttackNearByAction.ContinuousAttackNearByData
+    {
+        Enable = true, ReleaseType = ContinuousAttackNearByAction.eReleaseType.TIMER,
+        Timer = owner.DeltaTimeForPause
+    };
+    owner.StartCountinuousAttackNearByAttack(timer);
+    routines._Update();
+    routines._Update();
+    Check(timer.Timer == 0f && timer.Enable, "nearby attack survives exact zero");
+    routines._Update();
+    Check(!timer.Enable, "nearby attack expires below zero");
+
+    var action = (ContinuousAttackNearByAction)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(ContinuousAttackNearByAction));
+    typeof(ActionParameter).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(action, areaBattle);
+    action.ActionDetail1 = (int)ContinuousAttackNearByAction.eReleaseType.ENERGY;
+    action.ExecAction(owner, new BasePartsData { Owner = owner }, 0, null, new Skill(), 0, null, new ValueDictionary());
+    Check(owner.GetIsReduceEnergy(), "nearby energy attack starts on the target owner");
+    owner.IsDead = true;
+    routines._Update();
+    Check(!owner.GetIsReduceEnergy(), "death releases energy drain");
+}
+
 // Check the actual setter used by both costs and gains, including a carry at the cap.
 var unit = new UnitCtrl();
 typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!

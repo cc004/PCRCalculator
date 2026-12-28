@@ -52,7 +52,7 @@ namespace Elements
         IF_FOR_ALL = 28,
         SEARCH_AREA_CHANGE = 29, //忽略，没有角色有这个技能
         DESTROY = 30, //只有中二有的即死
-        CONTINUOUS_ATTACK_NEARBY = 31, //忽略，没有角色有这个技能
+        CONTINUOUS_ATTACK_NEARBY = 31,
         [Description("生命偷取")]
         ENCHANT_LIFE_STEAL = 32, //只有妹法大招有这个技能
         ENCHANT_STRIKE_BACK = 33,//33
