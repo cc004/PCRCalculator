@@ -123,6 +123,50 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 
 BattleFrameBoundaryCheck.Run();
 
+var beforeAction = BattleManager.Instance;
+try
+{
+    BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
+    var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
+        .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
+    var flying = new UnitCtrl();
+    var air = new BasePartsData { Owner = flying };
+    var ground = new BasePartsData { Owner = new UnitCtrl() };
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(flying)!;
+    flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = true;
+    flying.gameObject = new GameObject();
+    flying.DummyPartsData = air;
+    typeof(UnitCtrl).GetField("bottomTransform", hidden)!.SetValue(flying, flying.gameObject.transform);
+    var reflectionController = new UnitActionController { Owner = flying, transform = flying.transform };
+    typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(reflectionController, BattleManager.Instance);
+    var reflection = new AttackAction
+    {
+        ActionType = eActionType.REFLEXIVE, TargetAssignment = eTargetAssignment.OWNER_SITE,
+        TargetSort = PriorityPattern.ABSOLUTE_POSITION, TargetNum = 1, TargetList = new(),
+        Value = new() { [eValueNumber.VALUE_1] = 0 }, ActionChildrenIndexes = new() { 1 }
+    };
+    var child = new AttackAction
+    {
+        ReferencedByReflection = true, TargetAssignment = eTargetAssignment.OTHER_SIDE, TargetNum = 2,
+        TargetSort = PriorityPattern.FORWARD, TargetList = new(), Value = new() { [eValueNumber.VALUE_1] = 0 }
+    };
+    var skill = new Skill { ActionParameters = new() { reflection, child } };
+    typeof(UnitActionController).GetProperty("skillDictionary")!.SetValue(reflectionController, new Dictionary<int, Skill> { [1] = skill });
+    foreach (int detail in new[] { 1, 2, 3, 4 })
+    {
+        reflection.ActionDetail1 = detail;
+        reflectionController.SearchTargetByAction(1);
+        Check(child.IsFlightStateTargetByReflection == (detail == 1 || detail == 4), "center state " + detail);
+        child.TargetList = new() { ground, air };
+        filter(child);
+        Check(child.TargetList.Single() == (detail == 1 || detail == 4 ? air : ground), "reflection center " + detail);
+    }
+    flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = false;
+    reflectionController.SearchTargetByAction(1);
+    Check(!child.IsFlightStateTargetByReflection, "do not retain a previous target's flight state");
+}
+finally { BattleManager.Instance = beforeAction; }
+
 var shot = new Shot();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
 Check(!shot.Test(-10, 1) && !shot.Test(10, -1), "not reached");
