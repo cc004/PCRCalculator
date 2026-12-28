@@ -8982,7 +8982,8 @@ this.updateCurColor();
                     continue;
 
                 var targets = IsOther != IsConfusionOrConvert() ? battleManager.UnitList : battleManager.EnemyList;
-                for (int i = 0; i < targets.Count; ++i)
+                int count = targets.Count;
+                for (int i = 0; i < count; ++i)
                 {
                     var target = targets[i];
                     if (target == this || target.IsPhantom || target.IsStealth)
@@ -9028,10 +9029,16 @@ this.updateCurColor();
 
             long Absorb(long damage)
             {
-                long absorbed = Math.Min(damage, _data.AbsorberValue);
-                battleManager.SubstructEnemyPoint(absorbed);
-                _data.AbsorberValue -= absorbed;
-                return damage - absorbed;
+                long remaining = _data.AbsorberValue;
+                if (damage > remaining)
+                {
+                    battleManager.SubstructEnemyPoint(remaining);
+                    _data.AbsorberValue = 0;
+                    return damage - remaining;
+                }
+                _data.AbsorberValue -= damage;
+                battleManager.SubstructEnemyPoint(damage);
+                return 0;
             }
         }
 
