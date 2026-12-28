@@ -713,6 +713,7 @@ namespace Elements
                     Vector3 basePosition = default(Vector3);
                     bool considerBodyWidth = true;
                     float position = 0f;
+                    bool flightTarget = false;
                     switch (actionParameter.ActionDetail1)
                     {
                         case 2:
@@ -724,6 +725,7 @@ namespace Elements
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
+                            flightTarget = actionParameter.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                             break;
                         case 3:
                             basePosition = transform.position;
@@ -735,6 +737,7 @@ namespace Elements
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
+                            flightTarget = actionParameter.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                             considerBodyWidth = false;
                             break;
                     }
@@ -743,7 +746,7 @@ namespace Elements
                     {
                         ActionParameter actionParameter2 = _skill.ActionParameters[actionParameter.ActionChildrenIndexes[j]];
                         actionParameter2.Position = position;
-                        actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter);
+                        actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                         searchAndSortTarget(_skill, actionParameter2, basePosition, false, considerBodyWidth);
                     }
                 }
@@ -1401,13 +1404,6 @@ namespace Elements
             battleManager.SetForegroundEnable(true);
         }
 
-        private static bool IsReflectionCenteredOnFlyingTarget(ActionParameter reflection)
-        {
-            return (reflection.ActionDetail1 == 1 || reflection.ActionDetail1 == 4)
-                && reflection.TargetList.Count > 0
-                && reflection.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
-        }
-
         public void AddBlackoutTarget(int _skillId)
         {
             Skill skill = skillDictionary[_skillId];
@@ -1430,10 +1426,12 @@ namespace Elements
                             {
                                 Vector3 _basePosition = new Vector3();
                                 bool _considerBodyWidth = true;
+                                bool flightTarget = false;
                                 switch (actionParameter1.ActionDetail1)
                                 {
                                     case 1:
                                         _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                        flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                         break;
                                     case 2:
                                         _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
@@ -1443,6 +1441,7 @@ namespace Elements
                                         break;
                                     case 4:
                                         _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                        flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                         _considerBodyWidth = false;
                                         break;
                                 }
@@ -1450,7 +1449,7 @@ namespace Elements
                                 for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                                 {
                                     ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
-                                    actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter1);
+                                    actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                                     searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                     for (int index4 = 0; index4 < actionParameter2.TargetNum && index4 != actionParameter2.TargetList.Count; ++index4)
                                     {
@@ -1485,10 +1484,12 @@ namespace Elements
                         {
                             Vector3 _basePosition = new Vector3();
                             bool _considerBodyWidth = true;
+                            bool flightTarget = false;
                             switch (actionParameter1.ActionDetail1)
                             {
                                 case 1:
                                     _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                    flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                     break;
                                 case 2:
                                     _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
@@ -1498,6 +1499,7 @@ namespace Elements
                                     break;
                                 case 4:
                                     _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                    flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                     _considerBodyWidth = false;
                                     break;
                             }
@@ -1505,7 +1507,7 @@ namespace Elements
                             for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                             {
                                 ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
-                                actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter1);
+                                actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                                 searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                 actionParameter2.IsSearchAndSorted = false;
                             }
