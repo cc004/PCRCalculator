@@ -17,6 +17,12 @@ Check(BattleUtil.DoubleToLongReverseTruncate(Math.BitIncrement(1000d)) == 1000L,
 Check(BattleUtil.DoubleToPerMile(3_123_456.7891) == 3_123_456.789, "uncapped per mille");
 Check((double)BattleUtil.ReverseTruncateParameter(-1000.00001) == -1001, "shield parameter");
 
+var boss = new MasterEnemyMParts.EnemyMParts(90, 31, 42, 53, 64, 75);
+Check(Enumerable.Range(1, 5).Select(boss.GetChildUnitId).SequenceEqual(new[] { 31, 42, 53, 64, 75 }),
+    "multipart enemy slots are one-based");
+Check(typeof(PartsData).GetMethod("Initialize", new[] { typeof(MasterEnemyMParts.EnemyMParts), typeof(BattleManager) }) != null,
+    "multipart initialization takes the battle manager");
+
 var wide = new WidePart { Owner = new UnitCtrl() };
 var resist = typeof(BasePartsData).GetField("debuffResistIdDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!;
 var resistance = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)resist.GetValue(wide)!;

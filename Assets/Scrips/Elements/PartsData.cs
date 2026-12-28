@@ -95,8 +95,9 @@ namespace Elements
 
         // => this.battleEffectPool = (BattleEffectPoolInterface)SingletonTreeTreeFunc.CreateSingletonTree<PartsData>().Get<BattleEffectPool>();
 
-        public void Initialize(MasterEnemyMParts.EnemyMParts _enemyMParts)
+        public void Initialize(MasterEnemyMParts.EnemyMParts _enemyMParts, BattleManager _battleManager)
         {
+            SetBattleManager(_battleManager);
             BattleSpineController currentSpineCtrl = Owner.GetCurrentSpineCtrl();
             foreach (AttachmentNamePair attachmentNamePair in AttachmentNamePairList)
             {
@@ -110,28 +111,7 @@ namespace Elements
             centerBone = currentSpineCtrl.skeleton.FindBone(boneName);
             stateBone = currentSpineCtrl.skeleton.FindBone(string.Format("State_{0:D2}", Index));
             fixedCenterPos = Vector3.Scale(new Vector3(centerBone.worldX, centerBone.worldY, 0.0f), Owner.UnitSpineCtrl.transform.lossyScale);
-            int unit_id = EnemyId;
-            if (_enemyMParts != null)
-            {
-                switch (Index)
-                {
-                    case 1:
-                        unit_id = _enemyMParts.child_enemy_parameter_1;
-                        break;
-                    case 2:
-                        unit_id = _enemyMParts.child_enemy_parameter_2;
-                        break;
-                    case 3:
-                        unit_id = _enemyMParts.child_enemy_parameter_3;
-                        break;
-                    case 4:
-                        unit_id = _enemyMParts.child_enemy_parameter_4;
-                        break;
-                    case 5:
-                        unit_id = _enemyMParts.child_enemy_parameter_5;
-                        break;
-                }
-            }
+            int unit_id = _enemyMParts == null ? EnemyId : _enemyMParts.GetChildUnitId(Index);
             // MasterEnemyParameter.EnemyParameter fromAllKind = ManagerSingleton<MasterDataManager>.Instance.masterEnemyParameter.GetFromAllKind(unit_id);
             var data = MyGameCtrl.Instance.tempData.MPartsDataDic == null ? GuildManager.EnemyDataDic[EnemyId == 100000001 ? Index + 400000000 : EnemyId]
                 : MyGameCtrl.Instance.tempData.MPartsDataDic[unit_id]; 
