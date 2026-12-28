@@ -219,6 +219,19 @@ finally
     Check(data.LimitTime == 15f - BattleManager.DeltaTime_60fps, "the target's clock advances even when the caster is idle");
 }
 
+{
+    const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+    bool scalar = typeof(DoubleWithEx).IsValueType;
+    var amount = scalar ? typeof(double) : typeof(DoubleWithEx);
+    var result = scalar ? typeof(long) : typeof(LongWithEx);
+    var reduce = typeof(UnitCtrl).GetMethod("applyReductionDamage", instance)!.GetParameters();
+    var impl = typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.GetParameters();
+    Check(reduce[3].ParameterType == amount.MakeByRefType() && reduce[4].ParameterType == amount.MakeByRefType() &&
+          impl[1].ParameterType == amount.MakeByRefType() && impl[2].ParameterType == amount.MakeByRefType(),
+          "pass both damage channels by reference without changing the build's numeric type");
+    Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
+}
+
 Console.WriteLine("PASS DamagePrecisionProbe");
 
 sealed class WidePart : BasePartsData

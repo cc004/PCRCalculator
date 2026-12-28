@@ -10077,7 +10077,11 @@ this.updateCurColor();
 
             BattleManager.RecordCritical(data, _critical, data.criticalSegment);
             var num1 = setDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
-                _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);
+                _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId,
+#if !REDUCE_ANALYSE
+                callBack,
+#endif
+                out bool isHit);
             if (_skill != null && isHit && _byAttack && OnDamageForExecToSource != null)
             {
                 var actionParameter = _skill.ActionParameters.Find(x => x.ActionId == _actionId);
@@ -10365,8 +10369,8 @@ this.updateCurColor();
             DamageData damageData,
             Skill skill,
             int actionId,
-            ref DoubleWithEx damage,
-            ref DoubleWithEx damageForEnergy,
+            ref ReductionAmount damage,
+            ref ReductionAmount damageForEnergy,
             bool isIgnoreDamageCutAction,
             ref Resistance isNoDamageByResist)
         {
@@ -10412,8 +10416,8 @@ this.updateCurColor();
 
         private void applyReductionDamageImpl(
             DamageData damageData,
-            ref DoubleWithEx damage,
-            ref DoubleWithEx damageForEnergy,
+            ref ReductionAmount damage,
+            ref ReductionAmount damageForEnergy,
             eAbnormalStateCategory abnormalStateCategory,
             Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionary,
             Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionaryForEnergy,
@@ -10435,17 +10439,17 @@ this.updateCurColor();
 
             if (remainingReduction > 0.0)
             {
-                DoubleWithEx appliedReduction = damage.Min(remainingReduction);
+                double appliedReduction = Math.Min(damage, remainingReduction);
                 if (BattleUtil.DoubleToLong(damage) <= 0)
                 {
                     isNoDamageByResist = true;
                 }
-                if ((double)appliedReduction > 0.0)
+                if (appliedReduction > 0.0)
                 {
                     damage -= appliedReduction;
                     if (reductionDamageDictionary != null && shouldRecord)
                     {
-                        reductionDamageDictionary[damageData.Target] = usedReduction + (double)appliedReduction;
+                        reductionDamageDictionary[damageData.Target] = usedReduction + appliedReduction;
                     }
                     if (BattleUtil.DoubleToLong(damage) <= 0)
                     {
@@ -10456,13 +10460,13 @@ this.updateCurColor();
 
             if (remainingReductionForEnergy > 0.0)
             {
-                DoubleWithEx appliedReductionForEnergy = damageForEnergy.Min(remainingReductionForEnergy);
-                if ((double)appliedReductionForEnergy > 0.0)
+                double appliedReductionForEnergy = Math.Min(damageForEnergy, remainingReductionForEnergy);
+                if (appliedReductionForEnergy > 0.0)
                 {
                     damageForEnergy -= appliedReductionForEnergy;
                     if (reductionDamageDictionaryForEnergy != null && shouldRecord)
                     {
-                        reductionDamageDictionaryForEnergy[damageData.Target] = usedReductionForEnergy + (double)appliedReductionForEnergy;
+                        reductionDamageDictionaryForEnergy[damageData.Target] = usedReductionForEnergy + appliedReductionForEnergy;
                     }
                 }
             }
@@ -10490,7 +10494,7 @@ this.updateCurColor();
         }
 
         private static readonly WaitForSeconds LARGE_NUM_SHOW_TIME = new WaitForSeconds(0.2f);
-        private LongWithEx setDamageImpl(
+        private StatAmount setDamageImpl(
           DamageData _damageData,
           bool _byAttack,
           ActionParameter.OnDamageHitDelegate _onDamageHit,
@@ -10503,7 +10507,9 @@ this.updateCurColor();
           UpperLimitFunc _upperLimitFunc,
           double _energyChargeMultiple,
           int _actionId,
+#if !REDUCE_ANALYSE
           Action<string> callBack,
+#endif
           out bool isHit)
         {
             isHit = true;
@@ -10547,7 +10553,7 @@ this.updateCurColor();
                 isHit = false;
                 return 0;
             }
-            DoubleWithEx a = (DoubleWithEx)_damageData.Damage;
+            ReductionAmount a = (ReductionAmount)_damageData.Damage;
             double num1 = _damageData.CriticalDamageRate + _damageData.CriticalDamageRate;
 #if !DONT_USE_EX
             if (_damageData.critVar is { IsConstant: false })
@@ -10570,12 +10576,12 @@ this.updateCurColor();
             }
             bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
             DoubleWithEx totalForBarrier = a;
-            DoubleWithEx b = a;
+            ReductionAmount b = a;
 
             if (usesSegmentSnapshot)
             {
-                a = (DoubleWithEx)_damageData.LogBarrierExpectedDamage;
-                b = (DoubleWithEx)_damageData.LogBarrierExpectedDamageForEnergyCalc;
+                a = (ReductionAmount)_damageData.LogBarrierExpectedDamage;
+                b = (ReductionAmount)_damageData.LogBarrierExpectedDamageForEnergyCalc;
             }
             if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
@@ -10755,22 +10761,15 @@ this.updateCurColor();
                 }
             }
 
-            var num5 = a;
-            double OverrideDamageLimit = _damageData.OverrideDamageLimit;
-            if (OverrideDamageLimit == -1)
-            {
-                num5 = a.Min(BattleDefine.MAX_DAMAGE);
-                b = b.Min(BattleDefine.MAX_DAMAGE);
-            }
-            else
-            {
-                num5 = a.Min(OverrideDamageLimit);
-                b = b.Min(OverrideDamageLimit);
-            }
-
+            double limit = _damageData.OverrideDamageLimit;
+            if (limit == -1) limit = BattleDefine.MAX_DAMAGE;
 #if DONT_USE_EX
+            var num5 = Math.Min(a, limit);
+            b = Math.Min(b, limit);
             var limitDamage = _damageData.LimitDamageFunc;
 #else
+            var num5 = a.Min(limit);
+            b = b.Min(limit);
             var limitDamage = _damageData.LimitDamageWithEx;
 #endif
             if (limitDamage != null)
@@ -10796,8 +10795,8 @@ this.updateCurColor();
                 DoubleWithEx multiplier = _damageData.critVar is { IsConstant: false }
                     ? _damageData.critVar.SelectCritical(num1, 1d) : (_critical ? num1 : 1d);
 #endif
-                num5 = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(num5), multiplier);
-                b = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(b), multiplier);
+                num5 = (ReductionAmount)_upperLimitFunc(BattleUtil.DoubleToLong(num5), multiplier);
+                b = (ReductionAmount)_upperLimitFunc(BattleUtil.DoubleToLong(b), multiplier);
             }
             /*if (_damageData.Source != null && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
             {
@@ -10907,7 +10906,7 @@ this.updateCurColor();
             }
 
 #if DONT_USE_EX
-            var _fDamage = resisted ? num5 : num5.Max(1d);
+            DoubleWithEx _fDamage = resisted ? num5 : Math.Max(num5, 1d);
 #else
             var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
 #endif
