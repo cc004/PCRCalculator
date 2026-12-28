@@ -33,7 +33,6 @@ void CheckInvertedHeal()
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
         unit.DummyPartsData = new BasePartsData { Owner = unit };
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
-        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         void Hit(double rate, bool disabled, long expected)
         {
             flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
@@ -45,6 +44,20 @@ void CheckInvertedHeal()
             Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
                 $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
         }
+
+        // Separate the attack snapshot for HP from the one used for damage TP.
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
+        var snapshot = new DamageData
+        {
+            Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.ATTACK,
+            LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
+            TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
+        };
+        var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+        unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
+        Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
+
+        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
         Hit(.5, true, 1);

@@ -10821,7 +10821,10 @@ this.updateCurColor();
                 return 0L;
             }
             if (_skill != null && _damageData.ActionType == eActionType.ATTACK)
+            {
                 num5 *= _skill.AweValue;
+                b *= _skill.AweValue;
+            }
 
             if (ConvertDamageOverTimeData != null && ConvertDamageOverTimeData.Enable && !ignore_damage_cut_action && SkillDefine.CONVERT_DAMAGE_OVER_TIME_TARGET_ACTION.Contains(_damageData.ActionType))
             {
