@@ -207,6 +207,29 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
 
 // Keep the same source bytes across the conversion change. The old cache
 // could contain 100,000,000 even when the raw enemy HP was 99,999,999.
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var owner = new PCRCaculator.UnitData { unitId = 100101 };
+    var stats = new UnitRarityData { unitId = owner.unitId, rankData = new UnitRankData() };
+    stats.raritydatas.Add(new BaseData { Atk = 1001 });
+    stats.ratitydatas_rate.Add(new double[17]);
+    manager.UnitStoryEffectDic[owner.unitId] = new();
+    var equip = new PCRCaculator.SQL.ex_equipment_data
+    {
+        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5,
+        status = { [eParamType.ATK] = new[] { 50, 100 } }
+    };
+    manager.UnitExEquips[owner.unitId] = new[] { new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = equip } };
+    owner.exEquip[0] = 1;
+    owner.exEquipLevel[0] = 5;
+    owner.exEquipSubs[0] = new[] { 0, 0, 0, 1 };
+    Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
+    equip.rarity = 4;
+    Check(stats.GetBaseData(owner).Atk == 1052, "ordinary EX growth ignores substats");
+    MainManager.Instance = oldManager;
+}
+
 var file = Path.GetTempFileName();
 try
 {
