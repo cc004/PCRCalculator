@@ -33,9 +33,20 @@ internal static class CurrentEnemyCheck
         var attack = (AttackAction)RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
         var field = typeof(AttackActionBase).GetField("parts", Hidden)!;
         attack.ExecActionOnStart(new Skill { SkillId = 1 }, source, null);
-        Check(field.GetValue(attack) == source.DummyPartsData, "normal attack uses body, not arbitrary part");
+        Check(field.GetValue(attack) == null, "an unbound normal attack must not use the body");
         attack.ExecActionOnStart(new Skill { SkillId = 123, ParameterTarget = 2 }, source, null);
         Check(field.GetValue(attack) == part, "numbered part is preserved");
+
+        var zero = new PartsData { Owner = source, Index = 0 };
+        source.BossPartsListForBattle.Add(zero);
+        source.BossPartsListForBattle.Add(new PartsData { Owner = source, Index = 0 });
+        attack.ExecActionOnStart(new Skill { SkillId = 1 }, source, null);
+        Check(field.GetValue(attack) == zero, "first matching part wins even for index zero");
+        attack.ExecActionOnStart(new Skill { SkillId = 123, ParameterTarget = 7 }, source, null);
+        Check(field.GetValue(attack) == null, "another missing index must not reuse the previous part");
+        attack.ExecActionOnStart(new Skill { SkillId = 1 }, source, null);
+        attack.ExecActionOnStart(new Skill { SkillId = 1 }, new UnitCtrl(), null);
+        Check(field.GetValue(attack) == null, "ordinary attackers never retain a boss part");
 
         var folder = Directory.CreateTempSubdirectory();
         try

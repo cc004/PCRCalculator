@@ -134,7 +134,10 @@ namespace Elements
     private float outQuad(float t)
     {
       float num = t / duration;
-      return (float) (-(double) changeVal * num * (num - 2.0));
+      // The CN client rounds both factors before multiplying (shake frequency).
+      float scaled = (float)(-changeVal * num);
+      float offset = (float)(num - 2f);
+      return (float)(scaled * offset);
     }
 
     private float inOutQuad(float t)

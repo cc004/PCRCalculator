@@ -45,6 +45,13 @@ namespace UnityEngine
             random.InitState(seed);
         }
 
+        public static float Range(float minInclusive, float maxInclusive)
+        {
+            // Consume one draw, with both endpoints available to floating-point callers.
+            float t = (random.Random() & 0x7fffff) / 8388607f;
+            return minInclusive * t + maxInclusive * (1f - t);
+        }
+
         public static int Range(int minInclusive, int maxExclusive)
         {
             return random.Range(minInclusive, maxExclusive);
