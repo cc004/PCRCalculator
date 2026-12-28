@@ -13,6 +13,15 @@ static void Check(bool ok, string label)
 Check((int)UnitCtrl.ActionState.UNION_BURST == 2 && (int)UnitCtrl.ActionState.SUMMON == 6 &&
       (int)UnitCtrl.ActionState.DIE == 7 && (int)UnitCtrl.ActionState.GAME_START == 8, "battle action IDs");
 Check(BattleDefine.MAX_DAMAGE == 9_999_999d, "damage limit");
+string Describe(UnitCtrl.ActionState state) =>
+    new PCRCaculator.Guild.UnitStateChangeData(0, UnitCtrl.ActionState.IDLE, state).GetMainDescribe();
+Check(Describe(UnitCtrl.ActionState.DAMAGE) == "切换到无法行动状态" && Describe(UnitCtrl.ActionState.SUMMON) == "切换到召唤状态" &&
+      Describe(UnitCtrl.ActionState.DIE) == "切换到死亡状态" && Describe(UnitCtrl.ActionState.GAME_START) == "切换到开局状态",
+    "state names follow the battle action IDs");
+typeof(ExcelHelper.ExcelHelper).GetMethod("AddStateColors", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+Check(ExcelHelper.ExcelHelper.stateColors[(int)UnitCtrl.ActionState.DIE] == System.Drawing.Color.FromArgb(135, 135, 135) &&
+      ExcelHelper.ExcelHelper.stateColors[(int)UnitCtrl.ActionState.GAME_START] == System.Drawing.Color.FromArgb(172, 255, 167),
+    "timeline colors follow the battle action IDs");
 Check(typeof(BattleDefine).GetField(nameof(BattleDefine.SKILL_ENERGY_MAX))!.FieldType == typeof(double) &&
       typeof(BattleDefine).GetField(nameof(BattleDefine.MIN_CRITICAL_DAMAGE_RATE))!.FieldType == typeof(long),
       "energy cap and critical minimum types");

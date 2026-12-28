@@ -81,9 +81,9 @@ namespace ExcelHelper
             stateColors.Add(Color.FromArgb(151,168,255));
             stateColors.Add(Color.FromArgb(190,190,190));
             stateColors.Add(Color.FromArgb(185,120,100));
+            stateColors.Add(Color.FromArgb(215, 213, 255));
             stateColors.Add(Color.FromArgb(135,135,135));
             stateColors.Add(Color.FromArgb(172,255,167));
-            stateColors.Add(Color.FromArgb(215, 213, 255));
 
         }
         public static void LoadDic()
