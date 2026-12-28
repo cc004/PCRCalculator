@@ -632,6 +632,14 @@ namespace Elements
                 }
             },
             {
+                eAbnormalState.MAGIC_DODGE,
+                new AbnormalConstData
+                {
+                    IconType = eStateIconType.MAGIC_DODGE,
+                    IsBuff = true
+                }
+            },
+            {
                 eAbnormalState.PHYSICS_DODGE,
                 new AbnormalConstData
                 {
@@ -5351,6 +5359,9 @@ this.updateCurColor();
                     break;
                 case eAbnormalState.PHYSICS_DODGE:
                     result = eAbnormalStateCategory.PHYSICS_DODGE;
+                    break;
+                case eAbnormalState.MAGIC_DODGE:
+                    result = eAbnormalStateCategory.MAGIC_DODGE;
                     break;
                 case eAbnormalState.COUNT_BLIND:
                     result = eAbnormalStateCategory.COUNT_BLIND;
