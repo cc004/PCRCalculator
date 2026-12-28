@@ -567,6 +567,34 @@ void CheckStatusApplication()
     speed.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);
     Check(message == "MISS" && BattleManager.randomCounter == draws + 1,
         "the HP cutoff blocks guaranteed crystal at the exact threshold");
+
+    ActionParameter taunt = (TauntAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TauntAction));
+    taunt.ActionDetail1 = 1;
+    taunt.Initialize();
+    taunt.AppendTargetNum(unit, 0);
+    var sourceFlags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", instance)!.GetValue(actor)!;
+    sourceFlags[(int)UnitCtrl.eAbnormalState.SPY] = true;
+    draws = BattleManager.randomCounter;
+    try
+    {
+        taunt.ExecAction(actor, part, 0, null, null, 0f, null, values);
+        Check(BattleManager.randomCounter == draws + 1, "eight-argument taunt rolls before checking spy");
+        taunt.ExecAction(actor, part, 0, null, null, 0f, null, values, null);
+        Check(BattleManager.randomCounter == draws + 2, "logging entry uses the same single draw");
+    }
+    finally { sourceFlags[(int)UnitCtrl.eAbnormalState.SPY] = false; }
+
+    unit.IsBoss = false;
+    var savedRoll = BattleManager.OnCallRandom;
+    double tauntChance = 1;
+    BattleManager.OnCallRandom = r => tauntChance = r.targetResult;
+    try
+    {
+        taunt.ExecAction(actor, part, 0, null, new Skill { Level = 16 }, 0f, null, values);
+        Check(tauntChance == 0d && BattleManager.randomCounter == draws + 3, "taunt uses the level threshold after drawing");
+    }
+    finally { BattleManager.OnCallRandom = savedRoll; }
+
     var attack = NewCast();
     var multiplier = typeof(AttackAction).GetMethod("getCriticalDamageRate", instance)!;
     values[eValueNumber.VALUE_6] = 1e-17;
