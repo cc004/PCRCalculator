@@ -1240,7 +1240,7 @@ namespace PCRCaculator.SQL
             {
                 var enhanceLevel = GetOptionalDatas<ex_equipment_enhance_data>()
                     .GroupBy(x => x.rarity)
-                    .ToDictionary(g => g.Key, g => g.Max(x => x.enhance_level));
+                    .ToDictionary(g => g.Key, g => (max: g.Max(x => x.enhance_level), count: g.Count()));
 
                 var subStatusGroupData = GetOptionalDatas<ex_equipment_sub_status_group>();
                 var subStatusGroups = subStatusGroupData != null ?
@@ -1272,7 +1272,7 @@ namespace PCRCaculator.SQL
                                 }
                             }
                         }
-                        return x.SetEnhanceLevelMax(enhanceLevel[x.rarity]);
+                        return x.SetEnhanceLevelMax(enhanceLevel[x.rarity].max, enhanceLevel[x.rarity].count);
                     })
                     .GroupBy(x => x.category)
                     .ToDictionary(g => g.Key,
@@ -1302,13 +1302,13 @@ namespace PCRCaculator.SQL
             foreach (var pair in rarityDic)
             {
                 List<int[]> eq = new List<int[]>();
-                List<BaseData> datas1 = new List<BaseData>();
+                var datas1 = new List<double[]>();
                 try
                 {
                     foreach (var t2 in equipDic[pair.Key])
                         eq.Add(t2.GetEquips());
                     foreach (var t3 in rankStateDic[pair.Key])
-                        datas1.Add(t3.GetBaseData());
+                        datas1.Add(t3.GetRawValues());
                     //eq.RemoveAt(eq.Count - 1);
                     //datas1.RemoveAt(datas1.Count - 1);
                 }
@@ -1392,11 +1392,11 @@ namespace PCRCaculator.SQL
                 skillData.loopStart = pattern.loop_start;
                 skillData.loopEnd = pattern.loop_end;
                 skillData.atkPatterns = pattern.GetAllPatterns().ToArray();
-                List<BaseData> d1 = new List<BaseData>();
+                var d1 = new List<double[]>();
                 var d2 = new List<double[]>();
                 foreach (var t6 in pair.Value)
                 {
-                    d1.Add(t6.GetBaseData());
+                    d1.Add(t6.GetRawValues());
                     d2.Add(t6.GetBaseDataGrowth());
                 }
                 UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
@@ -1968,7 +1968,7 @@ namespace PCRCaculator.SQL
                 equipment.salePrice = dd.sale_price;
                 equipment.requireLevel = dd.require_level;
                 equipment.data = dd.GetBaseData();
-                equipment.data_rate = dic2.ContainsKey(dd.equipment_id) ? dic2[dd.equipment_id].GetBaseData() : new BaseData();
+                equipment.data_rate = dic2.ContainsKey(dd.equipment_id) ? dic2[dd.equipment_id].GetRawValues() : new double[17];
                 dic.Add(dd.equipment_id, equipment);
             }
             return dic;

@@ -42,9 +42,12 @@ namespace PCRCaculator.SQL
     public class ex_equipment_data
     {
         public int levelMax;
-        public ex_equipment_data SetEnhanceLevelMax(int level)
+        /// <summary>该星级的强化记录数，国服用它作低星插值的分母。</summary>
+        public int enhanceRecordCount;
+        public ex_equipment_data SetEnhanceLevelMax(int level, int recordCount)
         {
             levelMax = level;
+            enhanceRecordCount = recordCount;
             return this;
         }
 

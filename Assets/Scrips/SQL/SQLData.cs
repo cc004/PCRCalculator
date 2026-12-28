@@ -64,6 +64,14 @@ namespace PCRCaculator.SQL
             physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
             energy_reduce_rate, accuracy);
         }
+        /// <summary>主表原值，顺序同 BaseData，不舍入到百分位。</summary>
+        public double[] GetRawValues()
+        {
+            return new[] { hp, atk, def, magic_str, magic_def, physical_critical,//0-5
+            magic_critical, dodge, life_steal, wave_hp_recovery, wave_energy_recovery, //6-9
+            physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
+            energy_reduce_rate, accuracy };
+        }
     }
 
     public class enemy_m_parts
