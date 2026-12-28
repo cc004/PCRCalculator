@@ -114,6 +114,48 @@ void CheckInvertedHeal()
         }
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
 
+        unit.Atk = 1000;
+        var weaken = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.ATK, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        var resist = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(unit.DummyPartsData)!;
+        resist[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 0 };
+        weaken.OnEnter(unit.DummyPartsData);
+        Check((long)unit.Atk == 900, "enter the debuff field");
+        resist[0][UnitCtrl.BuffParamKind.ATK] = 30;
+        Check((long)BuffDebuffAction.CalculateBuffDebuffParam(unit.DummyPartsData, 100,
+            BuffDebuffAction.eChangeParameterType.FIXED, UnitCtrl.BuffParamKind.ATK, true) == -70, "the target gained resistance meanwhile");
+        weaken.OnExit(unit.DummyPartsData);
+        Check((long)unit.Atk == 1000, "leaving a field removes the amount applied on entry");
+
+        var stats = MyGameCtrl.Instance.BattleStats;
+        stats.LogLevel = BattleStatisticsLogLevel.BuffFlow | BattleStatisticsLogLevel.BossDef;
+        stats.Reset();
+        typeof(UnitCtrl).GetProperty("UnitId")!.SetValue(marker, 312345);
+        unit.IsOther = true;
+        unit.Def = 500;
+        var ordinary = unit.DummyPartsData;
+        var logged = new SourceLogPart { Owner = unit };
+        ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(logged)!)[0] = new();
+        unit.DummyPartsData = logged;
+        var corrode = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.DEF, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        corrode.OnEnter(logged);
+        corrode.OnExit(logged);
+        Check(logged.Sources.Count == 2 && logged.Sources.All(from => from == null), "parameter fields log no source unit");
+        Check(stats.BossDefEvents.Count == 2 && stats.BossDefEvents.All(change => change.SourceUnitId == marker.UnitId) &&
+            stats.BuffDebuffEvents.Count > 0 && stats.BuffDebuffEvents.All(change => change.SourceUnitId == marker.UnitId),
+            "calculator statistics still name the field owner");
+        unit.DummyPartsData = ordinary;
+        unit.IsOther = false;
+
         marker.UnionBurstSkillId = 7;
         unit.DummyPartsData.TotalDamage = 99_999_800;
         foreach (long total in new[] { 99_999_900L, 99_999_999L, 99_999_999L })
@@ -456,6 +498,17 @@ try
 finally { folder.Delete(true); }
 
 Console.WriteLine("PASS RecoveryPrecisionProbe");
+
+sealed class SourceLogPart : BasePartsData
+{
+    public readonly List<UnitCtrl> Sources = new();
+    public override void SetBuffDebuff(bool _enable, LongWithEx _value, UnitCtrl.BuffParamKind _kind,
+        UnitCtrl _source, BattleLogIntreface _battleLog, bool _additional)
+    {
+        if (_kind != UnitCtrl.BuffParamKind.NUM) Sources.Add(_source);
+        base.SetBuffDebuff(_enable, _value, _kind, _source, _battleLog, _additional);
+    }
+}
 
 sealed class TestSource : IDataBaseManager
 {

@@ -82,19 +82,13 @@ namespace Elements
             AlreadyExecedTargetCount[_parts.Owner]--;
             if (AlreadyExecedTargetCount[_parts.Owner] != 0)
                 return;
-            Dictionary<BasePartsData, LongWithEx> dictionary = new Dictionary<BasePartsData, LongWithEx>();
-            if (_parts.Owner.IsPartsBoss && BuffParamKind != UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE && (BuffParamKind != UnitCtrl.BuffParamKind.MOVE_SPEED && BuffParamKind != UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE) && BuffParamKind != UnitCtrl.BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE)
-            {
-                for (int index = 0; index < _parts.Owner.BossPartsListForBattle.Count; ++index)
-                    dictionary.Add(_parts.Owner.BossPartsListForBattle[index], BuffDebuffAction.CalculateBuffDebuffParam(_parts.Owner.BossPartsListForBattle[index], Value, ValueType, BuffParamKind, !IsBuff));
-            }
-            else
-                dictionary.Add(_parts.Owner.DummyPartsData, BuffDebuffAction.CalculateBuffDebuffParam(_parts, Value, ValueType, BuffParamKind, !IsBuff));
-            _parts.Owner.EnableBuffParam(BuffParamKind, dictionary, _enable: false, Source, IsBuff, _additional: false, ShowsIcon, extraKey: this);
+            // 移除进入时加上的数值。停留期间属性或抗性变化时，重新计算会留下差额。
+            _parts.Owner.EnableBuffParam(BuffParamKind, appliedValues[_parts.Owner], _enable: false, null, IsBuff, _additional: false, ShowsIcon, extraKey: this, _statsSource: Source);
             _parts.Owner.DisableBuffDebuffField(node[_parts.Owner]);
         }
 
         private Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>> node = new Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>>();
+        private readonly Dictionary<UnitCtrl, Dictionary<BasePartsData, LongWithEx>> appliedValues = new Dictionary<UnitCtrl, Dictionary<BasePartsData, LongWithEx>>();
 
         public override void OnEnter(BasePartsData _parts)
         {
@@ -117,9 +111,10 @@ namespace Elements
             else
                 dictionary.Add(_parts.Owner.DummyPartsData, BuffDebuffAction.CalculateBuffDebuffParam(_parts, Value, ValueType, BuffParamKind, !IsBuff));
 
+            appliedValues[owner] = dictionary;
             owner.fieldTime = remaining;
-            owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, Source, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false);
-            owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, Source, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this);
+            owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, null, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false, _statsSource: Source);
+            owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, null, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this, _statsSource: Source);
             node[owner] = owner.EnableBuffDebuffField(this);
     }
 
