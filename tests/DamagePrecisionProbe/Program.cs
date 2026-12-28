@@ -67,6 +67,7 @@ Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtr
     attack.Initialize();
     new UnityEngine.GameObject().AddComponent(wide.Owner);
     wide.Owner.Awake();
+    wide.Owner.Atk = 0;
     attack.ActionExecTimeList = new() { new() };
     attack.ActionWeightSum = 1d;
     attack.LimitDamageDictionaryAtk = new() { [wide] = 100 };
@@ -74,7 +75,9 @@ Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtr
     var create = typeof(AttackAction).GetMethod("createDamageData", BindingFlags.Instance | BindingFlags.NonPublic)!;
     foreach (bool physical in new[] { true, false })
     {
-        var hit = (DamageData)create.Invoke(attack, new object[] { wide.Owner, wide, 0, new ValueDictionary(),
+        var hit = (DamageData)create.Invoke(attack, new object[] { wide.Owner, wide, 0,
+            new ValueDictionary { [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_3] = 0,
+                [eValueNumber.VALUE_5] = 0, [eValueNumber.VALUE_6] = 0, [eValueNumber.VALUE_7] = 0 },
             AttackActionBase.eAttackType.PHYSICAL, false, new Skill(), eActionType.ATTACK, physical })!;
         double first = Math.BitDecrement(40d);
         Check(hit.LimitDamageFunc(first) == first && hit.LimitDamageFunc(80d) == 60d &&
@@ -175,10 +178,18 @@ finally
 
 {
     var turns = new CoroutineManager();
-    turns.Init(new());
+    var blackout = new List<UnitCtrl>();
+    turns.Init(blackout);
     var battle = new BattleManager { skipping = true };
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
     var owner = new UnitCtrl();
+    var caster = new UnitCtrl();
+    const BindingFlags state = BindingFlags.Instance | BindingFlags.NonPublic;
+    typeof(UnitCtrl).GetField("staticBattleManager", state)!.SetValue(owner, battle);
+    typeof(UnitCtrl).GetField("staticBattleManager", state)!.SetValue(caster, battle);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)1L);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(caster, (LongWithEx)1L);
+    typeof(UnitCtrl).GetField("_idleOnly", state)!.SetValue(caster, true);
     var source = new UnitActionController();
     typeof(UnitActionController).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
         .SetValue(source, battle);
@@ -191,7 +202,7 @@ finally
     });
     seal.Value = new() { [eValueNumber.VALUE_1] = Math.BitDecrement(3d), [eValueNumber.VALUE_2] = Math.BitDecrement(57d) };
     seal.SetLevel(2);
-    void Apply() => seal.ExecAction(owner, new BasePartsData { Owner = owner }, 0, source, new Skill(), 0, null, seal.Value, _ => { });
+    void Apply() => seal.ExecAction(caster, new BasePartsData { Owner = owner }, 0, source, new Skill(), 0, null, seal.Value, _ => { });
     Apply();
     var data = owner.AttackSealDataDictionary.Values.Single();
     Check(data.maxCount == 3 && (int)data.iconType == 56, "round count but truncate icon");
@@ -200,6 +211,12 @@ finally
     seal.Value[eValueNumber.VALUE_5] = 15;
     Apply();
     Check(data.LimitTime == 15f && data.SealEffectTime == 3f, "recast only refreshes the window");
+    blackout.Add(caster);
+    turns._Update();
+    Check(data.LimitTime == 15f, "the caster's blackout does not advance the target's seal");
+    blackout[0] = owner;
+    turns._Update();
+    Check(data.LimitTime == 15f - BattleManager.DeltaTime_60fps, "the target's clock advances even when the caster is idle");
 }
 
 Console.WriteLine("PASS DamagePrecisionProbe");

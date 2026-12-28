@@ -70,9 +70,10 @@ namespace Elements
           System.Action<string> action)
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-            AppendIsAlreadyExeced(_target.Owner, _num);
+            var owner = _target.Owner;
+            AppendIsAlreadyExeced(owner, _num);
             eStateIconType key = (eStateIconType)(int)_valueDictionary[eValueNumber.VALUE_2];
-            var dataDictionary = _target.Owner.AttackSealDataDictionary;
+            var dataDictionary = owner.AttackSealDataDictionary;
 
             if (dataDictionary.ContainsKey(ActionId))
             {
@@ -86,7 +87,7 @@ namespace Elements
                     (float)_valueDictionary[eValueNumber.VALUE_3], (float)_valueDictionary[eValueNumber.VALUE_5]);
                 dataDictionary.Add(ActionId, _attackSealData);
                 _sourceActionController.AppendCoroutine(
-                    updateAttackSealData(_attackSealData, _source, () => dataDictionary.Remove(ActionId)), ePauseType.SYSTEM, _source);
+                    updateAttackSealData(_attackSealData, owner, () => dataDictionary.Remove(ActionId)), ePauseType.SYSTEM, owner);
             }
             action($"每{(AttackSealData.eExecConditionType)ActionDetail1}增加标记");
         }
