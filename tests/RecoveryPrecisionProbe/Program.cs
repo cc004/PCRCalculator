@@ -17,6 +17,7 @@ void CheckInvertedHeal()
     const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
     var oldGame = MyGameCtrl.Instance;
     var oldMain = MainManager.Instance;
+    var oldBattle = BattleManager.Instance;
     try
     {
         MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
@@ -57,6 +58,34 @@ void CheckInvertedHeal()
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
+        foreach (var (type, tracked) in new[] { (eActionType.RATIO_DAMAGE, true), (eActionType.ATTACK_FIELD, false),
+            (eActionType.SLIP_DAMAGE, false), (eActionType.INHIBIT_HEAL, false), (eActionType.DAMAGE_BY_ATTACK, false) })
+        {
+            var shared = new Skill();
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData, ActionType = type, Damage = 100,
+                IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: shared);
+            Check(shared.AccumulatedTpRecovery.ContainsKey(unit) == tracked, $"{type}: damage TP counted per skill is {tracked}");
+        }
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
+
+        var turns = new CoroutineManager();
+        turns.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+        BattleManager.Instance = battle;
+        var marker = new UnitCtrl { IsOther = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+        marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
+        void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
+            ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+        Mark(null);
+        Check(!unit.SealDictionary.ContainsKey(eStateIconType.NONE), "damage without a skill adds no once-per-skill seal");
+        var marking = new Skill { AlreadyAddAttackSelfSeal = true };
+        Mark(marking);
+        Mark(marking);
+        Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 1 && marking.AlreadyAddAttackSealForAllEnemy,
+            "one seal per skill, independent of the caster's own seal");
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
+
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
@@ -66,6 +95,7 @@ void CheckInvertedHeal()
     }
     finally
     {
+        BattleManager.Instance = oldBattle;
         MainManager.Instance = oldMain;
         MyGameCtrl.Instance = oldGame;
     }
