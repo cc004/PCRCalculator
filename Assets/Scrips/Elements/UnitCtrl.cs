@@ -10657,15 +10657,20 @@ this.updateCurColor();
                 DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
                 bool transcend = false;
 
-                void ApplyLogBarrier(double start, double effect, bool grantsTranscend = true)
+                void ApplyLogBarrier(eAbnormalStateCategory? category = null, bool grantsTranscend = true)
                 {
-                    double Ratio(double value) => (Math.Log((value - start) / effect + 1d) * effect + start) / value;
+                    double start = category.HasValue ? GetAbnormalStateSubValue(category.Value) : battleManager.allLogBarrierStartValue;
                     bool active = (double)total > start;
 #if DONT_USE_EX
                     if (!active) return;
-                    double ratio = Ratio(total);
 #else
                     if (!active && total.IsConstant) return;
+#endif
+                    double effect = category.HasValue ? GetAbnormalStateMainValue(category.Value) : battleManager.allLogBarrierEffectValue;
+                    double Ratio(double value) => (Math.Log((value - start) / effect + 1d) * effect + start) / value;
+#if DONT_USE_EX
+                    double ratio = Ratio(total);
+#else
                     var ratio = total.Select(x => x > start ? Ratio(x) : 1d, $"barrier:{effect}:{start}");
 #endif
                     transcend |= grantsTranscend && active;
@@ -10675,18 +10680,15 @@ this.updateCurColor();
                 }
 
                 if (!battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierStartValue, battleManager.allLogBarrierEffectValue, grantsTranscend: false);
+                    ApplyLogBarrier(grantsTranscend: false);
                 if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                    ApplyLogBarrier(GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
-                        GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR));
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ATK_BARRIR);
                 else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                    ApplyLogBarrier(GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR),
-                        GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR));
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_MGC_BARRIR);
                 if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                    ApplyLogBarrier(GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
-                        GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ALL_BARRIR);
                 if (battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierStartValue, battleManager.allLogBarrierEffectValue);
+                    ApplyLogBarrier();
 
                 var transcendSource = _damageData.Source ?? _damageData.StrikeBackSource;
                 if (transcend && transcendSource != null)
