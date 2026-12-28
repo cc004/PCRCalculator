@@ -241,14 +241,14 @@ namespace Elements
       {
         var tier = tiers[i];
         if (tier.limit_value <= _start) continue;
-        long available = tier.limit_value - _start;
-        if (_additional <= available)
+        long end = unchecked(_start + _additional);
+        if (end < tier.limit_value)
         {
           rate = tier.correction_value;
           break;
         }
-        total += available * tier.correction_value;
-        _additional -= available;
+        total += (tier.limit_value - _start) * tier.correction_value;
+        _additional = end - tier.limit_value;
         _start = tier.limit_value;
       }
       return DoubleToLongReverseTruncate(total + _additional * rate);

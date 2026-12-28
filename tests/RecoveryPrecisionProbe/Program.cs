@@ -119,6 +119,10 @@ Check((double)BattleUtil.CalcAttenuationForEnergy(80, 160) == 80, "cross two rec
 Check((double)BattleUtil.CalcAttenuationForEnergy(200, 40) == 10, "overflow band");
 Check((double)BattleUtil.CalcAttenuationForEnergy(60, .000001) == .000001, "no intermediate truncation");
 Check((long)BattleUtil.CalcAttenuationForLifeSteal(200, 41) == 11, "round drain once after attenuation");
+Check(BattleUtil.CalcAttenuationForLifeSteal(80L, 20L) == 20L &&
+      BattleUtil.CalcAttenuationForLifeSteal(80L, 120L) == 70L, "drain reaches the band limit exactly");
+Check(BattleUtil.CalcAttenuationForLifeSteal(150L, long.MaxValue - 149L) == 1L << 62,
+    "drain compares the signed Int64 sum before subtracting the limit");
 
 var skill = new Skill();
 var battle = new BattleManager { skipping = true };
