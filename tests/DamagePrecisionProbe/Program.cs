@@ -9,6 +9,18 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+{
+    var source = new UnitCtrl { IsOther = true };
+    var ally = new UnitCtrl { IsOther = true };
+    typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .SetValue(ally, new BattleManager { skipping = true });
+    typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(ally, (LongWithEx)1000L);
+    var counter = new StrikeBackData { Source = source, Damage = 100 };
+    int callbacks = 0;
+    counter.Exec(ally, source, 0, () => callbacks++);
+    Check((long)ally.Hp == 1000 && callbacks == 1, "skip a same-side counter and finish once");
+}
+
 Check(BattleUtil.DoubleToLong(16_777_216.999999996) == 16_777_217L, "wide round");
 Check(BattleUtil.DoubleToLong(2_147_483_648.9999995) == 2_147_483_649L, "64-bit conversion");
 Check(BattleUtil.DoubleToIntReverseTruncate(1000.00001) == 1001, "positive reverse");
