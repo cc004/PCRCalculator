@@ -161,6 +161,35 @@ finally
     sandbox.Delete(true);
 }
 
+{
+    var turns = new CoroutineManager();
+    turns.Init(new());
+    var battle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    var owner = new UnitCtrl();
+    var source = new UnitActionController();
+    typeof(UnitActionController).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(source, battle);
+    var seal = (AttackSealActionForAllEnemy)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(AttackSealActionForAllEnemy));
+    seal.SkipAppendIsAlreadyExeced = true;
+    seal.MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+    {
+        details = new[] { 1, 1, 0 }, values = new[] { 0d, 0d, 3d, 0d, 10d, 1d, 0d }
+    });
+    seal.Value = new() { [eValueNumber.VALUE_1] = Math.BitDecrement(3d), [eValueNumber.VALUE_2] = Math.BitDecrement(57d) };
+    seal.SetLevel(2);
+    void Apply() => seal.ExecAction(owner, new BasePartsData { Owner = owner }, 0, source, new Skill(), 0, null, seal.Value, _ => { });
+    Apply();
+    var data = owner.AttackSealDataDictionary.Values.Single();
+    Check(data.maxCount == 3 && (int)data.iconType == 56, "round count but truncate icon");
+    Check(data.LimitTime == 12f && data.SealEffectTime == 3f, "separate application window and seal lifetime");
+    seal.Value[eValueNumber.VALUE_3] = 4;
+    seal.Value[eValueNumber.VALUE_5] = 15;
+    Apply();
+    Check(data.LimitTime == 15f && data.SealEffectTime == 3f, "recast only refreshes the window");
+}
+
 Console.WriteLine("PASS DamagePrecisionProbe");
 
 sealed class WidePart : BasePartsData
