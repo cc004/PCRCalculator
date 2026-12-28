@@ -37,6 +37,11 @@ void CheckEnergyOnHit()
         var onDamage = recipient.ChargeEnergyByReceiveDamageDictionary.Values.Single();
         for (int i = 0; i < 4; ++i) onDamage();
         Check((double)recipient.Energy == 9.375d, "exactly three charge-on-hit stacks");
+        battle.skipping = false;
+        double energyAtDisplay = 0;
+        recipient.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, 1.25d, _source: recipient,
+            _useRecoveryRate: false, action: _ => energyAtDisplay = (double)recipient.Energy);
+        Check(energyAtDisplay == 10.625d, "TP is committed before the number effect");
     }
     finally
     {

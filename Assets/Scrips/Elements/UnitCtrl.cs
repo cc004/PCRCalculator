@@ -11889,6 +11889,7 @@ this.updateCurColor();
                 }
                 num = BattleUtil.CalcAttenuationForEnergy(previous, num);
             }
+            SetEnergy(Energy + num, _setEnergyType, _source);
             if (_hasNumberEffect && !battleManager.skipping)
             {
                 action?.Invoke("目标能量增加<color=#4C5FFF>" + num + $"</color>点");
@@ -11906,7 +11907,6 @@ this.updateCurColor();
                 UIManager.SetEnergyNumber(gameObject.transform.position, (int)num);
 #endif
             }
-            SetEnergy(Energy + num, _setEnergyType, _source);
             //if (!_hasEffect || _effectType != eEffectType.COMMON)
             //    return;
             //this.GetFirstParts(true).RecoveryEffect(this, true, this.battleEffectPool, _isRegenerate);
