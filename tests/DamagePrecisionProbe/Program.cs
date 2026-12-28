@@ -23,6 +23,19 @@ var resistance = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)resis
 resistance[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 30 };
 var absolute = BuffDebuffAction.eChangeParameterType.FIXED;
 var percent = BuffDebuffAction.eChangeParameterType.PERCENTAGE;
+Check((int)UnitCtrl.BuffParamKind.NONE == 201 && UnitCtrl.BuffParamKind.NONE == UnitCtrl.BuffParamKind.NUM,
+      "buff sentinel");
+var kind = BuffDebuffAction.GetChangeParamKind(210);
+Check((int)kind == 21, "210 follows the ordinary parameter encoding");
+wide.Owner.DebuffEnhance = 500;
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, kind, true) == 0, "unmapped current stat is zero");
+wide.Owner.BuffEnhance = -35;
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, UnitCtrl.BuffParamKind.BUFF_ENHANCE, true)
+    == 4, "current enhancement uses raw -35 before magnitude and ceiling, with no debuff sign");
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, absolute, UnitCtrl.BuffParamKind.DEF, true)
+    == -10, "ordinary debuffs keep their sign");
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 100, percent, UnitCtrl.BuffParamKind.ATK, false)
     == 40_407_330, "base ATK is not rounded through float");
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 100, absolute, UnitCtrl.BuffParamKind.ATK, true)
