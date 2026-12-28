@@ -35,17 +35,24 @@ namespace Elements
     // Namespace: Elements
     public class AttackSealDataForAllEnemy // TypeDefIndex: 1461
     {
-        // Fields
-        public float LimitTime; // 0x10
-        public float SealEffectTime; // 0x14
-        public eStateIconType iconType; // 0x1C
-        public int maxCount; // 0x20
-        public bool isDisplayCount; // 0x24
+        public float LimitTime;
+        public float SealEffectTime;
+        public AttackSealData.eExecConditionType ExecConditionType { get; }
+        public eStateIconType iconType;
+        public int maxCount;
+        public bool isDisplayCount;
 
-        // Properties
-        public AttackSealData.eExecConditionType ExecConditionType { get; set; }
+        public AttackSealDataForAllEnemy(eStateIconType _iconType, int _maxCount, bool _isDisplayCount,
+            AttackSealData.eExecConditionType _execConditionType, float _sealEffectTime, float _limitTime)
+        {
+            iconType = _iconType;
+            maxCount = _maxCount;
+            isDisplayCount = _isDisplayCount;
+            ExecConditionType = _execConditionType;
+            SealEffectTime = _sealEffectTime;
+            LimitTime = _limitTime;
+        }
 
-        // RVA: 0x121B3E0 Offset: 0x121B3E0 VA: 0x7FFD9D2BB3E0
         public void AddSeal(UnitCtrl _target)
         {
             if (!_target.SealDictionary.ContainsKey(iconType))
@@ -64,7 +71,7 @@ namespace Elements
                 _target.OnChangeState.Call(_target, iconType, true);
             }
 
-            seal.AddSeal(LimitTime, _target, iconType, 1);
+            seal.AddSeal(SealEffectTime, _target, iconType, 1);
         }
     }
 
