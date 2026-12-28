@@ -53,7 +53,7 @@ namespace Elements
             var randomData = new RandomData(_source, _target.Owner, ActionId, 21, pp);
             float num = BattleManager.Random(0.0f, 1f, ref randomData);
 
-            if (!_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY))
+            if (!_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY) && !_source.IsEtherealization())
             {
                 if (num >= pp)
                 {

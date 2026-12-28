@@ -206,6 +206,24 @@ var b = Target();
 void Charge(UnitCtrl target, double value, bool slip = false) =>
     target.ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, value, slip, skill, _source: target, _useRecoveryRate: false);
 void Drain(long value) => a.SetRecovery(value, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, a, true, skill);
+{
+    var subject = Target();
+    var close = Target();
+    var taunter = Target();
+    close.IsOther = taunter.IsOther = false;
+    close.transform.positionX = 100;
+    taunter.transform.positionX = -500;
+    battle.UnitList = new() { close, taunter };
+    var nearestLeft = typeof(UnitCtrl).GetMethod("isNearestEnemyLeft", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .CreateDelegate<Func<bool>>(subject);
+    Check(!nearestLeft(), "face the nearer enemy before taunt");
+    subject.TauntSource = taunter.DummyPartsData;
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(subject)!;
+    flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    Check(nearestLeft(), "taunt overrides a closer enemy on the other side");
+}
+
 foreach (var rules in new[] { Array.Empty<RecoveryAttenuation>(),
     new[] { new RecoveryAttenuation { limit_value = -1, correction_value = 1 } } })
 {
