@@ -124,6 +124,25 @@ try
     manager.BossUnit = manager.EnemyList[0];
     managerType.GetProperty("IsBossBattle")!.SetValue(manager, true);
     manager.HasBoss = true;
+    var knock = new KnockAction();
+    knock.Initialize();
+    var knockSource = new UnitCtrl();
+    var victim = new UnitCtrl { IsOther = true, ModeChangeUnableStateBarrier = true };
+    var first = new BasePartsData { Owner = victim };
+    var second = new BasePartsData { Owner = victim };
+    int triggers = 0;
+    victim.OnSetCrowndControlForLoopTriggerList.Add(() => { triggers++; return true; });
+    void Hit(BasePartsData part, int hit) => knock.ExecAction(knockSource, part, hit, null, null, 0, null, null, _ => { });
+    Hit(first, 0);
+    Hit(second, 0);
+    Hit(first, 1);
+    Check(triggers == 2, "one knockback check per hit and owner");
+    knock.ReadyAction(knockSource, null, null);
+    Hit(second, 0);
+    knockSource.IsOther = true;
+    Hit(first, 1);
+    Check(triggers == 3, "new cast clears knockback targets and allies skip the control trigger");
+
     managerType.GetProperty(nameof(BattleManager.FrameCount))!.SetValue(manager, 17911);
     managerType.GetMethod("ResetPerBattleTransientState", hidden)!.Invoke(manager, null);
     Check(manager.FrameCount == 0, "unit initialization must not see the previous battle clock");

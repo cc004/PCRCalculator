@@ -6578,7 +6578,7 @@ namespace Elements.Battle
             get;
             private set;
         }
-        public float FNHFJLAENPF => DeltaTime_60fps;
+        public float DeltaTime => DeltaTime_60fps;
 
         public bool PositionChanged(int cacheKey)
         {
