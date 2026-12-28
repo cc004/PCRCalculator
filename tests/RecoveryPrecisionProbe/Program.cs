@@ -50,12 +50,44 @@ void CheckInvertedHeal()
         var snapshot = new DamageData
         {
             Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.ATTACK,
-            LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
+            Damage = 100, LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
             TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
         };
         var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
+
+        var newGlobal = typeof(BattleManager).GetProperty("NewAllLogBarrierEnabled")!;
+        battle.allLogBarrierStartValue = 0;
+        battle.allLogBarrierEffectValue = 100;
+        unit.TranscendDamageListForSkillAction.Add(new() { TranscendRate = 1, TranscendLimit = 1000 });
+        void BarrierHit(long damage, double tp)
+        {
+            long before = unit.Hp;
+            double energy = unit.Energy;
+            unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = 1d, ActionParameters = new() { attack } });
+            Check(before - unit.Hp == damage && Math.Abs((double)unit.Energy - energy - tp) < 1e-12,
+                $"barrier HP {before - unit.Hp}, TP {(double)unit.Energy - energy:R}");
+        }
+        newGlobal.SetValue(battle, false);
+        battle.isReleaseSlipDamageLogBarrier = false;
+        BarrierHit(69, 1.386d); // Legacy attacks bypass IgnoreLogBarrier.
+        battle.isReleaseSlipDamageLogBarrier = true;
+        BarrierHit(100, 2d);
+        snapshot.IgnoreLogBarrier = false;
+        BarrierHit(69, 1.386d);
+        newGlobal.SetValue(battle, true);
+        BarrierHit(138, 2.079d);
+
+        unit.TranscendDamageListForSkillAction.Clear();
+        snapshot.ActionType = eActionType.ATTACK_FIELD;
+        snapshot.DamageType = DamageData.eDamageType.ATK;
+        snapshot.IgnoreDef = true;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = true;
+        unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CUT_ATK_DAMAGE, new() { MainValue = 50 });
+        BarrierHit(34, .346d); // 50 damage, but the shield still reads 100.
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = false;
+        battle.allLogBarrierStartValue = 10000000;
 
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
@@ -208,8 +240,10 @@ Check((long)forced.Hp == forced.MaxHp, "force HP cap");
 typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
 var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
 guard.SkipAppendIsAlreadyExeced = true;
+forced.Atk = 0;
 guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
-    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d }, _ => { });
+    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d,
+        [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0 }, _ => { });
 var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
     .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
 Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
