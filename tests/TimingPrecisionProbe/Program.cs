@@ -258,6 +258,14 @@ try
     knock.Initialize();
     var knockSource = new UnitCtrl();
     var victim = new UnitCtrl { IsOther = true, ModeChangeUnableStateBarrier = true };
+    var horizontal = (System.Collections.IEnumerator)typeof(KnockAction).GetMethod("updateKnockBackCoroutine", hidden)!
+        .Invoke(knock, new object[] { victim, knockSource, 100f, 0.5f })!;
+    var vertical = (System.Collections.IEnumerator)typeof(KnockAction).GetMethod("updateKnockUpDown", hidden)!
+        .Invoke(knock, new object[] { victim })!;
+    victim.IsUnbeatableForAutoRevival = true;
+    Check(!horizontal.MoveNext() && !vertical.MoveNext() && victim.KnockBackEnableCount == 0,
+        "revival between scheduling and the first tick cancels both displacements");
+    victim.IsUnbeatableForAutoRevival = false;
     var first = new BasePartsData { Owner = victim };
     var second = new BasePartsData { Owner = victim };
     int triggers = 0;
