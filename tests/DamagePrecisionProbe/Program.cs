@@ -89,6 +89,23 @@ finally
     sandbox.Delete(true);
 }
 
+{
+    var turns = new CoroutineManager();
+    turns.Init(new());
+    var battle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    var owner = new UnitCtrl();
+    var source = new UnitActionController();
+    typeof(UnitActionController).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(source, battle);
+    var seal = (AttackSealActionForAllEnemy)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(AttackSealActionForAllEnemy));
+    seal.SkipAppendIsAlreadyExeced = true;
+    seal.ExecAction(owner, new BasePartsData { Owner = owner }, 0, source, new Skill(), 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = Math.BitDecrement(3d), [eValueNumber.VALUE_3] = 60 }, _ => { });
+    Check(owner.AttackSealDataDictionary.Values.Single().maxCount == 3, "attack seal count near an integer");
+}
+
 Console.WriteLine("PASS DamagePrecisionProbe");
 
 sealed class WidePart : BasePartsData

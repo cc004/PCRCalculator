@@ -82,7 +82,7 @@ namespace Elements
             {
                 var _attackSealData = new AttackSealDataForAllEnemy
                 {
-                    maxCount = (int)_valueDictionary[eValueNumber.VALUE_1],
+                    maxCount = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]),
                     isDisplayCount = ActionDetail2 == 1,
                     LimitTime = (float)_valueDictionary[eValueNumber.VALUE_3],
                     iconType = key,
