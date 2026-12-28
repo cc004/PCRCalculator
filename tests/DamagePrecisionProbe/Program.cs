@@ -23,8 +23,13 @@ var resistance = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)resis
 resistance[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 30 };
 var absolute = BuffDebuffAction.eChangeParameterType.FIXED;
 var percent = BuffDebuffAction.eChangeParameterType.PERCENTAGE;
-Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, absolute, UnitCtrl.BuffParamKind.DEBUFF_ENHANCE, true)
-    == -10, "preserve the extra debuff enhancement stat");
+Check((int)UnitCtrl.BuffParamKind.NONE == 201 && UnitCtrl.BuffParamKind.NONE == UnitCtrl.BuffParamKind.NUM,
+      "buff sentinel");
+var kind = BuffDebuffAction.GetChangeParamKind(210);
+Check((int)kind == 21, "210 follows the ordinary parameter encoding");
+wide.Owner.DebuffEnhance = 500;
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, kind, true) == 0, "unmapped current stat is zero");
 wide.Owner.BuffEnhance = -35;
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
     BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, UnitCtrl.BuffParamKind.BUFF_ENHANCE, true)
