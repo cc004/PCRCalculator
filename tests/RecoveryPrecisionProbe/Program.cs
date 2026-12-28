@@ -86,6 +86,49 @@ void CheckInvertedHeal()
             "one seal per skill, independent of the caster's own seal");
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
 
+        long beforeCounter = unit.Hp;
+        new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
+        Check(beforeCounter - unit.Hp == 1, "a negative counter still lands and is floored at one damage");
+
+        var ratio = (RatioDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RatioDamageAction));
+        ratio.Initialize();
+        ratio.ActionDetail1 = 1;
+        ratio.ActionDetail2 = (int)DamageData.eDamageType.ATK;
+        ratio.ActionExecTimeList = new() { new() { Weight = 1d } };
+        ratio.ActionWeightSum = 1d;
+        ratio.SkipAppendIsAlreadyExeced = true;
+        ratio.HitOnceProbDic = new();
+        typeof(RatioDamageAction).GetField("targetCurrentHps", hidden)!.SetValue(ratio, new Dictionary<BasePartsData, LongWithEx>());
+        unit.unitActionController = new UnitActionController { Owner = unit };
+        foreach (bool ignore in new[] { true, false })
+        {
+            var guard = new StrikeBackData { StrikeBackType = StrikeBackData.eStrikeBackType.BOTH_GUARD, Source = unit };
+            unit.StrikeBackDictionary[default] = new() { DataList = new() { guard } };
+            ratio.IgnoreTriggerCausedByTrigger = ignore;
+            long before = unit.Hp;
+            ratio.ExecAction(unit, unit.DummyPartsData, 0, null, new Skill { ActionParameters = new() { ratio } }, 0, null,
+                new ValueDictionary { [eValueNumber.VALUE_1] = 1, [eValueNumber.VALUE_3] = 0 }, _ => { });
+            Check(guard.Execed != ignore && (before - unit.Hp == 100) == ignore,
+                "ratio damage triggered by another trigger skips counters");
+            unit.StrikeBackDictionary.Clear();
+        }
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
+
+        marker.UnionBurstSkillId = 7;
+        unit.DummyPartsData.TotalDamage = 99_999_800;
+        foreach (long total in new[] { 99_999_900L, 99_999_999L, 99_999_999L })
+        {
+            Mark(new Skill { SkillId = 7 });
+            Check((long)unit.DummyPartsData.TotalDamage == total, $"union burst damage per part stops at 99,999,999, expected {total}");
+        }
+        var drained = typeof(UnitCtrl).GetField("unionburstLifeStealNum", hidden)!;
+        drained.SetValue(unit, 99_999_900L);
+        foreach (long total in new[] { 99_999_960L, 99_999_999L })
+        {
+            unit.SetRecovery(60, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
+            Check((long)drained.GetValue(unit)! == total, $"union burst drain stops at 99,999,999, expected {total}");
+        }
+
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
