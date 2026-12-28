@@ -184,7 +184,7 @@ namespace Elements
                 false,
                 null,
                 owner.GetHealDownValue(),
-                effectType == eEffectType.NONE,
+                effectType == eEffectType.COMMON,
                 true,
                 false,
                 false,

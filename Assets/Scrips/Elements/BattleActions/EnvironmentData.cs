@@ -57,7 +57,7 @@ namespace Elements
                 dict[envType] = 0;
             }
 
-            if (dict.TryGetValue(envType, out int count) && count > 0)
+            if (dict[envType] != 0)
             {
                 this.WaitingAnotherEnvironmentEnd = true;
             }
@@ -69,12 +69,11 @@ namespace Elements
                 InitializeSkillEffect();
             }
 
+            manager.AppendCoroutine(updateEnvironment(), ePauseType.SYSTEM, null);
             Enable = true;
-
-            environmentId = manager.CurrentEnvironmentId;
-            manager.CurrentEnvironmentId++;
-
-            manager.AppendCoroutine(this.updateEnvironment(), ePauseType.SYSTEM, SourceUnit);
+            int id = manager.CurrentEnvironmentId;
+            manager.CurrentEnvironmentId = id + 1;
+            environmentId = id;
         }
 
         private IEnumerator updateEnvironment()

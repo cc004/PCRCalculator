@@ -110,6 +110,13 @@ Check(job.MoveNext() && timer.Timer > 0, "wait before first tick");
 Check(job.MoveNext() && timer.Timer == 0, "survive exact zero");
 Check(!job.MoveNext(), "expire below zero");
 
+var moveOffset = typeof(MoveAction).GetMethod("calculatePosotion", BindingFlags.Static | BindingFlags.NonPublic)!
+    .CreateDelegate<Func<UnitCtrl, BasePartsData, UnitActionController, ValueDictionary, Vector3>>();
+var moveValues = new ValueDictionary { [eValueNumber.VALUE_1] = 16_777_217d };
+var movePart = new BasePartsData { Owner = new UnitCtrl { BodyWidth = 2f } };
+Check(moveOffset(new UnitCtrl(), movePart, null, moveValues).x == -16_777_216f,
+    "round the move distance to Single before adding the two half widths");
+
 var moving = (MoveAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MoveAction));
 typeof(MoveAction).GetProperty("initialState", hidden)!.SetValue(moving, UnitCtrl.ActionState.SKILL);
 var controller = new UnitActionController();
@@ -251,6 +258,14 @@ try
     knock.Initialize();
     var knockSource = new UnitCtrl();
     var victim = new UnitCtrl { IsOther = true, ModeChangeUnableStateBarrier = true };
+    var horizontal = (System.Collections.IEnumerator)typeof(KnockAction).GetMethod("updateKnockBackCoroutine", hidden)!
+        .Invoke(knock, new object[] { victim, knockSource, 100f, 0.5f })!;
+    var vertical = (System.Collections.IEnumerator)typeof(KnockAction).GetMethod("updateKnockUpDown", hidden)!
+        .Invoke(knock, new object[] { victim })!;
+    victim.IsUnbeatableForAutoRevival = true;
+    Check(!horizontal.MoveNext() && !vertical.MoveNext() && victim.KnockBackEnableCount == 0,
+        "revival between scheduling and the first tick cancels both displacements");
+    victim.IsUnbeatableForAutoRevival = false;
     var first = new BasePartsData { Owner = victim };
     var second = new BasePartsData { Owner = victim };
     int triggers = 0;
@@ -275,6 +290,33 @@ try
 finally
 {
     BattleManager.Instance = previousManager;
+}
+
+var beforeEnvironment = BattleManager.Instance;
+try
+{
+    var caster = new UnitCtrl();
+    var blackout = new List<UnitCtrl> { caster };
+    var routines = new CoroutineManager();
+    routines.Init(blackout);
+    var battle = BattleManager.Instance = new BattleManager { EnvironmentCounterDic = new(), CurrentEnvironmentId = 7 };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(caster, battle);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(caster, (LongWithEx)1L);
+    var environment = new EnvironmentData { SourceUnit = caster, LimitTime = 10f };
+    environment.StartEnvironment();
+    Check(environment.Enable && environment.environmentId == 7 && battle.CurrentEnvironmentId == 8, "assign one environment ID");
+    routines._Update();
+    routines._Update();
+    Check(environment.timer == 0f, "the caster's blackout does not advance a global environment");
+    blackout.Clear();
+    routines._Update();
+    routines._Update();
+    Check(environment.timer == BattleManager.DeltaTime_60fps, "the environment resumes with the system");
+}
+finally
+{
+    BattleManager.Instance = beforeEnvironment;
 }
 
 var fieldTarget = new UnitCtrl();

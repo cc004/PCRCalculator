@@ -2807,7 +2807,7 @@ this.updateCurColor();
             StartAtk = baseData.GetRoundedParameter(eParamType.ATK);
             StartMagicStr = baseData.GetRoundedParameter(eParamType.MAGIC_ATK);
             StartMagicDef = baseData.GetRoundedParameter(eParamType.MAGIC_DEF);
-            StartMaxHP = StartHpWithoutPassive = baseData.RealHp;
+            StartMaxHP = baseData.RealHp;
 
             var baseHp = baseData.GetRoundedParameter(eParamType.HP);
             DefForDamagedEnergy = StartDef;
@@ -2832,7 +2832,7 @@ this.updateCurColor();
             var opening = battleData.GetOpeningHp(enemyId, UnitId, baseData);
             MaxHp = MaxHpAfterPassive = opening.maximum;
             if (opening.maximum > baseData.RealHp)
-                StartMaxHP = StartHpWithoutPassive = opening.maximum;
+                StartMaxHP = opening.maximum;
             Hp = opening.current;
             if (opening.defeated)
                 IsDead = true;
@@ -3274,6 +3274,8 @@ this.updateCurColor();
         // RVA: 0x2852214 Offset: 0x2852214 VA: 0x2852214
         public void ApplyPassiveSkill(bool _isFirst, bool _considerEquipmentAndBonus)
         {
+            if (_isFirst)
+                StartHpWithoutPassive = (long)Hp;
             if (_considerEquipmentAndBonus)
             {
                 applyPassiveSkillValue(_isFirst);
@@ -9606,8 +9608,8 @@ this.updateCurColor();
                     case eParamType.HP:
                         if (_first && !IsClanBattleOrSekaiEnemy)
                         {
-                            MaxHp = calculatePassiveSkillValue(MaxHp, _passiveActionKV);
-                            Hp = BattleUtil.DoubleToLong((DoubleWithEx)Hp / StartMaxHP * MaxHp);
+                            MaxHp = calculatePassiveSkillValue((double)StartMaxHP, _passiveActionKV);
+                            SetCurrentHp(BattleUtil.DoubleToLong((double)StartHpWithoutPassive / StartMaxHP * MaxHp));
                         }
                         continue;
                     case eParamType.ATK:
