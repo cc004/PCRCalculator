@@ -109,6 +109,20 @@ Check((long)BattleUtil.CalcAttenuationForLifeSteal(200, 41) == 11, "round drain 
 
 var skill = new Skill();
 var battle = new BattleManager { skipping = true };
+
+{
+    var target = Target();
+    var seal = new SealData { Count = 0, Max = 1 };
+    target.SealDictionary[eStateIconType.NONE] = seal;
+    var effect = (EtherealizationAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EtherealizationAction));
+    effect.ActionDetail1 = (int)EtherealizationAction.eTargetAttackType.PHYSICAL;
+    effect.ActionDetail2 = (int)eStateIconType.NONE;
+    effect.SkipAppendIsAlreadyExeced = true;
+    effect.ExecAction(target, target.DummyPartsData, 0, null, skill, 0, null, null, _ => { });
+    Check(!target.IsEtherealization() && seal.IsEtherealization, "empty seal binds without enabling etherealization");
+    Check(seal.OnAddAction != null && seal.OnRemoveAction != null, "keep both seal callbacks");
+}
+
 UnitCtrl Target()
 {
     var unit = new UnitCtrl { IsOther = true };
