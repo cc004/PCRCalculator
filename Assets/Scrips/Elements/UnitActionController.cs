@@ -1565,9 +1565,10 @@ namespace Elements
             }
             if (_action.ActionType == eActionType.CONTINUOUS_ATTACK)
             {
-                //if (this.Owner.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 1))
-                //  this.AppendCoroutine((_action as ContinuousAttackAction).UpdateMotionRoopForContinuousDamage(_skill, this.Owner, this), ePauseType.SYSTEM, (double) _skill.BlackOutTime > 0.0 ? this.Owner : (UnitCtrl) null);
-                // _action.ContinuousTargetCount = 0;
+                if (Owner.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 1))
+                    AppendCoroutine(((ContinuousAttackAction)_action).UpdateMotionRoopForContinuousDamage(_skill, Owner, this),
+                        ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? Owner : null);
+                _action.ContinuousTargetCount = 0;
             }
             for (int index = 0; index < _action.TargetList.Count && (index < _action.TargetNum || _action.TargetNum == 0 || index == 0); ++index)
             {
