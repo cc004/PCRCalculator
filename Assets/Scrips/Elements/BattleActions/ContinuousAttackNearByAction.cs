@@ -59,9 +59,9 @@ namespace Elements
     public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
-      Value[eValueNumber.VALUE_2] = (float) (MasterData.action_value_2 + MasterData.action_value_3 * _level);
-      Value[eValueNumber.VALUE_4] = (float) (MasterData.action_value_4 + MasterData.action_value_5 * _level);
-      Value[eValueNumber.VALUE_6] = (float) (MasterData.action_value_6 + MasterData.action_value_7 * _level);
+      Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;
+      Value[eValueNumber.VALUE_4] = MasterData.action_value_4 + MasterData.action_value_5 * _level;
+      Value[eValueNumber.VALUE_6] = MasterData.action_value_6 + MasterData.action_value_7 * _level;
     }
 
     public enum eReleaseType
