@@ -10,23 +10,33 @@ public static class Extensions
     {
         var item = rates[0].baseData;
         var result = item.GetBaseData();
-        var current = rates.LastOrDefault(r => r.min_lv <= level && (r.max_lv < 0 || level <= r.max_lv));
+        if (rates[0] is unique_equipment_enhance_rate legacy)
+        {
+            for (int i = 0; i < result.dataint.Length; i++)
+            {
+                double rate = ConvertFloatToDouble(legacy.GetFloatValue((eParamType)(i + 1)));
+                result.dataint[i] += (long)Math.Ceiling(rate * (level - 1)) * 100;
+            }
+            return result;
+        }
+
+        var current = rates.OrderByDescending(r => r.min_lv).FirstOrDefault(r => r.min_lv - 1 <= level);
         if (current == null) return result;
 
-        var bonus = item.bonuses?.FirstOrDefault(b => b.min_lv <= level);
+        var bonus = item.bonuses?.OrderByDescending(b => b.min_lv).FirstOrDefault(b => b.min_lv <= level);
         for (int i = 0; i < result.dataint.Length; i++)
         {
             var type = (eParamType)(i + 1);
             double start = 0;
             foreach (var prior in rates)
             {
-                if (prior.max_lv < 0 || prior.max_lv >= current.min_lv) continue;
+                if (prior.max_lv == -1 || prior.max_lv >= current.min_lv) continue;
                 start += ConvertFloatToDouble(prior.GetFloatValue(type) * (prior.max_lv - prior.min_lv + 1));
             }
 
             // 国服当前段先用 Single 乘加，转为 Double 后与前段合计，只向上取整一次。
             float growth = current.GetFloatValue(type) * (level - current.min_lv + 1);
-            growth += bonus?.GetFloatValue(type) ?? 0f;
+            growth = (bonus?.GetFloatValue(type) ?? 0f) + growth;
             result.dataint[i] += (long)Math.Ceiling(start + ConvertFloatToDouble(growth)) * 100;
         }
         return result;

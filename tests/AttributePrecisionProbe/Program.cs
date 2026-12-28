@@ -60,6 +60,15 @@ Check(single.Magic_str == 889 && single.Physical_critical == 112, "convert after
 Check(rates.CalcUniqueValue(261).RealHp == 350, "ceil after combining both growth segments");
 unique.bonuses = new[] { new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 290, hp = 1.5 } };
 Check(rates.CalcUniqueValue(289).RealHp == 385 && rates.CalcUniqueValue(290).RealHp == 388, "bonus before ceil");
+unique.bonuses = new[]
+{
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 1, hp = 5 },
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 260, hp = 10 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
+Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
+var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
+Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
 
 var statOwner = new UnitCtrl();
 statOwner.EnergyRecoveryRate = 16_777_217;
