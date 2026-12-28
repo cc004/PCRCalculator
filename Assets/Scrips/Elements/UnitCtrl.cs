@@ -6857,11 +6857,11 @@ this.updateCurColor();
                     break;
                 }
                 time += DeltaTimeForPause;
-                if (time > 1f || BattleUtil.Approximately(time, 1f))
+                if (BattleUtil.LessThanOrApproximately(1f, time))
                 {
                     AbnormalStateCategoryData abnormalStateCategoryData = GetCategoryDataSafe(category);
                     ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, abnormalStateCategoryData.MainValue,
-                        _hasEffect: true, _source: abnormalStateCategoryData.Source ?? this);
+                        _hasEffect: true, _source: this);
                     time = 0f;
                 }
             }
