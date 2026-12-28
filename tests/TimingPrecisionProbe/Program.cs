@@ -39,6 +39,27 @@ Check(unit.CalcAbnormalStateSpeed() == (double).1f, "negative combined speed");
 states[1].MainValue = -.123456789d;
 Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final float conversion");
 
+{
+    var manager = new BattleManager();
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(manager, new CoroutineManager());
+    var branchController = new UnitActionController();
+    typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(branchController, manager);
+    var target = new UnitCtrl { SkillExecCountDictionary = new() };
+    var parts = new BasePartsData { Owner = target };
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(target)!;
+    var branch = (IfForAllAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(IfForAllAction));
+    branch.ActionDetail1 = 1501;
+    branch.Value = new ValueDictionary { [eValueNumber.VALUE_1] = Math.BitDecrement(11d), [eValueNumber.VALUE_2] = Math.BitDecrement(22d) };
+    foreach (bool slow in new[] { false, true })
+    {
+        flags[(int)UnitCtrl.eAbnormalState.SLOW] = slow;
+        target.SkillExecCountDictionary[0] = slow ? 0 : 1;
+        var skill = new Skill();
+        branch.ExecAction(unit, parts, 0, branchController, skill, 0, new(), branch.Value);
+        Check(skill.EffectBranchId == (slow ? 11 : 22), "1501 follows SLOW, independent of skill count");
+    }
+}
+
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 
