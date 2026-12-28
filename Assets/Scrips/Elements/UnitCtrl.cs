@@ -2774,7 +2774,6 @@ this.updateCurColor();
 
             //UnitData uniqueData = _data.UniqueData;
             BaseData baseData = new BaseData();
-            BaseData baseDataEX = new BaseData();
             BaseData baseDataForEnergyCalc = new BaseData();
             var enemy = MyGameCtrl.Instance.tempData.guildEnemy?.FirstOrDefault(e => e.unit_id == this.UnitId);
             if (enemy != null)
@@ -2784,15 +2783,12 @@ this.updateCurColor();
             else if (MainManager.Instance.unitDataDic.ContainsKey(UnitId))/* if (UnitId <= 200000 || UnitId >= 400000) */
             {
                 baseData = MainManager.Instance.UnitRarityDic[UnitId].GetBaseData(unitData_my);//,MyGameCtrl.Instance.tempData.isGuildBattle);
-                baseDataEX = MainManager.Instance.UnitRarityDic[UnitId].GetEXSkillValue(unitData_my);//,MyGameCtrl.Instance.tempData.isGuildBattle);
                 baseDataForEnergyCalc = MainManager.Instance.UnitRarityDic[UnitId].GetBaseDataForEnergyCalc(unitData_my);
             }
             else
             {
                 baseData = _data.EnemyData.baseData;
             }
-
-            baseDataEX = exOverride ?? baseDataEX;
 
             if (MainManager.Instance.UnitRarityDic.ContainsKey(UnitId))
             {
@@ -2824,7 +2820,8 @@ this.updateCurColor();
                 MagicDefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.MAGIC_DEF);
             }
 
-            baseData += baseDataEX;
+            // 普通角色的 EX 与其他被动在 WaveStartProcess 一起结算。召唤物保留显式覆盖值。
+            if (exOverride != null) baseData += exOverride;
 
             Def = baseData.GetRoundedParameter(eParamType.DEF);
             Atk = baseData.GetRoundedParameter(eParamType.ATK);
@@ -9472,12 +9469,12 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            /*if ((int)_skillLevelInfo.SkillId == 0)
+            if (_passiveInitType != ePassiveInitType.OWNER || _skillLevelInfo.SkillId == 0)
                 return;
-            MasterSkillData.SkillData skillData = ManagerSingleton<MasterDataManager>.Instance.masterSkillData[(int)_skillLevelInfo.SkillId];
-            int index = 0;
-            for (int count = skillData.ActionIds.Count; index < count; ++index)
-                UnitCtrl.initializePassiveAction(skillData.ActionIds[index], (int)_skillLevelInfo.SkillLevel, _passiveInitType, _waveNumber, _unit);*/
+            if (!MainManager.Instance.SkillDataDic.TryGetValue(_skillLevelInfo.SkillId, out var skill))
+                return;
+            foreach (int actionId in skill.skillactions)
+                initializePassiveAction(actionId, _skillLevelInfo.SkillLevel, _passiveInitType, _waveNumber, _unit);
         }
 
         private static void initializePassiveAction(
@@ -9487,24 +9484,12 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            /*if (_actionId == 0)
+            if (_actionId == 0 || !MainManager.Instance.SkillActionDic.TryGetValue(_actionId, out var action)
+                || action.type != 90)
                 return;
-            MasterSkillAction.SkillAction _actionData = ManagerSingleton<MasterDataManager>.Instance.masterSkillAction[_actionId];
-            if ((byte)_actionData.action_type != (byte)90)
-                return;
-            switch (_passiveInitType)
-            {
-                case ePassiveInitType.ALL_BY_ENEMY:
-                    UnitCtrl.initializePassiveActionAllByEnemy(_actionData, _level, _waveNumber);
-                    break;
-                case ePassiveInitType.ALL_BY_UNIT:
-                    UnitCtrl.initializePassiveActionAllByUnit(_actionData, _level, _waveNumber);
-                    break;
-                case ePassiveInitType.OWNER:
-                    UnitCtrl.initializePassiveActionOwner(_actionData, _level, _unit);
-                    break;
-            }*/
+            initializePassiveActionOwner(new MasterSkillAction.SkillAction(action), _level, _unit);
         }
+
 #if !ENABLE_THREADING
         private static void initializePassiveActionAllByEnemy(
           MasterSkillAction.SkillAction _actionData,
@@ -9560,7 +9545,7 @@ this.updateCurColor();
             }
         }
 
-        private static void appendPassiveSkill(
+        internal static void appendPassiveSkill(
           Dictionary<eParamType, PassiveActionValue> _target,
           MasterSkillAction.SkillAction _actionData,
           int _level)

@@ -247,6 +247,65 @@ finally { File.Delete(file); }
 
 EnhancementExpansionCheck.Run();
 RequestEnhancementCheck.Run();
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var unit = new PCRCaculator.UnitData { unitId = 102801, rank = 7, rarity = 5 };
+    var stats = new UnitRarityData
+    {
+        unitId = unit.unitId, rankData = new UnitRankData(),
+        skillData = new PCRCaculator.UnitSkillData { EXskill = 11, EXskill_ev = 12 }
+    };
+    manager.UnitStoryEffectDic[unit.unitId] = new();
+    for (int i = 0; i < 6; i++)
+    {
+        stats.rankData.datas.Add(new BaseData());
+        stats.raritydatas.Add(new BaseData { Atk = 10131 });
+        stats.ratitydatas_rate.Add(new double[17]);
+    }
+    void Action(int id, int mode, double value, int sign, double growth = 0) =>
+        manager.SkillActionDic[id] = new PCRCaculator.SkillAction
+        {
+            type = 90, details = new[] { 2, 0, 0 }, values = new[] { (double)mode, value, growth, sign, 0, 0, 0 }
+        };
+    manager.SkillDataDic[12] = new PCRCaculator.SkillData { skillactions = new[] { 1001 } };
+    Action(1001, 1, 240, 1, 15);
+    unit.skillLevel[3] = 0;
+    Check(stats.GetEXSkillValue(unit).Atk == 0, "disabled EX");
+    unit.skillLevel[3] = 150;
+    Check(stats.GetEXSkillValue(unit).Atk == 2490, "evolved EX");
+    Action(1002, 2, 10, 1);
+    Action(1003, 1, 10, 2);
+    Action(1004, 1, 60, 1);
+    manager.SkillActionDic[1004].type = 1;
+    Action(1005, 1, 50, 1);
+    manager.SkillActionDic[1005].target_assigment = 1;
+    manager.SkillDataDic[12].skillactions = new[] { 1001, 1002, 1003, 1004, 1005, 0 };
+    Check(stats.GetBattleValuesApplyedEX(unit).Atk == 13625, "combine signed flat and percentage before ceiling");
+    var owner = new UnitCtrl();
+    typeof(UnitCtrl).GetProperty("OwnerPassiveAction")!.SetValue(owner, new Dictionary<eParamType, PassiveActionValue>());
+    stats.detailData = new UnitDetailData();
+    manager.UnitRarityDic[unit.unitId] = stats;
+    var data = TempData.CreateUnitParameter(unit).UniqueData;
+    UnitCtrl.InitializeExAndFreeSkill(data, ePassiveInitType.OWNER, 0, owner);
+    var ex = owner.OwnerPassiveAction[eParamType.ATK];
+    Check(ex.Value == 2480 && ex.Percentage == 10, "register EX in owner passives once");
+    var battle = new BattleManager { skipping = true, CurrentWave = 0 };
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    foreach (var name in new[] { "PassiveDic_1", "PassiveDic_3" })
+        typeof(BattleManager).GetProperty(name)!.SetValue(battle, new List<Dictionary<eParamType, PassiveActionValue>> { new() });
+    typeof(UnitCtrl).GetField("staticBattleManager", flags)!.SetValue(owner, battle);
+    typeof(UnitCtrl).GetProperty("StartAtk")!.SetValue(owner, 10131L);
+    var apply = typeof(UnitCtrl).GetMethod("applyPassiveSkillValue", flags)!;
+    apply.Invoke(owner, new object[] { true });
+    Check(owner.Atk == 13625, "battle applies the same EX value as the preview");
+    apply.Invoke(owner, new object[] { false });
+    Check(owner.Atk == 13625, "a new wave does not compound EX");
+    unit.rank = 6;
+    Check(stats.GetEXSkillValue(unit).Atk == 0, "EX rank requirement");
+    MainManager.Instance = oldManager;
+}
+
 var mergePassive = typeof(UnitCtrl).GetMethod("addPassiveValue", BindingFlags.Instance | BindingFlags.NonPublic)!
     .CreateDelegate<Func<Dictionary<eParamType, PassiveActionValue>, Dictionary<eParamType, PassiveActionValue>,
         Dictionary<eParamType, PassiveActionValue>>>(statOwner);

@@ -1511,7 +1511,7 @@ namespace Elements
                         new SkillLevelInfo(skillData.skill_2_rev, skillLvEv2[2], 0)
                     },
                     new List<SkillLevelInfo> {
-                        new SkillLevelInfo(skillData.EXskill, unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
+                        new SkillLevelInfo(skillData.GetSkillList(unitData)[3], unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
                     },
                     new List<SkillLevelInfo>(), 0, 0);
             int connectRankLimit = unitData.connectRankLimit > 0
