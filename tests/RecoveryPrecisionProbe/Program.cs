@@ -81,14 +81,14 @@ void CheckUnableStateGuard()
         Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, 1);
         stun.Timer = 1;
         stun.Exec(target);
-        Check(target.UnableStateGuardDataForExtraEffect.Count == 0 && target.UnableStateGuardData.Count == 2, "environment guard first");
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 0 && target.ComponentAbnormal.UnableStateGuardData.Count == 2, "environment guard first");
         stun.Timer = 1;
         stun.Exec(target);
-        Check(target.UnableStateGuardData.Count == 1, "empty environment guard falls back");
+        Check(target.ComponentAbnormal.UnableStateGuardData.Count == 1, "empty environment guard falls back");
         Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, -1);
         stun.Timer = 1;
         stun.Exec(target);
-        Check(target.UnableStateGuardDataForExtraEffect.Count == 1 && target.UnableStateGuardData.Count == 1, "time-only guard persists");
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 1 && target.ComponentAbnormal.UnableStateGuardData.Count == 1, "time-only guard persists");
     }
     finally { BattleManager.Instance = previous; }
 }

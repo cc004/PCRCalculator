@@ -7371,8 +7371,8 @@ this.updateCurColor();
                 SealData sealData = SealDictionary[key];
                 sealData.RemoveSeal(sealData.Count, _isPassiveSeal: true);
             }
-            UnableStateGuardData?.RemoveSeal(UnableStateGuardData.Count, true);
-            UnableStateGuardDataForExtraEffect?.RemoveSeal(UnableStateGuardDataForExtraEffect.Count, true);
+            ComponentAbnormal.UnableStateGuardData?.RemoveSeal(ComponentAbnormal.UnableStateGuardData.Count, true);
+            ComponentAbnormal.UnableStateGuardDataForExtraEffect?.RemoveSeal(ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count, true);
             ChargeEnergyByReceiveDamageDictionary.Clear();
             UbTriggerSealActionDictionary.Clear();
             ClearTranscendDamageData();
@@ -15092,8 +15092,7 @@ this.updateCurColor();
             }
         }
 
-        public SealData UnableStateGuardData { get; set; }
-        public SealData UnableStateGuardDataForExtraEffect { get; set; }
+        public UnitComponentAbnormal ComponentAbnormal { get; } = new UnitComponentAbnormal();
 
         public string GetInfo()
         {
