@@ -326,7 +326,7 @@ namespace Elements
                     }
                 case 13:
                     {
-                        long num = (long)_source.Hp - (long)base.Value[eValueNumber.VALUE_3];
+                        long num = (long)_source.Hp - BattleUtil.DoubleToLong(base.Value[eValueNumber.VALUE_3]);
                         /*List<PrefabWithTime> list2 = new List<PrefabWithTime>();
                         foreach (NormalSkillEffect actionEffect in base.ActionEffectList)
                         {
