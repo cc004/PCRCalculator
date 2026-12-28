@@ -132,7 +132,7 @@ DamageData Hit(AttackAction action, Target part, int index, int frame,
     var damage = new DamageData
     {
         Source = actor, Target = part, ActionType = eActionType.ATTACK,
-        DamageType = DamageData.eDamageType.ATK, TotalDamageForLogBarrier = rawTotal,
+        DamageType = DamageData.eDamageType.ATK, Damage = rawTotal, TotalDamageForLogBarrier = rawTotal,
         CriticalRate = selector < 0 || selector == index + 1 ? 1f : rate,
         CriticalRateForLogBarrier = rate, CriticalDamageRate = multiplier, TargetIncludeMyTeam = true
     };
@@ -630,6 +630,7 @@ sealed class Target : BasePartsData
 {
     public Target() { Owner = new UnitCtrl(); }
     public override LongWithEx GetDefZero() => 100;
+    public override LongWithEx GetMagicDefZero() => 0;
     public override LongWithEx GetDefZeroForDamagedEnergy() => 0;
     public float DodgeRate { get; set; } = 1f;
     public int DodgeReads;

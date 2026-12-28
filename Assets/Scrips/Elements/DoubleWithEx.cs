@@ -231,6 +231,20 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
+        // Only a live critical roll branches during replay. Arithmetic for the
+        // two alternatives (including any rounding) belongs to the caller.
+        internal DoubleWithEx SelectCritical(DoubleWithEx critical, DoubleWithEx normal)
+        {
+            return new DoubleWithEx(value != 0d ? critical.value : normal.value,
+                avg * critical.avg + (1d - avg) * normal.avg,
+                Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
+                hash => Emulate(hash) != 0d ? critical.Emulate(hash) : normal.Emulate(hash))
+            {
+                // The exported expression format only has arithmetic operators.
+                op = "add", op1 = this * critical, op2 = (1d - this) * normal
+            };
+        }
+
         internal static DoubleWithEx BinomialThousandths(int passingRolls, bool val, int order)
         {
             if (passingRolls == 0) return 0.0;

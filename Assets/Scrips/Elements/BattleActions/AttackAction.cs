@@ -165,70 +165,56 @@ namespace Elements
                         else data.criticalDecision = CriticalDecision.Capture(matchFrame, global.HasValue, rule, ruleNumber);
                         BattleManager.RecordCritical(data, criticalData.IsCritical, index + 1);
                     }
-                    criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * (1 + criticalData.critVar * (2.0 * damageData.CriticalDamageRate - 1)));
-
-                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
-
-                    if (!damageData.IgnoreDef)
+#if !DONT_USE_EX
+                    if (!criticalData.critVar.IsConstant)
                     {
+                        var damage = (DoubleWithEx)criticalData.ExpectedDamage;
+                        var energy = (DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc;
+                        criticalData.ExpectedDamage = LongWithEx.SelectCritical(criticalData.critVar,
+                            BattleUtil.DoubleToLong((damage + damage) * damageData.CriticalDamageRate), criticalData.ExpectedDamage);
+                        criticalData.ExpectedDamageForEnergyCalc = LongWithEx.SelectCritical(criticalData.critVar,
+                            BattleUtil.DoubleToLong((energy + energy) * damageData.CriticalDamageRate), criticalData.ExpectedDamageForEnergyCalc);
+                    }
+                    else
+#endif
+                    if (criticalData.IsCritical)
+                    {
+                        var damage = (DoubleWithEx)criticalData.ExpectedDamage;
+                        criticalData.ExpectedDamage = BattleUtil.DoubleToLong((damage + damage) * damageData.CriticalDamageRate);
+                        var energy = (DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc;
+                        criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((energy + energy) * damageData.CriticalDamageRate);
+                    }
+
+                    if (!damageData.IgnoreDef && damageData.DamageType != DamageData.eDamageType.NONE)
+                    {
+                        var def = damageData.Target.GetDefZero();
+                        var magicDef = damageData.Target.GetMagicDefZero();
                         var damageType = damageData.DamageType;
-                        if (damageData.Target.Owner.ReduceDamageByHigherDefData != null && damageData.Target.Owner.ReduceDamageByHigherDefData.Enable)
+                        var higherDef = damageData.Target.Owner.ReduceDamageByHigherDefData;
+                        if (higherDef != null && (double)def != (double)magicDef && higherDef.Enable)
+                            damageType = (double)def > (double)magicDef ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
+                        if (damageType == DamageData.eDamageType.ATK || damageType == DamageData.eDamageType.MGC)
                         {
-                            var def = damageData.Target.GetDefZero();
-                            var magicDef = damageData.Target.GetMagicDefZero();
-                            if (def != magicDef)
+                            DoubleWithEx defense, energyDefense;
+                            if (damageType == DamageData.eDamageType.ATK)
                             {
-                                damageType = def > magicDef ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
+                                defense = (DoubleWithEx)damageData.Target.GetDefZero();
+                                energyDefense = isDamagedEnergyCalculationChanged
+                                    ? (DoubleWithEx)damageData.Target.GetDefZeroForDamagedEnergy() : defense;
                             }
-                        }
-                        switch (damageType)
-                        {
-                            case DamageData.eDamageType.ATK:
-                                var defZero = damageData.Target.GetDefZero();
-                                var num3 = (defZero - damageData.DefPenetrate).Max(0);
-                                var defenseRate = 1.0 - (DoubleWithEx)num3 / (defZero + 100.0);
-                                criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * defenseRate);
-                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * defenseRate);
-
-                                if (!isDamagedEnergyCalculationChanged)
-                                {
-                                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
-                                }
-
-                                break;
-                            case DamageData.eDamageType.MGC:
-                                var magicDefZero = damageData.Target.GetMagicDefZero();
-                                var num4 = (magicDefZero - damageData.DefPenetrate).Max(0);
-                                var magicDefenseRate = 1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0);
-                                criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * magicDefenseRate);
-                                criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * magicDefenseRate);
-
-                                if (!isDamagedEnergyCalculationChanged)
-                                {
-                                    criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage;
-                                }
-
-                                break;
-                        }
-
-                        if (isDamagedEnergyCalculationChanged)
-                        {
-                            switch (damageType)
+                            else
                             {
-                                case DamageData.eDamageType.ATK:
-                                    var defZero = damageData.Target.GetDefZeroForDamagedEnergy();
-                                    var num3 = (defZero - damageData.DefPenetrate).Max(0);
-                                    criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * (1.0 - (DoubleWithEx)num3 / (defZero + 100.0)));
-
-                                    break;
-                                case DamageData.eDamageType.MGC:
-                                    var magicDefZero = damageData.Target.GetMagicDefZeroForDamagedEnergy();
-                                    var num4 = (magicDefZero - damageData.DefPenetrate).Max(0);
-
-                                    criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * (1.0 - (DoubleWithEx)num4 / (magicDefZero + 100.0)));
-
-                                    break;
+                                defense = (DoubleWithEx)damageData.Target.GetMagicDefZero();
+                                energyDefense = isDamagedEnergyCalculationChanged
+                                    ? (DoubleWithEx)damageData.Target.GetMagicDefZeroForDamagedEnergy() : defense;
                             }
+                            var reduced = (defense - (double)damageData.DefPenetrate).Max(0d);
+                            var energyReduced = (energyDefense - (double)damageData.DefPenetrate).Max(0d);
+                            var defenseRate = 1d - reduced / (defense + 100d);
+                            criticalData.ExpectedDamage = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamage * defenseRate);
+                            criticalData.ExpectedDamageNotCritical = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageNotCritical * defenseRate);
+                            var energyRate = 1d - energyReduced / (energyDefense + 100d);
+                            criticalData.ExpectedDamageForEnergyCalc = BattleUtil.DoubleToLong((DoubleWithEx)criticalData.ExpectedDamageForEnergyCalc * energyRate);
                         }
                     }
 

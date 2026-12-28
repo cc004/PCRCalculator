@@ -57,10 +57,6 @@ namespace Elements
       {
           eSlipDamageType.RATIO,
           UnitCtrl.eAbnormalState.RATIO_SLIP
-      },
-      {
-          eSlipDamageType.STACKABLE,
-          UnitCtrl.eAbnormalState.STACKABLE_SLIP
       }
     };
     private enum eCancelTriggerType
@@ -93,7 +89,7 @@ namespace Elements
       UnitCtrl targetOwner = _target.Owner;
       UnitCtrl.eAbnormalState eAbnormalState = abnormalStateDic[(eSlipDamageType)base.ActionDetail1];
       eCancelTriggerType actionDetail = (eCancelTriggerType)base.ActionDetail2;
-      if (actionDetail == eCancelTriggerType.MAX_HP && eAbnormalState != UnitCtrl.eAbnormalState.STACKABLE_SLIP)
+      if (actionDetail == eCancelTriggerType.MAX_HP)
       {
         flag = BattleUtil.LessThanOrApproximately(_valueDictionary[eValueNumber.VALUE_7] / 100f, (double)targetOwner.Hp / targetOwner.MaxHp);
       }
@@ -106,14 +102,13 @@ namespace Elements
         //_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)ActionDetail1], AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1], _valueDictionary[eValueNumber.VALUE_5], _reduceEnergyRate: 0.0f);
         targetOwner.IsReleaseSlipDamageDic[eAbnormalState] = null;
         actionDetail = (eCancelTriggerType)base.ActionDetail2;
-        if (actionDetail == eCancelTriggerType.MAX_HP && eAbnormalState != UnitCtrl.eAbnormalState.STACKABLE_SLIP)
+        if (actionDetail == eCancelTriggerType.MAX_HP)
         {
           targetOwner.IsReleaseSlipDamageDic[eAbnormalState] = () => BattleUtil.LessThanOrApproximately(_valueDictionary[eValueNumber.VALUE_7] / 100f, (double)(long)targetOwner.Hp / (long)targetOwner.MaxHp);
         }
         float slipDamageExtendValue = _target.Owner.GetSlipDamageExtendValue();
-        int stackMax = eAbnormalState == UnitCtrl.eAbnormalState.STACKABLE_SLIP ? BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_7]) : 0;
         int mainValue = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]);
-        targetOwner.SetAbnormalState(_source, eAbnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] * slipDamageExtendValue : 90f, this, _skill, mainValue, _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, _reduceEnergyRate: 0f, _showsIcon: _valueDictionary[eValueNumber.VALUE_6] == 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState, _stackMax: stackMax);
+        targetOwner.SetAbnormalState(_source, eAbnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] * slipDamageExtendValue : 90f, this, _skill, mainValue, _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, _reduceEnergyRate: 0f, _showsIcon: _valueDictionary[eValueNumber.VALUE_6] == 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);
 
 
         callback?.Invoke("DOT伤害，参数1：" + mainValue + "，参数2：" + (int)_valueDictionary[eValueNumber.VALUE_5]);
@@ -167,7 +162,6 @@ namespace Elements
       WORLD_LIGHTNING,
 
       RATIO,
-      STACKABLE,
     }
 
     private class eSlipDamageType_DictComparer : IEqualityComparer<eSlipDamageType>

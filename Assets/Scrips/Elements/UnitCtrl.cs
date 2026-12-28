@@ -1000,14 +1000,6 @@ namespace Elements
                 }
             },
             {
-                UnitCtrl.eAbnormalState.STACKABLE_SLIP,
-                new AbnormalConstData
-                {
-                    IconType = eStateIconType.STACKABLE_SLIP,
-                    IsBuff = false
-                }
-            },
-            {
                 UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT,
                 new AbnormalConstData
                 {
@@ -1062,10 +1054,6 @@ namespace Elements
             },
             {
                 UnitCtrl.eAbnormalStateCategory.RATIO_SLIP,
-                0
-            },
-            {
-                UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP,
                 0
             }
 
@@ -5501,9 +5489,6 @@ this.updateCurColor();
                 case UnitCtrl.eAbnormalState.REDUCTION_ALL_DAMAGE:
                     result = UnitCtrl.eAbnormalStateCategory.REDUCTION_ALL_DAMAGE;
                     break;
-                case UnitCtrl.eAbnormalState.STACKABLE_SLIP:
-                    result = UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP;
-                    break;
                 case UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT:
                     result = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
                     break;
@@ -5619,8 +5604,7 @@ this.updateCurColor();
           double _reduceEnergyRate = 1f,
           bool _showsIcon = true,
           bool _isEnvironmentAbnormalState = false,
-          bool _isIgnoreDebuffImmune = false,
-          int _stackMax = 0)
+          bool _isIgnoreDebuffImmune = false)
         {
             if (battleManager.GameState != eBattleGameState.PLAY)
                 return;
@@ -5676,7 +5660,6 @@ this.updateCurColor();
                     case eAbnormalState.CURSE2:
                     case eAbnormalState.BLACK_FRAME:
                     case eAbnormalState.RATIO_SLIP:
-                    case eAbnormalState.STACKABLE_SLIP:
                         OnSlipDamage.Call();
                         break;
                     case eAbnormalState.CONVERT:
@@ -5761,13 +5744,11 @@ this.updateCurColor();
                     }
                     bool isAlreadyAbnormalState = IsAbnormalState(abnormalStateCategory);
                     if (isAlreadyAbnormalState)
-                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon, _stackMax);
+                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon);
                     stateCategoryData.Duration = _effectTime;
                     stateCategoryData.Time = _effectTime;
                     stateCategoryData.MainValue = _value;
                     stateCategoryData.SubValue = _value2;
-                    if (!isAlreadyAbnormalState)
-                        stateCategoryData.StackNum = 1;
                     stateCategoryData.EnergyReduceRate = _reduceEnergyRate;
                     stateCategoryData.ActionId = _action == null ? 0 : _action.ActionId;
                     stateCategoryData.IsEnergyReduceMode = _reduceEnergy;
@@ -6041,13 +6022,9 @@ this.updateCurColor();
         }
         private void switchAbnormalState(
           eAbnormalState abnormalState,
-          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch, int _stackMax)
+          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch)
         {
             AbnormalStateCategoryData stateCategoryData = GetCategoryDataSafe(GetAbnormalStateCategory(abnormalState));
-            if (abnormalState == eAbnormalState.STACKABLE_SLIP)
-            {
-                stateCategoryData.StackNum = Math.Min(stateCategoryData.StackNum + 1, _stackMax);
-            }
             EnableAbnormalState(stateCategoryData.CurrentAbnormalState, _enable: false, _reduceEnergy: false, _switch: true);
             stateCategoryData.ShowsIcon = _showsIconAfterSwitch;
             EnableAbnormalState(abnormalState, true);
@@ -6542,7 +6519,6 @@ this.updateCurColor();
                 case eAbnormalState.CURSE2:
                 case eAbnormalState.BLACK_FRAME:
                 case eAbnormalState.RATIO_SLIP:
-                case eAbnormalState.STACKABLE_SLIP:
                     if (_enable)
                     {
                         AppendCoroutine(UpdateSlipDamage(_abnormalState, ++slipDamageIdDictionary[abnormalStateCategory]), ePauseType.SYSTEM);
@@ -6919,11 +6895,7 @@ this.updateCurColor();
             float time = 0f;
             LongWithEx damage = 0;
             LongWithEx incrementDamage = 0;
-            if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
-            {
-                damage = BattleUtil.DoubleToLong(categoryData.MainValue + categoryData.MainValue * categoryData.SubValue * (categoryData.StackNum - 1));
-            }
-            else if (_abnormalState == eAbnormalState.RATIO_SLIP)
+            if (_abnormalState == eAbnormalState.RATIO_SLIP)
             {
                 var maxHp = this.MaxHp;
                 damage = BattleUtil.DoubleToLong(categoryData.MainValue / 100.0 * maxHp);
@@ -7241,8 +7213,6 @@ this.updateCurColor();
                 count++;
             if (IsAbnormalState(eAbnormalState.ALL_FEAR))
                 count++;
-            if (IsAbnormalState(eAbnormalState.STACKABLE_SLIP))
-                count++;
             if (debuffCounterDictionary[BuffParamKind.ATK] > 0)
                 count++;
             if (debuffCounterDictionary[BuffParamKind.DEF] > 0)
@@ -7340,8 +7310,7 @@ this.updateCurColor();
                 || GetAbnormalStateSafe(eAbnormalState.POISON2)
                 || GetAbnormalStateSafe(eAbnormalState.CURSE2)
                 || GetAbnormalStateSafe(eAbnormalState.BLACK_FRAME)
-                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP)
-                || GetAbnormalStateSafe(eAbnormalState.STACKABLE_SLIP);
+                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP);
         }
         public bool IsBarrierState()
         {
@@ -10574,8 +10543,14 @@ this.updateCurColor();
                 return 0;
             }
             DoubleWithEx a = (DoubleWithEx)_damageData.Damage;
-            double num1 = 2f * _damageData.CriticalDamageRate;
-            a *= 1 + (num1 - 1) * _damageData.critVar;
+            double num1 = _damageData.CriticalDamageRate + _damageData.CriticalDamageRate;
+#if !DONT_USE_EX
+            if (_damageData.critVar is { IsConstant: false })
+                a = _damageData.critVar.SelectCritical(a * num1, a);
+            else
+#endif
+            if (_critical)
+                a *= num1;
             if (debuffDamageUpDataList.Count > 0)
             {
                 var t = GetDebuffDamageUpValue(); // temp logic
@@ -10676,44 +10651,29 @@ this.updateCurColor();
             {
                 if (!_damageData.IgnoreDef && _damageData.DamageType != DamageData.eDamageType.NONE)
                 {
+                    var def = _damageData.Target.GetDefZero();
+                    var magicDef = _damageData.Target.GetMagicDefZero();
                     var damageType = _damageData.DamageType;
-                    if (_damageData.Target.Owner.ReduceDamageByHigherDefData != null && _damageData.Target.Owner.ReduceDamageByHigherDefData.Enable)
+                    var higherDef = _damageData.Target.Owner.ReduceDamageByHigherDefData;
+                    if (higherDef != null && (double)def != (double)magicDef && higherDef.Enable)
+                        damageType = (double)def > (double)magicDef ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
+                    if (damageType == DamageData.eDamageType.ATK || damageType == DamageData.eDamageType.MGC)
                     {
-                        var def = _damageData.Target.GetDefZero();
-                        var magicDef = _damageData.Target.GetMagicDefZero();
-                        if (def != magicDef)
+                        DoubleWithEx defense, energyDefense;
+                        if (damageType == DamageData.eDamageType.ATK)
                         {
-                            damageType = def > magicDef ? DamageData.eDamageType.ATK : DamageData.eDamageType.MGC;
+                            defense = (DoubleWithEx)_damageData.Target.GetDefZero();
+                            energyDefense = (DoubleWithEx)_damageData.Target.GetDefZeroForDamagedEnergy();
                         }
-                    }
-                    switch (damageType)
-                    {
-                        case DamageData.eDamageType.ATK:
-                            var defZero = _damageData.Target.GetDefZero();
-                            var num3 = (defZero - _damageData.DefPenetrate).Max(0);
-                            a *= (1.0f - (DoubleWithEx)num3 / (defZero + 100.0f));
-                            break;
-                        case DamageData.eDamageType.MGC:
-                            var magicDefZero = _damageData.Target.GetMagicDefZero();
-                            var num4 = (magicDefZero - _damageData.DefPenetrate).Max(0);
-                            a *= (1.0f - (DoubleWithEx)num4 / (magicDefZero + 100.0f));
-                            break;
-                    }
-                    if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
-                    {
-                        switch (damageType)
+                        else
                         {
-                            case DamageData.eDamageType.ATK:
-                                var defZero = _damageData.Target.GetDefZeroForDamagedEnergy();
-                                var num3 = (defZero - _damageData.DefPenetrate).Max(0);
-                                b *= (1.0f - (DoubleWithEx)num3 / (defZero + 100.0f));
-                                break;
-                            case DamageData.eDamageType.MGC:
-                                var magicDefZero = _damageData.Target.GetMagicDefZeroForDamagedEnergy();
-                                var num4 = (magicDefZero - _damageData.DefPenetrate).Max(0);
-                                b *= (1.0f - (DoubleWithEx)num4 / (magicDefZero + 100.0f));
-                                break;
+                            defense = (DoubleWithEx)_damageData.Target.GetMagicDefZero();
+                            energyDefense = (DoubleWithEx)_damageData.Target.GetMagicDefZeroForDamagedEnergy();
                         }
+                        var reduced = (defense - (double)_damageData.DefPenetrate).Max(0d);
+                        var energyReduced = (energyDefense - (double)_damageData.DefPenetrate).Max(0d);
+                        a *= 1d - reduced / (defense + 100d);
+                        b *= 1d - energyReduced / (energyDefense + 100d);
                     }
                 }
                 var unit = _damageData.Source;
@@ -15304,7 +15264,6 @@ this.updateCurColor();
             REDUCTION_ATK_DAMAGE = 83,
             REDUCTION_MGC_DAMAGE = 84,
             REDUCTION_ALL_DAMAGE = 85,
-            STACKABLE_SLIP = 86,
             ENERGY_DAMAGE_REDUCE_LIMIT = 87,
             NUM,
 
@@ -15398,7 +15357,6 @@ this.updateCurColor();
             REDUCTION_ATK_DAMAGE = 76,
             REDUCTION_MGC_DAMAGE = 77,
             REDUCTION_ALL_DAMAGE = 78,
-            STACKABLE_SLIP = 79,
             ENERGY_DAMAGE_REDUCE_LIMIT = 80,
             NUM = 81,
             TOP = 0,

@@ -28,6 +28,7 @@ static class DodgeAndUpperLimitCheck
                 MainManager.Instance, new PlayerSetting { tpCalculationChanged = true });
             UnityEngine.Random.InitState(8128);
             CheckAttackDodge();
+            CheckPreRollPrecision();
             CheckUpperLimit();
             CheckDodgeEnergyDefense();
             CheckRatioAndReference();
@@ -42,6 +43,53 @@ static class DodgeAndUpperLimitCheck
             MainManager.Instance = oldMain;
             MyGameCtrl.Instance = oldGame;
         }
+    }
+
+    private static void CheckPreRollPrecision()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        CriticalData Roll(long damage, double rate, bool guaranteed, long defense = 0, long penetration = 0)
+        {
+            var part = new DodgePart(NewUnit(battle), defense) { talentWeaknessPercent = new() { [1] = 100 } };
+            var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d);
+            var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
+            cast.Input = new DamageData
+            {
+                Source = source, Target = part, ActionType = eActionType.ATTACK, DamageType = DamageData.eDamageType.ATK,
+                Damage = damage, TotalDamageForLogBarrier = damage, CriticalDamageRate = rate,
+                CriticalRateForLogBarrier = .5f, IgnoreDef = defense == 0, DefPenetrate = penetration
+            };
+            cast.ExecAction(source, part, 0, null, skill, 0, null,
+                new ValueDictionary { [eValueNumber.VALUE_5] = guaranteed ? -1 : 0 }, null);
+            return cast.CriticalDataDictionary[part][0];
+        }
+
+        var critical = Roll(5000, .0001, true);
+        Check((long)critical.ExpectedDamage == 1 && (long)critical.ExpectedDamageForEnergyCalc == 1 &&
+              (long)critical.ExpectedDamageNotCritical == 5000, "double damage before applying the critical multiplier");
+        var wide = Roll(1L << 53, .5, true, (1L << 53) + 1, 1);
+        Check((long)wide.ExpectedDamage == 101 && (long)wide.ExpectedDamageForEnergyCalc == 101 &&
+              (long)wide.ExpectedDamageNotCritical == 101, "convert both operands before defense penetration");
+        var roll = Roll(5000, .0001, false);
+        Check((long)roll.ExpectedDamage == (roll.IsCritical ? 1 : 5000), "natural critical uses the same rounding");
+        if (typeof(DoubleWithEx).IsValueType) return;
+        var fractional = Roll(5000, .000175, false);
+        var samples = new HashSet<long>();
+        for (int seed = 1; seed <= 32; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            long expected = roll.critVar.Emulate(seed) != 0d ? 1 : 5000;
+            samples.Add(expected);
+            long truncated = fractional.critVar.Emulate(seed) != 0d ? 1 : 5000;
+            Check(fractional.ExpectedDamage.Emulate(seed) == truncated &&
+                  fractional.ExpectedDamageForEnergyCalc.Emulate(seed) == truncated,
+                "replay rounds the critical branch before selecting the outcome");
+            Check(roll.ExpectedDamage.Emulate(seed) == expected && roll.ExpectedDamageForEnergyCalc.Emulate(seed) == expected,
+                "the same sampled critical drives damage and TP");
+        }
+        Check(samples.Count == 2, "exercise both pre-roll outcomes");
     }
 
     private static void CheckTriggeredCounter()
@@ -103,6 +151,7 @@ static class DodgeAndUpperLimitCheck
         }
 
         var attack = NewCast(new AttackAction(), battle, eActionType.ATTACK, 1d);
+        source.Atk = 0;
         attack.ActionId = 12;
         skill.ActionParameters = new() { attack };
         var change = new ChangeCriticalReferenceAction { ActionDetail1 = 12,
@@ -110,6 +159,9 @@ static class DodgeAndUpperLimitCheck
             Value = new() { [eValueNumber.VALUE_1] = 23.999999999999996d } };
         change.ExecActionOnStart(skill, source, null);
         Check(attack.AdditionalCritical == 24, "critical reference rounds the bonus before applying it");
+        values[eValueNumber.VALUE_2] = 0;
+        values[eValueNumber.VALUE_4] = 0;
+        values[eValueNumber.VALUE_5] = 0;
         values[eValueNumber.VALUE_6] = 1;
         values[eValueNumber.VALUE_7] = 3_000_000_000d;
         typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Level))!.SetValue(source, 100);
@@ -283,6 +335,7 @@ static class DodgeAndUpperLimitCheck
                 {
                     Source = source, Target = part, ActionType = eActionType.UPPER_LIMIT_ATTACK,
                     DamageType = DamageData.eDamageType.ATK, Damage = raw, IgnoreDef = ignoreDef,
+                    LogBarrierExpectedDamageForEnergyCalc = 0, TotalDamageForLogBarrier = 0,
                     TargetIncludeMyTeam = includeTeam, CriticalRate = critical ? 1f : 0f,
                     CriticalDamageRate = critical ? 1.5d : 1d
                 };
