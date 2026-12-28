@@ -109,7 +109,11 @@ Check(clamp(999.5d, 1000d) == 999.5d, "real deficit");
     typeof(ActionParameter).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
         .SetValue(action, areaBattle);
     action.ActionDetail1 = (int)ContinuousAttackNearByAction.eReleaseType.ENERGY;
-    action.ExecAction(owner, new BasePartsData { Owner = owner }, 0, null, new Skill(), 0, null, new ValueDictionary());
+    action.ExecAction(owner, new BasePartsData { Owner = owner }, 0, null, new Skill(), 0, null, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_2] = 0,
+        [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0
+    });
     Check(owner.GetIsReduceEnergy(), "nearby energy attack starts on the target owner");
     owner.IsDead = true;
     routines._Update();
