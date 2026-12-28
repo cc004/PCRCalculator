@@ -31,7 +31,7 @@ namespace Elements
             _target.Owner.NoSkipOnChangeAbnormalState?.Invoke(_target.Owner, eStateIconType.BUFF_ADD_LIFE_STEAL, true, 90, "1次");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

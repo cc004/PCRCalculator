@@ -123,7 +123,7 @@ namespace Elements
       _actionByHitCountData.Enable = false;
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;

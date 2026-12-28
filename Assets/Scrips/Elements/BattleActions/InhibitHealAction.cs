@@ -62,7 +62,7 @@ namespace Elements
             }
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = Math.Max(0, (double)MasterData.action_value_1 + (double)MasterData.action_value_4 * (double)_level);

@@ -187,7 +187,7 @@ namespace Elements
       }
     }
 
-    public override void SetLevel(float _level) => base.SetLevel(_level);
+    public override void SetLevel(int _level) => base.SetLevel(_level);
 
     private bool isActionCancel(
       UnitCtrl _source,
