@@ -31,6 +31,12 @@ namespace Elements
 			}
 		};
 
+		private static readonly Dictionary<UnitCtrl.eAbnormalState, bool> abnormalStateDodgeByLevel = new Dictionary<UnitCtrl.eAbnormalState, bool>
+		{
+			{ UnitCtrl.eAbnormalState.POISON_BY_BEHAVIOUR, true },
+			{ UnitCtrl.eAbnormalState.WORLD_LIGHTNING, false }
+		};
+
 		public override void ExecAction(UnitCtrl _source, BasePartsData _target, int _num, UnitActionController _sourceActionController, Skill _skill, float _starttime, Dictionary<int, bool> _enabledChildAction, ValueDictionary _valueDictionary)
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
@@ -38,13 +44,16 @@ namespace Elements
                 EnergyChargeMultiple = 1d - ActionDetail3 / 100d;
 			var randomData = new PCRCaculator.Guild.RandomData(_source, _target.Owner, ActionId, 79, 0);
 			float roll = BattleManager.DrawRoll(ref randomData);
+			var state = abnormalStateDic[(eSlipDamageType)ActionDetail1];
 			float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
 			randomData.targetResult = pp;
-			BattleManager.RecordHit(randomData, roll < pp, null);
-			if (roll < pp)
+			bool ignoreDodge = roll >= pp && !abnormalStateDodgeByLevel[state];
+			bool hit = roll < pp || ignoreDodge;
+			BattleManager.RecordHit(randomData, hit, ignoreDodge ? "忽略等级闪避" : null);
+			if (hit)
 			{
 				AppendIsAlreadyExeced(_target.Owner, _num);
-				_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eSlipDamageType)base.ActionDetail1], (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]), _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);
+				_target.Owner.SetAbnormalState(_source, state, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]), _valueDictionary[eValueNumber.VALUE_5], _reduceEnergy: false, _isDamageRelease: false, 0f, _isEnvironmentAbnormalState: IsEnvironmentAbnormalState);
 				return;
 			}
 			ActionExecedData actionExecedData = base.AlreadyExecedData[_target.Owner][_num];

@@ -501,6 +501,26 @@ void CheckStatusApplication()
     Check(unit.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.CURSE) == 24 && message.Contains("参数1：24") &&
         BattleManager.randomCounter == draws + 1, "curse coefficient rounds at application");
 
+    // The target is level 116. At skill level 1 the ordinary level roll cannot pass.
+    unit.IsBoss = false;
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.WORLD_LIGHTNING, new());
+    foreach (int detail in new[] { 1, 10 })
+    {
+        var effect = (DamageByBehaviourAction)System.Runtime.CompilerServices.RuntimeHelpers
+            .GetUninitializedObject(typeof(DamageByBehaviourAction));
+        effect.Initialize();
+        effect.ActionEffectList = new();
+        effect.ActionType = eActionType.DAMAGE_BY_ATTACK;
+        effect.ActionDetail1 = detail;
+        effect.AppendTargetNum(unit, 0);
+        int before = BattleManager.randomCounter;
+        var parameters = new ValueDictionary { [eValueNumber.VALUE_1] = 5, [eValueNumber.VALUE_3] = 2 };
+        effect.ExecAction(actor, part, 0, null, new Skill { Level = 1 }, 0, null, parameters);
+        Check(effect.AlreadyExecedData[unit][0].AlreadyExeced == (detail == 10), "only world lightning ignores level dodge");
+        Check(BattleManager.randomCounter == before + 1, "consume exactly one behaviour damage roll");
+    }
+    unit.IsBoss = true;
+
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
     var silence = (SilenceAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SilenceAction));
     silence.Initialize();
