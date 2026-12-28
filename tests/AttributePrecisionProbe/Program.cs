@@ -55,6 +55,23 @@ var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f }
 Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
 Check(fractional.GetEquipmentData(3).Def == 2f, "enhancement growth keeps the master value beyond hundredths");
 
+{
+    var rates = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new()
+        {
+            min_lv = 5, max_lv = -1, hp = 1, legacyGrowth = Raw((eParamType.HP, 2.3)),
+            baseData = new PCRCaculator.SQL.unique_equipment_data { hp = 100 }
+        }
+    };
+    rates = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SQL.unique_equip_enhance_rate[]>(
+        Newtonsoft.Json.JsonConvert.SerializeObject(rates))!;
+    Check(rates.CalcUniqueValue(3).RealHp == 105 && rates.CalcUniqueValue(0).RealHp == 98,
+        "below every segment, use the legacy table offset by one level");
+    Check(rates.CalcUniqueValue(4).RealHp == 100 && rates.CalcUniqueValue(6).RealHp == 102,
+        "a segment already applies one level before its first level");
+}
+
 var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { Raw((eParamType.DEF, 0.25)) } } };
 rarity.raritydatas.Add(Raw((eParamType.HP, 10.25), (eParamType.DEF, 10.246), (eParamType.MAGIC_DEF, 10.246)));
 var bonus = Raw((eParamType.HP, 0.25), (eParamType.MAGIC_DEF, 0.25));

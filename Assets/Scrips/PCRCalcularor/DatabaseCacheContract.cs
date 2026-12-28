@@ -25,7 +25,8 @@ namespace PCRCaculator
     public static class DatabaseCacheContract
     {
         // v20 and v21 predate the combined growth and battle-mode layout.
-        // v22 rounded initial, promotion and equipment growth values to hundredths.
+        // v22 rounded initial, promotion and equipment growth values to hundredths, and had no
+        // fallback growth for unique equipment.
         public const int CurrentSchemaVersion = 23;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)

@@ -853,6 +853,8 @@ namespace PCRCaculator.SQL
     public class unique_equip_enhance_rate : DbBaseData
     {
         public unique_equipment_data baseData;
+        /// <summary>同一专武在旧强化表里的成长值，等级低于所有分段时使用。</summary>
+        public double[] legacyGrowth;
         public virtual int min_lv { get; set; }
         public virtual int max_lv { get; set; }
         public int equipment_id { get; set; }

@@ -2014,6 +2014,13 @@ namespace PCRCaculator.SQL
 
         private IEnumerable<unique_equip_enhance_rate> Combine(unique_equip_enhance_rate[] a, unique_equipment_enhance_rate[] b)
         {
+            var legacy = new Dictionary<int, double[]>();
+            foreach (var x in b)
+                legacy[x.equipment_id] = x.legacyGrowth = x.GetRawValues();
+            foreach (var x in a ?? Array.Empty<unique_equip_enhance_rate>())
+                if (legacy.TryGetValue(x.equipment_id, out var growth))
+                    x.legacyGrowth = growth;
+
             if (a == null)
             {
                 foreach (var x in b)
