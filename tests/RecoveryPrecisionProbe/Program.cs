@@ -57,6 +57,18 @@ void CheckInvertedHeal()
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
+        var force = new DamageData
+        {
+            Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.FORCE_HP_CHANGE,
+            DamageType = DamageData.eDamageType.NONE, Damage = 1, IgnoreDef = true,
+            CriticalRate = -1, LimitDamageFunc = _ => 1e-17
+        };
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 9925, "a near-zero forced HP change must not apply minimum damage");
+        force.LimitDamageFunc = _ => 1e-12;
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 9924, "a positive forced HP change outside the tolerance applies one damage");
+
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
