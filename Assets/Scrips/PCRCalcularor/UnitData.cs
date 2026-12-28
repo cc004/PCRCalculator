@@ -85,23 +85,27 @@ namespace PCRCaculator
 
         public SQL.unlock_rarity_6[] unlockRarity6;
 
-        private BaseData AddHighRarityParameters(BaseData result, UnitData unit)
+        private BaseData AddHighRarityParameters(BaseData result, UnitData unit, bool forDamagedEnergy)
         {
             var slots = unit.unlock_rarity_6_item;
             if (unit.rarity != 5 || slots == null || unlockRarity6 == null) return result;
 
-            // 每个槽只取当前解放等级的整行数值，不能累加之前的等级。
-            foreach (var row in unlockRarity6)
+            SQL.unlock_rarity_6 GetSlot(byte slotId, int level)
             {
-                int level = row.slot_id switch
-                {
-                    1 => slots.slot_1,
-                    2 => slots.slot_2,
-                    3 => slots.slot_3,
-                    _ => 0
-                };
-                if (level > 0 && level == row.unlock_level)
-                    result += row.GetBaseData();
+                if (forDamagedEnergy && level <= 0) return null;
+                byte unlockLevel = unchecked((byte)level);
+                return Array.Find(unlockRarity6, row => row.slot_id == slotId && row.unlock_level == unlockLevel);
+            }
+
+            var first = GetSlot(1, slots.slot_1);
+            var second = GetSlot(2, slots.slot_2);
+            var third = GetSlot(3, slots.slot_3);
+            for (int i = 0; i < result.dataint.Length; i++)
+            {
+                var type = (eParamType)(i + 1);
+                int sum = unchecked((first?.GetParam(type) ?? 0) + (second?.GetParam(type) ?? 0)
+                    + (third?.GetParam(type) ?? 0));
+                result.dataint[i] += (long)sum * 100;
             }
             return result;
         }
@@ -324,7 +328,7 @@ namespace PCRCaculator
                 }
 
                 result += BaseData.Round(d1);
-                result = AddHighRarityParameters(result, a);
+                result = AddHighRarityParameters(result, a, false);
 
                 var exParam = new BaseData();
                 for (int slot = 0; slot < 3; ++slot)
@@ -586,7 +590,7 @@ namespace PCRCaculator
                 result += BaseData.Round(d1);
             }
 
-            return AddHighRarityParameters(result, a);
+            return AddHighRarityParameters(result, a, true);
         }
     }
     /// <summary>

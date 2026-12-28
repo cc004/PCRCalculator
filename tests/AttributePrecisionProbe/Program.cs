@@ -270,6 +270,14 @@ Check(opening(group, enemy) == 99_999_999L, "non-boss uses maximum");
     var equipped = stats.GetBaseData(copy);
     var tp = stats.GetBaseDataForEnergyCalc(copy);
     Check(equipped.RealHp == 39185 && equipped.Dodge == 4 && tp.RealHp == 39185 && tp.Def == 751, "five-star slots");
+    copy.unlock_rarity_6_item.slot_1 = 257;
+    Check(stats.GetBaseData(copy).RealHp == 39185 && stats.GetBaseDataForEnergyCalc(copy).RealHp == 39185,
+        "look up the byte unlock level after testing the original TP slot level");
+    stats.unlockRarity6[0].hp = int.MaxValue;
+    stats.unlockRarity6[2].hp = 1;
+    long wrapped = 37685L + int.MinValue;
+    Check(stats.GetBaseData(unit).RealHp == wrapped && stats.GetBaseDataForEnergyCalc(unit).RealHp == wrapped,
+        "sum slots as Int32 before widening the signed result");
     copy.rarity = 6;
     Check(stats.GetBaseData(copy).RealHp == 37685 && stats.GetBaseDataForEnergyCalc(copy).Def == 741, "six-star base");
     unit.unlock_rarity_6_item = null;
