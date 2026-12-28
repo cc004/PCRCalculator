@@ -24,7 +24,8 @@ namespace PCRCaculator
 
     public static class DatabaseCacheContract
     {
-        public const int CurrentSchemaVersion = 19;
+        // v20 and v21 predate the combined growth and battle-mode layout.
+        public const int CurrentSchemaVersion = 22;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -51,6 +52,8 @@ namespace PCRCaculator
                 return Reject("缓存缺少 BossVersionJP 的有效装备进度上限", out reason);
             if (cache.playerLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效玩家等级上限", out reason);
+            if (!cache.newAllLogBarrierEnabled.HasValue)
+                return Reject("缓存缺少全局对数盾顺序配置", out reason);
             if (cache.uniqueEqLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效专武 1 等级上限", out reason);
             if (string.IsNullOrWhiteSpace(cache.databaseSourceFingerprint))
@@ -59,6 +62,9 @@ namespace PCRCaculator
                 return Reject("当前数据库来源指纹不可用", out reason);
             if (!string.Equals(cache.databaseSourceFingerprint, expectedSourceFingerprint, StringComparison.Ordinal))
                 return Reject("数据库来源指纹不匹配", out reason);
+
+            if (cache.resistVariationData == null)
+                return Reject("缓存缺少减益抗性表", out reason);
 
             var coreCounts = new[]
             {
@@ -158,6 +164,12 @@ namespace PCRCaculator
                     pair.Value.enemyIds.Any(row =>
                         row == null || row.Length != 5 || row.Any(enemyId => !cache.enemyDataDic.ContainsKey(enemyId)))))
                 return Reject("guildEnemyDatas 包含不完整条目", out reason);
+
+            if (cache.dimensionFaultWaveGroupDataDic == null || cache.dimensionFaultWaveGroupDataDic.Any(pair =>
+                    pair.Key <= 0 || pair.Key != pair.Value?.wave_group_id ||
+                    pair.Value.enemy_ids == null || pair.Value.enemy_ids.Count == 0 ||
+                    pair.Value.enemy_ids.Any(id => id <= 0)))
+                return Reject("dimensionFaultWaveGroupDataDic 包含不完整条目", out reason);
 
             foreach (var pair in cache.talentQuestWaveGroupDataDic)
             {

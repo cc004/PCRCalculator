@@ -155,14 +155,13 @@ namespace Elements
                         skillIdList = MainSkillEvolutionIdList;
                     else if (MainSkill1EvolutionType == SkillDefine.eSkillEvolutionType.REVOLUTION)
                         skillIdList = MainSkillRevolutionIdList;
-                    return skillid == skillIdList?[0];
+                    return skillIdList != null && skillIdList.Count > 0 && skillid == skillIdList[0];
                 case 2:
-                    skillIdList = MainSkillIdList;
                     if (MainSkill2EvolutionType == SkillDefine.eSkillEvolutionType.EVOLUTION)
                         skillIdList = MainSkillEvolutionIdList;
                     else if (MainSkill2EvolutionType == SkillDefine.eSkillEvolutionType.REVOLUTION)
                         skillIdList = MainSkillRevolutionIdList;
-                    return skillid == skillIdList?[1];
+                    return skillIdList != null && skillIdList.Count > 1 && skillid == skillIdList[1];
                 case 3:
                     return skillid == 1;
             }
@@ -435,7 +434,7 @@ namespace Elements
                             var uc = battleManager.UnitList[i];
                             var list = GuildCalculator.Instance.allUnitStateChangeDic[uc.UnitId];
                             var result = list
-                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.SKILL_1
+                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.UNION_BURST
                                 );
                             if (!result.Equals(default(UnitStateChangeData)))
                             {
@@ -452,7 +451,7 @@ namespace Elements
                             var uc = battleManager.EnemyList[i];
                             var list = GuildCalculator.Instance.allUnitStateChangeDic[uc.UnitId];
                             var result = list
-                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.SKILL_1
+                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.UNION_BURST
                                 );
                             if (!result.Equals(default(UnitStateChangeData)))
                             {

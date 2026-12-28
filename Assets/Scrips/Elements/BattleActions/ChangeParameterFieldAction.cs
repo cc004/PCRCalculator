@@ -54,7 +54,7 @@ namespace Elements
                 : eFieldTargetType.ENEMY;
             parameterFieldData.PauseTarget = _skill.BlackOutTime > 0.0 ? _source : null;
             parameterFieldData.TargetTalentId = (int)_valueDictionary[eValueNumber.VALUE_7];
-            parameterFieldData.EffectType = (ChangeParameterFieldData.eEffectType)ActionDetail3;
+            parameterFieldData.EffectType = (ChangeParameterFieldData.eFieldEffectType)ActionDetail3;
             parameterFieldData.TargetList = new List<BasePartsData>();
             parameterFieldData.TargetSet = new HashSet<BasePartsData>();
             parameterFieldData.Value = intReverseTruncate;
@@ -102,7 +102,7 @@ namespace Elements
             return value * rate;
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

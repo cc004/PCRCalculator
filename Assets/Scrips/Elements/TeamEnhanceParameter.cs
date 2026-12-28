@@ -515,7 +515,7 @@ namespace Elements
                 var roleParamType = kvp.Key;
                 var value = kvp.Value;
 
-                var paramType = GetParamType(roleParamType, isPhysical);
+                var paramType = getParamType(roleParamType, isPhysical);
 
                 result[paramType] = value;
             }
@@ -617,7 +617,7 @@ namespace Elements
             }
         }
         
-        private eParamType GetParamType(eRoleParamType roleParamType, bool isAtk)
+        private eParamType getParamType(eRoleParamType roleParamType, bool isAtk)
         {
             switch (roleParamType)
             {

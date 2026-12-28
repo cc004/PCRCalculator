@@ -357,6 +357,20 @@ namespace Elements.Battle
         public SemanOptimizationTarget OptimizationTarget { get; set; }
         public int OptimizationTpDemand { get; set; }
 
+        internal List<PCRCaculator.UnitData> GetLabyrinthOwnedUnits(List<PCRCaculator.UnitData> party)
+        {
+            var owned = LabyrinthOwnedUnitIds?.Where(id => id > 0).Distinct()
+                .Select(id => new PCRCaculator.UnitData { unitId = id }).ToList();
+            if (owned != null && owned.Count > 0) return owned;
+            if (LabyrinthOwnedUnitsCount is not int count) return party;
+
+            // 汇总输入和本地队伍配置共用同一套持有数校验，最多每个角色一条。
+            if (count > MainManager.Instance.UnitRarityDic.Count)
+                throw new ArgumentOutOfRangeException(nameof(LabyrinthOwnedUnitsCount), "持有数超过角色表总数。");
+            return LabyrinthRelicTempData.Instance.CreateOwnedUnitList(
+                count, LabyrinthOwnedUnitRoleCounts, LabyrinthOwnedUnitTalentCounts);
+        }
+
         public BattleSimulationRequest DeepClone()
         {
             return new BattleSimulationRequest

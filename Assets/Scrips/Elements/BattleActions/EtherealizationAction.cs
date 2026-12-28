@@ -42,9 +42,12 @@ namespace Elements
                 var sealData = _target.Owner.SealDictionary[(eStateIconType)ActionDetail2];
                 if (sealData.IsEtherealization == false)
                 {
-                    _target.Owner.AddEtherealizationCount((eTargetAttackType)ActionDetail1);
-                    battleManager.StartAllUnitEtherealizationCheck(_target.Owner);
                     sealData.IsEtherealization = true;
+                    if (sealData.GetCurrentCount() > 0)
+                    {
+                        _target.Owner.AddEtherealizationCount((eTargetAttackType)ActionDetail1);
+                        battleManager.StartAllUnitEtherealizationCheck(_target.Owner);
+                    }
                     sealData.OnAddAction = createOnAddSeal((eTargetAttackType)ActionDetail1, _target.Owner);
                     sealData.OnRemoveAction = createOnRemoveSeal((eTargetAttackType)ActionDetail1, _target.Owner);
                 }
@@ -89,7 +92,7 @@ namespace Elements
         }
 
         // RVA: 0x35934FC Offset: 0x35934FC VA: 0x35934FC Slot: 9
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
         }

@@ -14,12 +14,12 @@ namespace Elements
     public float Duration;
     public List<AbnormalStateEffectGameObject> Effects = new List<AbnormalStateEffectGameObject>();
     public int ActionId;
+    public int SourceFieldIndex { get; set; } = -1;
     public double EnergyChargeMultiple = 1f;
     public bool ShowsIcon = true;
     public eActionType ActionType { get; set; }
     public double SubValue { get; set; }
 
-    public int StackNum { get; set; }
 
     public double EnergyReduceRate { get; set; }
 

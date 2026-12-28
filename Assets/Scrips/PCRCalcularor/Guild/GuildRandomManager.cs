@@ -200,6 +200,54 @@ namespace PCRCaculator.Guild
             }
             return des;
         }
+        // A window that cannot match this cast must not start the per-frame projection.
+        internal bool NeedsAttackClock(UnitCtrl source, UnitCtrl target, Skill skill, int frame)
+        {
+            if (randomSpecialDatas == null) return false;
+            foreach (var rule in randomSpecialDatas)
+            {
+                if (rule == null || !rule.fixTimeExec || !rule.IsAttackCritical ||
+                    rule.endFream < frame || rule.startFream > rule.endFream) continue;
+                if (rule.MatchesAction(source, target, skill, eActionType.ATTACK)) return true;
+            }
+            return false;
+        }
+
+        // Choose the last applicable override within one decision. The legacy
+        // numeric representation aliases FORCE_CRI with FORCE_MISS.
+        internal GuildRandomSpecialData AttackRule(UnitCtrl source, UnitCtrl target, Skill skill, int? frame, bool critical, out int ruleNumber)
+            => FindRule(source, target, skill, eActionType.ATTACK, frame, critical, out ruleNumber);
+
+        internal bool IgnoresDodge(UnitCtrl source) =>
+            source.IsOther ? ForceIgnoreDodge_enemy : ForceIgnoreDodge_player;
+
+        internal bool? ForcedHit(UnitCtrl source, UnitCtrl target, Skill skill, eActionType type, int frame)
+        {
+            // Upper-limit attacks use the same guild "attack" selector.
+            if (type == eActionType.UPPER_LIMIT_ATTACK) type = eActionType.ATTACK;
+            var rule = FindRule(source, target, skill, type, frame, critical: false, out _);
+            return rule == null ? (bool?)null : rule.resuleType == GuildRandomSpecialData.ResultType.FORCE_ACC;
+        }
+
+        private GuildRandomSpecialData FindRule(UnitCtrl source, UnitCtrl target, Skill skill,
+            eActionType type, int? frame, bool critical, out int ruleNumber)
+        {
+            ruleNumber = 0;
+            if (skill == null) return null;
+            for (int i = (randomSpecialDatas?.Count ?? 0) - 1; i >= 0; --i)
+            {
+                var rule = randomSpecialDatas[i];
+                if (rule == null || (!frame.HasValue && rule.fixTimeExec)) continue;
+                if (critical ? !rule.IsAttackCritical : !rule.IsHitOverride) continue;
+                if (rule.TryJudgeRandomSpecialSetting(source, target, skill, type, frame.GetValueOrDefault(), out _))
+                {
+                    ruleNumber = i + 1;
+                    return rule;
+                }
+            }
+            return null;
+        }
+
         public bool TryJudgeRandomSpecialSetting(UnitCtrl source,UnitCtrl target,Skill skill,eActionType actionType,int currrentFrame,out float randomResult)
         {
             randomResult = 0;
@@ -284,6 +332,10 @@ namespace PCRCaculator.Guild
             FORCE_NORMAL = 4
         }
         public ResultType resuleType;
+        internal bool IsHitOverride => resuleType == ResultType.FORCE_ACC || resuleType == ResultType.FORCE_MISS;
+        internal bool ForcesCritical => resuleType == ResultType.FORCE_CRI;
+        internal bool IsAttackCritical => sourceSkillType == skillType.ATK &&
+            (resuleType == ResultType.FORCE_CRI || resuleType == ResultType.FORCE_NORMAL);
 
         public GuildRandomSpecialData()
         {
@@ -327,7 +379,29 @@ namespace PCRCaculator.Guild
                 return false;
             }
 
-            if (source == null) return false;
+            if (!MatchesAction(source, target, skill, actionType)) return false;
+            switch (resuleType)
+            {
+                case ResultType.RANDOM:
+                    return false;
+                case ResultType.FORCE_ACC:
+                case ResultType.FORCE_NORMAL:
+                    randomResult = 1;
+                    break;
+                case ResultType.FORCE_MISS:
+                case ResultType.FORCE_CRI:
+                    randomResult = 0;
+                    break;
+
+
+            }
+
+            return true;
+        }
+
+        internal bool MatchesAction(UnitCtrl source, UnitCtrl target, Skill skill, eActionType actionType)
+        {
+            if (source == null || skill == null) return false;
             if (fixCountExec)
             {
                 if (source.MySkillExecDic.TryGetValue(skill.SkillId, out int count))
@@ -366,10 +440,6 @@ namespace PCRCaculator.Guild
                         return false;
                     }
                     break;
-            }
-            if(skill == null)
-            {
-                return false;
             }
             if (!source.JudgeIsTargetSkill(skill.SkillId, (int)sourceSkillNum))
             {
@@ -437,22 +507,6 @@ namespace PCRCaculator.Guild
                     }
                     break;
             }
-            switch (resuleType)
-            {
-                case ResultType.RANDOM:
-                    return false;
-                case ResultType.FORCE_ACC:
-                case ResultType.FORCE_NORMAL:
-                    randomResult = 1;
-                    break;
-                case ResultType.FORCE_MISS:
-                case ResultType.FORCE_CRI:
-                    randomResult = 0;
-                    break;
-
-
-            }
-
             return true;
         }
 

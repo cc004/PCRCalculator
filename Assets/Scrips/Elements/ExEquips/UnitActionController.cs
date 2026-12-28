@@ -242,7 +242,7 @@ namespace Elements
             _exSkillData.LimitNum = _exSkillData.LimitNumMax;
             dependActionSolve(skill);
             initializeAction(skill);
-            execActionOnStart(skill);
+            ExecActionOnStart(skill);
             return skill;
         }
     }

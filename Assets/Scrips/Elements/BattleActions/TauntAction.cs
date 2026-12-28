@@ -30,7 +30,7 @@ namespace Elements
             parts = _source.BossPartsListForBattle.Find(e => e.Index == _skill.ParameterTarget);
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;
@@ -53,7 +53,7 @@ namespace Elements
             var randomData = new RandomData(_source, _target.Owner, ActionId, 21, pp);
             float num = BattleManager.Random(0.0f, 1f, ref randomData);
 
-            if (!_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY))
+            if (!_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY) && !_source.IsEtherealization())
             {
                 if (num >= pp)
                 {
@@ -86,7 +86,7 @@ namespace Elements
                     _target.Owner.TauntSource = p_part;
                     _source.TauntTargetList.Add(_target.Owner);
                     _target.Owner.SetDirectionAuto();
-                    _target.Owner.updateAttackTargetImpl(_target.Owner.TauntSource);
+                    _target.Owner.UpdateAttackTargetImpl(_target.Owner.TauntSource);
                     battleManager.QueueUpdateSkillTarget();
                 }
             }

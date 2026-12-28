@@ -113,9 +113,9 @@ namespace Elements
                         continue;
                     }
 
-                    long enhanceValue = CalcEnhanceValue(effect, ownUnitList, relicMarkCounts, alphaRupee);
+                    int enhanceValue = CalcEnhanceValue(effect, ownUnitList, relicMarkCounts, alphaRupee);
                     if (result.TryGetValue(paramType, out var currentValue))
-                        result[paramType] = currentValue + enhanceValue;
+                        result[paramType] = unchecked((int)currentValue + enhanceValue);
                     else
                         result[paramType] = enhanceValue;
                 }
@@ -255,23 +255,23 @@ namespace Elements
             return result;
         }
 
-        private static long CalcEnhanceValue(
+        private static int CalcEnhanceValue(
             labyrinth_relic_effect effect,
             IReadOnlyList<PCRCaculator.UnitData> ownUnits,
             IReadOnlyDictionary<int, int> relicMarkCounts,
             int alphaRupee)
         {
-            long baseValue = effect.effect_value_2;
+            int baseValue = effect.effect_value_2;
             int additiveType = effect.effect_value_3;
             if (additiveType == 0)
                 return baseValue;
 
-            long targetValue = GetTargetValueForAdditiveType(additiveType, ownUnits, relicMarkCounts, alphaRupee);
-            long cappedValue = Math.Min(targetValue, effect.effect_value_4);
-            return baseValue * cappedValue;
+            int targetValue = GetTargetValueForAdditiveType(additiveType, ownUnits, relicMarkCounts, alphaRupee);
+            int cappedValue = Math.Min(targetValue, effect.effect_value_4);
+            return unchecked(baseValue * cappedValue);
         }
 
-        private static long GetTargetValueForAdditiveType(
+        private static int GetTargetValueForAdditiveType(
             int additiveType,
             IReadOnlyList<PCRCaculator.UnitData> ownUnits,
             IReadOnlyDictionary<int, int> relicMarkCounts,
@@ -518,7 +518,7 @@ namespace Elements
                 }
 
                 eParamType paramType;
-                long enhanceValue;
+                int enhanceValue;
                 if (effect.effect_type == ParameterEffectType)
                 {
                     if (!TryConvertParamType(effect.effect_value_1, out paramType))
@@ -537,7 +537,7 @@ namespace Elements
                 }
 
                 if (result.TryGetValue(paramType, out var currentValue))
-                    result[paramType] = currentValue + enhanceValue;
+                    result[paramType] = unchecked((int)currentValue + enhanceValue);
                 else
                     result[paramType] = enhanceValue;
             }

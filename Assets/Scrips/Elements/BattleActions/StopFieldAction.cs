@@ -20,6 +20,6 @@ namespace Elements
             action($"移除{ActionDetail1}的领域");
     }
 
-    public override void SetLevel(float _level) => base.SetLevel(_level);
+    public override void SetLevel(int _level) => base.SetLevel(_level);
   }
 }

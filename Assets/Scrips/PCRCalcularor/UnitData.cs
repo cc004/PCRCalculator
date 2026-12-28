@@ -332,18 +332,22 @@ namespace PCRCaculator
                     if (a.exEquip[slot] == 0) continue;
                     var equip = MainManager.Instance.UnitExEquips[a.unitId][slot][a.exEquip[slot]];
                     var def = equip.GetDefaultBaseData();
-                    var max = equip.GetMaxBaseData();
+                    bool isFiveStar = equip.rarity == 5;
+                    var max = isFiveStar ? null : equip.GetMaxBaseData();
                     var levelRatio = equip.levelMax > 0 ? (double)a.exEquipLevel[slot] / equip.levelMax : 0.0;
-                    var types = equip.status.Keys.ToArray();
                     int[] subs = null;
-                    a.exEquipSubs?.TryGetValue(slot, out subs);
+                    if (isFiveStar) a.exEquipSubs?.TryGetValue(slot, out subs);
+                    var types = subs == null ? null : equip.status.Keys.ToArray();
 
                     for (int j = 0; j < exParam.dataint.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
-                        var initialValue = def.dataint[j] / 100.0;
-                        var maxValue = max.dataint[j] / 100.0;
-                        long value = (long)Math.Ceiling(initialValue + (maxValue - initialValue) * levelRatio);
+                        int value = (int)def.GetTruncatedParameter(type);
+                        if (!isFiveStar)
+                        {
+                            int maxValue = (int)max.GetTruncatedParameter(type);
+                            value = (int)Math.Ceiling(value + (maxValue - value) * levelRatio);
+                        }
                         for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
                             int statusIndex = subs[k];
@@ -356,10 +360,10 @@ namespace PCRCaculator
                         }
 
                         // Combine this slot's rates before rounding its contribution.
-                        long bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? BaseData.DivideRoundingUp(result.dataint[j] * value, 1_000_000)
+                        int bonus = ExtraEquipDefine.IsRateParam(type)
+                            ? (int)Math.Ceiling(result.GetTruncatedParameter(type) * value / 10000.0)
                             : value;
-                        exParam.dataint[j] += bonus * 100;
+                        exParam.dataint[j] += bonus * 100L;
                     }
                 }
                 return result + exParam;
@@ -438,46 +442,41 @@ namespace PCRCaculator
         }
         public BaseData GetBattleValuesApplyedEX(UnitData a, bool jjc_otherside = false)
         {
-            BaseData b = GetBaseData(a, false, jjc_otherside);
-            int[] exSkillActionList = MainManager.Instance.SkillDataDic[skillData.GetSkillList(a)[3]].skillactions;
-            foreach (int exActionId in exSkillActionList)
-            {
-                if (exActionId > 1000)
-                {
-                    b += MainManager.Instance.SkillActionDic[exActionId].GetEXSkillApplyedValue(a.skillLevel[3]);
-                }
-            }
-            return b;
+            var panel = GetBaseData(a, false, jjc_otherside);
+            return panel + GetEXSkillBonus(a, skillData.GetSkillList(a)[3], panel, jjc_otherside);
         }
+
         public BaseData GetEXSkillValue(UnitData a, bool jjc_otherside = false)
-        {
-            BaseData b = new BaseData();
-            var exskill = skillData.GetSkillList(a)[3];
-            if (exskill == 0) return b;
-            int[] exSkillActionList = MainManager.Instance.SkillDataDic[exskill].skillactions;
-            foreach (int exActionId in exSkillActionList)
-            {
-                if (exActionId > 1000)
-                {
-                    b += MainManager.Instance.SkillActionDic[exActionId].GetEXSkillApplyedValue(a.skillLevel[3]);
-                }
-            }
-            return b;
+            => GetEXSkillBonus(a, skillData.GetSkillList(a)[3], null, jjc_otherside);
 
-        }
         public BaseData GetEXSkillValueNoEv(UnitData a, bool jjc_otherside = false)
-        {
-            BaseData b = new BaseData();
-            int[] exSkillActionList = MainManager.Instance.SkillDataDic[skillData.EXskill].skillactions;
-            foreach (int exActionId in exSkillActionList)
-            {
-                if (exActionId > 1000)
-                {
-                    b += MainManager.Instance.SkillActionDic[exActionId].GetEXSkillApplyedValue(a.skillLevel[3]);
-                }
-            }
-            return b;
+            => GetEXSkillBonus(a, skillData.EXskill, null, jjc_otherside);
 
+        private BaseData GetEXSkillBonus(UnitData unit, int skillId, BaseData panel, bool otherSide)
+        {
+            var result = new BaseData();
+            if (skillId == 0 || unit.rank < 7 || unit.skillLevel[3] == 0) return result;
+
+            var passives = new Dictionary<eParamType, PassiveActionValue>();
+            foreach (int id in MainManager.Instance.SkillDataDic[skillId].skillactions)
+            {
+                if (id == 0 || !MainManager.Instance.SkillActionDic.TryGetValue(id, out var action)
+                    || action.type != 90 || action.target_assigment != (int)UnitCtrl.ePassiveSideType.OWNER)
+                    continue;
+                UnitCtrl.appendPassiveSkill(passives, new MasterSkillAction.SkillAction(action), unit.skillLevel[3]);
+            }
+
+            if (passives.Count == 0) return result;
+            panel ??= GetBaseData(unit, false, otherSide);
+            foreach (var pair in passives)
+            {
+                if (pair.Key < eParamType.HP || pair.Key > eParamType.ACCURACY) continue;
+                long start = panel.GetRoundedParameter(pair.Key);
+                var bonus = pair.Value;
+                long total = Elements.BattleUtil.DoubleToLong(Math.Ceiling(start * (bonus.Percentage + 100.0) / 100.0 + bonus.Value));
+                result.SetWholeParameter(pair.Key, total - start);
+            }
+            return result;
         }
 
         public void OverrideWith(UnitRarityData other)
@@ -1930,44 +1929,6 @@ namespace PCRCaculator
             detailstr += ")</color>";
             return detailstr;*/
         }
-        /// <summary>
-        /// 获取被动技能加的数值
-        /// </summary>
-        /// <param name="skilllevel">技能等级</param>
-        /// <returns>对应数值</returns>
-        public BaseData GetEXSkillApplyedValue(int skilllevel)
-        {
-            BaseData b = new BaseData();
-            switch (details[0])
-            {
-                case 1:
-                    b.Hp += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 2:
-                    b.Atk += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 3:
-                    b.Def += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 4:
-                    b.Magic_str += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 5:
-                    b.Magic_def += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 6:
-                    b.Physical_critical += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                case 7:
-                    b.Magic_critical += (float)(values[1] + values[2] * skilllevel);
-                    break;
-                default:
-                    Debug.LogError("未设置类型为:" + details[0] + "的被动技能应用！");
-                    break;
-            }
-            return b;
-        }
-
         public void Override2With(SkillAction other)
         {
             other.description = description;
@@ -2063,17 +2024,17 @@ namespace PCRCaculator
         /// <returns></returns>
         public BaseData GetEquipmentData(int level)
         {
-            if (level >= GetMaxLevel())
-            {
-                return BaseData.CeilToInt(data + GetMaxLevel() * data_rate);
-            }
+            level = Math.Min(level, GetMaxLevel());
+            if (level <= 0) return data;
 
-            if (level > 0)
+            // 国服先转换单件装备的成长率，再对强化增量向上取整，HP 也参与。
+            var result = new BaseData();
+            for (int i = 0; i < result.dataint.Length; i++)
             {
-                return BaseData.CeilToInt(data + level * data_rate);
+                double rate = (double)(decimal)(data_rate.dataint[i] / 100f);
+                result.dataint[i] = data.dataint[i] + (long)Math.Ceiling(rate * level) * 100;
             }
-
-            return data;
+            return result;
         }
 
         public void Override2With(EquipmentData other)

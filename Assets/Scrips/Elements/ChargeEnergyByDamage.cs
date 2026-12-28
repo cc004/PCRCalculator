@@ -35,7 +35,7 @@ namespace Elements
 			{
 				targetUnit.OnChangeState.Call(targetUnit, actionDetail, ADIFIOLCOPN: true);
 			}
-			sealData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_5], targetUnit, actionDetail, (int)_valueDictionary[eValueNumber.VALUE_3]);
+			sealData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_5], targetUnit, actionDetail, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]));
 			eChargeType chargeType = (eChargeType)base.ActionDetail1;
 			double chargeValue = 0.0;
 			eChargeType eChargeType = chargeType;
@@ -53,7 +53,7 @@ namespace Elements
 			};
 		}
 
-		public override void SetLevel(float _level)
+		public override void SetLevel(int _level)
 		{
 			base.SetLevel(_level);
 			base.Value[eValueNumber.VALUE_1] = (double)base.MasterData.action_value_1 + (double)base.MasterData.action_value_2 * (double)_level;

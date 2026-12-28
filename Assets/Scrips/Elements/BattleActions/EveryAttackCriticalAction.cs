@@ -47,7 +47,7 @@ namespace Elements
             owner.EnchantEveryAttackCritical((eEveryAtkCriticalType)ActionDetail1, data);
         }
 
-        public override void SetLevel(float _level) 
+        public override void SetLevel(int _level)
         { 
             base.SetLevel(_level);
 
