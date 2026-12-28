@@ -343,10 +343,27 @@ RequestEnhancementCheck.Run();
     typeof(UnitCtrl).GetField("staticBattleManager", flags)!.SetValue(owner, battle);
     typeof(UnitCtrl).GetProperty("StartAtk")!.SetValue(owner, 10131L);
     var apply = typeof(UnitCtrl).GetMethod("applyPassiveSkillValue", flags)!;
+    owner.OwnerPassiveAction[eParamType.HP] = new PassiveActionValue { Value = 100 };
+    typeof(UnitCtrl).GetProperty("StartMaxHP")!.SetValue(owner, 1000L);
+    typeof(UnitCtrl).GetProperty("StartHpWithoutPassive")!.SetValue(owner, 500L);
+    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(owner, 1200L);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)600L);
     apply.Invoke(owner, new object[] { true });
+    Check(owner.MaxHp == 1100 && owner.Hp == 550 && owner.StartHpPercent == 0.5f,
+        "HP passive uses both initial snapshots and sets the opening HP ratio");
     Check(owner.Atk == 13625, "battle applies the same EX value as the preview");
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)301L);
     apply.Invoke(owner, new object[] { false });
+    Check(owner.MaxHp == 1100 && owner.Hp == 301, "later waves preserve remaining HP");
     Check(owner.Atk == 13625, "a new wave does not compound EX");
+
+    owner.unitActionController = new UnitActionController();
+    owner.MagicStr = 0;
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)400L);
+    owner.ApplyPassiveSkill(true, true);
+    Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "snapshot the actual opening HP before applying passives");
+    owner.ApplyPassiveSkill(false, true);
+    Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "later waves do not replace the opening snapshot");
     unit.rank = 6;
     Check(stats.GetEXSkillValue(unit).Atk == 0, "EX rank requirement");
     MainManager.Instance = oldManager;
