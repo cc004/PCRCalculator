@@ -621,6 +621,26 @@ manager.SetPauseTimeLimit(true);
 typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(paused, manager);
 Check((long)Hit(paused, victim, 0, 415).TotalDamageForLogBarrier == 450, "frozen end-of-wave frame");
 
+var magicLimit = NewCast();
+magicLimit.LimitDamageDictionaryAtk = new();
+magicLimit.LimitDamageDictionaryMgc = new();
+states[(int)UnitCtrl.eAbnormalState.DAMAGE_LIMIT_MGC] = true;
+victim.Owner.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_MGC, new() { MainValue = Math.BitDecrement(40d) });
+Hit(magicLimit, victim, 0, 400);
+Check(magicLimit.LimitDamageDictionaryAtk[victim] == 40 && !magicLimit.LimitDamageDictionaryMgc.ContainsKey(victim),
+    "first-hit magic limit uses the ATK dictionary and DoubleToLong");
+states[(int)UnitCtrl.eAbnormalState.DAMAGE_LIMIT_MGC] = false;
+
+var allLimit = NewCast();
+allLimit.LimitDamageDictionaryAtk = new() { [victim] = 60 };
+allLimit.LimitDamageDictionaryMgc = new() { [victim] = 100 };
+states[(int)UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ALL] = true;
+victim.Owner.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL, new() { MainValue = 90d });
+Hit(allLimit, victim, 0, 400);
+Check(allLimit.LimitDamageDictionaryAtk[victim] == 60 && allLimit.LimitDamageDictionaryMgc[victim] == 90,
+    "all-damage limit clamps existing ATK and MGC entries separately");
+states[(int)UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ALL] = false;
+
 RngRegression.Run(new UnitCtrl(), new Target(), new Skill(), NewCast());
 RandomSheetCheck.Run(NewCast());
 DodgeAndUpperLimitCheck.Run();
