@@ -9579,57 +9579,57 @@ this.updateCurColor();
                     case eParamType.HP:
                         if (_first && !IsClanBattleOrSekaiEnemy)
                         {
-                            MaxHp = calculatePassiveSkillValue(MaxHp, _passiveActionKV).ToLongWithEx();
-                            Hp = ((DoubleWithEx)Hp / StartMaxHP * MaxHp).ToLongWithEx();
+                            MaxHp = calculatePassiveSkillValue(MaxHp, _passiveActionKV);
+                            Hp = BattleUtil.DoubleToLong((DoubleWithEx)Hp / StartMaxHP * MaxHp);
                         }
                         continue;
                     case eParamType.ATK:
-                        Atk = calculatePassiveSkillValue(StartAtk, _passiveActionKV).ToLongWithEx();
+                        Atk = calculatePassiveSkillValue(StartAtk, _passiveActionKV);
                         continue;
                     case eParamType.DEF:
-                        Def = calculatePassiveSkillValue(StartDef, _passiveActionKV).ToLongWithEx();
+                        Def = calculatePassiveSkillValue(StartDef, _passiveActionKV);
                         continue;
                     case eParamType.MAGIC_ATK:
-                        MagicStr = calculatePassiveSkillValue(StartMagicStr, _passiveActionKV).ToLongWithEx();
+                        MagicStr = calculatePassiveSkillValue(StartMagicStr, _passiveActionKV);
                         continue;
                     case eParamType.MAGIC_DEF:
-                        MagicDef = calculatePassiveSkillValue(StartMagicDef, _passiveActionKV).ToLongWithEx();
+                        MagicDef = calculatePassiveSkillValue(StartMagicDef, _passiveActionKV);
                         continue;
                     case eParamType.PHYSICAL_CRITICAL:
-                        PhysicalCritical = (long)calculatePassiveSkillValue(StartPhysicalCritical, _passiveActionKV);
+                        PhysicalCritical = calculatePassiveSkillValue(StartPhysicalCritical, _passiveActionKV);
                         continue;
                     case eParamType.MAGIC_CRITICAL:
-                        MagicCritical = (long)calculatePassiveSkillValue(StartMagicCritical, _passiveActionKV);
+                        MagicCritical = calculatePassiveSkillValue(StartMagicCritical, _passiveActionKV);
                         continue;
                     case eParamType.DODGE:
-                        Dodge = (long)calculatePassiveSkillValue(StartDodge, _passiveActionKV);
+                        Dodge = calculatePassiveSkillValue(StartDodge, _passiveActionKV);
                         continue;
                     case eParamType.LIFE_STEAL:
-                        LifeSteal = (long)calculatePassiveSkillValue(StartLifeSteal, _passiveActionKV);
+                        LifeSteal = calculatePassiveSkillValue(StartLifeSteal, _passiveActionKV);
                         continue;
                     case eParamType.WAVE_HP_RECOVERY:
-                        WaveHpRecovery = (long)calculatePassiveSkillValue(StartWaveHpRecovery, _passiveActionKV);
+                        WaveHpRecovery = calculatePassiveSkillValue(StartWaveHpRecovery, _passiveActionKV);
                         continue;
                     case eParamType.WAVE_ENERGY_RECOVERY:
-                        WaveEnergyRecovery = (long)calculatePassiveSkillValue(StartWaveEnergyRecovery, _passiveActionKV);
+                        WaveEnergyRecovery = calculatePassiveSkillValue(StartWaveEnergyRecovery, _passiveActionKV);
                         continue;
                     case eParamType.PHYSICAL_PENETRATE:
-                        PhysicalPenetrate = (long)calculatePassiveSkillValue(StartPhysicalPenetrate, _passiveActionKV);
+                        PhysicalPenetrate = calculatePassiveSkillValue(StartPhysicalPenetrate, _passiveActionKV);
                         continue;
                     case eParamType.MAGIC_PENETRATE:
-                        MagicPenetrate = (long)calculatePassiveSkillValue(StartMagicPenetrate, _passiveActionKV);
+                        MagicPenetrate = calculatePassiveSkillValue(StartMagicPenetrate, _passiveActionKV);
                         continue;
                     case eParamType.ENERGY_RECOVERY_RATE:
-                        EnergyRecoveryRate = (long)calculatePassiveSkillValue(StartEnergyRecoveryRate, _passiveActionKV);
+                        EnergyRecoveryRate = calculatePassiveSkillValue(StartEnergyRecoveryRate, _passiveActionKV);
                         continue;
                     case eParamType.HP_RECOVERY_RATE:
-                        HpRecoveryRate = (long)calculatePassiveSkillValue(StartHpRecoveryRate, _passiveActionKV);
+                        HpRecoveryRate = calculatePassiveSkillValue(StartHpRecoveryRate, _passiveActionKV);
                         continue;
                     case eParamType.ENERGY_REDUCE_RATE:
-                        EnergyReduceRate = (long)calculatePassiveSkillValue(StartEnergyReduceRate, _passiveActionKV);
+                        EnergyReduceRate = calculatePassiveSkillValue(StartEnergyReduceRate, _passiveActionKV);
                         continue;
                     case eParamType.ACCURACY:
-                        Accuracy = (long)calculatePassiveSkillValue(StartAccuracy, _passiveActionKV);
+                        Accuracy = calculatePassiveSkillValue(StartAccuracy, _passiveActionKV);
                         continue;
                     default:
                         continue;
@@ -9642,33 +9642,23 @@ this.updateCurColor();
           Dictionary<eParamType, PassiveActionValue> _dic2)
         {
             Dictionary<eParamType, PassiveActionValue> dictionary = new Dictionary<eParamType, PassiveActionValue>(_dic1, new eParamType_DictComparer());
-            foreach (KeyValuePair<eParamType, PassiveActionValue> keyValuePair in _dic2)
+            foreach (var pair in _dic2)
             {
-                PassiveActionValue passiveActionValue1;
-                int num1 = dictionary.TryGetValue(keyValuePair.Key, out passiveActionValue1) ? 1 : 0;
-                if (num1 == 0)
-                    passiveActionValue1 = new PassiveActionValue();
-                ref PassiveActionValue local1 = ref passiveActionValue1;
-                double num2 = local1.Value;
-                PassiveActionValue passiveActionValue2 = keyValuePair.Value;
-                double num3 = passiveActionValue2.Value;
-                local1.Value = (float)(num2 + num3);
-                ref PassiveActionValue local2 = ref passiveActionValue1;
-                double percentage1 = local2.Percentage;
-                passiveActionValue2 = keyValuePair.Value;
-                double percentage2 = passiveActionValue2.Percentage;
-                local2.Percentage = (float)(percentage1 + percentage2);
-                if (num1 == 0)
-                    dictionary.Add(keyValuePair.Key, passiveActionValue1);
-                else
-                    dictionary[keyValuePair.Key] = passiveActionValue1;
+                dictionary.TryGetValue(pair.Key, out var value);
+                value.Value += pair.Value.Value;
+                value.Percentage += pair.Value.Percentage;
+                dictionary[pair.Key] = value;
             }
             return dictionary;
         }
 
-        private DoubleWithEx calculatePassiveSkillValue(
-            DoubleWithEx _value,
-          KeyValuePair<eParamType, PassiveActionValue> _passiveActionKV) => (_value * (_passiveActionKV.Value.Percentage + 100.0) / 100.0) + _passiveActionKV.Value.Value;
+        private long calculatePassiveSkillValue(
+            double _value,
+            KeyValuePair<eParamType, PassiveActionValue> _passiveActionKV)
+        {
+            var bonus = _passiveActionKV.Value;
+            return BattleUtil.DoubleToLong(Math.Ceiling(_value * (bonus.Percentage + 100.0) / 100.0 + bonus.Value));
+        }
 
         public List<PartsData> BossPartsListForBattle { get; set; }
         /*
