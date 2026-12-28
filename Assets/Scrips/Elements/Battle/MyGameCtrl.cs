@@ -663,16 +663,9 @@ namespace Elements
                 {
                     tempData.LabyrinthEnhanceParameter = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
                         req.LabyrinthEnhancedNodeIds);
-                    var labyrinthOwnedUnits = (req.LabyrinthOwnedUnitIds ?? new List<int>())
-                        .Where(unitId => unitId > 0)
-                        .Distinct()
-                        .Select(unitId => new PCRCaculator.UnitData { unitId = unitId })
-                        .ToList();
-                    if (labyrinthOwnedUnits.Count == 0)
-                        labyrinthOwnedUnits = tempData.playerList;
                     tempData.LabyrinthRelicPassiveParameter = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                         req.LabyrinthRelicIds,
-                        labyrinthOwnedUnits,
+                        req.GetLabyrinthOwnedUnits(tempData.playerList),
                         req.LabyrinthAlphaRupee);
                     tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                         req.LabyrinthRelicIds);

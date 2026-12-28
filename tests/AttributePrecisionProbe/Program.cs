@@ -107,6 +107,34 @@ foreach (var propertyName in new[]
     Check((long)clamped.GetValue(statOwner)! == 2_000_000_000, propertyName + " upper bound");
 }
 
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    for (int i = 1; i <= 3; i++) manager.UnitRarityDic[i] = new UnitRarityData();
+    manager.LabyrinthRelicDic[1] = new() { effect_group_id = 1 };
+    manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
+    var effect = manager.LabyrinthRelicEffectDic[1] = new()
+        { effect_type = 14, effect_value_1 = 2, effect_value_2 = 100, effect_value_4 = 5 };
+    var request = new BattleSimulationRequest();
+    var team = new List<PCRCaculator.UnitData> { new() };
+    var resolveOwned = typeof(BattleSimulationRequest).GetMethod("GetLabyrinthOwnedUnits",
+        BindingFlags.NonPublic | BindingFlags.Instance)!;
+    long Attack(int source)
+    {
+        effect.effect_value_3 = source;
+        var owned = (List<PCRCaculator.UnitData>)resolveOwned.Invoke(request, new object[] { team })!;
+        return LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, owned, 0)[eParamType.ATK];
+    }
+    Check(Attack(1) == 100, "no roster or counts falls back to the party");
+    request.LabyrinthOwnedUnitsCount = 3;
+    request.LabyrinthOwnedUnitRoleCounts = new() { [3] = 2 };
+    request.LabyrinthOwnedUnitTalentCounts = new() { [2] = 1 };
+    Check(Attack(1) == 300 && Attack(13) == 200 && Attack(22) == 100, "use all owned units for relics");
+    request.LabyrinthOwnedUnitIds = new() { 1, 1, 2, 0 };
+    Check(Attack(1) == 200, "distinct positive IDs take priority");
+    MainManager.Instance = oldManager;
+}
+
 statOwner.ReceiveCriticalDamageRate = 16_777_217;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 16_777_217, "received critical rate stays integral");
 statOwner.ReceiveCriticalDamageRate = 30;
