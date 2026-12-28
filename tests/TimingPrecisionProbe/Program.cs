@@ -336,6 +336,44 @@ Check(indices[haste].Count == 0, "non-field removal still matches by action");
 var overwrite = new OverwriteAbnormalStateData(null, fieldTarget, null, null, default, 1.00000003d);
 Check(overwrite.EffectValue == 1.00000003d, "field speed stays double");
 
+var savedBattle = BattleManager.Instance;
+var savedMain = PCRCaculator.MainManager.Instance;
+try
+{
+    BattleManager.Instance = new BattleManager { skipping = true };
+    var main = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+    var data = new PCRCaculator.SkillData { skillid = 1 };
+    data.skillactions[0] = 7;
+    main.SkillDataDic.Add(1, data);
+    main.SkillActionDic.Add(7, new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.ATTACK, target_range = 1,
+        details = new int[3], values = new double[7]
+    });
+    var asset = ScriptableObject.CreateInstance<ExSkillScriptable>();
+    asset.KnockAnimationCurve = new AnimationCurve();
+    asset.KnockDownAnimationCurve = new AnimationCurve();
+    asset.EffectType = eEffectType.NONE;
+    main.ExSkillScriptables.Add(1, asset);
+    var exController = new UnitActionController { Owner = unit };
+    var ex = new ExSkillData();
+    ex.Initialize(1, unit, exController, BattleManager.Instance);
+    var skillField = typeof(ExSkillData).GetField("skill", hidden)!;
+    var action = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
+    Check(ReferenceEquals(action.KnockAnimationCurve, asset.KnockAnimationCurve) &&
+          ReferenceEquals(action.KnockDownAnimationCurve, asset.KnockDownAnimationCurve) &&
+          action.EffectType == eEffectType.NONE, "EX action uses both curves and the effect from its skill asset");
+    main.ExSkillScriptables.Clear();
+    ex.Initialize(1, unit, exController, BattleManager.Instance);
+    Check(((Skill)skillField.GetValue(ex)!).ActionParameters.Single().KnockAnimationCurve == null,
+        "headless EX action does not reuse a previous asset");
+}
+finally
+{
+    PCRCaculator.MainManager.Instance = savedMain;
+    BattleManager.Instance = savedBattle;
+}
+
 Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData

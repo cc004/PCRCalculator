@@ -187,7 +187,7 @@ namespace Elements
 
         private UnitCtrl owner;
 
-        //private ExSkillScriptable exSkillScriptable;
+        private ExSkillScriptable exSkillScriptable;
 
         private Skill skill;
 
@@ -205,8 +205,8 @@ namespace Elements
         public void Initialize(int _id, UnitCtrl _owner, UnitActionController _actionController, BattleManager _battleManager)
         {
             owner = _owner;
-            //exSkillScriptable = ManagerSingleton<ResourceManager>.Instance.LoadResourceImmediately(eResourceId.EQUIPMANT_SKILL, _id) as ExSkillScriptable;
-            skill = _actionController.CreateExSkill(_id, null, this);
+            PCRCaculator.MainManager.Instance.ExSkillScriptables.TryGetValue(_id, out exSkillScriptable);
+            skill = _actionController.CreateExSkill(_id, exSkillScriptable, this);
             if (UseCoolTime)
                 _battleManager.AppendCoroutine(updateCoolTime(_battleManager), ePauseType.SYSTEM);
         }
