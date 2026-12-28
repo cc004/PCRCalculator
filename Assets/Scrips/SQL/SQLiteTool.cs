@@ -776,7 +776,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, MasterEnemyMParts.EnemyMParts> Dic7 { get; private set; }
         public Dictionary<int, ailment_data> AilmentDataDic { get; private set; }
         public Dictionary<int, int[]> resistDataDic { get; private set; }
-        public Dictionary<int, int[]> ResistVariationData { get; private set; }
+        public Battle.MasterResistVariationData ResistVariationData { get; private set; }
         public Dictionary<int, EquipmentData> Dic8 { get; private set; }
         public Dictionary<int, unique_equip_enhance_rate[]> Dic9 { get; private set; }
         public Dictionary<int, unique_equip_enhance_rate[]> Dic92 { get; private set; }
@@ -884,10 +884,13 @@ namespace PCRCaculator.SQL
 
         internal void LoadResistVariationData()
         {
-            ResistVariationData = ReadDatas<resist_variation_data>(null, allowMissingSchema: true,
-                    query: "SELECT resist_variation_id, value_1, value_2, value_3, value_4 FROM resist_variation_data")
-                .ToDictionary(row => row.resist_variation_id,
-                    row => new[] { row.value_1, row.value_2, row.value_3, row.value_4 });
+            ResistVariationData = new Battle.MasterResistVariationData();
+            foreach (var row in ReadDatas<resist_variation_data>(null, allowMissingSchema: true,
+                         query: "SELECT resist_variation_id, value_1, value_2, value_3, value_4 FROM resist_variation_data"))
+            {
+                ResistVariationData.Add(row.resist_variation_id, new Battle.ResistVariationData(
+                    row.resist_variation_id, row.value_1, row.value_2, row.value_3, row.value_4));
+            }
         }
 
         internal void LoadRecoveryAttenuation()

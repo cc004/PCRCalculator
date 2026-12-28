@@ -167,7 +167,10 @@ try
     }
     try { loadResist(); }
     finally { db.CloseDB(); }
-    cache.resistVariationData = db.ResistVariationData;
+    var serialized = Newtonsoft.Json.JsonConvert.SerializeObject(db.ResistVariationData);
+    cache.resistVariationData = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.Battle.MasterResistVariationData>(serialized)!;
+    Check(cache.resistVariationData.Get(9051).DebuffDecrement.SequenceEqual(new[] { 10, 20, 30, 40 }),
+        "cached resistance row rebuilds its four decrements");
     var enemy = new Elements.UnitData(1, default, 1, 1, 1, 1, 0, default, new(), new(), new(), new(), 7, 9051);
     var part = new BasePartsData();
     part.SetDebuffResistId(enemy.ResistVariationId, true);

@@ -181,6 +181,12 @@ namespace PCRCaculator.Battle
         }
 
     }
+
+    public class MasterResistVariationData : Dictionary<int, ResistVariationData>
+    {
+        public ResistVariationData Get(int resist_variation_id) => this[resist_variation_id];
+    }
+
     public class ResistVariationData
     {
 
@@ -194,12 +200,12 @@ namespace PCRCaculator.Battle
 
         public int value_4;// => _value_4;
 
-        public int[] DebuffDecrement
-        {
-            get;
-            set;
-        }
+        private const int DEBUFF_DECREMENT_DATA_MAX = 4;
 
+        [JsonIgnore]
+        public int[] DebuffDecrement { get; private set; }
+
+        [JsonConstructor]
         public ResistVariationData(int resist_variation_id = 0, int value_1 = 0, int value_2 = 0, int value_3 = 0, int value_4 = 0)
         {
             this.resist_variation_id = resist_variation_id;
@@ -212,7 +218,7 @@ namespace PCRCaculator.Battle
 
         public void SetUp()
         {
-            DebuffDecrement = new int[4];
+            DebuffDecrement = new int[DEBUFF_DECREMENT_DATA_MAX];
             DebuffDecrement[0] = value_1;
             DebuffDecrement[1] = value_2;
             DebuffDecrement[2] = value_3;
