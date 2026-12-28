@@ -8,6 +8,44 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+void CheckEnergyOnHit()
+{
+    var savedBattle = BattleManager.Instance;
+    var savedMain = PCRCaculator.MainManager.Instance;
+    try
+    {
+        var battle = new BattleManager { skipping = true };
+        BattleManager.Instance = battle;
+        PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        typeof(PCRCaculator.MainManager).GetField("playerSetting", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(PCRCaculator.MainManager.Instance, new PCRCaculator.PlayerSetting());
+        var turns = new CoroutineManager();
+        turns.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+        var recipient = new UnitCtrl { IsOther = true };
+        new UnityEngine.GameObject().AddComponent(recipient);
+        recipient.Awake();
+        typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(recipient, battle);
+        var charge = (ChargeEnergyByDamage)System.Runtime.CompilerServices.RuntimeHelpers
+            .GetUninitializedObject(typeof(ChargeEnergyByDamage));
+        charge.SkipAppendIsAlreadyExeced = true;
+        charge.ActionDetail1 = 1;
+        charge.ExecAction(recipient, new BasePartsData { Owner = recipient }, 0, null, new Skill(), 0, null,
+            new ValueDictionary { [eValueNumber.VALUE_1] = 3.125, [eValueNumber.VALUE_3] = Math.BitDecrement(3d),
+                [eValueNumber.VALUE_4] = 5, [eValueNumber.VALUE_5] = 60 });
+        var onDamage = recipient.ChargeEnergyByReceiveDamageDictionary.Values.Single();
+        for (int i = 0; i < 4; ++i) onDamage();
+        Check((double)recipient.Energy == 9.375d, "exactly three charge-on-hit stacks");
+    }
+    finally
+    {
+        BattleManager.Instance = savedBattle;
+        PCRCaculator.MainManager.Instance = savedMain;
+    }
+}
+CheckEnergyOnHit();
+
 var clamp = typeof(BattleUtil).GetMethod("ClampEnergy", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<double, double, double>>();
 Check(!BattleUtil.Approximately(1001d, 1000d) && BattleUtil.LessThanOrApproximately(1000d, 1001d), "target vs readiness");
