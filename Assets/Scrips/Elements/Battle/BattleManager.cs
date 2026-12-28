@@ -251,6 +251,7 @@ namespace Elements.Battle
         //private StoryBattleData storyBattleDataPrefab;
         public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
+        public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
         public long allLogBarrierEffectValue = 100000; // 0x4E8
         private bool forcePauseNoDialogUpdate;
@@ -4024,6 +4025,7 @@ namespace Elements.Battle
                                                         //this.battleEffectPool.BACHGMADMKC = this.battleProcessor.GetForceNormalSD();
                                                         //this.FICLPNJNOEP = this.battleProcessor.GetEnemyPoint();
                                                         // this.currentWaveOffset = this.battleProcessor.GetCurrentWaveOffset();
+            NewAllLogBarrierEnabled = MainManager.Instance.databaseCache.newAllLogBarrierEnabled ?? true;
             battleTimeScale.SetBaseTimeScale(1f);
             UnitList = new List<UnitCtrl>();
 #if ENABLE_THREADING
