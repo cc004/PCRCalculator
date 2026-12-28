@@ -61,6 +61,22 @@ Check((double)action.Value[eValueNumber.VALUE_3] == 1d, "normal attack resets it
 foreach (var beat in weights) action.ActionWeightSum += beat.Weight;
 Check(action.ActionWeightSum == 13.000000000000002d, "unrounded sequential weights");
 
+{
+    var reuse = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ActionParameter));
+    reuse.Initialize();
+    reuse.ExecedMultiBossList = new();
+    reuse.AllSealDamageCutExecValueDic = new();
+    var budgets = new[]
+    {
+        reuse.ReductionDamageDictionaryAtk, reuse.ReductionDamageDictionaryMgc, reuse.ReductionDamageDictionaryAll,
+        reuse.ReductionDamageDictionaryAtkForEnergy, reuse.ReductionDamageDictionaryMgcForEnergy, reuse.ReductionDamageDictionaryAllForEnergy
+    };
+    reuse.ReadyAction(null, null, null);
+    foreach (var budget in budgets) budget[wide] = 80;
+    reuse.ReadyAction(null, null, null);
+    Check(budgets.All(budget => budget.Count == 0), "reset all damage and TP reduction budgets on recast");
+}
+
 // Replay D4, skill 135700103. Each source weight is a float, but the client adds them as doubles.
 action.ActionWeightSum = 0;
 for (int i = 0; i < 10; ++i) action.ActionWeightSum += (double)1.3f;
