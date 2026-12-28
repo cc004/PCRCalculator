@@ -115,6 +115,17 @@ foreach (var rules in new[] { Array.Empty<RecoveryAttenuation>(),
         "even identity tiers track direct damage per target, excluding slips");
     Check((long)skill.AccumulatedLifeSteal == 90, "ordinary drain tracked before attenuation");
 }
+{
+    var recipient = Target();
+    var enchant = (EnchantLifeStealAction)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(EnchantLifeStealAction));
+    enchant.SkipAppendIsAlreadyExeced = true;
+    enchant.ExecAction(recipient, recipient.DummyPartsData, 0, null, skill, 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = Math.BitDecrement(10d), [eValueNumber.VALUE_3] = Math.BitDecrement(3d) });
+    Check(recipient.LifeStealQueueList.Single().SequenceEqual(new[] { 9, 9, 9 }),
+        "round the enchant use count, truncate its per-use amount");
+}
+
 cache.tpRecoveryAttenuation = cache.lifeStealAttenuation = tiers;
 double tp = a.Energy;
 long hp = a.Hp;

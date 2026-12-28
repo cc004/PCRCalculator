@@ -24,7 +24,7 @@ namespace Elements
             AppendIsAlreadyExeced(_target.Owner, _num);
             Queue<int> intQueue = new Queue<int>();
             int num = 0;
-            for (int index = (int)_valueDictionary[eValueNumber.VALUE_3]; num < index; ++num)
+            for (int index = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]); num < index; ++num)
                 intQueue.Enqueue((int)_valueDictionary[eValueNumber.VALUE_1]);
             _target.Owner.LifeStealQueueList.Add(intQueue);
             _target.Owner.OnChangeState.Call(_target.Owner, eStateIconType.BUFF_ADD_LIFE_STEAL, true);
