@@ -380,6 +380,12 @@ Check(combined[eParamType.ATK].Value == 16_777_217 && initialPassive[eParamType.
 Check(calculatePassive(10, combined.Single()) == 16_777_228, "passive rounds up after both bonuses");
 Check(calculatePassive(0, new(eParamType.ATK, new() { Value = -1.2 })) == -1, "negative passive ceiling");
 
+var roundBase = typeof(UnitRarityData).GetMethod("RoundBaseParameter", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Func<double, int>>();
+Check(roundBase(1.49d) == 1 && roundBase(Math.BitDecrement(1.5d)) == 2 && roundBase(-1.75d) == -1,
+    "base stat half threshold after truncating to Int32");
+Check(roundBase(int.MaxValue + .5d) == int.MinValue, "increment the Int32 part before widening");
+
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);

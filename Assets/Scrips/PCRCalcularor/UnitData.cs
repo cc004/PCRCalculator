@@ -204,11 +204,18 @@ namespace PCRCaculator
                 if (type >= eParamType.HP && type <= eParamType.PHYSICAL_CRITICAL)
                     value += rank * growth[i];
                 value += (bonus?.dataint[i] ?? 0) / 100d;
-                long whole = (long)value;
-                if (Elements.BattleUtil.LessThanOrApproximately(whole + 0.5, value)) whole++;
-                result.SetWholeParameter(type, whole);
+                result.SetWholeParameter(type, RoundBaseParameter(value));
             }
             return result;
+        }
+
+        // UnitUtility.round converts to Int32 before checking the fractional part.
+        private static int RoundBaseParameter(double value)
+        {
+            int whole = (int)value;
+            if (value - whole >= 0.5d || Elements.BattleUtil.Approximately(whole + 0.5d, value))
+                return unchecked(whole + 1);
+            return whole;
         }
 
         public BaseData GetBaseData(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
