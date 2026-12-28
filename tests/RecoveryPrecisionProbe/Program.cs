@@ -287,7 +287,24 @@ var healed = Target();
     cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
     var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
     cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
+    var overlaps = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
+        .GetField("overlapAbnormalStateIndexList", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cleared)!;
+    var speeds = new[] { UnitCtrl.eAbnormalState.HASTE, UnitCtrl.eAbnormalState.SLOW,
+        UnitCtrl.eAbnormalState.HASTE_OVERLAP, UnitCtrl.eAbnormalState.SLOW_OVERLAP };
+    foreach (var speed in speeds) overlaps[speed].Add(1);
+    cleared.OnSetBuffForEnchantTrigger = cleared.OnGiveCriticalDamage = () => { };
+    typeof(BattleManager).GetProperty("FieldDataDictionary", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>>());
+    var taunted = Target();
+    var tauntedStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(taunted)!;
+    tauntedStates[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    cleared.TauntTargetList.Add(taunted);
     cleared.CureAllAbnormalState();
+    Check(speeds.All(speed => overlaps[speed].Count == 0), "clear every haste and slow entry");
+    Check(cleared.OnSetBuffForEnchantTrigger == null && cleared.OnGiveCriticalDamage == null, "drop enchant triggers");
+    Check(!taunted.IsAbnormalState(UnitCtrl.eAbnormalState.TAUNT) && cleared.TauntTargetList.Count == 0,
+        "release units taunted by the cured unit");
     Check(cleared.AccumulativeDamageDataDictionary.Count == 0 &&
         cleared.AccumulativeDamageSourceDataDictionary.Count == 0 &&
         cleared.AccumulativeDamageDataForAllEnemyDictionary.Count == 0, "clear all accumulated damage sources");
