@@ -6831,7 +6831,7 @@ this.updateCurColor();
                     break;
                 }
                 time += DeltaTimeForPause;
-                if (time > 1f || BattleUtil.Approximately(time, 1f))
+                if (BattleUtil.LessThanOrApproximately(1f, time))
                 {
                     AbnormalStateCategoryData abnormalStateCategoryData = GetCategoryDataSafe(category);
                     SetRecovery(BattleUtil.DoubleToLong(abnormalStateCategoryData.MainValue), 0, ((int)abnormalStateCategoryData.SubValue != 1) ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, abnormalStateCategoryData.Source, _healDownValue: abnormalStateCategoryData.Source.GetHealDownValue(), _isEffect: true, _isRevival: false, _isUnionBurstLifeSteal: false, _isRegenerate: true, _useNumberEffect: true, _target: null, _releaseToad: true);
