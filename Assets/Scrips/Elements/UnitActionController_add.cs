@@ -1087,9 +1087,15 @@ namespace Elements
             float num2 = data.ColliderBoxSize[0] * 0.5f;
             float num3 = FireTarget.GetColliderCenter().x + FireTarget.GetPosition().x;
             float num4 = FireTarget.GetColliderSize().x * 0.5f;
-            return speed.x > 0f
-                ? BattleUtil.LessThanOrApproximately(num3 - num4, num1 + num2)
-                : BattleUtil.LessThanOrApproximately(num1 - num2, num3 + num4);
+            if (speed.x > 0f)
+            {
+                float edge = num1 + num2;
+                float targetEdge = num3 - num4;
+                return edge >= targetEdge || BattleUtil.Approximately(edge, targetEdge);
+            }
+            float left = num1 - num2;
+            float targetRight = num3 + num4;
+            return left <= targetRight || BattleUtil.Approximately(left, targetRight);
         }
 
         private bool collisionDetection(bool _hitFlag, float _currentTime)
