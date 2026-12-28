@@ -139,7 +139,7 @@ namespace Elements
         // RVA: 0x28EFD54 Offset: 0x28EFD54 VA: 0x28EFD54
         private void applyHeal()
         {
-            double healValue = 0;
+            long healValue = 0;
             if (valueType == eValueType.PERCENT)
             {
                 healValue = BattleUtil.DoubleToLong(value * owner.MaxHp / 100.0);
@@ -177,13 +177,13 @@ namespace Elements
             }
 
             owner.SetRecovery(
-                (LongWithEx)healValue,
+                healValue,
                 0,
                 valueElementType == eValueElementType.PHYSICS ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC,
                 owner,
                 false,
                 null,
-                UnitCtrl.GetHealDownValue(owner),
+                owner.GetHealDownValue(),
                 effectType == eEffectType.NONE,
                 true,
                 false,
