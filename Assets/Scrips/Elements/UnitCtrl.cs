@@ -2970,7 +2970,7 @@ this.updateCurColor();
             {
                 int triggerHp = this.battleManager.GetTriggerHp();
                 if (triggerHp != 0)
-                    this.specialBattlePurposeHp = (int)((long)triggerHp * (long)this.MaxHp / 100L);
+                    this.SpecialBattlePurposeHp = (long)triggerHp * this.MaxHp / 100L;
             }*/
             for (int index = 0; index < SortFrontDiappearAttachmentChangeDataList.Count; ++index)
             {
@@ -11133,7 +11133,7 @@ this.updateCurColor();
             {
                 OnHpChangeForDamagedHP(_byAttack, num6, _critical);
             }
-            // if (this.battleManager.IsSpecialBattle && this.IsBoss && (this.specialBattlePurposeHp != 0 && (long)this.Hp < (long)this.specialBattlePurposeHp))
+            // if (this.battleManager.IsSpecialBattle && this.IsBoss && (this.SpecialBattlePurposeHp != 0 && (long)this.Hp < (long)this.SpecialBattlePurposeHp))
             //    this.battleManager.SpecialBattleModeChangeOnHpChange();
             if (!HasUnDeadTime)
             {
@@ -12412,7 +12412,7 @@ this.updateCurColor();
 
         public int EnemyPoint { get; private set; }
 
-        private int specialBattlePurposeHp { get; set; }
+        public long SpecialBattlePurposeHp { get; set; }
 
         public int PositionOrder { get; set; }
 

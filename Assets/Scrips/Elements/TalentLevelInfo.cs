@@ -6,7 +6,7 @@ namespace Elements
     public class TalentLevelInfo
     {
         public int talent_id { get; private set; }
-        public float total_point { get; private set; }
+        public long total_point { get; private set; }
 
         // public TalentLevelInfo()
         // {
@@ -31,7 +31,7 @@ namespace Elements
             this.talent_id = _talentId;
         }
 
-        public void SetTotalPoint(float _totalPoint)
+        public void SetTotalPoint(long _totalPoint)
         {
             this.total_point = _totalPoint;
         }
