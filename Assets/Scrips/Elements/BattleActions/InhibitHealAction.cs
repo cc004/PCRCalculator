@@ -11,7 +11,8 @@ namespace Elements
         private enum eInhibitType
         {
             INHIBIT,
-            DECREASE
+            DECREASE,
+            DISABLE
         }
         private Dictionary<eInhibitType, UnitCtrl.eAbnormalState> abnormalStateDic = new Dictionary<eInhibitType, UnitCtrl.eAbnormalState>
         {
@@ -22,6 +23,10 @@ namespace Elements
             {
                 eInhibitType.DECREASE,
                 UnitCtrl.eAbnormalState.DECREASE_HEAL
+            },
+            {
+                eInhibitType.DISABLE,
+                UnitCtrl.eAbnormalState.DISABLE_HEAL
             }
         };
         public override void ExecActionOnStart(

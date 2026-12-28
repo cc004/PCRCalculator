@@ -680,6 +680,14 @@ namespace Elements
                 }
             },
             {
+                eAbnormalState.DISABLE_HEAL,
+                new AbnormalConstData
+                {
+                    IconType = eStateIconType.DISABLE_HEAL,
+                    IsBuff = false
+                }
+            },
+            {
                 eAbnormalState.INHIBIT_HEAL,
                 new AbnormalConstData
                 {
@@ -5398,6 +5406,9 @@ this.updateCurColor();
                     break;
                 case eAbnormalState.DECREASE_HEAL:
                     result = eAbnormalStateCategory.DECREASE_HEAL;
+                    break;
+                case eAbnormalState.DISABLE_HEAL:
+                    result = eAbnormalStateCategory.DISABLE_HEAL;
                     break;
                 case eAbnormalState.POISON_BY_BEHAVIOUR:
                     result = eAbnormalStateCategory.POISON_BY_BEHAVIOUR;
