@@ -100,7 +100,7 @@ namespace Elements
       }
       _source.DisappearForDivision(false, false);
       _source.AppendCoroutine(waitMotionEnd(_source, _sourceActionController, _skill), ePauseType.SYSTEM);
-      eReleaseType eReleaseType = (eReleaseType)(float)_valueDictionary[eValueNumber.VALUE_1];
+      eReleaseType eReleaseType = (eReleaseType)(int)_valueDictionary[eValueNumber.VALUE_1];
       if (eReleaseType != eReleaseType.TIME)
       {
         int num = (int) (eReleaseType - 2);
