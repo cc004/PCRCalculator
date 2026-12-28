@@ -68,6 +68,19 @@ try
     var managerType = typeof(BattleManager);
     managerType.GetProperty("BlackOutUnitList")!.SetValue(manager, new List<UnitCtrl>());
     managerType.GetProperty("CoroutineManager")!.SetValue(manager, new CoroutineManager());
+    var fields = new Dictionary<int, List<AbnormalStateDataBase>>();
+    managerType.GetProperty("FieldDataDictionary", hidden)!.SetValue(manager, fields);
+    var source = new UnitCtrl();
+    source.BossPartsList.Add(new PartsData { Owner = source });
+    var part = new HealPart { Owner = source };
+    var heal = new HealFieldAction { ActionDetail1 = 1 };
+    typeof(HealFieldAction).GetField("parts", hidden)!.SetValue(heal, part);
+    heal.ExecAction(source, part, 0, null, new Skill(), 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = 2, [eValueNumber.VALUE_3] = 1,
+            [eValueNumber.VALUE_5] = 10, [eValueNumber.VALUE_7] = 100 });
+    Check(((HealFieldData)fields[0].Single()).Value == 40_000_003d * 11000d / 10000d,
+        "heal field reads the full part stat before heal enhancement");
+
     var setup = managerType.GetMethod("setupEnemyProcess", hidden)!.CreateDelegate<Action>(manager);
     var place = typeof(UnitCtrl).GetMethod("resetPosForEnemyUnit", hidden)!
         .CreateDelegate<Action<UnitCtrl, eUnitRespawnPos>>();
@@ -111,6 +124,16 @@ sealed class Target : BasePartsData
     public override Vector3 GetPosition() => Vector3.zero;
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);
+}
+
+sealed class HealPart : BasePartsData
+{
+    public override Vector3 GetLocalPosition() => Vector3.zero;
+    public override long GetAtkZero()
+    {
+        Owner.HealEnhance = 1000;
+        return 40_000_001;
+    }
 }
 
 sealed class Shot : FirearmCtrl2
