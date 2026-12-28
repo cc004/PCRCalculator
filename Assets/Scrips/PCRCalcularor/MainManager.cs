@@ -68,6 +68,7 @@ namespace PCRCaculator
             public string databaseSourceFingerprint;
             public Dictionary<int, ailment_data> ailmentDataDic = new Dictionary<int, ailment_data>();
             public Dictionary<int, int[]> resistDataDic = new Dictionary<int, int[]>();//抵抗数据
+        public Dictionary<int, int[]> resistVariationData;
             public Dictionary<int, EquipmentData> equipmentDic = new Dictionary<int, EquipmentData>();//装备类与装备id的对应字典
             public Dictionary<int, UnitRarityData> unitRarityDic = new Dictionary<int, UnitRarityData>();//角色基础数据与角色id的对应字典 
             public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic = new Dictionary<int, List<extra_effect_unit_group>>();//特别角色组(技能角色存在判断)
@@ -773,6 +774,7 @@ namespace PCRCaculator
 
                                 databaseCache.ailmentDataDic = dbTool.AilmentDataDic ?? databaseCache.ailmentDataDic;
                                 databaseCache.resistDataDic = dbTool.resistDataDic ?? databaseCache.resistDataDic;
+            databaseCache.resistVariationData = dbTool.ResistVariationData;
                                 databaseCache.equipmentDic = dbTool.Dic8 ?? databaseCache.equipmentDic;
                                 if (databaseCache.equipmentDic != null && !databaseCache.equipmentDic.ContainsKey(999999))
                                     databaseCache.equipmentDic.Add(999999, EquipmentData.EMPTYDATA);

@@ -23,6 +23,15 @@ namespace PCRCaculator.SQL
     public class tp_recovery_at : RecoveryAttenuation { }
     public class hp_drain_at : RecoveryAttenuation { }
 
+    public class resist_variation_data
+    {
+        public int resist_variation_id { get; set; }
+        public int value_1 { get; set; }
+        public int value_2 { get; set; }
+        public int value_3 { get; set; }
+        public int value_4 { get; set; }
+    }
+
     public class DbBaseData
     {
         public double hp { get; set; }

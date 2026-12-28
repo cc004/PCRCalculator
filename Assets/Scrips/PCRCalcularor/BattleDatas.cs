@@ -67,11 +67,6 @@ namespace PCRCaculator.Battle
             Weight = weight;
         }
     }
-    public static class StaticAilmentData
-    {
-        public static readonly Dictionary<int, ResistVariationData> resistVariationDataDic =
-            new Dictionary<int, ResistVariationData>();
-    }
     public class ResistData
     {
         public readonly int resist_ststus_id;

@@ -1456,7 +1456,7 @@ namespace Elements
                     new List<SkillLevelInfo> {
                         new SkillLevelInfo(skillData.EXskill, unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
                     },
-                    new List<SkillLevelInfo>(), 0);
+                    new List<SkillLevelInfo>(), 0, 0);
             int connectRankLimit = unitData.connectRankLimit > 0
                 ? unitData.connectRankLimit
                 : ConnectRankTempData.Instance.GetDefaultConnectRankLimit(); // TODO may be 15 always
@@ -1548,7 +1548,8 @@ namespace Elements
                     mainSkillLevelInfo,
                     exSkillLevelInfo,
                     new List<SkillLevelInfo>(),
-                    enemyData.resist_status_id
+                    enemyData.resist_status_id,
+                    enemyData.resist_variation_id
                 ),
                 new UnitDataForView(),
                 new MasterUnitData.UnitData(enemyData.unit_id, enemyData.detailData.unit_name, "?", enemyData.detailData.prefab_id > 0 ? enemyData.detailData.prefab_id : enemyData.unit_id, 0, 1, enemyData.detailData.motion_type, enemyData.detailData.se_type,
