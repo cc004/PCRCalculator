@@ -124,6 +124,26 @@ var skill = new Skill();
 var battle = new BattleManager { skipping = true };
 
 {
+    var owner = Target();
+    var start = owner.MoveSpeed;
+    int triggers = 0;
+    var changes = new List<eStateIconType>();
+    owner.OnSetBuffForEnchantTrigger = () => ++triggers;
+    owner.OnChangeState = (_, icon, _) => changes.Add(icon);
+    var values = new Dictionary<BasePartsData, LongWithEx> { [owner.DummyPartsData] = 1L };
+    var kind = UnitCtrl.BuffParamKind.MOVE_SPEED;
+    owner.EnableBuffParam(kind, values, true, owner, true, false);
+    Check(owner.MoveSpeed == start + 1 && !owner.IsBuffDebuff(kind, true) && triggers == 0 &&
+          changes.Single() == eStateIconType.NONE, "an iconless buff changes the stat without counting or triggering");
+    owner.EnableBuffParam(kind, values, false, owner, true, false);
+    owner.EnableBuffParam(kind, values, true, owner, false, false);
+    Check(owner.IsBuffDebuff(kind, false) && changes.Last() == eStateIconType.DEBUFF_MOVE_SPEED,
+        "the debuff of the same stat has an icon and is counted");
+    owner.EnableBuffParam(kind, values, false, owner, false, false);
+    Check(!owner.IsBuffDebuff(kind, false) && owner.MoveSpeed == start, "removing the debuff restores the stat and count");
+}
+
+{
     var target = Target();
     var seal = new SealData { Count = 0, Max = 1 };
     target.SealDictionary[eStateIconType.NONE] = seal;
