@@ -396,6 +396,32 @@ RequestEnhancementCheck.Run();
     Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "snapshot the actual opening HP before applying passives");
     owner.ApplyPassiveSkill(false, true);
     Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "later waves do not replace the opening snapshot");
+
+    Action(1006, 1, 70, 1);
+    manager.SkillActionDic[1006].target_assigment = 2;
+    Action(1007, 1, 90, 1);
+    manager.SkillActionDic[1007].target_assigment = 2;
+    manager.SkillActionDic[1007].details = new[] { (int)eParamType.HP, 0, 0 };
+    manager.SkillDataDic[12].skillactions = new[] { 1001, 1005, 1006, 1007 };
+    var previousBattle = BattleManager.Instance;
+    BattleManager.Instance = battle;
+    foreach (bool enemySide in new[] { false, true })
+    {
+        var caster = new List<UnitParameter> { TempData.CreateUnitParameter(unit) };
+        typeof(BattleManager).GetField("tempData", flags)!.SetValue(battle, new TempData
+        {
+            PlayerParameters = enemySide ? new() : caster, EnemyParameters = enemySide ? caster : new()
+        });
+        typeof(BattleManager).GetMethod("initializePassiveSkill", flags)!.Invoke(battle, null);
+        var sides = new[] { battle.PassiveDic_1, battle.PassiveDic_2, battle.PassiveDic_3, battle.PassiveDic_4 }
+            .Select(dic => dic[0].TryGetValue(eParamType.ATK, out var passive) ? passive.Value : 0).ToArray();
+        // PassiveDic: units by units, enemies by units, units by enemies, enemies by enemies.
+        Check(sides.SequenceEqual(enemySide ? new[] { 0d, 0, 70, 50 } : new[] { 50d, 70, 0, 0 }),
+            "team-wide passives reach the caster's side and the opponents");
+        Check(!(enemySide ? battle.PassiveDic_3 : battle.PassiveDic_2)[0].ContainsKey(eParamType.HP),
+            "an opposing HP passive is ignored");
+    }
+    BattleManager.Instance = previousBattle;
     unit.rank = 6;
     Check(stats.GetEXSkillValue(unit).Atk == 0, "EX rank requirement");
     MainManager.Instance = oldManager;
