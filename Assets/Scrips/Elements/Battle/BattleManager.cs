@@ -34,7 +34,7 @@ namespace Elements.Battle
         {
             ++skillTargetCacheKey;
         }
-        public int ChangeSpeedOverwriteFieldCounter { get; set; }
+        public int ChangeSpeedOverwriteFieldCounter { get; private set; }
         public void AddChangeSpeedOverwriteFieldCounter()
         {
             ChangeSpeedOverwriteFieldCounter++;
