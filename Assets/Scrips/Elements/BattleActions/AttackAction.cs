@@ -37,31 +37,34 @@ namespace Elements
             eAttackType actionDetail1 = (eAttackType)ActionDetail1;
             if (_num == 0)
             {
-                if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ATK))
+                var owner = _target.Owner;
+                if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ATK))
                 {
-                    base.LimitDamageDictionaryAtk[_target] = BattleUtil.DoubleToLong(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ATK));
+                    base.LimitDamageDictionaryAtk[_target] = BattleUtil.DoubleToLong(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ATK));
                 }
-                if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_MGC))
+                if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_MGC))
                 {
-                    base.LimitDamageDictionaryMgc[_target] = BattleUtil.DoubleToLong(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_MGC));
+                    // CN 11.7.2 stores the magic limit in the ATK dictionary on the first hit.
+                    base.LimitDamageDictionaryAtk[_target] = BattleUtil.DoubleToLong(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_MGC));
                 }
-                if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ALL))
+                if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.DAMAGE_LIMIT_ALL))
                 {
                     if (base.LimitDamageDictionaryAtk.ContainsKey(_target))
                     {
-                        base.LimitDamageDictionaryAtk[_target] = BattleUtil.DoubleToLong(Math.Min(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL), base.LimitDamageDictionaryAtk[_target]));
+                        base.LimitDamageDictionaryAtk[_target] = BattleUtil.DoubleToLong(Math.Min(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL), base.LimitDamageDictionaryAtk[_target]));
                     }
                     else
                     {
-                        base.LimitDamageDictionaryAtk.Add(_target, BattleUtil.DoubleToLong(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL)));
+                        base.LimitDamageDictionaryAtk.Add(_target, BattleUtil.DoubleToLong(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL)));
                     }
                     if (base.LimitDamageDictionaryMgc.ContainsKey(_target))
                     {
-                        base.LimitDamageDictionaryMgc[_target] = BattleUtil.DoubleToLong(Math.Min(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL), base.LimitDamageDictionaryMgc[_target]));
+                        base.LimitDamageDictionaryMgc[_target] = BattleUtil.DoubleToLong(Math.Min(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL), base.LimitDamageDictionaryMgc[_target]));
                     }
                     else
                     {
-                        base.LimitDamageDictionaryMgc.Add(_target, BattleUtil.DoubleToLong(_target.Owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL)));
+                        // The native missing-MGC branch calls Add on ATK, even if the key exists.
+                        base.LimitDamageDictionaryAtk.Add(_target, BattleUtil.DoubleToLong(owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.DAMAGE_LIMIT_ALL)));
                     }
                 }
             }
