@@ -236,6 +236,8 @@ namespace Elements
         }
         private IEnumerator updateKnockBackCoroutine(UnitCtrl _target, UnitCtrl _source, float _knockValue, float _duration)
         {
+            if (_target.IsUnbeatableForAutoRevival)
+                yield break;
             float start = _target.transform.localPosition.x;
             float time = 0f;
             _target.KnockBackEnableCount++;
@@ -263,32 +265,33 @@ namespace Elements
 
         private IEnumerator updateKnockUpDown(UnitCtrl _target)
         {
-            KnockAction knockAction = this;
+            if (_target.IsUnbeatableForAutoRevival)
+                yield break;
             float start = _target.transform.localPosition.y;
-            float knockValue = _target.IsBoss ? 0.0f : (float)knockAction.Value[eValueNumber.VALUE_1];
+            float knockValue = _target.IsBoss ? 0.0f : (float)Value[eValueNumber.VALUE_1];
             float time = 0.0f;
-            float duration = (float)knockAction.Value[eValueNumber.VALUE_1] / (float)knockAction.Value[eValueNumber.VALUE_3];
+            float duration = (float)((double)Value[eValueNumber.VALUE_1] / (double)Value[eValueNumber.VALUE_3]);
             ++_target.KnockBackEnableCount;
-            while (duration > (double)time)
+            while (duration > time)
             {
                 Vector3 localPosition = _target.transform.localPosition;
-                time += BattleManager.DeltaTime_60fps;
-                if (time > (double)duration)
+                time += battleManager.DeltaTime;
+                if (time > duration)
                     time = duration;
-                localPosition.y = start + knockValue * knockAction.KnockAnimationCurve.Evaluate(time / duration);
+                localPosition.y = start + knockValue * KnockAnimationCurve.Evaluate(time / duration);
                 _target.transform.localPosition = localPosition;
                 yield return null;
             }
-            duration = (float)knockAction.Value[eValueNumber.VALUE_1] / (float)knockAction.Value[eValueNumber.VALUE_4];
+            duration = (float)((double)Value[eValueNumber.VALUE_1] / (double)Value[eValueNumber.VALUE_4]);
             start = _target.transform.localPosition.y;
             time = 0.0f;
-            while (duration > (double)time)
+            while (duration > time)
             {
                 Vector3 localPosition = _target.transform.localPosition;
-                time += BattleManager.DeltaTime_60fps;
-                if (time > (double)duration)
+                time += battleManager.DeltaTime;
+                if (time > duration)
                     time = duration;
-                localPosition.y = start - knockValue * knockAction.KnockDownAnimationCurve.Evaluate(time / duration);
+                localPosition.y = start - knockValue * KnockDownAnimationCurve.Evaluate(time / duration);
                 _target.transform.localPosition = localPosition;
                 yield return null;
             }
