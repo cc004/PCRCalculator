@@ -23,14 +23,14 @@ namespace Elements
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       AppendIsAlreadyExeced(_target.Owner, _num);
-      eAccumulativeDamageType accumulativeDamageType = (eAccumulativeDamageType)(float)_valueDictionary[eValueNumber.VALUE_1];
+      eAccumulativeDamageType accumulativeDamageType = (eAccumulativeDamageType)BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]);
       _target.Owner.SetAbnormalState(_source, UnitCtrl.eAbnormalState.ACCUMULATIVE_DAMAGE, battleManager.BattleLeftTime, this, _skill);
       AccumulativeDamageData accumulativeDamageData = new AccumulativeDamageData
       {
         AccumulativeDamageType = accumulativeDamageType,
-        FixedValue = accumulativeDamageType == eAccumulativeDamageType.FIXED ? (float)_valueDictionary[eValueNumber.VALUE_2] : 0.0f,
-        PercentageValue = accumulativeDamageType == eAccumulativeDamageType.PERCENTAGE ? (float)_valueDictionary[eValueNumber.VALUE_2] : 0.0f,
-        CountLimit = (int) _valueDictionary[eValueNumber.VALUE_4]
+        FixedValue = accumulativeDamageType == eAccumulativeDamageType.FIXED ? (double)_valueDictionary[eValueNumber.VALUE_2] : 0.0d,
+        PercentageValue = accumulativeDamageType == eAccumulativeDamageType.PERCENTAGE ? (double)_valueDictionary[eValueNumber.VALUE_2] : 0.0d,
+        CountLimit = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4])
       };
       if (_target.Owner.AccumulativeDamageDataDictionary.ContainsKey(_source))
         return;

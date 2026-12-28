@@ -87,6 +87,23 @@ var td = new TranscendDamageDataForSkillAction { TranscendRate = 2, TranscendLim
 double Extra(double hit, double total) => td.CalcTranscendDamage((DoubleWithEx)hit, (DoubleWithEx)total);
 Check(Extra(3, 0) == 0 && Extra(3, 10) == .9d, "transcend operation order");
 
+{
+    var branch = (IfHasTargetAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(IfHasTargetAction));
+    branch.Value = new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = Math.BitDecrement(3d),
+        [eValueNumber.VALUE_2] = Math.BitDecrement(5d)
+    };
+    branch.ActionDetail1 = branch.ActionDetail2 = action.ActionId;
+    action.TargetList = new();
+    var skill = new Skill { ActionParameters = new() { action } };
+    branch.ExecAction(null, null, 0, null, skill, 0, null, branch.Value);
+    Check(skill.EffectBranchId == 5, "no-target branch rounds near-integer effect ID");
+    action.TargetList.Add(wide);
+    branch.ExecAction(null, null, 0, null, skill, 0, null, branch.Value);
+    Check(skill.EffectBranchId == 3, "target branch rounds near-integer effect ID");
+}
+
 // ScriptManager opens logger.txt in the working directory.
 var originalDirectory = Environment.CurrentDirectory;
 var sandbox = Directory.CreateTempSubdirectory();

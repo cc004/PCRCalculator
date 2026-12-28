@@ -97,10 +97,10 @@ namespace Elements
                 }*/
             }
             if ((double)_valueDictionary[eValueNumber.VALUE_4] > 0.0)
-                seal.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], _target.Owner, eStateIconType, (int)_valueDictionary[eValueNumber.VALUE_4]);
+                seal.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], _target.Owner, eStateIconType, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4]));
             if ((double)_valueDictionary[eValueNumber.VALUE_4] >= 0.0)
                 return;
-            seal.RemoveSeal(-(int)_valueDictionary[eValueNumber.VALUE_4], false);
+            seal.RemoveSeal(-BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4]), false);
         }
     }
 }

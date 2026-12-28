@@ -51,9 +51,9 @@ namespace Elements
       ActionByHitCountData actionByHitCountData = new ActionByHitCountData
       {
         LimitTime = (float)_valueDictionary[eValueNumber.VALUE_3],
-        ConditionCount = BattleUtil.FloatToInt((float)_valueDictionary[eValueNumber.VALUE_1]),
-        ExecLimit = BattleUtil.FloatToInt((float)_valueDictionary[eValueNumber.VALUE_5]),
-        StateIconType = (eStateIconType)(float)_valueDictionary[eValueNumber.VALUE_2],
+        ConditionCount = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]),
+        ExecLimit = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_5]),
+        StateIconType = (eStateIconType)(int)_valueDictionary[eValueNumber.VALUE_2],
         Enable = true
       };
       if (actionByHitCountData.StateIconType != eStateIconType.NONE)
