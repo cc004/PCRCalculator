@@ -283,7 +283,12 @@ namespace Elements
             ExecedMultiBossList.Clear();
             AllSealDamageCutExecValueDic.Clear();
             AlreadyTriggeredActions.Clear();
-            ExecedMultiBossList.Clear();
+            ReductionDamageDictionaryAtk.Clear();
+            ReductionDamageDictionaryMgc.Clear();
+            ReductionDamageDictionaryAll.Clear();
+            ReductionDamageDictionaryAtkForEnergy.Clear();
+            ReductionDamageDictionaryMgcForEnergy.Clear();
+            ReductionDamageDictionaryAllForEnergy.Clear();
             AllSealDamageCutValueForCountZero = -1.0;
             ResetHitData();
         }
