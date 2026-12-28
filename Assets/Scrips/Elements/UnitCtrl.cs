@@ -4570,7 +4570,10 @@ this.updateCurColor();
 
         private bool isNearestEnemyLeft()
         {
-            List<UnitCtrl> unitCtrlList = !IsConfusionOrConvert() ? (IsOther ? battleManager.UnitList : battleManager.EnemyList) : (!IsOther ? battleManager.UnitList : battleManager.EnemyList);
+            bool confused = IsConfusionOrConvert();
+            var unitCtrlList = IsOther != confused ? battleManager.UnitList : battleManager.EnemyList;
+            if (!confused && IsTauntState())
+                unitCtrlList = new List<UnitCtrl> { TauntSource.Owner };
             float f = (float)(BattleDefine.BATTLE_FIELD_SIZE * 2.0 * (!IsOther ? -1.0 : 1.0));
             for (int index1 = 0; index1 < unitCtrlList.Count; ++index1)
             {
