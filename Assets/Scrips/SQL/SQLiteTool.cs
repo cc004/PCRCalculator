@@ -768,6 +768,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EnemyData> MirageEnemyParameterDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> MirageWaveGroupDataDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> LabyrinthWaveGroupDataDic { get; private set; }
+        public Dictionary<int, WaveGroupDataBase> DimensionFaultWaveGroupDataDic { get; private set; }
         public Dictionary<int, SkillData> Dic3 { get; private set; }
         public Dictionary<int, SkillAction> Dic4 { get; private set; }
         public Dictionary<int, UnitAttackPattern> Dic5 { get; private set; }
@@ -776,6 +777,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, MasterEnemyMParts.EnemyMParts> Dic7 { get; private set; }
         public Dictionary<int, ailment_data> AilmentDataDic { get; private set; }
         public Dictionary<int, int[]> resistDataDic { get; private set; }
+        public Battle.MasterResistVariationData ResistVariationData { get; private set; }
         public Dictionary<int, EquipmentData> Dic8 { get; private set; }
         public Dictionary<int, unique_equip_enhance_rate[]> Dic9 { get; private set; }
         public Dictionary<int, unique_equip_enhance_rate[]> Dic92 { get; private set; }
@@ -783,6 +785,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, string> ExEquipmentName_cn { get; private set; }
         public Dictionary<int, string[]> Dic11 { get; private set; }
         public Dictionary<int, string> Dic12 { get; private set; }
+        public Dictionary<int, float> DodgeTpRecovery { get; private set; } = new();
         public RecoveryAttenuation[] TpRecoveryAttenuation { get; private set; }
         public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
@@ -814,6 +817,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic { get; private set; }
+        public bool NewAllLogBarrierEnabled { get; private set; }
         public Dictionary<int, labyrinth_quest_data> LabyrinthQuestDataDic { get; private set; }
         public Dictionary<int, labyrinth_difficulty_effect> LabyrinthDifficultyEffectDic { get; private set; }
         public Dictionary<int, labyrinth_difficulty_enemy_data> LabyrinthDifficultyEnemyDataDic { get; private set; }
@@ -881,10 +885,26 @@ namespace PCRCaculator.SQL
             return limit;
         }
 
+        internal void LoadResistVariationData()
+        {
+            ResistVariationData = new Battle.MasterResistVariationData();
+            foreach (var row in ReadDatas<resist_variation_data>(null, allowMissingSchema: true,
+                         query: "SELECT resist_variation_id, value_1, value_2, value_3, value_4 FROM resist_variation_data"))
+            {
+                ResistVariationData.Add(row.resist_variation_id, new Battle.ResistVariationData(
+                    row.resist_variation_id, row.value_1, row.value_2, row.value_3, row.value_4));
+            }
+        }
+
         internal void LoadRecoveryAttenuation()
         {
+            DodgeTpRecovery = ReadDatas<dodge_tp_recovery>(null, allowMissingSchema: true,
+                query: "SELECT system_id, recovery_ratio FROM dodge_tp_recovery")
+                .ToDictionary(row => row.system_id, row => (float)row.recovery_ratio);
             TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
             LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
+            NewAllLogBarrierEnabled = ReadDatas<labyrinth_setting>(null, allowMissingSchema: true,
+                query: "SELECT setting_id FROM labyrinth_setting WHERE setting_id = 10 LIMIT 1").Length != 0;
         }
 
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once
@@ -981,6 +1001,7 @@ namespace PCRCaculator.SQL
                 Task.Run(() => AilmentDataDic = GetDatasDic<ailment_data>(a => a.ailment_id)));
             tasks.Add(
                 Task.Run(() => resistDataDic = ReadResistDataByAilmentId()));
+            tasks.Add(Task.Run(LoadResistVariationData));
             tasks.Add(
                 Task.Run(() => TalentFormationDic = GetTalentFormationData()));
             tasks.Add(
@@ -1063,6 +1084,19 @@ namespace PCRCaculator.SQL
                             5 => data.enemy_id_5,
                             _ => 0,
                         };
+                    }, optional: true)));
+            tasks.Add(
+                Task.Run(() => DimensionFaultWaveGroupDataDic = GetWaveGroupDataDic<tdf_wave_group_data>(
+                    data => data.wave_group_id,
+                    data => data.wave_group_id,
+                    (data, index) => index switch
+                    {
+                        1 => data.enemy_id_1,
+                        2 => data.enemy_id_2,
+                        3 => data.enemy_id_3,
+                        4 => data.enemy_id_4,
+                        5 => data.enemy_id_5,
+                        _ => 0,
                     }, optional: true)));
             tasks.Add(
                 Task.Run(() => Dic3 = GetSkillDataDic()));

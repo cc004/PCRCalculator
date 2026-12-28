@@ -23,7 +23,7 @@ namespace Elements
             }
             battleManager.QueueUpdateSkillTarget();
         }
-		public override void SetLevel(float _level)
+		public override void SetLevel(int _level)
 		{
 		}
 	}

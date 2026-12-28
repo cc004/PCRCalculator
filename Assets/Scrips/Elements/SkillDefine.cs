@@ -699,6 +699,10 @@ namespace Elements
                 typeof(UnableStateGuardAction)
             },
             {
+                eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT,
+                typeof(UnableStateGuardForExtraEffectAction)
+            },
+            {
                 eActionType.COPY_ATK_PARAM,
                 typeof(CopyAtkParamAction)
             },

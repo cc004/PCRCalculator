@@ -43,7 +43,7 @@ namespace Elements
         CHANGE_PATTERN = 22, //忽略，只有怪物有
         IF_FOR_CHILDREN = 23, //选择条件分支
         REVIVAL = 24, //忽略，只有怪有
-        CONTINUOUS_ATTACK = 25,//忽略，没有角色有这个技能
+        CONTINUOUS_ATTACK = 25,
         [Description("加法赋值")]
         GIVE_VALUE_AS_ADDITIVE = 26,
         [Description("乘法赋值")]

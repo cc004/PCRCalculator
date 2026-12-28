@@ -41,8 +41,7 @@ namespace Elements
         { BuffParamKind.PHYSICAL_DAMAGE_UP_PERCENT, true },
         { BuffParamKind.MAGIC_DAMAGE_UP_PERCENT, true },
         { BuffParamKind.MAX_HP, true },
-        { BuffParamKind.BUFF_ENHANCE, true },
-        { BuffParamKind.DEBUFF_ENHANCE, true }
+        { BuffParamKind.BUFF_ENHANCE, true }
     };
 
   }

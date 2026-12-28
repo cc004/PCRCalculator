@@ -55,7 +55,7 @@ namespace Elements
             target.SealDictionary[StateIconType] = sealData;
             sealData.AddSeal(LifeTime, target, StateIconType, addCount);
             sealData.OnAddAction = null;
-            sealData.OnRemoveAction = RemoveHealData;
+            sealData.OnRemoveAction = removeHealData;
         }
 
         public void AddRemainCount(float limitTime, LongWithEx healValue, int count)
@@ -81,7 +81,7 @@ namespace Elements
 
             sealData.OnRemoveAction = ExecByRemovedSeal;
             sealData.RemoveSeal(1, true);
-            sealData.OnRemoveAction = RemoveHealData;
+            sealData.OnRemoveAction = removeHealData;
         }
 
         private void AddHealData(int sealId, LongWithEx value)
@@ -104,7 +104,7 @@ namespace Elements
             }
         }
 
-        private void RemoveHealData(int sealId, bool oneToZero)
+        private void removeHealData(int sealId, bool oneToZero)
         {
             healValue.Remove(sealId);
         }

@@ -41,7 +41,7 @@ namespace Elements
 
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;
@@ -70,27 +70,24 @@ namespace Elements
           System.Action<string> action)
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-            AppendIsAlreadyExeced(_target.Owner, _num);
-            eStateIconType key = (eStateIconType)(float)_valueDictionary[eValueNumber.VALUE_2];
-            var dataDictionary = _target.Owner.AttackSealDataDictionary;
+            var owner = _target.Owner;
+            AppendIsAlreadyExeced(owner, _num);
+            eStateIconType key = (eStateIconType)(int)_valueDictionary[eValueNumber.VALUE_2];
+            var dataDictionary = owner.AttackSealDataDictionary;
 
             if (dataDictionary.ContainsKey(ActionId))
             {
-                dataDictionary[ActionId].LimitTime = (float)_valueDictionary[eValueNumber.VALUE_3];
+                dataDictionary[ActionId].LimitTime = (float)_valueDictionary[eValueNumber.VALUE_5];
             }
             else
             {
-                var _attackSealData = new AttackSealDataForAllEnemy
-                {
-                    maxCount = (int)_valueDictionary[eValueNumber.VALUE_1],
-                    isDisplayCount = ActionDetail2 == 1,
-                    LimitTime = (float)_valueDictionary[eValueNumber.VALUE_3],
-                    iconType = key,
-                    ExecConditionType = (AttackSealData.eExecConditionType)ActionDetail1
-                };
+                var _attackSealData = new AttackSealDataForAllEnemy(key,
+                    BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]), ActionDetail2 == 1,
+                    (AttackSealData.eExecConditionType)ActionDetail1,
+                    (float)_valueDictionary[eValueNumber.VALUE_3], (float)_valueDictionary[eValueNumber.VALUE_5]);
                 dataDictionary.Add(ActionId, _attackSealData);
                 _sourceActionController.AppendCoroutine(
-                    updateAttackSealData(_attackSealData, _source, () => dataDictionary.Remove(ActionId)), ePauseType.SYSTEM, _source);
+                    updateAttackSealData(_attackSealData, owner, () => dataDictionary.Remove(ActionId)), ePauseType.SYSTEM, owner);
             }
             action($"每{(AttackSealData.eExecConditionType)ActionDetail1}增加标记");
         }
@@ -103,7 +100,7 @@ namespace Elements
             while (!_unitCtrl.IdleOnly)
             {
                 _attackSealData.LimitTime -= _unitCtrl.DeltaTimeForPause;
-                if (_attackSealData.LimitTime < 0.0)
+                if (_attackSealData.LimitTime < 0f)
                 {
                     _callback.Call();
                     break;
@@ -112,11 +109,11 @@ namespace Elements
             }
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;
-            Value[eValueNumber.VALUE_4] = MasterData.action_value_5 + MasterData.action_value_6 * _level;
+            Value[eValueNumber.VALUE_5] = MasterData.action_value_5 + MasterData.action_value_6 * _level;
         }
 
         public enum eExecConditionType

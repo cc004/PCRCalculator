@@ -30,7 +30,7 @@ namespace Elements
             _target.Owner.ExtendSlipDamageData.Initialize();
         }
 
-        public override void SetLevel(float _level) 
+        public override void SetLevel(int _level)
         { 
             base.SetLevel(_level);
         }

@@ -77,7 +77,7 @@ namespace Elements
           RespawnPos = BattleUtil.SearchRespawnPos(divisionData.RespawnPos, _source.IsOther ? battleManager.EnemyList : battleManager.UnitList)
         });
         unit.SummonSource = _source;
-        unit.MaxHp = Mathf.CeilToInt((long) _source.Hp / (float) divisionDataList.Count);
+        unit.MaxHp = BattleUtil.DoubleToLong(Math.Ceiling((long)_source.Hp / (double)divisionDataList.Count));
         unit.SetCurrentHp(unit.MaxHp);
         bool defeat = false;
         unit.OnDamageForDivision = (_byAttack, _damage, _critical) =>
@@ -100,7 +100,7 @@ namespace Elements
       }
       _source.DisappearForDivision(false, false);
       _source.AppendCoroutine(waitMotionEnd(_source, _sourceActionController, _skill), ePauseType.SYSTEM);
-      eReleaseType eReleaseType = (eReleaseType)(float)_valueDictionary[eValueNumber.VALUE_1];
+      eReleaseType eReleaseType = (eReleaseType)(int)_valueDictionary[eValueNumber.VALUE_1];
       if (eReleaseType != eReleaseType.TIME)
       {
         int num = (int) (eReleaseType - 2);

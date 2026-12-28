@@ -2,7 +2,7 @@
 {
   public class KnightGuardData
   {
-    public int Value;
+    public long Value;
     public float LifeTime;
     public KnightGuardAction.eKnightGuardType KnightGuardType = KnightGuardAction.eKnightGuardType.HEAL;
     public SkillEffectCtrl Effect;

@@ -59,13 +59,13 @@ namespace Elements
             switch ((eTargetParameter)ActionDetail1)
             {
                 case eTargetParameter.MAX_HP:
-                    num = BattleUtil.DoubleToLong((_target.Owner.MaxHp * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
+                    num = BattleUtil.DoubleToLong(((double)_target.Owner.MaxHp * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
                     break;
                 case eTargetParameter.CURRENT_HP:
                     num = BattleUtil.DoubleToLong(((DoubleWithEx)targetCurrentHps[_target] * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
                     break;
                 case eTargetParameter.START_MAX_HP:
-                    num = BattleUtil.DoubleToLong((long)_target.Owner.StartMaxHP * _valueDictionary[eValueNumber.VALUE_1] / 100.0 * base.ActionExecTimeList[_num].Weight / base.ActionWeightSum);
+                    num = BattleUtil.DoubleToLong((double)_target.Owner.StartMaxHP * _valueDictionary[eValueNumber.VALUE_1] / 100.0 * base.ActionExecTimeList[_num].Weight / base.ActionWeightSum);
                     break;
             }
             long override_damage = -1;
@@ -111,7 +111,7 @@ namespace Elements
             HitOnceProbDic[_target] = _target.Owner.lastBarrier;
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

@@ -174,15 +174,72 @@ namespace Elements
                 : (int)eBattleCategory.LABYRINTH;
         }
 
+        private static (bool IsDimensionFault, int WaveGroupId) ResolveDimensionFault(TempData battleTempData,
+            Dictionary<int, WaveGroupDataBase> waveGroups)
+        {
+            if (battleTempData == null || battleTempData.IsLabyrinthBattle)
+                return default;
+            if (battleTempData.waveGroupId != 0)
+                return waveGroups.ContainsKey(battleTempData.waveGroupId) ? (true, battleTempData.waveGroupId) : default;
+
+            // Multiple matching TDF waves identify the mode, but cannot select an effect.
+            var enemies = battleTempData.guildEnemy;
+            if (enemies == null || enemies.Count == 0)
+                return default;
+
+            int match = 0;
+            foreach (var wave in waveGroups.Values)
+            {
+                if (wave.enemy_ids.Count != enemies.Count - battleTempData.extra_effect_cnt)
+                    continue;
+
+                int index = 0;
+                while (index < wave.enemy_ids.Count && enemies[index]?.enemy_id == wave.enemy_ids[index])
+                    index++;
+                if (index != wave.enemy_ids.Count)
+                    continue;
+                if (match != 0)
+                    return (true, 0);
+                match = wave.wave_group_id;
+            }
+
+            return (match != 0, match);
+        }
+
+        // System IDs are returned by the corresponding client battle processors.
+        internal static int GetBattleSystemId(TempData data)
+        {
+            if (data == null) return 0;
+            if (!data.isGuildBattle) return 401;
+            if (data.IsLabyrinthBattle) return 136;
+            int id = data.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
+            var main = MainManager.Instance;
+            if (main.AbyssEnemyParameterDic.ContainsKey(id)) return 132;
+            if (main.TalentQuestEnemyParameterDic.ContainsKey(id)) return 130;
+            if (main.MirageEnemyParameterDic.ContainsKey(id)) return 135;
+            if (main.TowerEnemyParameterDic.ContainsKey(id)) return 108;
+            if (id / 100000000 == 4) return 107;
+            if (ResolveDimensionFault(data, main.DimensionFaultWaveGroupDataDic).IsDimensionFault) return 125;
+            return id / 100000000 == 5 ? 104 : 0;
+        }
+
         public static extra_effect_data GetExtraEffectEnemyData(TempData _tempData)
         {
-            Dictionary<int, extra_effect_data> extra_effect_enemy = MainManager.Instance.ExtraEffectDataDic;
+            var mainManager = MainManager.Instance;
+            Dictionary<int, extra_effect_data> extra_effect_enemy = mainManager.ExtraEffectDataDic;
             int enemy_id = _tempData?.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             int content_type = 0;
+            var dimensionFault = ResolveDimensionFault(_tempData, mainManager.DimensionFaultWaveGroupDataDic);
             if (_tempData?.IsLabyrinthBattle == true)
             {
                 content_type = _tempData.LabyrinthExtraEffectContentType;
                 enemy_id = _tempData.LabyrinthQuestId;
+            }
+            else if (dimensionFault.IsDimensionFault)
+            {
+                if (dimensionFault.WaveGroupId == 0) return null;
+                content_type = (int)eBattleCategory.DIMENSION_FAULT;
+                enemy_id = dimensionFault.WaveGroupId;
             }
             else if (enemy_id >= 900000000)
             {
@@ -224,7 +281,7 @@ namespace Elements
                     continue;
                 }
 
-                if (_tempData?.IsLabyrinthBattle == true)
+                if (_tempData?.IsLabyrinthBattle == true || content_type == (int)eBattleCategory.DIMENSION_FAULT)
                 {
                     if (extraEffect.target_value_1 == enemy_id)
                         return extraEffect;
@@ -606,16 +663,9 @@ namespace Elements
                 {
                     tempData.LabyrinthEnhanceParameter = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
                         req.LabyrinthEnhancedNodeIds);
-                    var labyrinthOwnedUnits = (req.LabyrinthOwnedUnitIds ?? new List<int>())
-                        .Where(unitId => unitId > 0)
-                        .Distinct()
-                        .Select(unitId => new PCRCaculator.UnitData { unitId = unitId })
-                        .ToList();
-                    if (labyrinthOwnedUnits.Count == 0)
-                        labyrinthOwnedUnits = tempData.playerList;
                     tempData.LabyrinthRelicPassiveParameter = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                         req.LabyrinthRelicIds,
-                        labyrinthOwnedUnits,
+                        req.GetLabyrinthOwnedUnits(tempData.playerList),
                         req.LabyrinthAlphaRupee);
                     tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                         req.LabyrinthRelicIds);
@@ -1454,9 +1504,9 @@ namespace Elements
                         new SkillLevelInfo(skillData.skill_2_rev, skillLvEv2[2], 0)
                     },
                     new List<SkillLevelInfo> {
-                        new SkillLevelInfo(skillData.EXskill, unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
+                        new SkillLevelInfo(skillData.GetSkillList(unitData)[3], unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
                     },
-                    new List<SkillLevelInfo>(), 0);
+                    new List<SkillLevelInfo>(), 0, 0);
             int connectRankLimit = unitData.connectRankLimit > 0
                 ? unitData.connectRankLimit
                 : ConnectRankTempData.Instance.GetDefaultConnectRankLimit(); // TODO may be 15 always
@@ -1548,7 +1598,8 @@ namespace Elements
                     mainSkillLevelInfo,
                     exSkillLevelInfo,
                     new List<SkillLevelInfo>(),
-                    enemyData.resist_status_id
+                    enemyData.resist_status_id,
+                    enemyData.resist_variation_id
                 ),
                 new UnitDataForView(),
                 new MasterUnitData.UnitData(enemyData.unit_id, enemyData.detailData.unit_name, "?", enemyData.detailData.prefab_id > 0 ? enemyData.detailData.prefab_id : enemyData.unit_id, 0, 1, enemyData.detailData.motion_type, enemyData.detailData.se_type,

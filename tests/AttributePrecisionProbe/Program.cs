@@ -12,12 +12,23 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+var actionLevel = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ActionParameter));
+actionLevel.SetLevel(16_777_217);
+Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(actionLevel)!
+    == 16_777_217, "SetLevel preserves the integer across virtual dispatch");
+
 var baseData = new BaseData(99_999_999, 10000.49, 10000.50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 Check(baseData.RealHp == 99_999_999 && baseData.dataint[0] == 9_999_999_900L, "initial HP");
 baseData = BaseData.Round(baseData);
 Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "stat midpoint");
 
 baseData.realhp = 99_999_999;
+var enemyParameter = new MasterEnemyParameter.EnemyParameter(hp: 5_000_000_000L);
+Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
+var talent = new TalentLevelInfo();
+talent.SetTotalPoint(5_000_000_001L);
+Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits");
+
 var panelUnit = new UnitCtrl();
 long cap(long value, long buff)
 {
@@ -28,6 +39,14 @@ long cap(long value, long buff)
 Check(cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
 Check(cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
 Check(cap(-10, 30) == 30, "nonnegative base");
+var sword = new EquipmentData(103012, "龙纹剑", 3, new BaseData { Hp = 115 }, new BaseData { Hp = 38.4f });
+var armor = new EquipmentData(103311, "armor", 3, new BaseData { Hp = 245 }, new BaseData { Hp = 81.7f });
+Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
+Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
+Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
+var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f }, new BaseData { Atk = 0.2f });
+Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
+
 var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
 var initial = new BaseData();
 initial.dataint[0] = 1025;
@@ -46,6 +65,9 @@ Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical
     "unrounded growth and rank parameter range");
 
 var statOwner = new UnitCtrl();
+var rateBattle = new BattleManager();
+typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(statOwner, rateBattle);
+var maxRate = typeof(BattleManager).GetProperty(nameof(BattleManager.EnergyRecoveryRateMax))!;
 statOwner.EnergyRecoveryRate = 16_777_217;
 Check(statOwner.EnergyRecoveryRateZero == 16_777_217, "TP recovery rate stays integral");
 statOwner.EnergyRecoveryRate = -10;
@@ -54,6 +76,20 @@ Check(statOwner.EnergyRecoveryRateZero == 30, "TP recovery rate clamps the base 
 statOwner.EnergyRecoveryRate = 1_900_000_000;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 300_000_000;
 Check(statOwner.EnergyRecoveryRateZero == 2_000_000_000, "TP recovery rate caps the sum");
+statOwner.EnergyRecoveryRate = 240;
+statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE] = 60;
+maxRate.SetValue(rateBattle, 250);
+var ratePart = new BasePartsData { Owner = statOwner };
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(ratePart, 10,
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE, false) == 25,
+    "current TP rate percentage reads the battle cap");
+statOwner.LimitEnergyRecoveryRateData = new() { Enable = true, Value = Math.BitDecrement(200d) };
+Check(statOwner.EnergyRecoveryRateZero == 250 && statOwner.EnergyRecoveryRateZeroWithLimit == 200,
+    "only energy gain applies the temporary limit with client rounding");
+maxRate.SetValue(rateBattle, 0);
+Check(statOwner.EnergyRecoveryRateZeroWithLimit == 0, "zero is a real limit");
+maxRate.SetValue(rateBattle, -1);
+Check(statOwner.EnergyRecoveryRateZero == 300, "minus one disables the battle limit");
 
 foreach (var propertyName in new[]
 {
@@ -71,6 +107,34 @@ foreach (var propertyName in new[]
     Check((long)clamped.GetValue(statOwner)! == 2_000_000_000, propertyName + " upper bound");
 }
 
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    for (int i = 1; i <= 3; i++) manager.UnitRarityDic[i] = new UnitRarityData();
+    manager.LabyrinthRelicDic[1] = new() { effect_group_id = 1 };
+    manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
+    var effect = manager.LabyrinthRelicEffectDic[1] = new()
+        { effect_type = 14, effect_value_1 = 2, effect_value_2 = 100, effect_value_4 = 5 };
+    var request = new BattleSimulationRequest();
+    var team = new List<PCRCaculator.UnitData> { new() };
+    var resolveOwned = typeof(BattleSimulationRequest).GetMethod("GetLabyrinthOwnedUnits",
+        BindingFlags.NonPublic | BindingFlags.Instance)!;
+    long Attack(int source)
+    {
+        effect.effect_value_3 = source;
+        var owned = (List<PCRCaculator.UnitData>)resolveOwned.Invoke(request, new object[] { team })!;
+        return LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, owned, 0)[eParamType.ATK];
+    }
+    Check(Attack(1) == 100, "no roster or counts falls back to the party");
+    request.LabyrinthOwnedUnitsCount = 3;
+    request.LabyrinthOwnedUnitRoleCounts = new() { [3] = 2 };
+    request.LabyrinthOwnedUnitTalentCounts = new() { [2] = 1 };
+    Check(Attack(1) == 300 && Attack(13) == 200 && Attack(22) == 100, "use all owned units for relics");
+    request.LabyrinthOwnedUnitIds = new() { 1, 1, 2, 0 };
+    Check(Attack(1) == 200, "distinct positive IDs take priority");
+    MainManager.Instance = oldManager;
+}
+
 statOwner.ReceiveCriticalDamageRate = 16_777_217;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 16_777_217, "received critical rate stays integral");
 statOwner.ReceiveCriticalDamageRate = 30;
@@ -79,6 +143,24 @@ Check(statOwner.ReceiveCriticalDamageRateOrMin == 60, "received critical rate fl
 statOwner.ReceiveCriticalDamageRate = 1_900_000_000;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] = 300_000_000;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 2_000_000_000, "received critical rate caps the sum");
+
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    manager.LabyrinthEnhanceNodeDic[1] = new() { effect_id = 1 };
+    manager.LabyrinthEnhanceNodeDic[2] = new() { effect_id = 2 };
+    manager.LabyrinthEnhanceDataDic[1] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = int.MaxValue };
+    manager.LabyrinthEnhanceDataDic[2] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = 1 };
+    var nodes = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(new[] { 1, 2 });
+    Check(nodes[eParamType.ATK] == int.MinValue, "aggregate maze nodes in Int32 before widening");
+    manager.LabyrinthRelicDic[1] = new() { effect_group_id = 1 };
+    manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
+    manager.LabyrinthRelicEffectDic[1] = new()
+        { effect_type = 14, effect_value_1 = 2, effect_value_2 = int.MaxValue, effect_value_3 = 30, effect_value_4 = 2 };
+    var relics = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, null, 3);
+    Check(relics[eParamType.ATK] == -2, "apply relic cap before Int32 multiplication");
+    MainManager.Instance = oldManager;
+}
 
 statOwner.AdditionalPhysicalAndMagicReceiveDamagePercent = 100;
 statOwner.AdditionalPhysicalReceiveDamagePercent = 16_777_017;
@@ -95,15 +177,15 @@ var startMoveSpeed = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMoveSpeed
 startMoveSpeed.SetValue(statOwner, 500f);
 statOwner.MoveSpeed = 100;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = -101;
-Check(statOwner.MoveSpeedZero == 1f, "ordinary movement floors at one after buffs");
+Check(statOwner.MoveSpeedOrMin == 1f, "ordinary movement floors at one after buffs");
 statOwner.IsBoss = true;
-Check(statOwner.MoveSpeedZero == 0f, "boss movement floors at zero");
+Check(statOwner.MoveSpeedOrMin == 0f, "boss movement floors at zero");
 statOwner.IsBoss = false;
 startMoveSpeed.SetValue(statOwner, 0f);
 statOwner.MoveSpeed = 0;
-Check(statOwner.MoveSpeedZero == 0f, "stationary unit floors at zero");
+Check(statOwner.MoveSpeedOrMin == 0f, "stationary unit floors at zero");
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
-Check(statOwner.MoveSpeedZero == 90f, "stationary unit retains positive buff");
+Check(statOwner.MoveSpeedOrMin == 90f, "stationary unit retains positive buff");
 
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
@@ -112,6 +194,19 @@ Check(2 * ceil(10100L * 100, 1_000_000) == 4, "separate slots");
 Check(ceil(-199, 100) == -1, "negative ceiling");
 
 var setup = new TempData { isGuildBattle = true };
+var enhanced = new UnitCtrl();
+const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
+var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
+var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
+typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
+typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 10000L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just above 509.99999999999994");
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
+
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;
@@ -158,6 +253,29 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
 
 // Keep the same source bytes across the conversion change. The old cache
 // could contain 100,000,000 even when the raw enemy HP was 99,999,999.
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var owner = new PCRCaculator.UnitData { unitId = 100101 };
+    var stats = new UnitRarityData { unitId = owner.unitId, rankData = new UnitRankData() };
+    stats.raritydatas.Add(new BaseData { Atk = 1001 });
+    stats.ratitydatas_rate.Add(new double[17]);
+    manager.UnitStoryEffectDic[owner.unitId] = new();
+    var equip = new PCRCaculator.SQL.ex_equipment_data
+    {
+        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5,
+        status = { [eParamType.ATK] = new[] { 50, 100 } }
+    };
+    manager.UnitExEquips[owner.unitId] = new[] { new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = equip } };
+    owner.exEquip[0] = 1;
+    owner.exEquipLevel[0] = 5;
+    owner.exEquipSubs[0] = new[] { 0, 0, 0, 1 };
+    Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
+    equip.rarity = 4;
+    Check(stats.GetBaseData(owner).Atk == 1052, "ordinary EX growth ignores substats");
+    MainManager.Instance = oldManager;
+}
+
 var file = Path.GetTempFileName();
 try
 {
@@ -175,6 +293,93 @@ finally { File.Delete(file); }
 
 EnhancementExpansionCheck.Run();
 RequestEnhancementCheck.Run();
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var unit = new PCRCaculator.UnitData { unitId = 102801, rank = 7, rarity = 5 };
+    var stats = new UnitRarityData
+    {
+        unitId = unit.unitId, rankData = new UnitRankData(),
+        skillData = new PCRCaculator.UnitSkillData { EXskill = 11, EXskill_ev = 12 }
+    };
+    manager.UnitStoryEffectDic[unit.unitId] = new();
+    for (int i = 0; i < 6; i++)
+    {
+        stats.rankData.datas.Add(new BaseData());
+        stats.raritydatas.Add(new BaseData { Atk = 10131 });
+        stats.ratitydatas_rate.Add(new double[17]);
+    }
+    void Action(int id, int mode, double value, int sign, double growth = 0) =>
+        manager.SkillActionDic[id] = new PCRCaculator.SkillAction
+        {
+            type = 90, details = new[] { 2, 0, 0 }, values = new[] { (double)mode, value, growth, sign, 0, 0, 0 }
+        };
+    manager.SkillDataDic[12] = new PCRCaculator.SkillData { skillactions = new[] { 1001 } };
+    Action(1001, 1, 240, 1, 15);
+    unit.skillLevel[3] = 0;
+    Check(stats.GetEXSkillValue(unit).Atk == 0, "disabled EX");
+    unit.skillLevel[3] = 150;
+    Check(stats.GetEXSkillValue(unit).Atk == 2490, "evolved EX");
+    Action(1002, 2, 10, 1);
+    Action(1003, 1, 10, 2);
+    Action(1004, 1, 60, 1);
+    manager.SkillActionDic[1004].type = 1;
+    Action(1005, 1, 50, 1);
+    manager.SkillActionDic[1005].target_assigment = 1;
+    manager.SkillDataDic[12].skillactions = new[] { 1001, 1002, 1003, 1004, 1005, 0 };
+    Check(stats.GetBattleValuesApplyedEX(unit).Atk == 13625, "combine signed flat and percentage before ceiling");
+    var owner = new UnitCtrl();
+    typeof(UnitCtrl).GetProperty("OwnerPassiveAction")!.SetValue(owner, new Dictionary<eParamType, PassiveActionValue>());
+    stats.detailData = new UnitDetailData();
+    manager.UnitRarityDic[unit.unitId] = stats;
+    var data = TempData.CreateUnitParameter(unit).UniqueData;
+    UnitCtrl.InitializeExAndFreeSkill(data, ePassiveInitType.OWNER, 0, owner);
+    var ex = owner.OwnerPassiveAction[eParamType.ATK];
+    Check(ex.Value == 2480 && ex.Percentage == 10, "register EX in owner passives once");
+    var battle = new BattleManager { skipping = true, CurrentWave = 0 };
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+    foreach (var name in new[] { "PassiveDic_1", "PassiveDic_3" })
+        typeof(BattleManager).GetProperty(name)!.SetValue(battle, new List<Dictionary<eParamType, PassiveActionValue>> { new() });
+    typeof(UnitCtrl).GetField("staticBattleManager", flags)!.SetValue(owner, battle);
+    typeof(UnitCtrl).GetProperty("StartAtk")!.SetValue(owner, 10131L);
+    var apply = typeof(UnitCtrl).GetMethod("applyPassiveSkillValue", flags)!;
+    owner.OwnerPassiveAction[eParamType.HP] = new PassiveActionValue { Value = 100 };
+    typeof(UnitCtrl).GetProperty("StartMaxHP")!.SetValue(owner, 1000L);
+    typeof(UnitCtrl).GetProperty("StartHpWithoutPassive")!.SetValue(owner, 500L);
+    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(owner, 1200L);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)600L);
+    apply.Invoke(owner, new object[] { true });
+    Check(owner.MaxHp == 1100 && owner.Hp == 550 && owner.StartHpPercent == 0.5f,
+        "HP passive uses both initial snapshots and sets the opening HP ratio");
+    Check(owner.Atk == 13625, "battle applies the same EX value as the preview");
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)301L);
+    apply.Invoke(owner, new object[] { false });
+    Check(owner.MaxHp == 1100 && owner.Hp == 301, "later waves preserve remaining HP");
+    Check(owner.Atk == 13625, "a new wave does not compound EX");
+
+    owner.unitActionController = new UnitActionController();
+    owner.MagicStr = 0;
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(owner, (LongWithEx)400L);
+    owner.ApplyPassiveSkill(true, true);
+    Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "snapshot the actual opening HP before applying passives");
+    owner.ApplyPassiveSkill(false, true);
+    Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "later waves do not replace the opening snapshot");
+    unit.rank = 6;
+    Check(stats.GetEXSkillValue(unit).Atk == 0, "EX rank requirement");
+    MainManager.Instance = oldManager;
+}
+
+var mergePassive = typeof(UnitCtrl).GetMethod("addPassiveValue", BindingFlags.Instance | BindingFlags.NonPublic)!
+    .CreateDelegate<Func<Dictionary<eParamType, PassiveActionValue>, Dictionary<eParamType, PassiveActionValue>,
+        Dictionary<eParamType, PassiveActionValue>>>(statOwner);
+var calculatePassive = typeof(UnitCtrl).GetMethod("calculatePassiveSkillValue", BindingFlags.Instance | BindingFlags.NonPublic)!
+    .CreateDelegate<Func<double, KeyValuePair<eParamType, PassiveActionValue>, long>>(statOwner);
+var initialPassive = new Dictionary<eParamType, PassiveActionValue> { [eParamType.ATK] = new() { Value = 16_777_216 } };
+var combined = mergePassive(initialPassive, new() { [eParamType.ATK] = new() { Value = 1, Percentage = 1.5 } });
+Check(combined[eParamType.ATK].Value == 16_777_217 && initialPassive[eParamType.ATK].Value == 16_777_216, "passive merge precision");
+Check(calculatePassive(10, combined.Single()) == 16_777_228, "passive rounds up after both bonuses");
+Check(calculatePassive(0, new(eParamType.ATK, new() { Value = -1.2 })) == -1, "negative passive ceiling");
+
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);

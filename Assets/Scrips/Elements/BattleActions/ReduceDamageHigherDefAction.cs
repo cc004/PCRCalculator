@@ -32,7 +32,7 @@ namespace Elements
             _target.Owner.ReduceDamageByHigherDefData.StartTimer();
         }
 
-        public override void SetLevel(float _level) 
+        public override void SetLevel(int _level)
         { 
             base.SetLevel(_level);
         }

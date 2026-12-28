@@ -7,7 +7,7 @@ namespace Elements
     public class BuffDebuffAction : ActionParameter
     {
         private const int THOUSAND = 1000;
-        private const float PERCENT_DIGIT = 100f;
+        private const double PERCENT_DIGIT = 100d;
         private const int UNDESPELABLE_NUMBER = 2;
         private const int DETAIL_DIGIT = 10;
         private const int DETAIL_DEBUFF = 1;
@@ -145,35 +145,35 @@ namespace Elements
         }
 
 
-        public static double GetBuffDebuffValueForCurrentValuePercentage(
-            BasePartsData target,
-            double value,
-            UnitCtrl.BuffParamKind kind)
+        private static double getBuffDebuffValueForCurrentValuePercentage(
+            BasePartsData _target,
+            double _value,
+            UnitCtrl.BuffParamKind _targetChangeParamKind)
         {
-            if (target == null)
+            if (_target == null)
                 return 0f;
 
-            double ratio = value / 100f;
+            double ratio = _value / 100f;
             double baseStat = 0f;
 
-            var owner = target.Owner;
+            var owner = _target.Owner;
 
-            switch (kind)
+            switch (_targetChangeParamKind)
             {
                 case UnitCtrl.BuffParamKind.ATK:
-                    baseStat = target.GetAtkZero();
+                    baseStat = _target.GetAtkZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.DEF:
-                    baseStat = target.GetDefZero();
+                    baseStat = _target.GetDefZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.MAGIC_STR:
-                    baseStat = target.GetMagicStrZero();
+                    baseStat = _target.GetMagicStrZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.MAGIC_DEF:
-                    baseStat = target.GetMagicDefZero();
+                    baseStat = _target.GetMagicDefZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.DODGE:
@@ -182,11 +182,11 @@ namespace Elements
                     break;
 
                 case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL:
-                    baseStat = target.GetPhysicalCriticalZero();
+                    baseStat = _target.GetPhysicalCriticalZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.MAGIC_CRITICAL:
-                    baseStat = target.GetMagicCriticalZero();
+                    baseStat = _target.GetMagicCriticalZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE:
@@ -195,12 +195,12 @@ namespace Elements
                     break;
 
                 case UnitCtrl.BuffParamKind.LIFE_STEAL:
-                    baseStat = target.GetLifeStealZero();
+                    baseStat = _target.GetLifeStealZero();
                     break;
 
                 case UnitCtrl.BuffParamKind.MOVE_SPEED:
                     if (owner != null)
-                        baseStat = owner.MoveSpeedZero;
+                        baseStat = owner.MoveSpeedOrMin;
                     break;
 
                 case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE:
@@ -240,12 +240,7 @@ namespace Elements
 
                 case UnitCtrl.BuffParamKind.BUFF_ENHANCE:
                     if (owner != null)
-                        baseStat = owner.BuffEnhanceZero;
-                    break;
-
-                case UnitCtrl.BuffParamKind.DEBUFF_ENHANCE:
-                    if (owner != null)
-                        baseStat = owner.DebuffEnhanceZero;
+                        baseStat = owner.BuffEnhance;
                     break;
 
                 default:
@@ -260,11 +255,11 @@ namespace Elements
           DoubleWithEx _value,
           eChangeParameterType _changeParamType,
           UnitCtrl.BuffParamKind _targetChangeParamKind,
-          bool _isDebuf)
+          bool _isDebuff)
         {
             DoubleWithEx f = 0L;
             if (_targetChangeParamKind == UnitCtrl.BuffParamKind.MAX_HP)
-                _isDebuf = true;
+                _isDebuff = true;
             switch (_changeParamType)
             {
                 case eChangeParameterType.FIXED:
@@ -337,30 +332,19 @@ namespace Elements
                         case UnitCtrl.BuffParamKind.BUFF_ENHANCE:
                             f = (double)_target.Owner.StartBuffEnhance * num1;
                             break;
-                        case UnitCtrl.BuffParamKind.DEBUFF_ENHANCE:
-                            f = (double)_target.Owner.StartDebuffEnhance * num1;
-                            break;
                     }
                     break;
                 case eChangeParameterType.CURRENT_VALUE_PERCENTAGE:
-                    f = GetBuffDebuffValueForCurrentValuePercentage(_target, _value, _targetChangeParamKind);
+                    f = getBuffDebuffValueForCurrentValuePercentage(_target, _value, _targetChangeParamKind);
                     break;
             }
 
-            // f = f.Select(x => Mathf.CeilToInt(Mathf.Abs(x)));
-            //if (_isDebuf)
-            //    f *= -1f;
-            var num2 = f.Abs().Ceil();
-            if (_isDebuf)
-            {
-                if (_targetChangeParamKind != UnitCtrl.BuffParamKind.BUFF_ENHANCE &&
-                    _targetChangeParamKind != UnitCtrl.BuffParamKind.DEBUFF_ENHANCE)
-                {
-                    num2 = (DoubleWithEx)BattleUtil.DoubleToLong(num2 * (1d - _target.GetDebuffResistPercent(_targetChangeParamKind) / 100d));
-                }
-                num2 *= -1;
-            }
-            return (LongWithEx)num2;
+            var result = BattleUtil.DoubleToLong(f.Abs().Ceil());
+            if (!_isDebuff || _targetChangeParamKind == UnitCtrl.BuffParamKind.BUFF_ENHANCE)
+                return result;
+            result = BattleUtil.DoubleToLong((DoubleWithEx)result *
+                (1d - _target.GetDebuffResistPercent(_targetChangeParamKind) / 100d));
+            return (LongWithEx)0 - result;
         }
 
         public static UnitCtrl.BuffParamKind GetChangeParamKind(int value)
@@ -369,14 +353,12 @@ namespace Elements
                 return UnitCtrl.BuffParamKind.MAX_HP;
             if (value == 200)
                 return UnitCtrl.BuffParamKind.BUFF_ENHANCE;
-            if (value == 210)
-                return UnitCtrl.BuffParamKind.DEBUFF_ENHANCE;
 
             value = value % 1000 / 10;
             return (UnitCtrl.BuffParamKind)value;
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

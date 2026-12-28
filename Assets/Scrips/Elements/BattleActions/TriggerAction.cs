@@ -127,7 +127,7 @@ namespace Elements
                                 _source.SetState(UnitCtrl.ActionState.SKILL, _skillId: _skill.SkillId);
                             }
                         };
-                        if (_source.CurrentState == UnitCtrl.ActionState.SKILL_1)
+                        if (_source.CurrentState == UnitCtrl.ActionState.UNION_BURST)
                             _source.AppendCoroutine(waitStateIdle(action, _source), ePauseType.SYSTEM, _source);
                         else if (battleManager.ChargeSkillTurn == eChargeSkillTurn.NONE)
                             action.Call(false);
@@ -152,7 +152,7 @@ namespace Elements
                             if (ActionDetail3 != 0 && actionCount == ActionDetail3)
                                 target.OnDeadForRevival = null;
                             if (skillId == owner.UnionBurstSkillId)
-                                _sourceActionController.AppendCoroutine(owner.SetStateWithDelayForRevival(ExecTime[0], UnitCtrl.ActionState.SKILL_1, skillId: skillId), ePauseType.SYSTEM, owner);
+                                _sourceActionController.AppendCoroutine(owner.SetStateWithDelayForRevival(ExecTime[0], UnitCtrl.ActionState.UNION_BURST, skillId: skillId), ePauseType.SYSTEM, owner);
                             else
                                 _sourceActionController.AppendCoroutine(owner.SetStateWithDelayForRevival(ExecTime[0], UnitCtrl.ActionState.SKILL, skillId: skillId), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? owner : null);
                         }
@@ -326,7 +326,7 @@ namespace Elements
                     }
                 case 13:
                     {
-                        long num = (long)_source.Hp - (long)base.Value[eValueNumber.VALUE_3];
+                        long num = (long)_source.Hp - BattleUtil.DoubleToLong(base.Value[eValueNumber.VALUE_3]);
                         /*List<PrefabWithTime> list2 = new List<PrefabWithTime>();
                         foreach (NormalSkillEffect actionEffect in base.ActionEffectList)
                         {
@@ -402,7 +402,7 @@ namespace Elements
                                                     _source.SetState(UnitCtrl.ActionState.SKILL, 0, skill.SkillId);
                                                 }
                                             };
-                                            if (_source.CurrentState == UnitCtrl.ActionState.SKILL_1)
+                                            if (_source.CurrentState == UnitCtrl.ActionState.UNION_BURST)
                                             {
                                                 _source.AppendCoroutine(waitStateIdle(action2, _source), ePauseType.SYSTEM, _source);
                                             }
@@ -457,7 +457,7 @@ namespace Elements
                                     return;
                                 }
                             };
-                            if (_source.CurrentState == UnitCtrl.ActionState.SKILL_1)
+                            if (_source.CurrentState == UnitCtrl.ActionState.UNION_BURST)
                             {
                                 _source.AppendCoroutine(waitStateIdle(callback, _source), ePauseType.SYSTEM, _source);
                             }
@@ -539,7 +539,7 @@ namespace Elements
                 battleManager.SubstructEnemyPoint(_source.EnemyPoint);
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

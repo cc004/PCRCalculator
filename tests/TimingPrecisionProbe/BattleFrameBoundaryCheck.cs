@@ -87,12 +87,13 @@ internal static class BattleFrameBoundaryCheck
             (5, 299, 390, "0:00:01"),
             (51, 3060, 4000, "0:00:00"),
             (90, 5399, 6200, "0:00:01"),
+            (120, 7199, 7600, "0:00:01"),
         })
         {
             var timeline = new GuildTimelineData();
             timeline.allUnitStateChangeDic[boss] = new() { new UnitStateChangeData
             {
-                currentFrameCount = lastFrame, realFrameCount = realFrame, changStateTo = UnitCtrl.ActionState.SKILL_1,
+                currentFrameCount = lastFrame, realFrameCount = realFrame, changStateTo = UnitCtrl.ActionState.UNION_BURST,
             } };
             timeline.allUnitHPDic[boss] = new()
             {
@@ -122,8 +123,8 @@ internal static class BattleFrameBoundaryCheck
         var timeline = new GuildTimelineData();
         timeline.allUnitStateChangeDic[player] = new()
         {
-            new UnitStateChangeData { currentFrameCount = 3060, realFrameCount = 9773, changStateTo = UnitCtrl.ActionState.SKILL_1 },
-            new UnitStateChangeData { currentFrameCount = 3060, realFrameCount = 10076, changStateTo = UnitCtrl.ActionState.SKILL_1 },
+            new UnitStateChangeData { currentFrameCount = 3060, realFrameCount = 9773, changStateTo = UnitCtrl.ActionState.UNION_BURST },
+            new UnitStateChangeData { currentFrameCount = 3060, realFrameCount = 10076, changStateTo = UnitCtrl.ActionState.UNION_BURST },
         };
         timeline.allUnitHPDic[boss] = new()
         {

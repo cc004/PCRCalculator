@@ -217,11 +217,11 @@ namespace Elements
 			// 	{
 			// 		yield break;
 			// 	}
-			// 	time += base.battleManager.FNHFJLAENPF;
+			// 	time += base.battleManager.DeltaTime;
 			// 	int i = 0;
 			// 	for (int count = Children.Count; i < count; i++)
 			// 	{
-			// 		Children[i].UpdatePosition(base.battleManager.FNHFJLAENPF * angularVelocity, base.SortTarget.SortOrder);
+			// 		Children[i].UpdatePosition(base.battleManager.DeltaTime * angularVelocity, base.SortTarget.SortOrder);
 			// 	}
 			// 	if (time > duration)
 			// 	{

@@ -7,7 +7,7 @@ namespace Elements
     {
         private List<LoopMotionBuffDebuffAction> childActions = new List<LoopMotionBuffDebuffAction>();
         private List<BuffDebuffData> targetAndValueList = new List<BuffDebuffData>();
-        private const float PERCENT_DIGIT = 100f;
+        private const double PERCENT_DIGIT = 100d;
         private const int LOOP_MOTION_NUMBER = 1;
         private const int RELEASE_TYPE_MAX = 10;
         private const int DETAIL_DIGIT = 10;
@@ -253,7 +253,7 @@ namespace Elements
             });
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;
