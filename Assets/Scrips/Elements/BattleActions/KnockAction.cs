@@ -65,6 +65,7 @@ namespace Elements
                     break;
                 case 4:
                 case 5:
+                {
                     List<UnitCtrl> unitCtrlList = _source.IsOther ? battleManager.UnitList : battleManager.EnemyList;
                     unitListForSort.Clear();
                     for (int index1 = 0; index1 < unitCtrlList.Count; ++index1)
@@ -81,7 +82,10 @@ namespace Elements
                     _source.BaseX = _source.transform.position.x;
                     unitListForSort.Sort(_source.CompareDistanceAsc);
                     BasePartsData basePartsData = unitListForSort.Count > (double)_valueDictionary[eValueNumber.VALUE_2] ? unitListForSort[BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2])] : unitListForSort[unitListForSort.Count - 1];
-                    Vector3 _pos = new Vector3((float)((_source.transform.position.x - (double)basePartsData.GetPosition().x > 0.0 ? 1f : -1f) * _valueDictionary[eValueNumber.VALUE_1] + basePartsData.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
+                    float direction = _source.transform.position.x - basePartsData.GetPosition().x > 0f ? 1f : -1f;
+                    float offset = (float)_valueDictionary[eValueNumber.VALUE_1];
+                    Vector3 _pos = new Vector3(direction * offset + basePartsData.GetLocalPosition().x,
+                        _target.GetLocalPosition().y, _target.GetLocalPosition().z);
                     if (ActionDetail1 == 5)
                     {
                         _sourceActionController.AppendCoroutine(updateParaboricKnock(_pos, _target.Owner), ePauseType.SYSTEM, _source);
@@ -89,6 +93,7 @@ namespace Elements
                     }
                     _target.Owner.transform.localPosition = _pos;
                     break;
+                }
                 case 6:
                     startKnockBack(_sourceActionController, _target.Owner, _source, getKnockValueLimited);
                     setTargetDamageNoOverrap(_target.Owner);
@@ -99,7 +104,10 @@ namespace Elements
                         if (BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2]) == INVALID_VALUE)
                         {
                             BasePartsData firstParts = _source.GetFirstParts();
-                            pos = new Vector3((float)((float)((!_source.IsLeftDir && !_source.IsForceLeftDir) ? 1 : (-1)) * _valueDictionary[eValueNumber.VALUE_1] + firstParts.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
+                            float direction = !_source.IsLeftDir && !_source.IsForceLeftDir ? 1f : -1f;
+                            float offset = (float)_valueDictionary[eValueNumber.VALUE_1];
+                            pos = new Vector3(direction * offset + firstParts.GetLocalPosition().x,
+                                _target.GetLocalPosition().y, _target.GetLocalPosition().z);
                         }
                         else
                         {
@@ -123,7 +131,10 @@ namespace Elements
                             _source.BaseX = _source.transform.position.x;
                             unitListForSort.Sort(_source.CompareDistanceAsc);
                             BasePartsData basePartsData0 = ((unitListForSort.Count > (double)_valueDictionary[eValueNumber.VALUE_2]) ? unitListForSort[BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_2])] : unitListForSort[unitListForSort.Count - 1]);
-                            pos = new Vector3((float)((float)((_source.transform.position.x - basePartsData0.GetPosition().x > 0f) ? 1 : (-1)) * _valueDictionary[eValueNumber.VALUE_1] + basePartsData0.GetLocalPosition().x), _target.GetLocalPosition().y, _target.GetLocalPosition().z);
+                            float direction = _source.transform.position.x - basePartsData0.GetPosition().x > 0f ? 1f : -1f;
+                            float offset = (float)_valueDictionary[eValueNumber.VALUE_1];
+                            pos = new Vector3(direction * offset + basePartsData0.GetLocalPosition().x,
+                                _target.GetLocalPosition().y, _target.GetLocalPosition().z);
                         }
                         Func<UnitCtrl, UnitCtrl, float> func = delegate
                         {
