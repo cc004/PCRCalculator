@@ -119,6 +119,31 @@ Check(!shot.Test(10, 1, Move.HORIZONTAL), "horizontal overlap only");
 Check(!shot.Test(10, 1, Move.PARABORIC), "arc overlap only");
 Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
+{
+    var routines = new CoroutineManager();
+    routines.Init(new());
+    var battle = new BattleManager();
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+    var channelController = new UnitActionController();
+    typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(channelController, battle);
+    var channel = (ContinuousAttackAction)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(ContinuousAttackAction));
+    channel.ActionDetail1 = (int)ContinuousAttackAction.eContinuouAttackType.HP_RESUCE;
+    channel.Value = new ValueDictionary { [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_3] = 10 };
+    var enemy = new UnitCtrl();
+    var managerField = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;
+    managerField.SetValue(unit, battle);
+    managerField.SetValue(enemy, battle);
+    unit.SetMaxHp(1000);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(enemy, (LongWithEx)100L);
+    channel.ExecAction(unit, new BasePartsData { Owner = enemy }, 0, channelController, new Skill(), 0, null, channel.Value);
+    routines._Update();
+    Check(channel.ContinuousTargetCount == 1, "continuous attack registers a live target");
+    enemy.SetCurrentHpZero();
+    routines._Update();
+    Check(channel.ContinuousTargetCount == 0, "continuous attack releases a defeated target");
+}
+
 var previousManager = BattleManager.Instance;
 try
 {
