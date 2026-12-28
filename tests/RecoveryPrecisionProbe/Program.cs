@@ -58,6 +58,40 @@ void CheckInvertedHeal()
     }
 }
 CheckInvertedHeal();
+CheckUnableStateGuard();
+
+void CheckUnableStateGuard()
+{
+    var previous = BattleManager.Instance;
+    try
+    {
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+        var target = new UnitCtrl();
+        typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(target, battle);
+        var parts = new BasePartsData { Owner = target };
+        var stun = new UbAbnormalData { Source = new UnitCtrl { IsOther = true }, AbnormalState = UnitCtrl.eAbnormalState.STUN };
+        void Apply(eActionType type, int count)
+        {
+            var action = (ActionParameter)Activator.CreateInstance(SkillDefine.SkillActionTypeDictionary[type])!;
+            var values = new ValueDictionary { [eValueNumber.VALUE_1] = count, [eValueNumber.VALUE_3] = 60 };
+            action.ExecAction(target, parts, 0, null, null, 0, null, values);
+        }
+        Apply(eActionType.UNABLE_STATE_GUARD, 2);
+        Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, 1);
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 0 && target.ComponentAbnormal.UnableStateGuardData.Count == 2, "environment guard first");
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardData.Count == 1, "empty environment guard falls back");
+        Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, -1);
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 1 && target.ComponentAbnormal.UnableStateGuardData.Count == 1, "time-only guard persists");
+    }
+    finally { BattleManager.Instance = previous; }
+}
 
 RecoveryAttenuation[] tiers =
 {

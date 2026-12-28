@@ -165,12 +165,14 @@ namespace Elements
             UnitCtrl.eAbnormalState abnormalState = ChangeSpeedAction.AbnormalStateDic[(ChangeSpeedAction.eChangeSpeedType)base.ActionDetail1];
             UnitCtrl owner = _target.Owner;
             var flag = false;
-            SealData unableStateGuardData = owner.UnableStateGuardData;
             if (_source.IsOther != _target.Owner.IsOther && UnitCtrl.IsUnableAbnormalState(abnormalState) && _target.Owner.OnSetCrowndControlForLoopTriggerListCall())
             {
                 action($"目标处于行动不能，击飞，拉拽免疫效果，技能无效!");
                 return;
             }
+            SealData unableStateGuardData = owner.ComponentAbnormal.UnableStateGuardDataForExtraEffect;
+            if (unableStateGuardData == null || unableStateGuardData.GetCurrentCount() == 0)
+                unableStateGuardData = owner.ComponentAbnormal.UnableStateGuardData;
             if (_source.IsOther != owner.IsOther && UnitCtrl.IsUnableAbnormalState(abnormalState) && unableStateGuardData != null && unableStateGuardData.GetCurrentCount() > 0 && !owner.IsNoDamageMotion() && !owner.IsAbnormalState(UnitCtrl.eAbnormalState.NO_ABNORMAL))
             {
                 if (unableStateGuardData.DisplayCount)
@@ -214,7 +216,7 @@ namespace Elements
                 }
                 //_target.Owner.SetAbnormalState(_source, abnormalState, AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_3] : 90f, this, _skill, _valueDictionary[eValueNumber.VALUE_1], _isDamageRelease: (ActionDetail2 == 1));
                 float slipExtendValue = abnormalState == UnitCtrl.eAbnormalState.CRYSTALIZE ? _target.Owner.GetSlipDamageExtendValue() : 1.0f;
-                _target.Owner.SetAbnormalState(_source, abnormalState, (base.AbnormalStateFieldAction == null) ?(float) _valueDictionary[eValueNumber.VALUE_3] * slipExtendValue : 90f, this, _skill, num2, 0f, _reduceEnergy: false, base.ActionDetail2 == 1, 1f, _valueDictionary[eValueNumber.VALUE_5] == 0f);
+                _target.Owner.SetAbnormalState(_source, abnormalState, (base.AbnormalStateFieldAction == null) ?(float) _valueDictionary[eValueNumber.VALUE_3] * slipExtendValue : 90f, this, _skill, num2, 0f, _reduceEnergy: false, base.ActionDetail2 == 1, 1f, BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_5], 0d));
 
                 string describe = ((eChangeSpeedType)ActionDetail1).GetDescription() + ",值" + _valueDictionary[eValueNumber.VALUE_1] + ",持续时间：" + _valueDictionary[eValueNumber.VALUE_3] + "秒";
 
