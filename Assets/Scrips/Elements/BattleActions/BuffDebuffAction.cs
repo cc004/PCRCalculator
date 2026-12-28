@@ -200,7 +200,7 @@ namespace Elements
 
                 case UnitCtrl.BuffParamKind.MOVE_SPEED:
                     if (owner != null)
-                        baseStat = owner.MoveSpeedZero;
+                        baseStat = owner.MoveSpeedOrMin;
                     break;
 
                 case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE:

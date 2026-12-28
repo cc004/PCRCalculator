@@ -4063,6 +4063,7 @@ namespace Elements.Battle
             battleEffectPool = new BattleEffectPool();
             battleCameraEffect = new BattleCameraEffect(this);
             battleTimeScale = new BattleSpeedManager(this);
+            EnergyRecoveryRateMax = MainManager.Instance.MaxTPUpValue;
             NOMJJDDCBAN = new List<int>();
             // this.battleManagerNode.AddInstance((object)this);
             //this.battleManagerNode.AddInstance((object)this.battleLog);
@@ -6570,6 +6571,8 @@ namespace Elements.Battle
             RUNNING,
             STOP_PULSE,
         }
+        public int EnergyRecoveryRateMax { get; private set; } = -1;
+
         public double DodgeTPRecoverRatio
         {
             get;

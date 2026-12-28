@@ -2090,49 +2090,49 @@ namespace Elements
         public long AdditionalMagicDamageUpPercent { get; set; }
 
         public long MaxHpAfterPassive { get; set; }
-        public LongWithEx AtkZero => (Atk.Max(0) + getAdditionalBuffDictionary(BuffParamKind.ATK)).Min(BattleUtil.MaxBattleParameter);
+        public LongWithEx AtkZero => (Atk.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.ATK)).Min(BattleUtil.MaxBattleParameter);
 
-        public LongWithEx MagicStrZero => (MagicStr.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_STR)).Min(BattleUtil.MaxBattleParameter);
+        public LongWithEx MagicStrZero => (MagicStr.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.MAGIC_STR)).Min(BattleUtil.MaxBattleParameter);
 
-        public LongWithEx DefZero => (Def.Max(0) + getAdditionalBuffDictionary(BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
+        public LongWithEx DefZero => (Def.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        public LongWithEx MagicDefZero => (MagicDef.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
+        public LongWithEx MagicDefZero => (MagicDef.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        public long DodgeZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Dodge) + getAdditionalBuffDictionary(BuffParamKind.DODGE));
+        public long DodgeZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Dodge) + GetAdditionalBuffDictionary(BuffParamKind.DODGE));
 
-        public long AccuracyZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Accuracy) + getAdditionalBuffDictionary(BuffParamKind.ACCURACY));
+        public long AccuracyZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Accuracy) + GetAdditionalBuffDictionary(BuffParamKind.ACCURACY));
 
-        public long PhysicalCriticalZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, PhysicalCritical) + getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
+        public long PhysicalCriticalZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, PhysicalCritical) + GetAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
 
-        public long MagicCriticalZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, MagicCritical) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
+        public long MagicCriticalZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, MagicCritical) + GetAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
 
         public long WaveHpRecoveryZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, WaveHpRecovery));
 
         public long WaveEnergyRecoveryZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, WaveEnergyRecovery));
 
-        public long EnergyRecoveryRateZero =>
-            Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, EnergyRecoveryRate) + getAdditionalBuffDictionary(BuffParamKind.ENERGY_RECOVER_RATE));
+        public long EnergyRecoveryRateZero
+        {
+            get
+            {
+                long rate = Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, EnergyRecoveryRate)
+                    + GetAdditionalBuffDictionary(BuffParamKind.ENERGY_RECOVER_RATE));
+                int maximum = battleManager?.EnergyRecoveryRateMax ?? -1;
+                return maximum == -1 ? rate : Math.Min(rate, maximum);
+            }
+        }
 
         public long EnergyRecoveryRateZeroWithLimit
         {
             get
             {
-                long num = EnergyRecoveryRateZeroCapped;
-                return (LimitEnergyRecoveryRateData?.Enable ?? false) ? Math.Min(num, (long)LimitEnergyRecoveryRateData.Value) : num;
-            }
-
-        }
-
-        public long EnergyRecoveryRateZeroCapped
-        {
-            get
-            {
-                long num = EnergyRecoveryRateZero;
-                return (MainManager.Instance.MaxTPUpValue <= 0) ? num : Math.Min(num, MainManager.Instance.MaxTPUpValue);
+                var limit = LimitEnergyRecoveryRateData;
+                return limit != null && limit.Enable
+                    ? Math.Min(EnergyRecoveryRateZero, BattleUtil.DoubleToLong((double)limit.Value))
+                    : EnergyRecoveryRateZero;
             }
         }
 
-        public long LifeStealZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, LifeSteal) + getAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
+        public long LifeStealZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, LifeSteal) + GetAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
 
         public long PhysicalPenetrateZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, PhysicalPenetrate));
 
@@ -2142,25 +2142,25 @@ namespace Elements
 
         public long EnergyReduceRateZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, EnergyReduceRate));
 
-        public float MoveSpeedZero => Mathf.Max(IsBoss || StartMoveSpeed == 0f ? 0f : 1f,
-            Mathf.Max(0f, MoveSpeed) + (float)getAdditionalBuffDictionary(BuffParamKind.MOVE_SPEED));
+        public float MoveSpeedOrMin => Mathf.Max(IsBoss || StartMoveSpeed == 0f ? 0f : 1f,
+            Mathf.Max(0f, MoveSpeed) + (float)GetAdditionalBuffDictionary(BuffParamKind.MOVE_SPEED));
 
         public double PhysicalCriticalDamageRateOrMin => Math.Min(
             2000000000.0,
             (double)(Math.Max(50,
                 (PhysicalCriticalDamageRate * 100.0 + PhysicalCriticalDamagePermyriadByRole) / 100)
-                + getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE))
+                + GetAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE))
             );
 
         public double MagicCriticalDamageRateOrMin => Math.Min(
             2000000000.0,
             (double)(Math.Max(50,
                 (MagicCriticalDamageRate * 100.0 + MagicCriticalDamagePermyriadByRole) / 100)
-                + getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE))
+                + GetAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE))
             );
 
         public long ReceiveCriticalDamageRateOrMin => Math.Min(BattleUtil.MaxBattleParameter,
-            Math.Max(50L, ReceiveCriticalDamageRate) + (long)getAdditionalBuffDictionary(BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE));
+            Math.Max(50L, ReceiveCriticalDamageRate) + (long)GetAdditionalBuffDictionary(BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE));
 
         public double PhysicalReceiveDamagePercentOrMin =>
             Math.Max(0d, (AdditionalPhysicalReceiveDamagePercent + AdditionalPhysicalAndMagicReceiveDamagePercent) + 100d);
@@ -2869,7 +2869,7 @@ this.updateCurColor();
             AdditionalWholeDamageCutPermyriad = (StartAdditionalWholeDamageCutPermyriad = 0);
 
             MoveSpeed = StartMoveSpeed = _data.MasterData.MoveSpeed;
-            moveRate = IsMoveSpeedForceZero ? 0.0f : MoveSpeedZero * (_isOther ? -1f : 1f);
+            moveRate = IsMoveSpeedForceZero ? 0.0f : MoveSpeedOrMin * (_isOther ? -1f : 1f);
             BattleLogIntreface battleLog = this.battleLog;
             UnitCtrl unitCtrl = this;
             long hp = (long)Hp;
@@ -4532,7 +4532,7 @@ this.updateCurColor();
                 GetCurrentSpineCtrl().transform.localScale = IsLeftDir || IsForceLeftDir ? ToadDatas[0].LeftDirScale : ToadDatas[0].RightDirScale;
             else
                 GetCurrentSpineCtrl().transform.localScale = IsLeftDir || IsForceLeftDirOrPartsBoss ? leftDirScale : rightDirScale;
-            moveRate = IsMoveSpeedForceZero ? 0.0f : MoveSpeedZero * (IsLeftDir ? -1f : 1f);
+            moveRate = IsMoveSpeedForceZero ? 0.0f : MoveSpeedOrMin * (IsLeftDir ? -1f : 1f);
             if (m_categoryDataArr != null)
             {
                 bool flag = bLeftDir || IsForceLeftDirOrPartsBoss;
@@ -7816,7 +7816,7 @@ this.updateCurColor();
 
         public Dictionary<BuffParamKind, LongWithEx> AdditionalBuffDictionary { get; set; } = new Dictionary<BuffParamKind, LongWithEx>();
 
-        private long getAdditionalBuffDictionary(BuffParamKind _kind)
+        public long GetAdditionalBuffDictionary(BuffParamKind _kind)
         {
             LongWithEx num;
             return (long)(!AdditionalBuffDictionary.TryGetValue(_kind, out num) ? 0 : num);
@@ -15004,7 +15004,7 @@ this.updateCurColor();
         {
             get
             {
-                return (DefForDamagedEnergy.Max(0) + getAdditionalBuffDictionary(BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
+                return (DefForDamagedEnergy.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
             }
         }
 
@@ -15014,7 +15014,7 @@ this.updateCurColor();
         {
             get
             {
-                return (MagicDefForDamagedEnergy.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
+                return (MagicDefForDamagedEnergy.Max(0) + GetAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
             }
         }
 
