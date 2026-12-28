@@ -267,7 +267,7 @@ namespace Elements
 
         private bool startSkillExeced;
         private bool[] m_abnormalStateArr = new bool[(int)eAbnormalState.NUM];
-        public AbnormalStateCategoryData[] m_categoryDataArr = new AbnormalStateCategoryData[(int)eAbnormalStateCategory.NUM];
+        public AbnormalStateCategoryData[] m_categoryDataArr = new AbnormalStateCategoryData[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT + 1];
         public Dictionary<eActionType, List<int>> AbnormalStateForceHitData { get; } = new Dictionary<eActionType, List<int>>();
 
         public bool IsForceHit(eActionType actionType, int id)
@@ -295,10 +295,14 @@ namespace Elements
             throw new KeyNotFoundException($"abnormalState[{state}] out of range");
         }
 
+        private static bool IsStoredCategory(eAbnormalStateCategory category) =>
+            (category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM)
+            || category == eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+
         public AbnormalStateCategoryData GetCategoryDataSafe(eAbnormalStateCategory category)
         {
             if (m_categoryDataArr == null) return null;
-            if (category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM)
+            if (IsStoredCategory(category))
                 return m_categoryDataArr[(int)category];
             return null;
         }
@@ -306,7 +310,7 @@ namespace Elements
         public void SetCategoryDataSafe(eAbnormalStateCategory category, AbnormalStateCategoryData data)
         {
             if (m_categoryDataArr == null) return;
-            if (category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM)
+            if (IsStoredCategory(category))
                 m_categoryDataArr[(int)category] = data;
         }
 
@@ -2329,6 +2333,7 @@ this.updateCurColor();
                 AbnormalStateCategoryData stateCategoryData = new AbnormalStateCategoryData();
                 m_categoryDataArr[(int)key] = stateCategoryData;
             }
+            m_categoryDataArr[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT] = new AbnormalStateCategoryData();
             for (eAbnormalState key = eAbnormalState.GUARD_ATK; key < eAbnormalState.NUM; ++key)
                 m_abnormalStateArr[(int)key] = false;
             BossPartsListForBattle = new List<PartsData>();
@@ -15324,10 +15329,11 @@ this.updateCurColor();
             REDUCTION_ATK_DAMAGE = 76,
             REDUCTION_MGC_DAMAGE = 77,
             REDUCTION_ALL_DAMAGE = 78,
-            ENERGY_DAMAGE_REDUCE_LIMIT = 80,
-            NUM = 81,
+            NUM = 79,
             TOP = 0,
-            END = 80,
+            END = 78,
+            // Additional category used by JP. It does not extend the CN range.
+            ENERGY_DAMAGE_REDUCE_LIMIT = 80,
         }
         public class eAbnormalStateCategory_DictComparer : IEqualityComparer<eAbnormalStateCategory>
         {
