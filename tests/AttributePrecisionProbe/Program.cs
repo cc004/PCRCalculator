@@ -144,6 +144,24 @@ statOwner.ReceiveCriticalDamageRate = 1_900_000_000;
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] = 300_000_000;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 2_000_000_000, "received critical rate caps the sum");
 
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    manager.LabyrinthEnhanceNodeDic[1] = new() { effect_id = 1 };
+    manager.LabyrinthEnhanceNodeDic[2] = new() { effect_id = 2 };
+    manager.LabyrinthEnhanceDataDic[1] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = int.MaxValue };
+    manager.LabyrinthEnhanceDataDic[2] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = 1 };
+    var nodes = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(new[] { 1, 2 });
+    Check(nodes[eParamType.ATK] == int.MinValue, "aggregate maze nodes in Int32 before widening");
+    manager.LabyrinthRelicDic[1] = new() { effect_group_id = 1 };
+    manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
+    manager.LabyrinthRelicEffectDic[1] = new()
+        { effect_type = 14, effect_value_1 = 2, effect_value_2 = int.MaxValue, effect_value_3 = 30, effect_value_4 = 2 };
+    var relics = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, null, 3);
+    Check(relics[eParamType.ATK] == -2, "apply relic cap before Int32 multiplication");
+    MainManager.Instance = oldManager;
+}
+
 statOwner.AdditionalPhysicalAndMagicReceiveDamagePercent = 100;
 statOwner.AdditionalPhysicalReceiveDamagePercent = 16_777_017;
 statOwner.AdditionalMagicReceiveDamagePercent = 16_777_019;
