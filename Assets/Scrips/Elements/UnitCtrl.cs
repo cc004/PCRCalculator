@@ -6898,7 +6898,7 @@ this.updateCurColor();
                     break;
                 }
                 time += DeltaTimeForPause;
-                if (!(time > slipDamageInterval) && !BattleUtil.Approximately(time, slipDamageInterval))
+                if (!BattleUtil.LessThanOrApproximately(slipDamageInterval, time))
                 {
                     continue;
                 }
