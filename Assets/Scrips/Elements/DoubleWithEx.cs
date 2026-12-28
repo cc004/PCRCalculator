@@ -231,10 +231,18 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
-        // Only a live critical roll branches during replay. Arithmetic for the
-        // two alternatives (including any rounding) belongs to the caller.
+        internal DoubleWithEx Above(double threshold) =>
+            Select(x => x > threshold ? 1d : 0d, $"above:{threshold:R}");
+
+        internal DoubleWithEx HitsLimit(DoubleWithEx remaining) =>
+            Op(this, remaining, (damage, limit) => limit == 0d || limit > 0d && limit < damage ? 1d : 0d, "hitsLimit");
+
+        internal DoubleWithEx MinWith(DoubleWithEx limit) =>
+            limit.IsConstant ? Min(limit.value) : Op(this, limit, Math.Min, "minOf");
+
         internal DoubleWithEx SelectCritical(DoubleWithEx critical, DoubleWithEx normal)
         {
+            if (pure) return value != 0d ? critical : normal;
             return new DoubleWithEx(value != 0d ? critical.value : normal.value,
                 avg * critical.avg + (1d - avg) * normal.avg,
                 Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
@@ -500,6 +508,8 @@ namespace Elements
 
         internal static int AppendSelection(StringBuilder sb, string select, int operand, int num)
         {
+            if (select == "limitDamage")
+                throw new NotSupportedException("Custom LimitDamageFunc delegates cannot be exported to a battle script.");
             // Keep a readable unary operation for older script evaluators.
             if (select == "ReverseInt" || select == "ReverseLong")
                 sb.AppendFormat("ceil:{0}:{1}|", operand, select);

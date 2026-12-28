@@ -306,9 +306,13 @@ namespace Elements
             };
         }
 
-        // The barrier snapshot selects between two Int64 values after critical rounding.
+        internal LongWithEx MinWith(LongWithEx limit) =>
+            limit.pure ? Min(limit.value) : Op(this, limit, Math.Min, "minOf");
+
+        // Keep the selected Int64 value until the next explicit conversion.
         internal static LongWithEx SelectCritical(DoubleWithEx roll, LongWithEx critical, LongWithEx normal)
         {
+            if (roll.IsConstant) return roll.ToDouble() != 0d ? critical : normal;
             return new LongWithEx(roll.ToDouble() != 0d ? critical.value : normal.value,
                 BattleUtil.DoubleToLong(roll.Expect * critical.avg + (1d - roll.Expect) * normal.avg),
                 Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
@@ -402,7 +406,7 @@ namespace Elements
         public static LongWithEx operator /(LongWithEx a, LongWithEx b)
         {
             if (b.StrictlyEquals(1)) return a;
-            return Op(a, b, (x, y) => x / y, "div");
+            return Op(a, b, (x, y) => x / y, "divLong");
         }
 
         public static bool operator ==(LongWithEx a, LongWithEx b) => a.Equals(b);

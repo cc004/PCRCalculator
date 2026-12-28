@@ -28,6 +28,7 @@ namespace Elements
                 return;
             }
             DamageData damageData = createDamageData(_source, _target, _num, _valueDictionary, actionDetail1, _isCritical: false, _skill, eActionType.UPPER_LIMIT_ATTACK, judgeIsPhysical(actionDetail1));
+#if DONT_USE_EX
             Func<long, double, long> upperLimitFunc = delegate (long _damage, double _criticalRate)
             {
                 double num = base.ActionExecTimeList[_num].Weight / base.ActionWeightSum;
@@ -44,11 +45,36 @@ namespace Elements
                 }
                 return BattleUtil.DoubleToLong(_criticalRate * Math.Min(_damage, BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_7])) * num);
             };
+#else
+            Func<LongWithEx, DoubleWithEx, LongWithEx> upperLimitFunc = (damage, criticalRate) =>
+            {
+                double weight = ActionExecTimeList[_num].Weight / ActionWeightSum;
+                var raw = BattleUtil.DoubleToLong((DoubleWithEx)damage / weight / criticalRate);
+                long first = ActionDetail2, second = ActionDetail3;
+                var aboveFirst = raw.Select(x => x > first ? 1d : 0d, $"above:{first}");
+                var aboveSecond = raw.Select(x => x > second ? 1d : 0d, $"above:{second}");
+                var limited = raw;
+                if (!aboveFirst.StrictlyEquals(0d) || !aboveSecond.StrictlyEquals(0d))
+                {
+                    var divisor = _valueDictionary[eValueNumber.VALUE_5];
+                    var middle = (double)first + (DoubleWithEx)(raw - (LongWithEx)first) / divisor;
+                    limited = LongWithEx.SelectCritical(aboveFirst, BattleUtil.DoubleToLong(middle), raw);
+                    if (!aboveSecond.StrictlyEquals(0d))
+                    {
+                        var high = (double)first + (double)(second - first) / divisor
+                            + (DoubleWithEx)(raw - (LongWithEx)second) / _valueDictionary[eValueNumber.VALUE_6];
+                        limited = LongWithEx.SelectCritical(aboveSecond, BattleUtil.DoubleToLong(high), limited);
+                    }
+                }
+                var limit = BattleUtil.DoubleToLong(_valueDictionary[eValueNumber.VALUE_7]);
+                return BattleUtil.DoubleToLong(criticalRate * (DoubleWithEx)limited.MinWith(limit) * weight);
+            };
+#endif
             if (flag)
             {
-                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,
-                    damageData.ActionType, damageData.TargetIncludeMyTeam, (long)damageData.LogBarrierExpectedDamageForEnergyCalc,
-                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                _target.Owner.RecoverDodgeTP(damageData.DamageType, damageData.Damage,
+                    damageData.ActionType, damageData.TargetIncludeMyTeam, damageData.LogBarrierExpectedDamageForEnergyCalc,
+                    damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
                     damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, upperLimitFunc, _skill, EnergyChargeMultiple,
                     false, this);
                 return;
