@@ -131,6 +131,29 @@ typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(healed, 6000000000L);
 healed.SetRecovery(5000000000L, 1, UnitCtrl.eInhibitHealType.NO_EFFECT, healed);
 Check((long)healed.Hp == 5000001721L, "wide recovery");
 
+var forced = Target();
+typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(forced, 6_000_000_000L);
+var changeHp = (ForceHpChangeAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ForceHpChangeAction));
+void ForceHp(double hp) => changeHp.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_1] = hp });
+var motion = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
+motion[(int)UnitCtrl.eAbnormalState.NO_DAMAGE_MOTION2] = true;
+ForceHp(5_000_000_000d);
+Check((long)forced.Hp == 1000L, "secondary no-damage motion blocks force HP");
+motion[(int)UnitCtrl.eAbnormalState.NO_DAMAGE_MOTION2] = false;
+ForceHp(5_000_000_000d);
+Check((long)forced.Hp == 5_000_000_000L, "wide force HP difference");
+ForceHp(8_000_000_000d);
+Check((long)forced.Hp == forced.MaxHp, "force HP cap");
+typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
+guard.SkipAppendIsAlreadyExeced = true;
+guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d }, _ => { });
+var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
+    .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
+Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
+
 var a = Target();
 var b = Target();
 void Charge(UnitCtrl target, double value, bool slip = false) =>
