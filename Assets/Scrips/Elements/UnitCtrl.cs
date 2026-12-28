@@ -7453,10 +7453,12 @@ this.updateCurColor();
             switch (type)
             {
                 case CureAction.eCureActionType.SLOW:
-                    EnableAbnormalState(eAbnormalState.SLOW, false);
+                    overlapAbnormalStateIndexList[eAbnormalState.SLOW].Clear();
+                    overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Clear();
                     break;
                 case CureAction.eCureActionType.HASTE:
-                    EnableAbnormalState(eAbnormalState.HASTE, false);
+                    overlapAbnormalStateIndexList[eAbnormalState.HASTE].Clear();
+                    overlapAbnormalStateIndexList[eAbnormalState.HASTE_OVERLAP].Clear();
                     break;
                 case CureAction.eCureActionType.PARALYSIS:
                     EnableAbnormalState(eAbnormalState.PARALYSIS, false);

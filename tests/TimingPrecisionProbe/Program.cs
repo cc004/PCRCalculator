@@ -92,6 +92,17 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 
+lists[UnitCtrl.eAbnormalState.SLOW].Add(2);
+lists[UnitCtrl.eAbnormalState.HASTE].Add(3);
+lists[UnitCtrl.eAbnormalState.HASTE_OVERLAP].Add(4);
+unit.CureAbnormalState(CureAction.eCureActionType.SLOW);
+Check(lists[UnitCtrl.eAbnormalState.SLOW].Count == 0 && lists[UnitCtrl.eAbnormalState.SLOW_OVERLAP].Count == 0 &&
+    lists[UnitCtrl.eAbnormalState.HASTE].Count == 1 && lists[UnitCtrl.eAbnormalState.HASTE_OVERLAP].Count == 1,
+    "remove both slow lists without removing haste");
+unit.CureAbnormalState(CureAction.eCureActionType.HASTE);
+Check(lists[UnitCtrl.eAbnormalState.HASTE].Count == 0 && lists[UnitCtrl.eAbnormalState.HASTE_OVERLAP].Count == 0,
+    "remove both haste lists");
+
 var timer = new TranscendDamageDataForSkillAction { Timer = unit.DeltaTimeForPause, Target = unit };
 var job = (System.Collections.IEnumerator)typeof(TranscendDamageDataForSkillAction)
     .GetMethod("updateTimer", hidden)!.Invoke(timer, null)!;
