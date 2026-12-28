@@ -309,18 +309,22 @@ namespace PCRCaculator
                     if (a.exEquip[slot] == 0) continue;
                     var equip = MainManager.Instance.UnitExEquips[a.unitId][slot][a.exEquip[slot]];
                     var def = equip.GetDefaultBaseData();
-                    var max = equip.GetMaxBaseData();
+                    bool isFiveStar = equip.rarity == 5;
+                    var max = isFiveStar ? null : equip.GetMaxBaseData();
                     var levelRatio = equip.levelMax > 0 ? (double)a.exEquipLevel[slot] / equip.levelMax : 0.0;
-                    var types = equip.status.Keys.ToArray();
                     int[] subs = null;
-                    a.exEquipSubs?.TryGetValue(slot, out subs);
+                    if (isFiveStar) a.exEquipSubs?.TryGetValue(slot, out subs);
+                    var types = subs == null ? null : equip.status.Keys.ToArray();
 
                     for (int j = 0; j < exParam.dataint.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
-                        var initialValue = def.dataint[j] / 100.0;
-                        var maxValue = max.dataint[j] / 100.0;
-                        long value = (long)Math.Ceiling(initialValue + (maxValue - initialValue) * levelRatio);
+                        int value = (int)def.GetTruncatedParameter(type);
+                        if (!isFiveStar)
+                        {
+                            int maxValue = (int)max.GetTruncatedParameter(type);
+                            value = (int)Math.Ceiling(value + (maxValue - value) * levelRatio);
+                        }
                         for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
                             int statusIndex = subs[k];
@@ -333,10 +337,10 @@ namespace PCRCaculator
                         }
 
                         // Combine this slot's rates before rounding its contribution.
-                        long bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? BaseData.DivideRoundingUp(result.dataint[j] * value, 1_000_000)
+                        int bonus = ExtraEquipDefine.IsRateParam(type)
+                            ? (int)Math.Ceiling(result.GetTruncatedParameter(type) * value / 10000.0)
                             : value;
-                        exParam.dataint[j] += bonus * 100;
+                        exParam.dataint[j] += bonus * 100L;
                     }
                 }
                 return result + exParam;
