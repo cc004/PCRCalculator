@@ -34,11 +34,10 @@ namespace Elements.Battle
         {
             ++skillTargetCacheKey;
         }
-        public int CJJBDIJPHJE { get; set; } // ChangeSpeedOverwriteFieldCounter
+        public int ChangeSpeedOverwriteFieldCounter { get; set; }
         public void AddChangeSpeedOverwriteFieldCounter()
         {
-            int changeSpeedOverwriteFieldCounter = this.CJJBDIJPHJE;
-            this.CJJBDIJPHJE = changeSpeedOverwriteFieldCounter + 1;
+            ChangeSpeedOverwriteFieldCounter++;
         }
 
         public ScriptManager scriptMgr;
@@ -83,13 +82,13 @@ namespace Elements.Battle
         [SerializeField]
         public Transform bgTransform;
 
-        [SerializeField] private float energyGainValueSkillFront = 90;
+        [SerializeField] private double energyGainValueSkillFront = 90;
         [SerializeField]
-        private float energyGainValueSkillMiddle = 90;
+        private double energyGainValueSkillMiddle = 90;
         [SerializeField]
-        private float energyGainValueSkillBack = 90;
+        private double energyGainValueSkillBack = 90;
         [SerializeField]
-        private float energyStackValueDefeat = 200;//300f;
+        private double energyStackValueDefeat = 200;
         [SerializeField]
         private double energyStackRatioDamagedFront = 0.5F;//0.5f;
         [SerializeField]
@@ -230,7 +229,7 @@ namespace Elements.Battle
         public const int MILI_DIGID = 1000;
         private const float RESULT_POS_DIFF_MIN = 0.1f;
         private bool timeUpWin;
-        private const int PERMILLE = 1000;
+        private const double PERMILLE = 1000d;
         private const float ALL_ACTION_DONE_MAX_COUNT = 10f;
         private const int VISUAL_CHANGE = 1;
         private const int STATE_ICON_NUM = 10;
@@ -251,6 +250,7 @@ namespace Elements.Battle
         //private StoryBattleData storyBattleDataPrefab;
         public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
+        public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
         public long allLogBarrierEffectValue = 100000; // 0x4E8
         private bool forcePauseNoDialogUpdate;
@@ -263,13 +263,13 @@ namespace Elements.Battle
         //private CustomUIButton focusButton;
         //private List<EventDelegate> cacheEventDelegate;
 
-        public float EnergyGainValueSkillFront => energyGainValueSkillFront;
+        public double EnergyGainValieSkillFront => energyGainValueSkillFront;
 
-        public float EnergyGainValueSkillMiddle => energyGainValueSkillMiddle;
+        public double EnergyGainValieSkillMiddle => energyGainValueSkillMiddle;
 
-        public float EnergyGainValueSkillBack => energyGainValueSkillBack;
+        public double EnergyGainValieSkillBack => energyGainValueSkillBack;
 
-        public float EnergyStackValueDefeat => energyStackValueDefeat;
+        public double EnergyStackValueDefeat => energyStackValueDefeat;
 
         public double EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
 
@@ -386,6 +386,44 @@ namespace Elements.Battle
         // public float DeltaTime_60fps { get; private set; }
 
         public const float DeltaTime_60fps = 1 / 60f;
+
+        // Project the existing schedule only. Later cancels and new UBs cannot
+        // change rolls already used by an earlier hit.
+        internal struct AttackClock
+        {
+            private int frame;
+            private float actionTime;
+            private float blackoutElapsed;
+            private readonly float blackoutEnd;
+
+            internal AttackClock(BattleManager manager, int frame, float actionTime)
+            {
+                this.frame = frame;
+                this.actionTime = actionTime;
+                blackoutElapsed = manager?.blackoutTimeCounter ?? 0f;
+                blackoutEnd = manager?.isPauseTimeLimit == true ? float.PositiveInfinity
+                    : manager?.BlackOutUnitList?.Count > 0 ? manager.blackoutTime : 0f;
+            }
+
+            internal int Next(float scheduledTime)
+            {
+                // ExecActionWithDelayAndTarget increments time once on entry.
+                // Only a yield advances the battle clock. The current blackout
+                // ticks after SYSTEM coroutines, and ends strictly past its limit.
+                if (float.IsPositiveInfinity(blackoutEnd)) return frame;
+                actionTime += DeltaTime_60fps;
+                while (scheduledTime > actionTime)
+                {
+                    float next = actionTime + DeltaTime_60fps;
+                    if (next == actionTime) return int.MaxValue;
+                    actionTime = next;
+                    blackoutElapsed += DeltaTime_60fps;
+                    if (blackoutElapsed > blackoutEnd) frame++;
+                }
+                return frame;
+            }
+        }
+
         public bool GetIsPlayCutin() => IsPlayCutin;
 
         public HashSet<long> activeActionIds { get; private set; }
@@ -1414,12 +1452,34 @@ namespace Elements.Battle
         public static int Random(int Min, int Max, ref RandomData data)
         {
             if (Max == Min) return Min;
-            int result = UnityEngine.Random.Range(Min, Max);
-            //System.IO.File.AppendAllText("D:\\rnd.log", $"({BattleHeaderController.CurrentFrameCount})rnd is {result}, stack:\n{new StackTrace()}\n");
-            data.randomResult = result;
-            data.id = randomCounter++;
+            int result = DrawRandom(Min, Max, ref data);
             OnCallRandom?.Invoke(data);
             return result;
+        }
+
+        private static int DrawRandom(int Min, int Max, ref RandomData data)
+        {
+            int result = UnityEngine.Random.Range(Min, Max);
+            data.randomResult = result;
+            data.id = randomCounter++;
+            return result;
+        }
+
+        // Defer publication until the decision is known, without drawing again.
+        internal static float DrawRoll(ref RandomData data) => DrawRandom(0, 1000, ref data) / 1000f;
+
+        internal static void RecordHit(RandomData data, bool hit, string reason)
+        {
+            data.hitResult = hit;
+            data.hitReason = reason;
+            OnCallRandom?.Invoke(data);
+        }
+
+        internal static void RecordCritical(RandomData data, bool critical, int segment)
+        {
+            data.criticalResult = critical;
+            data.criticalSegment = segment;
+            OnCallRandom?.Invoke(data);
         }
 
         public static int HeldRandom(int Min, int Max)
@@ -1889,7 +1949,7 @@ namespace Elements.Battle
                         if (unitCtrl.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                             unitCtrl.CutInFrameSet.ServerCutInFrame = -3;
                         else
-                            unitCtrl.SetState(UnitCtrl.ActionState.SKILL_1);
+                            unitCtrl.SetState(UnitCtrl.ActionState.UNION_BURST);
                         isDamageNumHiddenBySkillScreen = false;
                     }
                     if (unitCtrl.CutInFrameSet.ServerCutInFrame == -3)
@@ -1935,7 +1995,7 @@ namespace Elements.Battle
                             OnBlackOutEnd(enemy);
                         }
                         else
-                            enemy.SetState(UnitCtrl.ActionState.SKILL_1);
+                            enemy.SetState(UnitCtrl.ActionState.UNION_BURST);
                     }
                     if (enemy.CutInFrameSet.ServerCutInFrame == -3)
                     {
@@ -2204,20 +2264,20 @@ namespace Elements.Battle
 
         //public void OffSkillExeScreen() => this.skillExeScreen.SetActive(false);
 
-        public int MCLFFJEFMIF { get; set; }
+        public int FieldIndex { get; set; }
 
-        public void ExecField(AbnormalStateDataBase PFDAEFDOBIP, int OJHBHHCOAGK)
+        public void ExecField(AbnormalStateDataBase _fieldData, int _actionId)
         {
-            PFDAEFDOBIP.Cache();
-            if (FieldDataDictionary.ContainsKey(OJHBHHCOAGK))
-                FieldDataDictionary[OJHBHHCOAGK].Add(PFDAEFDOBIP);
+            _fieldData.Cache();
+            if (FieldDataDictionary.ContainsKey(_actionId))
+                FieldDataDictionary[_actionId].Add(_fieldData);
             else
-                FieldDataDictionary.Add(OJHBHHCOAGK, new List<AbnormalStateDataBase>
+                FieldDataDictionary.Add(_actionId, new List<AbnormalStateDataBase>
                 {
-          PFDAEFDOBIP
+          _fieldData
         });
-            PFDAEFDOBIP.AllTargetList = PFDAEFDOBIP.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
-            PFDAEFDOBIP.StartField();
+            _fieldData.AllTargetList = _fieldData.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
+            _fieldData.StartField();
         }
 
         // RVA: 0x2FE0F04 Offset: 0x2FE0F04 VA: 0x2FE0F04 Slot: 328
@@ -2538,7 +2598,7 @@ namespace Elements.Battle
             if (FNHGFDNICFG.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                 FNHGFDNICFG.CutInFrameSet.ServerCutInFrame = -3;
             else
-                FNHGFDNICFG.SetState(UnitCtrl.ActionState.SKILL_1);
+                FNHGFDNICFG.SetState(UnitCtrl.ActionState.UNION_BURST);
             isDamageNumHiddenBySkillScreen = false;
             IsPlayCutin = false;
             if (MOBKHPNMEDM)
@@ -4002,6 +4062,7 @@ namespace Elements.Battle
             battleEffectPool = new BattleEffectPool();
             battleCameraEffect = new BattleCameraEffect(this);
             battleTimeScale = new BattleSpeedManager(this);
+            EnergyRecoveryRateMax = MainManager.Instance.MaxTPUpValue;
             NOMJJDDCBAN = new List<int>();
             // this.battleManagerNode.AddInstance((object)this);
             //this.battleManagerNode.AddInstance((object)this.battleLog);
@@ -4017,13 +4078,13 @@ namespace Elements.Battle
             // if (Singleton<UserData>.Instance.InitSettingParameter.BattleLogType != null)
             //     this.BattleLogEnable = this.battleLog.GetLogEnable(Singleton<UserData>.Instance.InitSettingParameter.BattleLogType);
             //this.BattleCategory = this.tempData.PHDACAOAOMA.CLCOKFOINCL;
-            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio();
 
             BattleCategory = eBattleCategory.ARENA;//设定战斗系统为JJC
                                                         //this.battleProcessor = this.createBattleProcessor(PPNELKAAIKP);
                                                         //this.battleEffectPool.BACHGMADMKC = this.battleProcessor.GetForceNormalSD();
                                                         //this.FICLPNJNOEP = this.battleProcessor.GetEnemyPoint();
                                                         // this.currentWaveOffset = this.battleProcessor.GetCurrentWaveOffset();
+            NewAllLogBarrierEnabled = MainManager.Instance.databaseCache.newAllLogBarrierEnabled ?? true;
             battleTimeScale.SetBaseTimeScale(1f);
             UnitList = new List<UnitCtrl>();
 #if ENABLE_THREADING
@@ -4816,6 +4877,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
             // 资源准备放到线程池上并发跑，主线程只轮询进度：不会再把整个战斗启动卡住。
@@ -5804,7 +5866,7 @@ namespace Elements.Battle
             {
                 if (!unit.IsDead && !unit.IdleOnly)
                 {
-                    unit.execPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
+                    unit.ExecPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
                 }
             }
         }
@@ -6508,12 +6570,14 @@ namespace Elements.Battle
             RUNNING,
             STOP_PULSE,
         }
+        public int EnergyRecoveryRateMax { get; private set; } = -1;
+
         public double DodgeTPRecoverRatio
         {
             get;
             private set;
         }
-        public float FNHFJLAENPF => DeltaTime_60fps;
+        public float DeltaTime => DeltaTime_60fps;
 
         public bool PositionChanged(int cacheKey)
         {

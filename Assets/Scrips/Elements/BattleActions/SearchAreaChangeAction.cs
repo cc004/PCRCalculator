@@ -29,7 +29,7 @@ namespace Elements
       _target.Owner.ChangeSearchArea((float)_valueDictionary[eValueNumber.VALUE_1], (float)_valueDictionary[eValueNumber.VALUE_2], ActionDetail2 == 2, _valueDictionary[eValueNumber.VALUE_4]);
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

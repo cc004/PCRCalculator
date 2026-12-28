@@ -24,14 +24,14 @@ namespace Elements
             AppendIsAlreadyExeced(_target.Owner, _num);
             Queue<int> intQueue = new Queue<int>();
             int num = 0;
-            for (int index = (int)_valueDictionary[eValueNumber.VALUE_3]; num < index; ++num)
+            for (int index = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]); num < index; ++num)
                 intQueue.Enqueue((int)_valueDictionary[eValueNumber.VALUE_1]);
             _target.Owner.LifeStealQueueList.Add(intQueue);
             _target.Owner.OnChangeState.Call(_target.Owner, eStateIconType.BUFF_ADD_LIFE_STEAL, true);
             _target.Owner.NoSkipOnChangeAbnormalState?.Invoke(_target.Owner, eStateIconType.BUFF_ADD_LIFE_STEAL, true, 90, "1次");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

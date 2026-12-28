@@ -1,0 +1,476 @@
+using System.Reflection;
+using Elements;
+using Elements.Battle;
+using PCRCaculator;
+using State = Elements.UnitCtrl.eAbnormalState;
+using Category = Elements.UnitCtrl.eAbnormalStateCategory;
+
+static class DodgeAndUpperLimitCheck
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const long InitialHp = 100_000_000;
+
+    public static void Run()
+    {
+        var oldGame = MyGameCtrl.Instance;
+        var oldMain = MainManager.Instance;
+        var oldBattle = BattleManager.Instance;
+        var log = typeof(UnitCtrl).GetField("staticBattleLog", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var oldLog = log.GetValue(null);
+        var oldRandom = UnityEngine.Random.state;
+        int oldCounter = BattleManager.randomCounter;
+        try
+        {
+            log.SetValue(null, BattleLogIntreface.Instance);
+            MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+            MainManager.Instance = new MainManager();
+            typeof(MainManager).GetField("playerSetting", Private)!.SetValue(
+                MainManager.Instance, new PlayerSetting { tpCalculationChanged = true });
+            UnityEngine.Random.InitState(8128);
+            CheckAttackDodge();
+            CheckPreRollPrecision();
+            CheckUpperLimit();
+            CheckDodgeEnergyDefense();
+            CheckRatioAndReference();
+            CheckTriggeredCounter();
+        }
+        finally
+        {
+            BattleManager.randomCounter = oldCounter;
+            UnityEngine.Random.state = oldRandom;
+            log.SetValue(null, oldLog);
+            BattleManager.Instance = oldBattle;
+            MainManager.Instance = oldMain;
+            MyGameCtrl.Instance = oldGame;
+        }
+    }
+
+    private static void CheckPreRollPrecision()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        CriticalData Roll(long damage, double rate, bool guaranteed, long defense = 0, long penetration = 0)
+        {
+            var part = new DodgePart(NewUnit(battle), defense) { talentWeaknessPercent = new() { [1] = 100 } };
+            var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d);
+            var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
+            cast.Input = new DamageData
+            {
+                Source = source, Target = part, ActionType = eActionType.ATTACK, DamageType = DamageData.eDamageType.ATK,
+                Damage = damage, TotalDamageForLogBarrier = damage, CriticalDamageRate = rate,
+                CriticalRateForLogBarrier = .5f, IgnoreDef = defense == 0, DefPenetrate = penetration
+            };
+            cast.ExecAction(source, part, 0, null, skill, 0, null,
+                new ValueDictionary { [eValueNumber.VALUE_5] = guaranteed ? -1 : 0 }, null);
+            return cast.CriticalDataDictionary[part][0];
+        }
+
+        var critical = Roll(5000, .0001, true);
+        Check((long)critical.ExpectedDamage == 1 && (long)critical.ExpectedDamageForEnergyCalc == 1 &&
+              (long)critical.ExpectedDamageNotCritical == 5000, "double damage before applying the critical multiplier");
+        var wide = Roll(1L << 53, .5, true, (1L << 53) + 1, 1);
+        Check((long)wide.ExpectedDamage == 101 && (long)wide.ExpectedDamageForEnergyCalc == 101 &&
+              (long)wide.ExpectedDamageNotCritical == 101, "convert both operands before defense penetration");
+        var roll = Roll(5000, .0001, false);
+        Check((long)roll.ExpectedDamage == (roll.IsCritical ? 1 : 5000), "natural critical uses the same rounding");
+        if (typeof(DoubleWithEx).IsValueType) return;
+        var fractional = Roll(5000, .000175, false);
+        var samples = new HashSet<long>();
+        for (int seed = 1; seed <= 32; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            long expected = roll.critVar.Emulate(seed) != 0d ? 1 : 5000;
+            samples.Add(expected);
+            long truncated = fractional.critVar.Emulate(seed) != 0d ? 1 : 5000;
+            Check(fractional.ExpectedDamage.Emulate(seed) == truncated &&
+                  fractional.ExpectedDamageForEnergyCalc.Emulate(seed) == truncated,
+                "replay rounds the critical branch before selecting the outcome");
+            Check(roll.ExpectedDamage.Emulate(seed) == expected && roll.ExpectedDamageForEnergyCalc.Emulate(seed) == expected,
+                "the same sampled critical drives damage and TP");
+        }
+        Check(samples.Count == 2, "exercise both pre-roll outcomes");
+    }
+
+    private static void CheckTriggeredCounter()
+    {
+        var battle = NewBattle(0);
+        var source = NewUnit(battle);
+        var target = NewUnit(battle);
+        var part = new DodgePart(target, 0) { DodgeRate = 0f };
+        var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d);
+        cast.ActionId = 105601104;
+        var counter = new EnchantStrikeBackAction { ActionId = 105601103, ActionDetail3 = cast.ActionId };
+        var skill = new Skill { SkillId = 1056011, ActionParameters = new() { counter, cast }, AweValue = 1 };
+        counter.ExecActionOnStart(skill, source, null);
+        Check(cast.IgnoreTriggerCausedByTrigger, "counter marks its follow-up action");
+        var guard = new StrikeBackData { StrikeBackType = StrikeBackData.eStrikeBackType.BOTH_GUARD };
+        target.StrikeBackDictionary[default] = new StrikeBackDataSet { DataList = new() { guard } };
+        var data = new DamageData { Source = source, Target = part, ActionType = eActionType.ATTACK,
+            DamageType = DamageData.eDamageType.ATK, Damage = 200, TotalDamageForLogBarrier = 200, IgnoreDef = true };
+        var find = typeof(UnitCtrl).GetMethod("searchStrikeBack", Private)!;
+        Check(find.Invoke(target, new object[] { data }) != null, "ordinary attack can be countered");
+        data.ActionType = eActionType.DESTROY;
+        Check(find.Invoke(target, new object[] { data }) == null, "destroy cannot be countered");
+        data.ActionType = eActionType.ATTACK;
+        cast.Input = data;
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        cast.ExecAction(source, part, 0, null, skill, 0, null,
+            new ValueDictionary { [eValueNumber.VALUE_5] = 0d }, null);
+        Check(data.IgnoreStrikeBackAndAllUnitDamageCutTrigger && find.Invoke(target, new object[] { data }) == null &&
+            !guard.Execed && InitialHp - target.Hp == 200, "a counter hit must not start another counter");
+    }
+
+    private static void CheckRatioAndReference()
+    {
+        var battle = NewBattle(0);
+        var source = NewUnit(battle);
+        source.BossPartsListForBattle = new();
+        source.IsOther = false;
+        var target = NewUnit(battle);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Level))!.SetValue(target, 100);
+        var part = new DodgePart(target, 0);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.MaxHp))!.SetValue(target, 40_407_330L);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMaxHP))!.SetValue(target, 40_407_330L);
+        var ratio = new RatioDamageAction { ActionType = eActionType.RATIO_DAMAGE,
+            ActionExecTimeList = new() { new ActionExecTime { Weight = 1 } }, ActionWeightSum = 1,
+            HitOnceProbDic = new(), UsedChargeEnergyByReceiveDamage = new() };
+        ratio.Initialize();
+        var skill = new Skill { ActionParameters = new() { ratio }, AweValue = 1 };
+        ratio.ExecActionOnStart(skill, source, null);
+        var values = new ValueDictionary { [eValueNumber.VALUE_1] = 10d, [eValueNumber.VALUE_3] = 0d };
+        foreach (int reference in new[] { 1, 3 })
+        {
+            ratio.ActionDetail1 = reference;
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(target, (LongWithEx)40_407_330L);
+            ratio.ExecAction(source, part, 0, null, skill, 0f, null, values, null);
+            Check(40_407_330L - target.Hp == 4_040_733, "ratio damage keeps the exact HP reference");
+        }
+
+        var attack = NewCast(new AttackAction(), battle, eActionType.ATTACK, 1d);
+        source.Atk = 0;
+        attack.ActionId = 12;
+        skill.ActionParameters = new() { attack };
+        var change = new ChangeCriticalReferenceAction { ActionDetail1 = 12,
+            ActionDetail2 = (int)AttackActionBase.eCriticalReference.SUM,
+            Value = new() { [eValueNumber.VALUE_1] = 23.999999999999996d } };
+        change.ExecActionOnStart(skill, source, null);
+        Check(attack.AdditionalCritical == 24, "critical reference rounds the bonus before applying it");
+        values[eValueNumber.VALUE_2] = 0;
+        values[eValueNumber.VALUE_4] = 0;
+        values[eValueNumber.VALUE_5] = 0;
+        values[eValueNumber.VALUE_6] = 1;
+        values[eValueNumber.VALUE_7] = 3_000_000_000d;
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Level))!.SetValue(source, 100);
+        var create = typeof(AttackAction).GetMethod("createDamageData", Private)!;
+        var damage = (DamageData)create.Invoke(attack, new object[] { source, part, 0, values,
+            AttackActionBase.eAttackType.PHYSICAL, false, skill, eActionType.ATTACK, true })!;
+        Check(damage.CriticalRate == BattleUtil.GetCriticalRate(24, 100, part.GetLevel()) && damage.DefPenetrate == 3_000_000_000L,
+            "changed critical reference and 64-bit penetration");
+
+        // A guaranteed segment must not make the other pre-rolled segments critical.
+        DamageData Physical(bool guaranteed) => (DamageData)create.Invoke(attack, new object[] {
+            source, part, 0, values, AttackActionBase.eAttackType.PHYSICAL, guaranteed, skill, eActionType.ATTACK, true })!;
+        attack.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+        part.LevelReads = 0;
+        Physical(false);
+        Check(part.LevelReads == 2, "natural segment and shared critical rate query the level independently");
+        part.LevelReads = 0;
+        var single = Physical(true);
+        Check(part.LevelReads == 1, "guaranteed segment still queries the shared rate");
+        Check(single.CriticalRate == 1f && single.CriticalRateForLogBarrier == damage.CriticalRate &&
+            single.CriticalRateForLogBarrier < 1f, "guaranteed segment preserves the shared roll rate");
+        source.everyAttackCriticalData = new()
+        {
+            [EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL] = new EveryAttackCriticalData { Enable = true }
+        };
+        part.LevelReads = 0;
+        var every = Physical(false);
+        Check(part.LevelReads == 0, "all segments guaranteed skip both critical rate queries");
+        Check(every.CriticalRate == 1f && every.CriticalRateForLogBarrier == 1f,
+            "every-attack critical applies before rolling the segments");
+        attack.TargetAssignment = eTargetAssignment.OWNER_SITE;
+        var friendly = Physical(false);
+        Check(friendly.CriticalRate == damage.CriticalRate && friendly.CriticalRateForLogBarrier == damage.CriticalRate,
+            "every-attack critical does not apply to owner-side actions");
+    }
+
+    private static void CheckAttackDodge()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        var part = new DodgePart(NewUnit(battle), 170) { talentWeaknessPercent = new() { [1] = 137 } };
+        var unit = part.Owner;
+        var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d, 2d);
+        var values = new ValueDictionary { [eValueNumber.VALUE_5] = -1 };
+        var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
+        cast.Input = new DamageData
+        {
+            Source = source, Target = part, ActionType = eActionType.ATTACK,
+            DamageType = DamageData.eDamageType.ATK, Damage = 700, TotalDamageForLogBarrier = 1007,
+            CriticalDamageRate = 1.5d
+        };
+
+        // 335 and 671 split damage first truncate after DEF to 124 and 248,
+        // then truncate after talent weakness to 169 and 339.
+        cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
+        Check((long)cast.CriticalDataDictionary[part][0].ExpectedDamageNotCritical == 169
+            && (long)cast.CriticalDataDictionary[part][1].ExpectedDamageNotCritical == 339,
+            "ordinary dodge keeps a noncritical damage snapshot through separate DEF and talent conversions");
+        Check(unit.Energy == 16.9d && unit.Hp == InitialHp, "ordinary dodge TP without a shield");
+
+        // Activate three consecutive shields after the first segment misses.
+        // The critical total is 1,529. Each shield uses the previous shield's result.
+        SetLogShield(unit, State.LOG_ATK_BARRIR, Category.LOG_ATK_BARRIR, 200, 500);
+        SetLogShield(unit, State.LOG_ALL_BARRIR, Category.LOG_ALL_BARRIR, 200, 400);
+        battle.allLogBarrierEffectValue = 300;
+        battle.allLogBarrierStartValue = 300;
+        cast.ExecAction(source, part, 1, null, skill, 0, null, values, null);
+        Check(unit.Energy == 28.588d && unit.Hp == InitialHp, "ordinary dodge applies consecutive shields to the cached total");
+
+        var order = typeof(BattleManager).GetProperty(nameof(BattleManager.NewAllLogBarrierEnabled))!;
+        order.SetValue(battle, false);
+        var legacy = NewUnit(battle);
+        SetLogShield(legacy, State.LOG_ATK_BARRIR, Category.LOG_ATK_BARRIR, 200, 500);
+        SetLogShield(legacy, State.LOG_ALL_BARRIR, Category.LOG_ALL_BARRIR, 200, 400);
+        legacy.RecoverDodgeTP(DamageData.eDamageType.ATK, 700, eActionType.ATTACK, false, 339, 1529,
+            false, source, false, new DodgePart(legacy, 170), 0, null, skill, 1d, false, cast);
+        Check(legacy.Energy == 12.737d, "legacy global-first shields leave 574.524 of the original 1529");
+        order.SetValue(battle, true);
+
+        var convert = new ConvertDamageOverTimeData
+        {
+            Enable = true, DamageCutValue = .25d, NumberOfDamage = 1, Target = unit
+        };
+        unit.ConvertDamageOverTimeData = convert;
+        unit.DamageCutForSpecialNullificationData = new DamageCutForSpecialNullificationData(
+            DamageCutForSpecialNullificationData.eDamageCutType.ALL, .2d, 60, unit, eStateIconType.NONE,
+            DamageCutForSpecialNullificationData.eReleaseType.TIMER, null, skill);
+        battle.allLogBarrierStartValue = long.MaxValue;
+        States(unit)[(int)State.LOG_ATK_BARRIR] = false;
+        States(unit)[(int)State.LOG_ALL_BARRIR] = false;
+
+        const eStateIconType sealIcon = eStateIconType.NONE;
+        battle.ExecAllUnitSealDamageCut(new AllUnitSealDamageCutData
+        {
+            Source = unit, IconType = sealIcon, DamageCutRate = .5d, StartCount = 2, Duration = 60
+        }, true);
+        var seal = unit.SealDictionary[sealIcon];
+        cast.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+        cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
+        Check(unit.Energy == 33.658d && seal.GetCurrentCount() == 1 && convert.DamageList.Count == 0,
+            "dodge applies seal, special nullification and damage conversion to TP without creating damage over time");
+        cast.IgnoreTriggerCausedByTrigger = true;
+        cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
+        Check(unit.Energy == 43.798d && seal.GetCurrentCount() == 1, "trigger-caused ordinary dodge skips the seal");
+
+        cast.ActionDetail1 = (int)AttackActionBase.eAttackType.MAGIC;
+        skill.CountBlind = true;
+        skill.CountBlindType = AttackActionBase.eAttackType.MAGIC;
+        cast.Input.DamageType = DamageData.eDamageType.MGC;
+        States(unit)[(int)State.MAGIC_DODGE] = true;
+        cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
+        Check(unit.Energy == 43.798d, "magic dodge state cancels TP for magic damage");
+
+        typeof(BattleManager).GetProperty(nameof(BattleManager.DodgeTPRecoverRatio))!.SetValue(battle, 1e-20);
+        cast.CriticalDataDictionary.Clear();
+        cast.TotalDamageDictionary.Clear();
+        int counter = BattleManager.randomCounter;
+        cast.ExecAction(source, part, 0, null, skill, 0, null, values, null);
+        Check(cast.CriticalDataDictionary.Count == 0 && BattleManager.randomCounter == counter + 1,
+            "effectively zero dodge TP stops before the ordinary critical pre-roll");
+    }
+
+    private static void CheckDodgeEnergyDefense()
+    {
+        var battle = NewBattle(.5d);
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        foreach (var type in new[] { DamageData.eDamageType.ATK, DamageData.eDamageType.MGC })
+        {
+            var unit = NewUnit(battle);
+            var part = new DodgePart(unit, 100) { EnergyDefense = 300, talentWeaknessPercent = new() { [1] = 100 } };
+            var action = NewCast(new ProbeUpperLimit(), battle, eActionType.UPPER_LIMIT_ATTACK, 1d);
+            var skill = new Skill { ActionParameters = new() { action }, AweValue = 1d };
+            unit.RecoverDodgeTP(type, 1200, action.ActionType, false, 0, 0, false, source,
+                false, part, 0, null, skill, 1d, false, action);
+            Check((double)unit.Energy == 15d, $"{type} dodge TP uses energy defense");
+        }
+    }
+
+    private static void CheckUpperLimit()
+    {
+        void Execute(long raw, double weight, double sum, int threshold1, int threshold2,
+            double divisor1, double divisor2, double cap, long expected, bool ignoreDef = false,
+            bool includeTeam = false, int weakness = 100, double sealCut = 0d, bool critical = false)
+        {
+            foreach (bool miss in new[] { false, true })
+            {
+                var battle = NewBattle(.5d);
+                var source = NewUnit(battle);
+                source.TalentIds = new() { 1 };
+                var part = new DodgePart(NewUnit(battle), 100) { DodgeRate = miss ? 1f : 0f };
+                part.talentWeaknessPercent = new() { [1] = weakness };
+                var unit = part.Owner;
+                typeof(UnitCtrl).GetProperty("SkillStackValDmg", Private | BindingFlags.IgnoreCase)!.SetValue(unit, .0001d);
+                typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
+                typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+                var cast = NewCast(new ProbeUpperLimit(), battle, eActionType.UPPER_LIMIT_ATTACK, weight);
+                cast.ActionWeightSum = sum;
+                cast.ActionDetail2 = threshold1;
+                cast.ActionDetail3 = threshold2;
+                cast.TargetAssignment = eTargetAssignment.OTHER_SIDE;
+                cast.IgnoreTriggerCausedByTrigger = true;
+                if (sealCut != 0d)
+                    battle.ExecAllUnitSealDamageCut(new AllUnitSealDamageCutData
+                    {
+                        Source = unit, IconType = eStateIconType.NONE, DamageCutRate = sealCut,
+                        StartCount = 1, Duration = 60
+                    }, true);
+                cast.Input = new DamageData
+                {
+                    Source = source, Target = part, ActionType = eActionType.UPPER_LIMIT_ATTACK,
+                    DamageType = DamageData.eDamageType.ATK, Damage = raw, IgnoreDef = ignoreDef,
+                    LogBarrierExpectedDamageForEnergyCalc = 0, TotalDamageForLogBarrier = 0,
+                    TargetIncludeMyTeam = includeTeam, CriticalRate = critical ? 1f : 0f,
+                    CriticalDamageRate = critical ? 1.5d : 1d
+                };
+                var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
+                var values = new ValueDictionary
+                {
+                    [eValueNumber.VALUE_5] = divisor1, [eValueNumber.VALUE_6] = divisor2,
+                    [eValueNumber.VALUE_7] = cap
+                };
+                cast.ExecAction(source, part, 0, null, skill, 0, null, values, _ => { });
+                long damage = InitialHp - unit.Hp;
+                double tp = unit.Energy;
+                long cappedDamage = critical && !miss ? expected * 3 : expected;
+                double gain = cappedDamage * .0001d * (miss ? .5d : 1d);
+                double expectedTp = BattleUtil.DoubleToLong(Math.Clamp(gain, 0d, 1000d) * 1000d) / 1000d;
+                Check(damage == (miss ? 0 : cappedDamage) && tp == expectedTp,
+                    $"upper-limit raw {raw}, weight {weight:R}, miss {miss}: damage {damage}, TP {tp:R}");
+                if (sealCut != 0d)
+                    Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 0,
+                        "upper-limit attack also consumes the seal after a miss");
+            }
+        }
+
+        Execute(4_000_000, 1, 1000, 1000, 2000, 2, 1, 3_000_000_000, 3_000_000, ignoreDef: true);
+        Execute(4_000_000, 1, 1000, 10, 20, 2, 1, 6_000_000_000, 3_999_999, ignoreDef: true);
+        Execute(300, Math.BitIncrement(3d), 10, 998, 1000, .25d, 1, 10_000, 301, ignoreDef: true);
+        Execute(300, 1, 1, 100, 400, Math.BitIncrement(2d), 1, 10_000, 200, ignoreDef: true);
+        Execute(300, 1, 1, 500, 600, 1, 1, Math.BitDecrement(200d), 200, ignoreDef: true);
+        Execute(300, Math.BitDecrement(.5d), 1, 1000, 2000, 1, 1, 200, 100, ignoreDef: true);
+        Execute(200, 1, 1, 500, 600, 1, 1, 1000, 125, weakness: 125);
+        Execute(200, 1, 1, 500, 600, 1, 1, 1000, 250, ignoreDef: true, weakness: 125);
+        Execute(200, 1, 1, 500, 600, 1, 1, 1000, 200, ignoreDef: true, includeTeam: true, weakness: 125);
+        Execute(200, 1, 1, 500, 600, 1, 1, 1000, 150, ignoreDef: true, sealCut: .25);
+        Execute(200, 1, 1, 500, 600, 1, 1, 100, 100, ignoreDef: true, critical: true);
+
+        var levelData = new PCRCaculator.SkillAction
+        {
+            details = new[] { 1, 1000, 2000 },
+            values = new[] { 16_777_216.1640625d, .0078125d, 1.000732421875d, .000244140625d, 1d, 1d, 1000d }
+        };
+        var action = new UpperLimitAttackAction
+        {
+            MasterData = new MasterSkillAction.SkillAction(levelData), Value = new()
+        };
+        var levelSkill = new Skill { ActionParameters = new() { action } };
+        levelSkill.SetLevel(123);
+        var prepared = action.PrepareActionValue(null);
+        Check((double)prepared[eValueNumber.VALUE_1] == 16_777_217.125d &&
+            (double)prepared[eValueNumber.VALUE_3] == 1.03076171875d,
+            "upper-limit level values retain double precision through the real skill value reader");
+    }
+
+    private static BattleManager NewBattle(double dodgeTpRatio)
+    {
+        var battle = new BattleManager { skipping = true, allLogBarrierStartValue = long.MaxValue };
+        typeof(BattleManager).GetProperty(nameof(BattleManager.DodgeTPRecoverRatio))!.SetValue(battle, dodgeTpRatio);
+        var coroutines = new CoroutineManager();
+        coroutines.Init(new List<UnitCtrl>());
+        typeof(BattleManager).GetProperty(nameof(BattleManager.CoroutineManager))!.SetValue(battle, coroutines);
+        BattleManager.Instance = battle;
+        return battle;
+    }
+
+    private static UnitCtrl NewUnit(BattleManager battle)
+    {
+        var unit = new UnitCtrl { IsOther = true };
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        unit.unitActionController = new UnitActionController { Owner = unit };
+        typeof(UnitCtrl).GetField("staticBattleManager", Private)!.SetValue(unit, battle);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.MaxHp))!.SetValue(unit, InitialHp);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(unit, (LongWithEx)InitialHp);
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", Private | BindingFlags.IgnoreCase)!.SetValue(unit, .1d);
+        return unit;
+    }
+
+    private static T NewCast<T>(T cast, BattleManager battle, eActionType type, params double[] weights) where T : AttackActionBase
+    {
+        cast.Initialize();
+        cast.HitOnceProbDic = new();
+        cast.UsedChargeEnergyByReceiveDamage = new();
+        cast.ActionDetail1 = (int)AttackActionBase.eAttackType.PHYSICAL;
+        cast.ActionExecTimeList = weights.Select(weight => new ActionExecTime { Weight = weight }).ToList();
+        cast.ActionWeightSum = weights.Sum();
+        cast.ActionType = type;
+        typeof(ActionParameter).GetField("staticBattleManager", Private)!.SetValue(cast, battle);
+        return cast;
+    }
+
+    private static bool[] States(UnitCtrl unit) =>
+        (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", Private)!.GetValue(unit)!;
+
+    private static void SetLogShield(UnitCtrl unit, State state, Category category, double effect, double start)
+    {
+        States(unit)[(int)state] = true;
+        unit.SetCategoryDataSafe(category, new AbnormalStateCategoryData { MainValue = effect, SubValue = start });
+    }
+
+    private static void Check(bool ok, string label)
+    {
+        if (!ok) throw new InvalidOperationException(label);
+    }
+
+    private sealed class DodgePart : BasePartsData
+    {
+        private readonly long defense;
+        public float DodgeRate { get; set; } = 1f;
+
+        public DodgePart(UnitCtrl owner, long defense)
+        {
+            Owner = owner;
+            this.defense = defense;
+        }
+
+        public override LongWithEx GetDefZero() => defense;
+        public long? EnergyDefense;
+        public override LongWithEx GetMagicDefZero() => defense;
+        public override LongWithEx GetDefZeroForDamagedEnergy() => EnergyDefense ?? defense;
+        public override LongWithEx GetMagicDefZeroForDamagedEnergy() => EnergyDefense ?? defense;
+        public override float GetDodgeRate(long accuracy) => DodgeRate;
+        public int LevelReads;
+        public override int GetLevel()
+        {
+            LevelReads++;
+            return 123;
+        }
+        public override void SetMissAtk(UnitCtrl source, eMissLogType kind, eDamageEffectType effect, float scale) { }
+    }
+
+    private sealed class ProbeUpperLimit : UpperLimitAttackAction
+    {
+        public DamageData Input;
+        protected override DamageData createDamageData(UnitCtrl source, BasePartsData target, int index,
+            ValueDictionary values, eAttackType type, bool critical, Skill skill, eActionType actionType, bool physical)
+            => Input;
+    }
+
+}

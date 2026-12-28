@@ -33,7 +33,6 @@ void CheckInvertedHeal()
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
         unit.DummyPartsData = new BasePartsData { Owner = unit };
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
-        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         void Hit(double rate, bool disabled, long expected)
         {
             flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
@@ -45,6 +44,20 @@ void CheckInvertedHeal()
             Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
                 $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
         }
+
+        // Separate the attack snapshot for HP from the one used for damage TP.
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
+        var snapshot = new DamageData
+        {
+            Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.ATTACK,
+            LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
+            TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
+        };
+        var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+        unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
+        Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
+
+        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
         Hit(.5, true, 1);
@@ -58,6 +71,40 @@ void CheckInvertedHeal()
     }
 }
 CheckInvertedHeal();
+CheckUnableStateGuard();
+
+void CheckUnableStateGuard()
+{
+    var previous = BattleManager.Instance;
+    try
+    {
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+        var target = new UnitCtrl();
+        typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(target, battle);
+        var parts = new BasePartsData { Owner = target };
+        var stun = new UbAbnormalData { Source = new UnitCtrl { IsOther = true }, AbnormalState = UnitCtrl.eAbnormalState.STUN };
+        void Apply(eActionType type, int count)
+        {
+            var action = (ActionParameter)Activator.CreateInstance(SkillDefine.SkillActionTypeDictionary[type])!;
+            var values = new ValueDictionary { [eValueNumber.VALUE_1] = count, [eValueNumber.VALUE_3] = 60 };
+            action.ExecAction(target, parts, 0, null, null, 0, null, values);
+        }
+        Apply(eActionType.UNABLE_STATE_GUARD, 2);
+        Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, 1);
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 0 && target.ComponentAbnormal.UnableStateGuardData.Count == 2, "environment guard first");
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardData.Count == 1, "empty environment guard falls back");
+        Apply(eActionType.UNABLE_STATE_GUARD_FOR_EXTRA_EFFECT, -1);
+        stun.Timer = 1;
+        stun.Exec(target);
+        Check(target.ComponentAbnormal.UnableStateGuardDataForExtraEffect.Count == 1 && target.ComponentAbnormal.UnableStateGuardData.Count == 1, "time-only guard persists");
+    }
+    finally { BattleManager.Instance = previous; }
+}
 
 RecoveryAttenuation[] tiers =
 {
@@ -75,6 +122,20 @@ Check((long)BattleUtil.CalcAttenuationForLifeSteal(200, 41) == 11, "round drain 
 
 var skill = new Skill();
 var battle = new BattleManager { skipping = true };
+
+{
+    var target = Target();
+    var seal = new SealData { Count = 0, Max = 1 };
+    target.SealDictionary[eStateIconType.NONE] = seal;
+    var effect = (EtherealizationAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(EtherealizationAction));
+    effect.ActionDetail1 = (int)EtherealizationAction.eTargetAttackType.PHYSICAL;
+    effect.ActionDetail2 = (int)eStateIconType.NONE;
+    effect.SkipAppendIsAlreadyExeced = true;
+    effect.ExecAction(target, target.DummyPartsData, 0, null, skill, 0, null, null, _ => { });
+    Check(!target.IsEtherealization() && seal.IsEtherealization, "empty seal binds without enabling etherealization");
+    Check(seal.OnAddAction != null && seal.OnRemoveAction != null, "keep both seal callbacks");
+}
+
 UnitCtrl Target()
 {
     var unit = new UnitCtrl { IsOther = true };
@@ -86,7 +147,40 @@ UnitCtrl Target()
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1000L);
     return unit;
 }
+var shielded = Target();
+var caster = Target();
+Check(caster.GetHealDownValue() == 1d, "heal source default");
+var casterStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(caster)!;
+casterStates[(int)UnitCtrl.eAbnormalState.HEAL_DOWN] = true;
+caster.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.HEAL_DOWN, new() { MainValue = .5d });
+var absorb = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Func<LongWithEx, UnitCtrl, BasePartsData, bool, UnitCtrl, LongWithEx>>(shielded);
+Check((long)absorb(200L, shielded, shielded.DummyPartsData, false, caster) == -8800L &&
+      (long)shielded.Hp == 1100L, "signed overflow before caster heal reduction");
+Check((long)absorb(5_000_000_000L, shielded, shielded.DummyPartsData, true, caster) == 4_999_991_100L,
+      "barrier excess exceeds Int32");
+
 var healed = Target();
+
+{
+    var cleared = Target();
+    var source = new AccumulativeDamageSourceData(eAccumulativeDamageType.FIXED, 1, 1);
+    cleared.AccumulativeDamageDataDictionary[healed] = new();
+    cleared.AccumulativeDamageSourceDataDictionary[1] = source;
+    cleared.AccumulativeDamageDataForAllEnemyDictionary[source] = new();
+    cleared.AddAbnormalEffectTimeDataDictionary[UnitCtrl.eAbnormalState.SLOW] = new();
+    cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
+    var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
+    cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
+    cleared.CureAllAbnormalState();
+    Check(cleared.AccumulativeDamageDataDictionary.Count == 0 &&
+        cleared.AccumulativeDamageSourceDataDictionary.Count == 0 &&
+        cleared.AccumulativeDamageDataForAllEnemyDictionary.Count == 0, "clear all accumulated damage sources");
+    Check(cleared.AddAbnormalEffectTimeDataDictionary.Count == 0 && cleared.AbnormalStateForceHitData.Count == 0,
+        "clear status duration and forced hits");
+    Check(!critical.Enable && critical.Timer == 0, "stop guaranteed critical on the live entry");
+}
+
 var states = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
     .GetValue(healed)!;
 states[(int)UnitCtrl.eAbnormalState.DECREASE_HEAL] = true;
@@ -97,11 +191,52 @@ typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(healed, 6000000000L);
 healed.SetRecovery(5000000000L, 1, UnitCtrl.eInhibitHealType.NO_EFFECT, healed);
 Check((long)healed.Hp == 5000001721L, "wide recovery");
 
+var forced = Target();
+typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(forced, 6_000_000_000L);
+var changeHp = (ForceHpChangeAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ForceHpChangeAction));
+void ForceHp(double hp) => changeHp.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_1] = hp });
+var motion = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
+motion[(int)UnitCtrl.eAbnormalState.NO_DAMAGE_MOTION2] = true;
+ForceHp(5_000_000_000d);
+Check((long)forced.Hp == 1000L, "secondary no-damage motion blocks force HP");
+motion[(int)UnitCtrl.eAbnormalState.NO_DAMAGE_MOTION2] = false;
+ForceHp(5_000_000_000d);
+Check((long)forced.Hp == 5_000_000_000L, "wide force HP difference");
+ForceHp(8_000_000_000d);
+Check((long)forced.Hp == forced.MaxHp, "force HP cap");
+typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
+guard.SkipAppendIsAlreadyExeced = true;
+guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d }, _ => { });
+var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
+    .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
+Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
+
 var a = Target();
 var b = Target();
 void Charge(UnitCtrl target, double value, bool slip = false) =>
     target.ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, value, slip, skill, _source: target, _useRecoveryRate: false);
 void Drain(long value) => a.SetRecovery(value, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, a, true, skill);
+{
+    var subject = Target();
+    var close = Target();
+    var taunter = Target();
+    close.IsOther = taunter.IsOther = false;
+    close.transform.positionX = 100;
+    taunter.transform.positionX = -500;
+    battle.UnitList = new() { close, taunter };
+    var nearestLeft = typeof(UnitCtrl).GetMethod("isNearestEnemyLeft", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .CreateDelegate<Func<bool>>(subject);
+    Check(!nearestLeft(), "face the nearer enemy before taunt");
+    subject.TauntSource = taunter.DummyPartsData;
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(subject)!;
+    flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    Check(nearestLeft(), "taunt overrides a closer enemy on the other side");
+}
+
 foreach (var rules in new[] { Array.Empty<RecoveryAttenuation>(),
     new[] { new RecoveryAttenuation { limit_value = -1, correction_value = 1 } } })
 {
@@ -115,6 +250,17 @@ foreach (var rules in new[] { Array.Empty<RecoveryAttenuation>(),
         "even identity tiers track direct damage per target, excluding slips");
     Check((long)skill.AccumulatedLifeSteal == 90, "ordinary drain tracked before attenuation");
 }
+{
+    var recipient = Target();
+    var enchant = (EnchantLifeStealAction)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(EnchantLifeStealAction));
+    enchant.SkipAppendIsAlreadyExeced = true;
+    enchant.ExecAction(recipient, recipient.DummyPartsData, 0, null, skill, 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = Math.BitDecrement(10d), [eValueNumber.VALUE_3] = Math.BitDecrement(3d) });
+    Check(recipient.LifeStealQueueList.Single().SequenceEqual(new[] { 9, 9, 9 }),
+        "round the enchant use count, truncate its per-use amount");
+}
+
 cache.tpRecoveryAttenuation = cache.lifeStealAttenuation = tiers;
 double tp = a.Energy;
 long hp = a.Hp;
@@ -128,7 +274,40 @@ Charge(a, 5);
 Drain(5);
 Check(skill.AccumulatedTpRecovery.Count == 0 && (long)skill.AccumulatedLifeSteal == 0, "reset and disabled accumulation");
 
+var revived = Target();
+typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(revived, 6_000_000_000L);
+revived.EnemyPointDone = true;
+revived.UbIsDisableByChangePattern = true;
+var revival = (RevivalAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RevivalAction));
+revival.ActionDetail1 = 1;
+revival.ExecAction(a, revived.DummyPartsData, 0, null, skill, 0, null,
+    new ValueDictionary { [eValueNumber.VALUE_2] = .5d });
+Check((long)revived.Hp == 3_000_001_000L && !revived.EnemyPointDone, "wide revive HP");
+Check(!revived.UbIsDisableByChangePattern && revived.RevivalFlagForEnvironment, "revival clears states and refreshes fields");
+
 Check(DatabaseCacheContract.CurrentSchemaVersion > 15, "reject caches containing defaulted rates");
+var beforeAction = BattleManager.Instance;
+try
+{
+    BattleManager.Instance = battle;
+    var turns = new CoroutineManager();
+    turns.Init(new());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
+    var target = Target();
+    target.IsBoss = true;
+    target.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.DISABLE_HEAL, new());
+    var inhibit = new InhibitHealAction { ActionDetail1 = 2, ActionType = eActionType.INHIBIT_HEAL, SkipAppendIsAlreadyExeced = true };
+    inhibit.Initialize();
+    inhibit.ActionEffectList = new();
+    inhibit.ExecAction(target, target.DummyPartsData, 0, null, new Skill { Level = 1 }, 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_2] = 10 });
+    target.SetRecovery(100, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, target);
+    Check(target.IsAbnormalState(UnitCtrl.eAbnormalState.DISABLE_HEAL) && (long)target.Hp == 1000,
+        "action 59/2 disables recovery");
+}
+finally { BattleManager.Instance = beforeAction; }
+
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -147,6 +326,11 @@ try
 
     ReadRules();
     Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing tables");
+    Check(db.DodgeTpRecovery.Count == 0, "missing dodge TP table");
+    ReadRules("CREATE TABLE dodge_tp_recovery(system_id INTEGER, recovery_ratio REAL)",
+        "INSERT INTO dodge_tp_recovery VALUES(401,0.1),(107,0.5),(125,0)");
+    Check(db.DodgeTpRecovery[401] == .1f && db.DodgeTpRecovery[107] == .5f && db.DodgeTpRecovery[125] == 0f,
+        "dodge TP ratio is narrowed only after reading the system row");
     ReadRules("CREATE TABLE tp_recovery_at(limit_value INTEGER)",
         "INSERT INTO tp_recovery_at VALUES(-1)",
         "CREATE TABLE hp_drain_at(correction_value REAL, limit_value INTEGER)",
@@ -155,10 +339,40 @@ try
     cache.lifeStealAttenuation = db.LifeStealAttenuation;
     Check(db.LifeStealAttenuation.Length == 2 && db.LifeStealAttenuation[0].limit_value == -1 &&
         (long)BattleUtil.CalcAttenuationForLifeSteal(90, 30) == 10, "sorted tiers with explicit zero");
+
+    var loadResist = typeof(SQLData).GetMethod("LoadResistVariationData", hidden)!.CreateDelegate<Action>(db);
+    try { loadResist(); }
+    finally { db.CloseDB(); }
+    Check(db.ResistVariationData.Count == 0, "missing variation table");
+    using (var conn = new SQLiteConnection(path))
+    {
+        conn.Execute("CREATE TABLE resist_variation_data(resist_variation_id INTEGER, value_1 INTEGER, value_2 INTEGER, value_3 INTEGER, value_4 INTEGER)");
+        conn.Execute("INSERT INTO resist_variation_data VALUES(9051,10,20,30,40)");
+    }
+    try { loadResist(); }
+    finally { db.CloseDB(); }
+    var serialized = Newtonsoft.Json.JsonConvert.SerializeObject(db.ResistVariationData);
+    cache.resistVariationData = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.Battle.MasterResistVariationData>(serialized)!;
+    Check(cache.resistVariationData.Get(9051).DebuffDecrement.SequenceEqual(new[] { 10, 20, 30, 40 }),
+        "cached resistance row rebuilds its four decrements");
+    var enemy = new Elements.UnitData(1, default, 1, 1, 1, 1, 0, default, new(), new(), new(), new(), 7, 9051);
+    var part = new BasePartsData();
+    part.SetDebuffResistId(enemy.ResistVariationId, true);
+    for (int i = 1; i <= 4; i++)
+        Check(part.GetDebuffResistPercent((UnitCtrl.BuffParamKind)i) == 10 * i, "variation column " + i);
+    part.SetDebuffResistId(0, false);
+    Check(part.GetDebuffResistPercent((UnitCtrl.BuffParamKind)1) == 0, "no variation");
+
     ReadRules("DROP TABLE tp_recovery_at", "CREATE TABLE tp_recovery_at(correction_value REAL)",
         "INSERT INTO tp_recovery_at VALUES(1)", "DROP TABLE hp_drain_at",
         "CREATE TABLE hp_drain_at(limit_value INTEGER)", "INSERT INTO hp_drain_at VALUES(-1)");
     Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing limit / drain rate");
+    Check(!db.NewAllLogBarrierEnabled, "old master without labyrinth settings");
+    ReadRules("CREATE TABLE labyrinth_setting(setting_id INTEGER, value INTEGER)",
+        "INSERT INTO labyrinth_setting VALUES(9,1)");
+    Check(!db.NewAllLogBarrierEnabled, "other labyrinth settings do not change barrier order");
+    ReadRules("INSERT INTO labyrinth_setting VALUES(10,0)");
+    Check(db.NewAllLogBarrierEnabled, "presence of setting 10 selects the new order even when its value is zero");
     try
     {
         ReadRules("DROP TABLE tp_recovery_at", "CREATE VIEW tp_recovery_at AS SELECT * FROM tp_recovery_at");

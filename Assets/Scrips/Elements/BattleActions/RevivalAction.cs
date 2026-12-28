@@ -36,11 +36,17 @@ namespace Elements
       switch ((eRevivalType) ActionDetail1)
       {
         case eRevivalType.NORMAL:
-                    _target.Owner.SetRecovery((long)(_target.Owner.MaxHp * (double)_valueDictionary[eValueNumber.VALUE_2]), 0, UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isEffect: (EffectType == eEffectType.COMMON), _isRevival: true, _useNumberEffect: (ActionDetail2 == 1));
-                    break;
+          _target.Owner.SetRecovery(BattleUtil.DoubleToLong(_target.Owner.MaxHp * (double)_valueDictionary[eValueNumber.VALUE_2]),
+            0, UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isEffect: EffectType == eEffectType.COMMON,
+            _isRevival: true, _useNumberEffect: ActionDetail2 == 1);
+          _target.Owner.CureAllAbnormalState();
+          _target.Owner.RevivalFlagForEnvironment = true;
+          break;
         case eRevivalType.PHOENIX:
-          _sourceActionController.AppendCoroutine(updateRevival(_skill, (int) _valueDictionary[eValueNumber.VALUE_1], _valueDictionary[eValueNumber.VALUE_2], _target.Owner, (float)_valueDictionary[eValueNumber.VALUE_4], _source, _sourceActionController), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
-          _source.UnDeadTimeHitCount = (int) _valueDictionary[eValueNumber.VALUE_1] + 1;
+          _sourceActionController.AppendCoroutine(updateRevival(_skill, _valueDictionary[eValueNumber.VALUE_2],
+            _target.Owner, (float)_valueDictionary[eValueNumber.VALUE_4], _source, _sourceActionController),
+            ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+          _source.UnDeadTimeHitCount = BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_1]) + 1;
           --Value[eValueNumber.VALUE_1];
           break;
       }
@@ -48,8 +54,7 @@ namespace Elements
 
     private IEnumerator updateRevival(
       Skill _skill,
-      int _value1,
-      double _value2,
+      double _recoveryRate,
       UnitCtrl _target,
       float _time,
       UnitCtrl _source,
@@ -63,7 +68,11 @@ namespace Elements
         if (revivalAction.revivalEnd || revivalAction.battleManager.GameState != eBattleGameState.PLAY)
         {
           if (revivalAction.battleManager.GameState != eBattleGameState.PLAY)
-            _target.SetRecovery((int) (_value2 * (double) (long) _target.MaxHp), 0, UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isRevival: true);
+          {
+            _target.SetRecovery(BattleUtil.DoubleToLong(_recoveryRate * _target.MaxHp), 0,
+              UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isRevival: true);
+            _target.CureAllAbnormalState();
+          }
           revivalAction.revivalEnd = false;
           _source.PlayAnime(_skill.AnimId, _skill.SkillNum, 2, _isLoop: false);
           _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 2, false);
@@ -74,7 +83,11 @@ namespace Elements
         if (_time < 0.0)
         {
           if (revivalAction.battleManager.GameState == eBattleGameState.PLAY)
-            _target.SetRecovery((int) (_target.MaxHp * (double) _value2), 0, UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isRevival: true);
+          {
+            _target.SetRecovery(BattleUtil.DoubleToLong(_recoveryRate * _target.MaxHp), 0,
+              UnitCtrl.eInhibitHealType.NO_EFFECT, _source, _isRevival: true);
+            _target.CureAllAbnormalState();
+          }
           revivalAction.revivalEnd = true;
           _source.HasUnDeadTime = (double) revivalAction.Value[eValueNumber.VALUE_1] != 0.0;
           _source.UnDeadTimeHitCount = 0;
@@ -90,7 +103,7 @@ namespace Elements
       _source.SetState(UnitCtrl.ActionState.IDLE);
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

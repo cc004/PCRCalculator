@@ -197,7 +197,7 @@ namespace Elements
             action("改变攻击模式");
         }
 
-        public void modeChangeEndByCancelTrigger(
+        private void modeChangeEndByCancelTrigger(
             Skill _skill,
             ActionParameter _action,
             UnitCtrl _source,
@@ -749,7 +749,7 @@ namespace Elements
             _source.SetState(UnitCtrl.ActionState.DIE);
         }*/
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

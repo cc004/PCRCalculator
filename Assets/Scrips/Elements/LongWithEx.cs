@@ -306,6 +306,18 @@ namespace Elements
             };
         }
 
+        // The barrier snapshot selects between two Int64 values after critical rounding.
+        internal static LongWithEx SelectCritical(DoubleWithEx roll, LongWithEx critical, LongWithEx normal)
+        {
+            return new LongWithEx(roll.ToDouble() != 0d ? critical.value : normal.value,
+                BattleUtil.DoubleToLong(roll.Expect * critical.avg + (1d - roll.Expect) * normal.avg),
+                Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
+                hash => roll.Emulate(hash) != 0d ? critical.Emulate(hash) : normal.Emulate(hash))
+            {
+                op = "add", op1 = roll * (DoubleWithEx)critical, op2 = (1d - roll) * (DoubleWithEx)normal
+            };
+        }
+
         public long Expect => avg;
         public long Expected(int N)
         {

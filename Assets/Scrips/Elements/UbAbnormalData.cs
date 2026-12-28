@@ -45,11 +45,13 @@ namespace Elements
             if (this.Timer > 0f)
             {
                 this.Timer = 0f;
-                SealData unableStateGuardData = _target.UnableStateGuardData;
                 if (this.Source.IsOther != _target.IsOther && UnitCtrl.IsUnableAbnormalState(this.AbnormalState) && _target.OnSetCrowndControlForLoopTriggerListCall())
                 {
                   return;
                 }
+                SealData unableStateGuardData = _target.ComponentAbnormal.UnableStateGuardDataForExtraEffect;
+                if (unableStateGuardData == null || unableStateGuardData.GetCurrentCount() == 0)
+                    unableStateGuardData = _target.ComponentAbnormal.UnableStateGuardData;
                 if (this.Source.IsOther != _target.IsOther && UnitCtrl.IsUnableAbnormalState(this.AbnormalState) && unableStateGuardData != null && unableStateGuardData.GetCurrentCount() > 0 && !_target.IsNoDamageMotion() && !_target.IsAbnormalState(UnitCtrl.eAbnormalState.NO_ABNORMAL))
                 {
                     if (unableStateGuardData.DisplayCount)

@@ -68,6 +68,7 @@ namespace Elements
         public int ActionDetail3 { get; set; }
 
         public int ActionId { get; set; }
+        public int SourceFieldIndex { get; set; } = -1;
 
         public List<BasePartsData> TargetList { get; set; }
 
@@ -270,9 +271,9 @@ namespace Elements
         }
 
 
-        public virtual void SetLevel(float _level)
+        public virtual void SetLevel(int _level)
         {
-            this._level = (int)_level;
+            this._level = _level;
         }
 
         public virtual void ReadyAction(
@@ -283,7 +284,12 @@ namespace Elements
             ExecedMultiBossList.Clear();
             AllSealDamageCutExecValueDic.Clear();
             AlreadyTriggeredActions.Clear();
-            ExecedMultiBossList.Clear();
+            ReductionDamageDictionaryAtk.Clear();
+            ReductionDamageDictionaryMgc.Clear();
+            ReductionDamageDictionaryAll.Clear();
+            ReductionDamageDictionaryAtkForEnergy.Clear();
+            ReductionDamageDictionaryMgcForEnergy.Clear();
+            ReductionDamageDictionaryAllForEnergy.Clear();
             AllSealDamageCutValueForCountZero = -1.0;
             ResetHitData();
         }

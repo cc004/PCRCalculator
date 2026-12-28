@@ -36,10 +36,10 @@ namespace Elements
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			AppendIsAlreadyExeced(_target.Owner, _num);
-			_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eDamageCutType)base.ActionDetail1], (float)_valueDictionary[eValueNumber.VALUE_3], this, _skill, (int)_valueDictionary[eValueNumber.VALUE_1]);
+			_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eDamageCutType)base.ActionDetail1], (float)_valueDictionary[eValueNumber.VALUE_3], this, _skill, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]));
 		}
 
-		public override void SetLevel(float _level)
+		public override void SetLevel(int _level)
 		{
 			base.SetLevel(_level);
 			base.Value[eValueNumber.VALUE_1] = ((double)base.MasterData.action_value_1 + (double)base.MasterData.action_value_2 * (double)_level);

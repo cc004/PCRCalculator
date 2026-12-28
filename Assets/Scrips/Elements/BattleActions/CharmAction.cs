@@ -28,10 +28,14 @@ namespace Elements
                 action($"目标处于MODECHANGE状态，技能无效!");
                 return;
             }
-            // double pp = (double)_valueDictionary[eValueNumber.VALUE_3] * BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
-            double pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
-            var randomData = new RandomData(_source, _target.Owner, ActionId, 7, pp);
-            if (BattleManager.Random(0.0f, 1f, ref randomData) < pp)
+            var randomData = new RandomData(_source, _target.Owner, ActionId, 7, 0);
+            float roll = BattleManager.DrawRoll(ref randomData);
+            float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target,
+                IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
+            randomData.targetResult = pp;
+            bool forced = _target.Owner.IsForceHit(eActionType.CHARM, ActionDetail1);
+            BattleManager.RecordHit(randomData, roll < pp || forced, forced && roll >= pp ? "状态必中" : null);
+            if (roll < pp || forced)
             {
                 AppendIsAlreadyExeced(_target.Owner, _num);
                 UnitCtrl.eAbnormalState _abnormalState = UnitCtrl.eAbnormalState.CONVERT;
@@ -67,7 +71,7 @@ namespace Elements
             }
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

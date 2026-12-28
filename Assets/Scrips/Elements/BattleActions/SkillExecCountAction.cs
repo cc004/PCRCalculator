@@ -36,6 +36,6 @@ namespace Elements
       _source.SkillExecCountDictionary[ActionDetail1] = Mathf.Min((int) _valueDictionary[eValueNumber.VALUE_1], _source.SkillExecCountDictionary[ActionDetail1] + 1);
     }
 
-    public override void SetLevel(float _level) => base.SetLevel(_level);
+    public override void SetLevel(int _level) => base.SetLevel(_level);
   }
 }

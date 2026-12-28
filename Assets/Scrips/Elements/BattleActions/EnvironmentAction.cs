@@ -103,7 +103,7 @@ namespace Elements
             mgr.ExecEnvironment(data, isEnemy);
         }
 
-        public override void SetLevel(float level)
+        public override void SetLevel(int level)
         {
             base.SetLevel(level);
 

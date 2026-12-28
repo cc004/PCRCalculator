@@ -41,7 +41,7 @@ namespace Elements
                         actionParameter2.OnDefeatEnemy += () =>
                         {
                             _skill.DefeatByThisSkill = true;
-                            _skill.EffectBranchId = (int)Value[eValueNumber.VALUE_1];
+                            _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_1]);
                             if (ActionDetail3 == 0)
                                 return;
                             _skill.ActionParameters.Find(e => e.ActionId == ActionDetail3).CancelByIfForAll = true;
@@ -54,7 +54,7 @@ namespace Elements
                     {
                         if (ActionDetail2 == 0)
                             return;
-                        _skill.EffectBranchId = (int)Value[eValueNumber.VALUE_2];
+                        _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_2]);
                         _skill.ActionParameters.Find(e => e.ActionId == ActionDetail2).CancelByIfForAll = true;
                     };
                     break;
@@ -70,7 +70,7 @@ namespace Elements
             yield return null;
             if (!_skill.DefeatByThisSkill && ifForAllAction.ActionDetail2 != 0)
             {
-                _skill.EffectBranchId = (int)ifForAllAction.Value[eValueNumber.VALUE_2];
+                _skill.EffectBranchId = BattleUtil.DoubleToInt(ifForAllAction.Value[eValueNumber.VALUE_2]);
                 // ISSUE: reference to a compiler-generated method
                 _skill.ActionParameters.Find(a => a.ActionId == ActionDetail2).CancelByIfForAll = true;
             }
@@ -176,12 +176,12 @@ namespace Elements
                         for (int i = 0; i < base.TargetList.Count; i++)
                         {
                             UnitCtrl owner = base.TargetList[i].Owner;
-                            if (owner.SealDictionary.TryGetValue(key, out var value2) && value2.GetCurrentCount() != 0)
+                            if (!owner.GetIsProtected() && owner.SealDictionary.TryGetValue(key, out var value2) && value2.GetCurrentCount() != 0)
                             {
                                 hashSet.Add(owner);
                             }
                         }
-                        flag = hashSet.Count >= BattleUtil.DoubleToLong(base.Value[eValueNumber.VALUE_4]);
+                        flag = hashSet.Count >= BattleUtil.DoubleToInt(base.Value[eValueNumber.VALUE_4]);
                         break;
                     }
                 case eIfType.CRITICAL:
@@ -195,8 +195,9 @@ namespace Elements
                     break;
                 case eIfType.BUFF_DEBUFF:
                     {
-                        UnitCtrl.BuffParamKind changeParamKind = BuffDebuffAction.GetChangeParamKind((int)_valueDictinary[eValueNumber.VALUE_3]);
-                        flag = _target.Owner.IsBuffDebuff(changeParamKind, (int)_valueDictinary[eValueNumber.VALUE_3] % 10 != 1);
+                        int param = BattleUtil.DoubleToInt(_valueDictinary[eValueNumber.VALUE_3]);
+                        UnitCtrl.BuffParamKind changeParamKind = BuffDebuffAction.GetChangeParamKind(param);
+                        flag = _target.Owner.IsBuffDebuff(changeParamKind, param % 10 != 1);
                         break;
                     }
                 case eIfType.MULTI_BOSS:
@@ -219,7 +220,11 @@ namespace Elements
                     {
                         eStateIconType eStateIconType = eStateIconType.INVALID_VALUE;
                         eStateIconType = (eStateIconType)((base.ActionDetail1 <= 6000) ? (base.ActionDetail1 - 600) : (base.ActionDetail1 - 6000));
-                        flag = _target.Owner.SealDictionary.ContainsKey(eStateIconType) && ((_valueDictinary[eValueNumber.VALUE_3] != 0f) ? ((float)_target.Owner.SealDictionary[eStateIconType].GetCurrentCount() >= _valueDictinary[eValueNumber.VALUE_3]) : (_target.Owner.SealDictionary[eStateIconType].GetCurrentCount() > 0));
+                        if (_target.Owner.SealDictionary.TryGetValue(eStateIconType, out var seal))
+                        {
+                            double threshold = _valueDictinary[eValueNumber.VALUE_3];
+                            flag = threshold != 0d ? seal.GetCurrentCount() >= BattleUtil.DoubleToInt(threshold) : seal.GetCurrentCount() > 0;
+                        }
                         break;
                     }
                     else if (ActionDetail1 >= 4000)
@@ -236,14 +241,13 @@ namespace Elements
                         int filterType = (ActionDetail1 == 2000 ? 1 : 2);
                         for (int index = 0; index < TargetList.Count && index < TargetNum; ++index)
                         {
-                            if (TargetList[index].Owner.AtkType == filterType)
-                                filterUnit.Add(TargetList[index].Owner);
+                            var owner = TargetList[index].Owner;
+                            if (owner.GetIsProtected())
+                                owner = owner.ProtectionTargetData.ProtectionParts.Owner;
+                            if (owner.AtkType == filterType)
+                                filterUnit.Add(owner);
                         }
-                        int threshold = (int)_valueDictinary[eValueNumber.VALUE_3];
-                        if (threshold <= filterUnit.Count)
-                        {
-                            flag = true;
-                        }
+                        flag = filterUnit.Count >= BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_3]);
                     }
                     else if (ActionDetail1 >= 3000)
                     {
@@ -253,6 +257,11 @@ namespace Elements
                     {
                         flag = isAbnormalState((eIfAbnormalState)(ActionDetail1 % 100), _target);
                         break;
+                    }
+                    else if (ActionDetail1 > 1500)
+                    {
+                        var state = ChangeSpeedAction.AbnormalStateDic[(ChangeSpeedAction.eChangeSpeedType)(ActionDetail1 % 100)];
+                        flag = _target.Owner.IsAbnormalState(state);
                     }
                     else if (ActionDetail1 > 1200)
                     {
@@ -351,13 +360,13 @@ namespace Elements
             
             if (!flag)
             {
-                _skill.EffectBranchId = (int)Value[eValueNumber.VALUE_2];
+                _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_2]);
                 if (ActionDetail2 != 0)
                     cancelAction(_skill.ActionParameters.Find(e => e.ActionId == ActionDetail2), _skill);
             }
             else
             {
-                _skill.EffectBranchId = (int)Value[eValueNumber.VALUE_1];
+                _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_1]);
                 if (ActionDetail3 != 0)
                     cancelAction(_skill.ActionParameters.Find(e => e.ActionId == ActionDetail3), _skill);
             }

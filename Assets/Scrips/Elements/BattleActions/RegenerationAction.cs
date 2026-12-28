@@ -53,7 +53,7 @@ namespace Elements
             action($"每秒{((eTargetType)ActionDetail2).ToString()}恢复{val}");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

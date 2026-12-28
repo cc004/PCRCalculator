@@ -4,7 +4,7 @@ namespace Elements
 {
   public class ChangeEnergyRecoveryRatioByDamage : ActionParameter
   {
-    public const float ENERGY_CHARGE_BASE_MULTIPLE = 1f;
+    public const double ENERGY_CHARGE_BASE_MULTIPLE = 1d;
 
     public override void ExecAction(
       UnitCtrl _source,

@@ -24,8 +24,7 @@ namespace Elements
 
             if (this.Value != null && this.Value.TryGetValue(0, out DoubleWithEx val))
             {
-                long intVal = double.IsPositiveInfinity(val) ? long.MinValue : (long)val;
-                attackAction.AdditionalCritical = intVal;
+                attackAction.AdditionalCritical = BattleUtil.DoubleToLong((double)val);
             }
         }
 
@@ -34,7 +33,7 @@ namespace Elements
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
         }
 
-        public override void SetLevel(float _level) 
+        public override void SetLevel(int _level)
         { 
             base.SetLevel(_level);
         }

@@ -15,6 +15,10 @@ namespace Elements
                 UnitCtrl.eAbnormalState.PHYSICS_DODGE
             },
             {
+                eNoDamageType.MAGIC_DODGE,
+                UnitCtrl.eAbnormalState.MAGIC_DODGE
+            },
+            {
                 eNoDamageType.ABNORMAL,
                 UnitCtrl.eAbnormalState.NO_ABNORMAL
             },
@@ -71,6 +75,7 @@ namespace Elements
                 case eNoDamageType.ABNORMAL:
                 case eNoDamageType.DEBUFF:
                 case eNoDamageType.BREAK_POINT:
+                case eNoDamageType.MAGIC_DODGE:
                 case eNoDamageType.NO_DAMAGE2:
                     _target.Owner.SetAbnormalState(_source, ABNORMAL_STATE_DIC[actionDetail], (float)_valueDictionary[eValueNumber.VALUE_1], this, _skill, 0f, 0f, _reduceEnergy: false, _isDamageRelease: false, 1f, _valueDictionary[eValueNumber.VALUE_3] == 0f);
                     break;
@@ -80,7 +85,7 @@ namespace Elements
             action($"{((eNoDamageType)base.ActionDetail1).GetDescription()},持续{ _valueDictionary[eValueNumber.VALUE_1]}秒");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;
@@ -101,8 +106,9 @@ namespace Elements
             [System.ComponentModel.Description("BREAK免疫")]
             BREAK_POINT = 6,
             [System.ComponentModel.Description("无敌2")]
-            NO_DAMAGE2
-
+            NO_DAMAGE2,
+            [System.ComponentModel.Description("魔法闪避")]
+            MAGIC_DODGE = 8
         }
     }
 }

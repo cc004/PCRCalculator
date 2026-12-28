@@ -18,10 +18,10 @@ namespace Elements
       if (_skill.ActionParameters.Find(e => e.ActionId == ActionDetail2).TargetList.Count == 0)
       {
         cancelAction(_skill.ActionParameters.Find(e => e.ActionId == ActionDetail1), _skill);
-        _skill.EffectBranchId = (int) Value[eValueNumber.VALUE_2];
+        _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_2]);
       }
       else
-        _skill.EffectBranchId = (int) Value[eValueNumber.VALUE_1];
+        _skill.EffectBranchId = BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_1]);
     }
 
     private void cancelAction(ActionParameter _action, Skill _skill)

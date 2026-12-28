@@ -4,37 +4,53 @@ using Cute;
 
 namespace Elements
 {
-	// Token: 0x02000836 RID: 2102
-	public class UnableStateGuardAction : ActionParameter
+	public class UnableStateGuardAction : UnableStateGuardActionBase { }
+
+	public class UnableStateGuardForExtraEffectAction : UnableStateGuardActionBase
 	{
-		// Token: 0x0600415F RID: 16735 RVA: 0x001141C4 File Offset: 0x001141C4
+		protected override eStateIconType getIconType() => eStateIconType.UNABLE_STATE_GUARD_EXTRA_EFFECT;
+		protected override SealData getSealData(UnitComponentAbnormal _componentAbnormal) => _componentAbnormal.UnableStateGuardDataForExtraEffect;
+
+		protected override void createSeal(UnitComponentAbnormal _componentAbnormal, int _maxCount, bool _isReleaseTimeLimitOnly)
+		{
+			_componentAbnormal.UnableStateGuardDataForExtraEffect = new SealData { Max = _maxCount, DisplayCount = !_isReleaseTimeLimitOnly };
+		}
+	}
+
+	public class UnableStateGuardActionBase : ActionParameter
+	{
+		protected virtual eStateIconType getIconType() => eStateIconType.UNABLE_STATE_GUARD;
+		protected virtual SealData getSealData(UnitComponentAbnormal _componentAbnormal) => _componentAbnormal.UnableStateGuardData;
+
+		protected virtual void createSeal(UnitComponentAbnormal _componentAbnormal, int _maxCount, bool _isReleaseTimeLimitOnly)
+		{
+			_componentAbnormal.UnableStateGuardData = new SealData { Max = _maxCount, DisplayCount = !_isReleaseTimeLimitOnly };
+		}
+
 		public override void ExecAction(UnitCtrl _source, BasePartsData _target, int _num, UnitActionController _sourceActionController, Skill _skill, float _starttime, Dictionary<int, bool> _enabledChildAction, ValueDictionary _valueDictionary)
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			UnitCtrl owner = _target.Owner;
-			bool flag = (int)_valueDictionary[eValueNumber.VALUE_1] == -1;
-			int num = flag ? 1 : ((int)_valueDictionary[eValueNumber.VALUE_1]);
-			if (owner.UnableStateGuardData == null)
+			bool timeOnly = (int)_valueDictionary[eValueNumber.VALUE_1] == RELEASE_TIME_LIMIT_ONLY_VALUE;
+			int count = timeOnly ? RELEASE_TIME_LIMIT_ONLY_MAX_COUNT : (int)_valueDictionary[eValueNumber.VALUE_1];
+			var component = owner.ComponentAbnormal;
+			if (getSealData(component) != null)
 			{
-				owner.UnableStateGuardData = new SealData
-				{
-					Max = num,
-					DisplayCount = !flag
-				};
+				var seal = getSealData(component);
+				seal.RemoveSeal(seal.Count, true);
+				seal.Max = count;
+				seal.DisplayCount = !timeOnly;
 			}
 			else
 			{
-				SealData unableStateGuardData = owner.UnableStateGuardData;
-				unableStateGuardData.RemoveSeal(unableStateGuardData.Count, true);
-				unableStateGuardData.Max = num;
-				unableStateGuardData.DisplayCount = !flag;
+				createSeal(component, count, timeOnly);
 			}
-			owner.OnChangeState.Call(owner, eStateIconType.UNABLE_STATE_GUARD, true);
-			owner.UnableStateGuardData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], owner, eStateIconType.UNABLE_STATE_GUARD, num);
+			owner.OnChangeState.Call(owner, getIconType(), true);
+			getSealData(component).AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], owner, getIconType(), count);
 		}
 
 		// Token: 0x06004160 RID: 16736 RVA: 0x0011427C File Offset: 0x0011427C
-		public override void SetLevel(float _level)
+		public override void SetLevel(int _level)
 		{
 			base.SetLevel(_level);
 			base.Value[eValueNumber.VALUE_1] = base.MasterData.action_value_1 + base.MasterData.action_value_2 * (double)_level;

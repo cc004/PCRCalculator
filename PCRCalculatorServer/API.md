@@ -224,7 +224,7 @@ curl --fail-with-body \
 
 整数字典的 JSON 键写成字符串，例如 `"RoleMastery": {"1": [10, 20]}`。职能数值对也接受 `{"slotLevel": 10, "enhanceLevel": 20}` 或 `{"Item1": 10, "Item2": 20}`。
 
-要让多次调用的配置可复现，应显式传入所用的强化字典，空配置使用 `{}`。`LabyrinthOwnedUnitIds` 省略或为空时，遗物被动计算回退到出战队伍。兼容字段 `LabyrinthOwnedUnitsCount`、`LabyrinthOwnedUnitRoleCounts`、`LabyrinthOwnedUnitTalentCounts` 仍存在于 DTO，当前初始化路径读取的是 `LabyrinthOwnedUnitIds`。
+要让多次调用的配置可复现，应显式传入所用的强化字典，空配置使用 `{}`。迷宫遗物优先使用 `LabyrinthOwnedUnitIds` 中去重后的有效 ID。没有有效 ID 时，可用 `LabyrinthOwnedUnitsCount` 指定持有总数，用 `LabyrinthOwnedUnitRoleCounts`、`LabyrinthOwnedUnitTalentCounts` 指定各职能和属性人数。未提供的分类按 0 处理。总数为 0 表示无人，省略总数才回退到出战队伍。
 
 ### 2.5 随机设置
 

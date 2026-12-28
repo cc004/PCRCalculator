@@ -22,9 +22,9 @@ namespace Elements
 		}
 
 		// Token: 0x06003D7C RID: 15740 RVA: 0x00101610 File Offset: 0x00101610
-		public override void OnEnter(BasePartsData _parts, UnitCtrl _source)
+		public override void OnEnter(BasePartsData _parts)
 		{
-			base.OnEnter(_parts, _source);
+			base.OnEnter(_parts);
 			UnitCtrl owner = _parts.Owner;
 			int num;
 			this.alreadyExecedTargetCount.TryGetValue(owner, out num);
@@ -34,6 +34,7 @@ namespace Elements
             {
                 return;
             }
+            ActionParameter.SourceFieldIndex = fieldIndex;
             if (BattleManager.IsReleaseSkillHasteLogic)
                 owner.AddOverwriteAbnormalState(this.ActionCounter, new OverwriteAbnormalStateData(_parts, base.Source, base.Skill, this.ActionParameter, this.AbnormalState, this.EffectValue));
             else
@@ -41,9 +42,9 @@ namespace Elements
         }
 
         // Token: 0x06003D7D RID: 15741 RVA: 0x00101680 File Offset: 0x00101680
-        public override void OnExit(BasePartsData _parts, UnitCtrl _source)
+        public override void OnExit(BasePartsData _parts)
 		{
-			base.OnExit(_parts, _source);
+			base.OnExit(_parts);
 			UnitCtrl owner = _parts.Owner;
 			Dictionary<UnitCtrl, int> dictionary = this.alreadyExecedTargetCount;
 			UnitCtrl key = owner;
@@ -54,13 +55,13 @@ namespace Elements
 				return;
 			}
             if (BattleManager.IsReleaseSkillHasteLogic)
-                owner.RemoveOverwriteAbnormalState(this.ActionCounter);
+                owner.RemoveOverwriteAbnormalState(this.ActionCounter, fieldIndex);
             else
                 owner.RemoveOverwriteAbnormalStateOld(this.ActionCounter);
         }
 
         // Token: 0x06003D7E RID: 15742 RVA: 0x001016D0 File Offset: 0x001016D0
-        public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict)
+        public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict = false)
 		{
 			base.ResetTarget(_unit, _abnormalState, _strict);
 			if (_strict)
@@ -94,7 +95,7 @@ namespace Elements
                 {
                     if (BattleManager.IsReleaseSkillHasteLogic)
                         TargetList.Remove(basePartsData);
-                    this.OnExit(basePartsData, _unit);
+                    this.OnExit(basePartsData);
                 }
             }
         }
@@ -114,7 +115,7 @@ namespace Elements
 		public UnitCtrl.eOverwriteAbnormalState AbnormalState;
 
 		// Token: 0x04002B05 RID: 11013
-		public float EffectValue;
+		public double EffectValue;
 
 		// Token: 0x04002B06 RID: 11014
 		public bool IsShowUniqueEffect;

@@ -40,7 +40,7 @@ namespace Elements
       _target.Owner.AddPassiveSeal((ePassiveTiming)ActionDetail1, _data);
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;

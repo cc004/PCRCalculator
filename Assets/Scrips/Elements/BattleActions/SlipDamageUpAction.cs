@@ -68,7 +68,7 @@ namespace Elements
     }
 
     // RVA: 0x2199150 Offset: 0x2199150 VA: 0x2199150 Slot: 9
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     { 
       base.SetLevel(_level);
     }

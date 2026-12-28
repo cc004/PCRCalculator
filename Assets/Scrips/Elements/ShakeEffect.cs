@@ -1,6 +1,6 @@
 ﻿using System;
 using UnityEngine;
-using Random = UnityEngine.Random;
+using PCRCaculator.Guild;
 
 namespace Elements
 {
@@ -61,13 +61,23 @@ namespace Elements
       int numberOfShake1 = numberOfShake;
       float curVal = EasingFrequency.GetCurVal(deltaTime);
       //CurrentAmplutude = EasingAmplitude.GetCurVal(deltaTime);
-      numberOfShake = (int) (curVal * 2.0 * 3.14159274101257 * timer / 3.14159274101257 / 2.0);
+      // Keep each single-precision operation in the CN order. Simplifying
+      // the expression or dropping casts shifts draws on Unity Mono at
+      // steps 42/45 even when the same expression passes on .NET.
+      float radiansPerSecond = (float)((curVal + curVal) * Mathf.PI);
+      float radians = (float)(radiansPerSecond * timer);
+      float halfTurns = (float)(radians / Mathf.PI);
+      numberOfShake = (int)(halfTurns * 0.5f);
       int numberOfShake2 = numberOfShake;
       if (numberOfShake1 != numberOfShake2 && ShakeType == ShakeType.RANDOM)
-          //Rotation = Random.Range(0.0f, 360f);
       {
-          Random.Range(0, 360);
-          ++Battle.BattleManager.randomCounter;
+          float angle = UnityEngine.Random.Range(0f, 360f);
+          var data = new RandomData(owner, null, skill?.SkillId ?? 0, RandomData.RandomShake, 0)
+          {
+              id = Battle.BattleManager.randomCounter++,
+              randomResult = (int)angle
+          };
+          Battle.BattleManager.OnCallRandom?.Invoke(data);
       }
       //CurrentShakePos = new Vector3(CurrentAmplutude * Mathf.Sin((float) (curVal * 2.0 * 3.14159274101257) * timer) * Mathf.Cos((float) (Rotation / 180.0 * 3.14159274101257)), CurrentAmplutude * Mathf.Sin((float) (curVal * 2.0 * 3.14159274101257) * timer) * Mathf.Sin((float) (Rotation / 180.0 * 3.14159274101257)), 0.0f);
       if (timer <= (double) Duration)
