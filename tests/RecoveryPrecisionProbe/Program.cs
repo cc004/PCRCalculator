@@ -87,6 +87,26 @@ UnitCtrl Target()
     return unit;
 }
 var healed = Target();
+
+{
+    var cleared = Target();
+    var source = new AccumulativeDamageSourceData(eAccumulativeDamageType.FIXED, 1, 1);
+    cleared.AccumulativeDamageDataDictionary[healed] = new();
+    cleared.AccumulativeDamageSourceDataDictionary[1] = source;
+    cleared.AccumulativeDamageDataForAllEnemyDictionary[source] = new();
+    cleared.AddAbnormalEffectTimeDataDictionary[UnitCtrl.eAbnormalState.SLOW] = new();
+    cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
+    var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
+    cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
+    cleared.CureAllAbnormalState();
+    Check(cleared.AccumulativeDamageDataDictionary.Count == 0 &&
+        cleared.AccumulativeDamageSourceDataDictionary.Count == 0 &&
+        cleared.AccumulativeDamageDataForAllEnemyDictionary.Count == 0, "clear all accumulated damage sources");
+    Check(cleared.AddAbnormalEffectTimeDataDictionary.Count == 0 && cleared.AbnormalStateForceHitData.Count == 0,
+        "clear status duration and forced hits");
+    Check(!critical.Enable && critical.Timer == 0, "stop guaranteed critical on the live entry");
+}
+
 var states = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
     .GetValue(healed)!;
 states[(int)UnitCtrl.eAbnormalState.DECREASE_HEAL] = true;

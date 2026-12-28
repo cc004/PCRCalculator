@@ -7415,12 +7415,26 @@ this.updateCurColor();
             ClearKnightGuard();
             ClearGuts();
             ClearAwe();
+            AccumulativeDamageDataDictionary.Clear();
+            AccumulativeDamageSourceDataDictionary.Clear();
+            AccumulativeDamageDataForAllEnemyDictionary.Clear();
             DamageSealDataDictionary.Clear();
             DamageOnceOwnerSealDateDictionary.Clear();
             AttackSealDataDictionary.Clear();
             DamageOwnerSealDataDictionary.Clear();
+            AddAbnormalEffectTimeDataDictionary.Clear();
             UbIsDisableByChangePattern = false;
             passiveSealDictionary.Clear();
+            AbnormalStateForceHitData.Clear();
+            if (everyAttackCriticalData != null)
+            {
+                foreach (var data in everyAttackCriticalData.Values)
+                {
+                    data.Enable = false;
+                    data.Timer = 0f;
+                    OnChangeState.Call(this, data.IconType, false);
+                }
+            }
 
         }
         public void ClearAwe()
