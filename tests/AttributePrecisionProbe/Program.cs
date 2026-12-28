@@ -39,6 +39,14 @@ long cap(long value, long buff)
 Check(cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
 Check(cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
 Check(cap(-10, 30) == 30, "nonnegative base");
+var sword = new EquipmentData(103012, "龙纹剑", 3, new BaseData { Hp = 115 }, new BaseData { Hp = 38.4f });
+var armor = new EquipmentData(103311, "armor", 3, new BaseData { Hp = 245 }, new BaseData { Hp = 81.7f });
+Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
+Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
+Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
+var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f }, new BaseData { Atk = 0.2f });
+Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
+
 var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
 var initial = new BaseData();
 initial.dataint[0] = 1025;
