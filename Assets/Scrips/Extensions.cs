@@ -7,26 +7,46 @@ using System.Linq;
 public static class Extensions
 {
     public static BaseData CalcUniqueValue(this unique_equip_enhance_rate[] rates, int level)
+        => CalcEquipParameter(new BaseData(), rates, level, null, 0);
+
+    internal static BaseData CalcEquipParameter(this BaseData equipment, unique_equip_enhance_rate[] first, int firstLevel,
+        unique_equip_enhance_rate[] second, int secondLevel)
+    {
+        var totals = new double[equipment.dataint.Length];
+        for (int i = 0; i < totals.Length; i++)
+            totals[i] = equipment.dataint[i] / 100d;
+        if (first != null) AddUniqueValues(totals, first, firstLevel);
+        if (second != null) AddUniqueValues(totals, second, secondLevel);
+
+        // 两件专武的基础值和成长都计入后，才对整套装备的属性取整。
+        for (int i = 0; i < totals.Length; i++)
+        {
+            int whole = (int)totals[i];
+            if (BattleUtil.LessThanOrApproximately(whole + 0.5, totals[i])) whole++;
+            equipment.SetWholeParameter((eParamType)(i + 1), whole);
+        }
+        return equipment;
+    }
+
+    private static void AddUniqueValues(double[] totals, unique_equip_enhance_rate[] rates, int level)
     {
         var item = rates[0].baseData;
-        var result = item.GetBaseData();
-        if (rates[0] is unique_equipment_enhance_rate legacy)
-        {
-            for (int i = 0; i < result.dataint.Length; i++)
-            {
-                double rate = ConvertFloatToDouble(legacy.GetFloatValue((eParamType)(i + 1)));
-                result.dataint[i] += (long)Math.Ceiling(rate * (level - 1)) * 100;
-            }
-            return result;
-        }
-
-        var current = rates.OrderByDescending(r => r.min_lv).FirstOrDefault(r => r.min_lv - 1 <= level);
-        if (current == null) return result;
-
+        var legacy = rates[0] as unique_equipment_enhance_rate;
+        var current = legacy == null
+            ? rates.OrderByDescending(r => r.min_lv).FirstOrDefault(r => r.min_lv - 1 <= level)
+            : null;
         var bonus = item.bonuses?.OrderByDescending(b => b.min_lv).FirstOrDefault(b => b.min_lv <= level);
-        for (int i = 0; i < result.dataint.Length; i++)
+        for (int i = 0; i < totals.Length; i++)
         {
             var type = (eParamType)(i + 1);
+            totals[i] += ConvertFloatToDouble(item.GetFloatValue(type));
+            if (legacy != null)
+            {
+                totals[i] += Math.Ceiling(ConvertFloatToDouble(legacy.GetFloatValue(type)) * (level - 1));
+                continue;
+            }
+            if (current == null) continue;
+
             double start = 0;
             foreach (var prior in rates)
             {
@@ -34,12 +54,10 @@ public static class Extensions
                 start += ConvertFloatToDouble(prior.GetFloatValue(type) * (prior.max_lv - prior.min_lv + 1));
             }
 
-            // 国服当前段先用 Single 乘加，转为 Double 后与前段合计，只向上取整一次。
             float growth = current.GetFloatValue(type) * (level - current.min_lv + 1);
             growth = (bonus?.GetFloatValue(type) ?? 0f) + growth;
-            result.dataint[i] += (long)Math.Ceiling(start + ConvertFloatToDouble(growth)) * 100;
+            totals[i] += Math.Ceiling(start + ConvertFloatToDouble(growth));
         }
-        return result;
     }
 
     private static double ConvertFloatToDouble(float value) => (double)(decimal)value;

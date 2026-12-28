@@ -86,6 +86,27 @@ unique.bonuses = new[]
 };
 Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
 Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
+var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
+{
+    baseData = new() { hp = 100.499, atk = 100.5, def = 12_345_678 }, min_lv = 2, max_lv = -1
+} };
+var boundary = fractionalUnique.CalcUniqueValue(1);
+Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)eParamType.DEF - 1] == 1_234_568_000L,
+    $"unique base conversion: {boundary.RealHp}, {boundary.Atk}, {boundary.dataint[(int)eParamType.DEF - 1]}");
+{
+    var saved = MainManager.Instance;
+    var equipmentManager = MainManager.Instance = new MainManager();
+    var wearer = new PCRCaculator.UnitData { unitId = 200000, uniqueEqLv = 1, uniqueEq2Lv = 1 };
+    equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
+    equipmentManager.UniqueEquipmentDataDic[wearer.unitId] = fractionalUnique;
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new() { baseData = new() { hp = 0.002 }, min_lv = 2, max_lv = -1 }
+    };
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
+        "combine both unique slots before rounding");
+    MainManager.Instance = saved;
+}
 var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
 Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
 
