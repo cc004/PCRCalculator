@@ -1080,9 +1080,9 @@ namespace PCRCaculator.SQL
                 dic2Task,
                 () => Dic8 = GetEquipmentData()));
             tasks.Add(
-                Task.Run(() => Dic9 = GetUEQData()));
+                Task.Run(() => Dic9 = GetUEQData(1)));
             tasks.Add(
-                Task.Run(() => Dic92 = GetUEQ2Data()));
+                Task.Run(() => Dic92 = GetUEQData(2)));
             tasks.Add(
                 Task.Run(() => Pair = GetUnitStoryData()));
             tasks.Add(
@@ -1940,7 +1940,7 @@ namespace PCRCaculator.SQL
             return dic;
         }
 
-        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQData()
+        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQData(int slot)
         {
             var dic = GetDatasDic<unit_unique_equipment>(
                 x => x.equip_id)?.ToDictionary(p => p.Key, p => p.Value as unit_unique_equip);
@@ -1949,28 +1949,13 @@ namespace PCRCaculator.SQL
 
             var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
 
-            return Combine(GetDatas<unique_equip_enhance_rate>(), GetDatas<unique_equipment_enhance_rate>())
-                .GroupBy(x => x.equipment_id)
-                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == 1)
-                .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
-                {
-                    x.baseData = basearr[x.equipment_id];
-                    return x;
-                }).ToArray());
-        }
-
-        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQ2Data()
-        {
-            var dic = GetDatasDic<unit_unique_equipment>(
-                x => x.equip_id)?.ToDictionary(p => p.Key, p => p.Value as unit_unique_equip);
-
-            dic = dic ?? GetDatasDic<unit_unique_equip>(x => x.equip_id);
-
-            var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
+            foreach (var group in GetOptionalDatas<unique_equipment_bonus>().GroupBy(b => b.equipment_id))
+                if (basearr.TryGetValue(group.Key, out var item))
+                    item.bonuses = group.ToArray();
 
             return Combine(GetDatas<unique_equip_enhance_rate>(), GetDatas<unique_equipment_enhance_rate>())
                 .GroupBy(x => x.equipment_id)
-                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == 2)
+                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == slot)
                 .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
                 {
                     x.baseData = basearr[x.equipment_id];

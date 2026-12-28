@@ -116,11 +116,11 @@ namespace PCRCaculator
             }
             if (a.uniqueEqLv > 0 && unitId <= 200000 && MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(a.unitId, out var value3))
             {
-                result += BaseData.CeilToInt(value3.CalcUniqueValue(a.uniqueEqLv));
+                result += value3.CalcUniqueValue(a.uniqueEqLv);
             }
             if (a.uniqueEq2Lv >= 0 && unitId <= 200000 && MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(a.unitId, out var value4))
             {
-                result += BaseData.CeilToInt(value4.CalcUniqueValue(a.uniqueEq2Lv));
+                result += value4.CalcUniqueValue(a.uniqueEq2Lv);
             }
 
             return result;
@@ -254,7 +254,7 @@ namespace PCRCaculator
                 {
                     if (MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(a.unitId, out var equipmentData))
                     {
-                        d1 += BaseData.CeilToInt(equipmentData.CalcUniqueValue(a.uniqueEqLv));
+                        d1 += equipmentData.CalcUniqueValue(a.uniqueEqLv);
                     }
                 }
                 //计算专武2加成
@@ -262,7 +262,7 @@ namespace PCRCaculator
                 {
                     if (MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(a.unitId, out var equipmentData))
                     {
-                        d1 += BaseData.CeilToInt(equipmentData.CalcUniqueValue(a.uniqueEq2Lv));
+                        d1 += equipmentData.CalcUniqueValue(a.uniqueEq2Lv);
                     }
                 }
 

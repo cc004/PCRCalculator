@@ -792,8 +792,15 @@ namespace PCRCaculator.SQL
         return ids;*/
         }
     }
+    public class unique_equipment_bonus : DbBaseData
+    {
+        public int equipment_id { get; set; }
+        public int min_lv { get; set; }
+    }
     public class unique_equipment_data : DbBaseData
     {
+        public unique_equipment_bonus[] bonuses;
+
         [PrimaryKey]
         public int equipment_id { get; set; }
         public string equipment_name { get; set; }

@@ -45,6 +45,22 @@ Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
 
+var unique = new PCRCaculator.SQL.unique_equipment_data { hp = 25, magic_str = 96, physical_critical = 12 };
+var rates = new[]
+{
+    new PCRCaculator.SQL.unique_equip_enhance_rate
+    {
+        baseData = unique, hp = 1.25, magic_str = 4.8, physical_critical = 0.6, min_lv = 2, max_lv = 260
+    },
+    new PCRCaculator.SQL.unique_equip_enhance_rate { baseData = unique, hp = 1.25, min_lv = 261, max_lv = -1 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 25 && rates.CalcUniqueValue(2).RealHp == 27, "unique HP growth");
+var single = rates.CalcUniqueValue(166);
+Check(single.Magic_str == 889 && single.Physical_critical == 112, "convert after Single multiplication");
+Check(rates.CalcUniqueValue(261).RealHp == 350, "ceil after combining both growth segments");
+unique.bonuses = new[] { new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 290, hp = 1.5 } };
+Check(rates.CalcUniqueValue(289).RealHp == 385 && rates.CalcUniqueValue(290).RealHp == 388, "bonus before ceil");
+
 var statOwner = new UnitCtrl();
 statOwner.EnergyRecoveryRate = 16_777_217;
 Check(statOwner.EnergyRecoveryRateZero == 16_777_217, "TP recovery rate stays integral");
