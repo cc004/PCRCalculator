@@ -57,6 +57,27 @@ double virtualGain = received(1d, double.PositiveInfinity);
 Check(double.IsFinite(virtualGain) && clamp(virtualGain, 1000d) == 1000d &&
     virtualGain * 0d == 0d, "virtual enemy with a disabled or ordinary gain");
 
+var beforeAction = BattleManager.Instance;
+try
+{
+    var target = new UnitCtrl();
+    var battle = BattleManager.Instance = new BattleManager { skipping = true };
+    var turns = new CoroutineManager();
+    turns.Init(new());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
+    typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, battle);
+    target.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.MAGIC_DODGE, new());
+    var dodge = new NoDamageAction { ActionDetail1 = 8, ActionType = eActionType.NO_DAMAGE, SkipAppendIsAlreadyExeced = true };
+    dodge.Initialize();
+    dodge.ActionEffectList = new();
+    dodge.ExecAction(target, new BasePartsData { Owner = target }, 0, null, new Skill(), 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = 10, [eValueNumber.VALUE_3] = 0 }, _ => { });
+    Check(target.IsAbnormalState(UnitCtrl.eAbnormalState.MAGIC_DODGE) &&
+        !target.IsAbnormalState(UnitCtrl.eAbnormalState.PHYSICS_DODGE), "apply magic dodge through action 21/8");
+}
+finally { BattleManager.Instance = beforeAction; }
+
 Check(clamp(998.998d + received(1.002d, 1d), 1000d) == 1000d, "full after damage");
 Check(clamp(998.998d + 1002 / 1000f, 1000d) == 999.999d, "float counterexample");
 Check(clamp(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, "multiply before truncation");
