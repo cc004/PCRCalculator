@@ -19,6 +19,11 @@ using static UnityEngine.UI.GridLayoutGroup;
 using Attachment = Spine.Attachment;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
+#if DONT_USE_EX
+using GutsHeal = System.Int64;
+#else
+using GutsHeal = Elements.LongWithEx;
+#endif
 //using Cute.Cri.Movie;
 //using Elements.Data;
 
@@ -10252,7 +10257,7 @@ this.updateCurColor();
         public void AddGuts(
             eStateIconType iconType,
             eInhibitHealType inhibitHealType,
-            LongWithEx healValue,
+            GutsHeal healValue,
             float limitTime,
             int remainCount,
             int remainMaxCount,

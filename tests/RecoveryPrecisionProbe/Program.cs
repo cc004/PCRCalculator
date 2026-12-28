@@ -293,6 +293,25 @@ try
     var turns = new CoroutineManager();
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    {
+        var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
+        Check(typeof(UnitCtrl).GetMethod("AddGuts")!.GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetConstructors().Single().GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetMethod("AddRemainCount")!.GetParameters()[1].ParameterType == healType,
+              "guts passes the same heal type through creation and subsequent seals");
+        var owner = Target();
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_000L,
+            30f, 1, 2, null, null, null, owner);
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_001L,
+            30f, 1, 2, null, null, null, owner);
+        var guts = ((Dictionary<eStateIconType, GutsData>)typeof(UnitCtrl)
+            .GetProperty("gutsDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!)[eStateIconType.NONE];
+        var stored = (System.Collections.IDictionary)typeof(GutsData)
+            .GetField("healValue", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(guts)!;
+        Check(stored.Values.Cast<object>().Select(x => x is long l ? l : (long)(LongWithEx)x).Order()
+            .SequenceEqual(new long[] { 5_000_000_000L, 5_000_000_001L }), "guts seals preserve Int64 heals");
+    }
+
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var target = Target();
     target.IsBoss = true;
