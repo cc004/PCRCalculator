@@ -36,7 +36,7 @@ namespace Elements
 				Source = _source,
 				Skill = _skill,
 				ActionParameter = this,
-				ActionCounter = base.battleManager.CJJBDIJPHJE,
+				ActionCounter = base.battleManager.ChangeSpeedOverwriteFieldCounter,
 				UniqueEffectPrefab = uniqueEffectPrefab,
 				UniqueEffectPrefabLeft = uniqueEffectPrefabLeft,
 				IsShowUniqueEffect = (base.ActionDetail2 == 1)

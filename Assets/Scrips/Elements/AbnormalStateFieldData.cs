@@ -55,7 +55,7 @@ namespace Elements
       SourceActionController.ExecAction(TargetAction, Skill, _parts, 0, 0.0f, _ignoreProtect: true);
     }
 
-    public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict)
+    public override void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict = false)
     {
       base.ResetTarget(_unit, _abnormalState, _strict);
       if (_strict)

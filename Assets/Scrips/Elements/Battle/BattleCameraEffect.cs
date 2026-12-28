@@ -25,7 +25,7 @@ namespace Elements.Battle
             this.battleManager = parent;
         }
 
-        public void StartShake(ShakeEffect shake, Skill skill, UnitCtrl unit)
+        public void StartShake(ShakeEffect shake, Skill skill, UnitCtrl unit = null)
         {
             if (shake.ShakeType == ShakeType.RANDOM)
             {

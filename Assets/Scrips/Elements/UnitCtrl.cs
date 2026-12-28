@@ -3044,9 +3044,9 @@ this.updateCurColor();
             // TODO where is position?
             var teamEnhanceParameter = _teamEnhanceParameter;
             teamEnhanceParameter?.UpdateCombinedData();
-            SetAdditiveAtkForTalentLevel(teamEnhanceParameter);
+            setAdditiveAtkForTalentLevel(teamEnhanceParameter);
             SetTalentEnhance(teamEnhanceParameter);
-            SetRoleEnhance(teamEnhanceParameter);
+            setRoleEnhance(teamEnhanceParameter);
             SetConnectRankStatus(_data, 0); // TODO systemId in 讨魔战线, connect rank bonus diff
             SetLabyrinthEnhance(labyrinthEnhanceParameter);
             SetLabyrinthRelicPassiveEnhance(labyrinthRelicPassiveParameter);
@@ -3111,7 +3111,7 @@ this.updateCurColor();
         private long additiveAtkForTalentLevel = 0; // 0x38
 
         // RVA: 0x2851CC0 Offset: 0x2851CC0 VA: 0x2851CC0
-        public void SetAdditiveAtkForTalentLevel(TeamEnhanceParameter _teamEnhanceParameter)
+        private void setAdditiveAtkForTalentLevel(TeamEnhanceParameter _teamEnhanceParameter)
         {
             if (_teamEnhanceParameter == null)
                 return;
@@ -3175,7 +3175,7 @@ this.updateCurColor();
         }
 
         // RVA: 0x2852008 Offset: 0x2852008 VA: 0x2852008
-        public void SetRoleEnhance(TeamEnhanceParameter _teamEnhanceParameter)
+        private void setRoleEnhance(TeamEnhanceParameter _teamEnhanceParameter)
         {
             if (_teamEnhanceParameter == null || this == null)
                 return;
@@ -4205,7 +4205,7 @@ this.updateCurColor();
         {
             while (true)
             {
-                updateAttackTargetImpl(GetTauntSource());
+                UpdateAttackTargetImpl(GetTauntSource());
                 yield return null;
             }
         }
@@ -4263,7 +4263,7 @@ this.updateCurColor();
         private float lastSearchDistance = -1f;
         private float lastSearchDistanceForSkillReady = -1f;
 
-        public void updateAttackTargetImpl(BasePartsData _tauntSource)
+        public void UpdateAttackTargetImpl(BasePartsData _tauntSource)
         {
             List<UnitCtrl> unitCtrlList1 = IsOther ? battleManager.UnitList : battleManager.EnemyList;
             float _distance = SearchAreaSize;
@@ -4582,22 +4582,22 @@ this.updateCurColor();
             {
                 m_bPause = value;
                 if (m_bPause)
-                    setMotionPause();
+                    SetMotionPause();
                 else if (!IsUnableActionState() || specialSleepStatus != eSpecialSleepStatus.INVALID)
-                    setMotionResume();
+                    SetMotionResume();
                 //this.PauseSound(this.m_bPause);
                 princessFormProcessor.Pause(m_bPause);
             }
         }
 
-        private void setMotionResume()
+        public void SetMotionResume()
         {
             if (!(GetCurrentSpineCtrl() != null))
                 return;
             GetCurrentSpineCtrl().Resume();
         }
 
-        private void setMotionPause()
+        public void SetMotionPause()
         {
             if (battleManager == null || battleManager.BlackoutUnitTargetList == null || (battleManager.BlackoutUnitTargetList.Contains(this) || !(GetCurrentSpineCtrl() != null)))
                 return;
@@ -6210,7 +6210,7 @@ this.updateCurColor();
                             currentSpineCtrl3.IsPlayAnimeBattle = false;
                             currentSpineCtrl3.IsStopState = false;
                         }
-                        setMotionResume();
+                        SetMotionResume();
                         this.isContinueIdleForPauseAction = false;
                     }
                     break;
@@ -6245,7 +6245,7 @@ this.updateCurColor();
                         bool _isDamageAnimBeforeSleep = currentSpineCtrl1.AnimationName == currentSpineCtrl1.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMEGE, MotionPrefix) || currentSpineCtrl1.AnimationName == currentSpineCtrl1.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMAGE_MULTI_TARGET, _index2: PartsMotionPrefix);
                         if (CurrentState != ActionState.DAMAGE)
                             SetState(ActionState.DAMAGE, _quiet: true);
-                        if (!IsUnableActionState(eAbnormalState.SLEEP) && currentSpineCtrl1.HasSpecialSleepAnimatilon(MotionPrefix) && !currentSpineCtrl1.CheckPlaySpecialSleepAnimeExceptRelease(MotionPrefix))
+                        if (!isUnableActionState(eAbnormalState.SLEEP) && currentSpineCtrl1.HasSpecialSleepAnimatilon(MotionPrefix) && !currentSpineCtrl1.CheckPlaySpecialSleepAnimeExceptRelease(MotionPrefix))
                         {
                             specialSleepStatus = eSpecialSleepStatus.START;
                             battleManager.AppendCoroutine(playSleepAnime(_isDamageAnimBeforeSleep, GetCategoryDataSafe(eAbnormalStateCategory.SLEEP).IsDamageRelease), ePauseType.IGNORE_BLACK_OUT);
@@ -6257,7 +6257,7 @@ this.updateCurColor();
                         if (currentSpineCtrl1.HasSpecialSleepAnimatilon(MotionPrefix))
                         {
                             currentSpineCtrl1.IsStopState = false;
-                            releaseSleepAnime();
+                            ReleaseSleepAnime();
                         }
                         shiftAbnormalColor();
                         isContinueIdleForPauseAction = false;
@@ -6330,9 +6330,9 @@ this.updateCurColor();
                         if (CurrentState != ActionState.DAMAGE)
                             SetState(ActionState.DAMAGE);
                         currentSpineCtrl2.IsStopState = true;
-                        setMotionResume();
+                        SetMotionResume();
                         PlayAnime(eSpineCharacterAnimeId.IDLE, MotionPrefix);
-                        setMotionPause();
+                        SetMotionPause();
                         isContinueIdleForPauseAction = true;
                         specialSleepStatus = eSpecialSleepStatus.INVALID;
                         break;
@@ -6397,7 +6397,7 @@ this.updateCurColor();
                             currentSpineCtrl2.IsPlayAnimeBattle = false;
                             currentSpineCtrl2.IsStopState = false;
                         }
-                        setMotionResume();
+                        SetMotionResume();
                         isContinueIdleForPauseAction = false;
                     }
                     break;
@@ -6411,7 +6411,7 @@ this.updateCurColor();
                             {
                                 SetState(ActionState.DAMAGE, 0, 0, _quiet: true);
                             }
-                            if (!IsUnableActionState(eAbnormalState.SLEEP) && currentSpineCtrl3.HasSpecialSleepAnimatilon(MotionPrefix) && !currentSpineCtrl3.CheckPlaySpecialSleepAnimeExceptRelease(MotionPrefix))
+                            if (!isUnableActionState(eAbnormalState.SLEEP) && currentSpineCtrl3.HasSpecialSleepAnimatilon(MotionPrefix) && !currentSpineCtrl3.CheckPlaySpecialSleepAnimeExceptRelease(MotionPrefix))
                             {
                                 specialSleepStatus = eSpecialSleepStatus.START;
                                 battleManager.AppendCoroutine(playSleepAnime(isDamageAnimBeforeSleep, GetCategoryDataSafe(eAbnormalStateCategory.SLEEP).IsDamageRelease), ePauseType.IGNORE_BLACK_OUT);
@@ -6558,9 +6558,9 @@ this.updateCurColor();
                                 SetState(ActionState.DAMAGE);
                             }
                             currentSpineCtrl.IsStopState = true;
-                            setMotionResume();
+                            SetMotionResume();
                             PlayAnime(eSpineCharacterAnimeId.IDLE, MotionPrefix);
-                            setMotionPause();
+                            SetMotionPause();
                             isContinueIdleForPauseAction = true;
                             specialSleepStatus = eSpecialSleepStatus.INVALID;
                         }
@@ -6735,7 +6735,7 @@ this.updateCurColor();
             }
         }
 
-        private void releaseSleepAnime()
+        public void ReleaseSleepAnime()
         {
             BattleSpineController currentSpineCtrl = GetCurrentSpineCtrl();
             if (!currentSpineCtrl.HasSpecialSleepAnimatilon(MotionPrefix))
@@ -7300,7 +7300,7 @@ this.updateCurColor();
             return true;
         }
 
-        public bool IsUnableActionState(eAbnormalState _removeCheckState)
+        private bool isUnableActionState(eAbnormalState _removeCheckState)
         {
             if ((!IsAbnormalState(eAbnormalState.PARALYSIS) || _removeCheckState == eAbnormalState.PARALYSIS) && (!IsAbnormalState(eAbnormalState.FREEZE) || _removeCheckState == eAbnormalState.FREEZE) && (!IsAbnormalState(eAbnormalState.SLEEP) || _removeCheckState == eAbnormalState.SLEEP) && (!IsAbnormalState(eAbnormalState.CHAINED) || _removeCheckState == eAbnormalState.CHAINED) && (!IsAbnormalState(eAbnormalState.CHAINED_ACN) || _removeCheckState == eAbnormalState.CHAINED_ACN) && (!IsAbnormalState(eAbnormalState.STUN) || _removeCheckState == eAbnormalState.STUN) && (!IsAbnormalState(eAbnormalState.STUN2) || _removeCheckState == eAbnormalState.STUN2) && (!IsAbnormalState(eAbnormalState.NPC_STUN) || _removeCheckState == eAbnormalState.NPC_STUN) && (!IsAbnormalState(eAbnormalState.STONE) || _removeCheckState == eAbnormalState.STONE) && (!IsAbnormalState(eAbnormalState.DETAIN) || _removeCheckState == eAbnormalState.DETAIN) && (!IsAbnormalState(eAbnormalState.FAINT) || _removeCheckState == eAbnormalState.FAINT) && (!IsAbnormalState(eAbnormalState.PAUSE_ACTION) || _removeCheckState == eAbnormalState.PAUSE_ACTION) && (!IsAbnormalState(eAbnormalState.CRYSTALIZE) || _removeCheckState == eAbnormalState.CRYSTALIZE))
             {
@@ -8156,12 +8156,12 @@ this.updateCurColor();
             if (_isBuff)
             {
                 clearHistoryBuff();
-                ClearedBuffFieldIndex = battleManager.MCLFFJEFMIF;
+                ClearedBuffFieldIndex = battleManager.FieldIndex;
             }
             else
             {
                 clearHistoryDebuff();
-                ClearedDebuffFieldIndex = battleManager.MCLFFJEFMIF;
+                ClearedDebuffFieldIndex = battleManager.FieldIndex;
             }
 
             dispelBuffDebuffImmediately();
@@ -8282,7 +8282,7 @@ this.updateCurColor();
                         ++buffCounter;
                         if (_triggerCall)
                         {
-                            execPassiveSeal(PassiveSealAction.ePassiveTiming.BUFF);
+                            ExecPassiveSeal(PassiveSealAction.ePassiveTiming.BUFF);
                             OnSetBuffForEnchantTrigger?.Invoke();
                         }
                     }
@@ -8291,7 +8291,7 @@ this.updateCurColor();
                         debuffCounterDictionary[_kind]++;
                         ++debuffCounter;
                         if (_triggerCall)
-                            execPassiveSeal(PassiveSealAction.ePassiveTiming.DEBUFF);
+                            ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DEBUFF);
                     }
                 }
                 else if (_isBuff)
@@ -8835,7 +8835,7 @@ this.updateCurColor();
             AppendCoroutine(knightGuardCoroutine, ePauseType.SYSTEM);
         }
 
-        public IEnumerator updateKnightGuard()
+        private IEnumerator updateKnightGuard()
         {
             UnitCtrl JEOCPILJNAD = this;
             while (JEOCPILJNAD.knightGuardCoroutine != null)
@@ -9023,7 +9023,7 @@ this.updateCurColor();
         });
         }
 
-		public void execPassiveSeal(PassiveSealAction.ePassiveTiming _timing)
+		public void ExecPassiveSeal(PassiveSealAction.ePassiveTiming _timing)
 		{
 			List<PassiveSealData> value = null;
 			if (!passiveSealDictionary.TryGetValue(_timing, out value))
@@ -9561,7 +9561,7 @@ this.updateCurColor();
             return num;
         }
 
-        public void applyPassiveSkillValue(bool _first)
+        private void applyPassiveSkillValue(bool _first)
         {
             if (IsSummonOrPhantom)
                 return;
@@ -10310,7 +10310,7 @@ this.updateCurColor();
                 && ((0x3FFFFFFFFFFDUL >> actionTypeValue) & 1UL) == 0UL;
         }
 
-        private void ApplyReductionDamage(
+        private void applyReductionDamage(
             DamageData damageData,
             Skill skill,
             int actionId,
@@ -10325,7 +10325,7 @@ this.updateCurColor();
             ActionParameter actionParameter = skill?.ActionParameters?.Find(x => x.ActionId == actionId);
             if (damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.REDUCTION_ATK_DAMAGE))
             {
-                ApplyReductionDamageImpl(
+                applyReductionDamageImpl(
                     damageData,
                     ref damage,
                     ref damageForEnergy,
@@ -10336,7 +10336,7 @@ this.updateCurColor();
             }
             else if (damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.REDUCTION_MGC_DAMAGE))
             {
-                ApplyReductionDamageImpl(
+                applyReductionDamageImpl(
                     damageData,
                     ref damage,
                     ref damageForEnergy,
@@ -10348,7 +10348,7 @@ this.updateCurColor();
 
             if (IsAbnormalState(eAbnormalState.REDUCTION_ALL_DAMAGE))
             {
-                ApplyReductionDamageImpl(
+                applyReductionDamageImpl(
                     damageData,
                     ref damage,
                     ref damageForEnergy,
@@ -10359,7 +10359,7 @@ this.updateCurColor();
             }
         }
 
-        private void ApplyReductionDamageImpl(
+        private void applyReductionDamageImpl(
             DamageData damageData,
             ref DoubleWithEx damage,
             ref DoubleWithEx damageForEnergy,
@@ -10445,7 +10445,7 @@ this.updateCurColor();
             bool isNoDamageByResist = false;
             //if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.SHIELD && this.IsBoss)
             //    this.battleManager.SubstructEnemyPoint(1);
-            execPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
+            ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
             if (IsNoDamageMotion())
             {
 #if !REDUCE_ANALYSE
@@ -10815,7 +10815,7 @@ this.updateCurColor();
                 ConvertDamageOverTimeData.AddDamage(dot);
             }
 
-            ApplyReductionDamage(_damageData, _skill, _actionId, ref num5, ref b, ignore_damage_cut_action, ref isNoDamageByResist);
+            applyReductionDamage(_damageData, _skill, _actionId, ref num5, ref b, ignore_damage_cut_action, ref isNoDamageByResist);
 
             if (_energyAdd)
             {
@@ -10886,7 +10886,7 @@ this.updateCurColor();
             bool flag2 = (long)Hp > 0L;
             long num7 = (long)Hp > MaxHp * 0.200000002980232 ? 1 : 0;
             long hp = (long)Hp;
-            if (!IsDamageIgnore(_energyAdd))
+            if (!isDamageIgnore(_energyAdd))
             {
                 _hp = (Hp - (num6 - _overRecoverValue.Max(0)));
             }
@@ -11166,7 +11166,7 @@ this.updateCurColor();
 #endif
             return num6;
         }
-        private bool IsDamageIgnore(bool _energyAdd)
+        private bool isDamageIgnore(bool _energyAdd)
         {
             //if (!battleManager.IsBossInfinityHpMode() || !IsBoss)
             //{
@@ -11923,7 +11923,7 @@ this.updateCurColor();
             GetCurrentSpineCtrl().transform.localScale = localScale;
             changeScaleId++;
         }
-        public IEnumerator updateScaleChange(
+        private IEnumerator updateScaleChange(
           int _changeScaleId,
           List<ScaleChanger> _scaleChangers,
           float _startTime,
@@ -12540,7 +12540,7 @@ this.updateCurColor();
                 else
                     GetCurrentSpineCtrl().Resume();
             }
-            setRecastTime(_nextSkillId);
+            SetRecastTime(_nextSkillId);
             SetDirectionAuto();
             switch (_state)
             {
@@ -12646,7 +12646,7 @@ this.updateCurColor();
             }
 		}
 
-        private void setRecastTime(int skillId)
+        public void SetRecastTime(int skillId)
         {
             switch (skillId)
             {
@@ -13562,7 +13562,7 @@ this.updateCurColor();
                     }
                     if (isSpecialSleepStatus && GetCurrentSpineCtrl().HasSpecialSleepAnimatilon(MotionPrefix))
                     {
-                        releaseSleepAnime();
+                        ReleaseSleepAnime();
                     }
                     if (!GetCurrentSpineCtrl().IsPlayAnimeBattle && !IsUnableActionState())
                     {
@@ -13977,7 +13977,7 @@ this.updateCurColor();
                                 yield return null;
                             else if ((float)unitCtrl.m_fCastTimer <= 0f && unitCtrl.attackPatternDictionary != null)
                             {
-                                unitCtrl.updateAttackTargetImpl(GetTauntSource());
+                                unitCtrl.UpdateAttackTargetImpl(GetTauntSource());
                                 if (unitCtrl.judgeStateIsWalk())
                                 {
                                     yield break;

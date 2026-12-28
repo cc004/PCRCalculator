@@ -109,7 +109,7 @@ namespace Elements.Battle
             //this.BattleManager.AppendCoroutine(this.Update(), ePauseType.SYSTEM, this.EGEPDDJBILL);
             // fix ub field bug
             BattleManager.AppendCoroutine(Update(), ePauseType.SYSTEM, PauseTarget);
-            fieldIndex = ++BattleManager.MCLFFJEFMIF;
+            fieldIndex = ++BattleManager.FieldIndex;
         }
 
         /*protected void initializeSkillEffect()
@@ -124,7 +124,7 @@ namespace Elements.Battle
             this.skillEffect.SetSortOrderBack();
         }*/
 
-        public virtual void ResetTarget(UnitCtrl FNHGFDNICFG, UnitCtrl.eAbnormalState GMDFAELOLFL, bool _strict)
+        public virtual void ResetTarget(UnitCtrl _unit, UnitCtrl.eAbnormalState _abnormalState, bool _strict = false)
         {
         }
 
