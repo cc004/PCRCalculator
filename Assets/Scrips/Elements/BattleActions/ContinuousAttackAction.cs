@@ -51,7 +51,7 @@ namespace Elements
       while (true)
       {
         time += _source.DeltaTimeForPause;
-        if (time - (double) lastAttacktime > (double) continuousAttackAction.Value[eValueNumber.VALUE_1])
+        if (time - lastAttacktime > (double) continuousAttackAction.Value[eValueNumber.VALUE_1])
         {
           if ((long) _target.Owner.Hp > 0L)
           {
