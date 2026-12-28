@@ -148,6 +148,19 @@ Check(2 * ceil(10100L * 100, 1_000_000) == 4, "separate slots");
 Check(ceil(-199, 100) == -1, "negative ceiling");
 
 var setup = new TempData { isGuildBattle = true };
+var enhanced = new UnitCtrl();
+const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
+var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
+var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
+typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
+typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 10000L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just above 509.99999999999994");
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
+
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;

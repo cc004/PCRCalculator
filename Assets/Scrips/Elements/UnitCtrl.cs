@@ -3447,7 +3447,7 @@ this.updateCurColor();
 
                         // 按比例调整当前生命值
                         long startHpWithoutPassive = StartHpWithoutPassive;
-                        Hp = (long)((double)startHpWithoutPassive / startMaxHp * MaxHp);
+                        Hp = BattleUtil.DoubleToLong((double)startHpWithoutPassive / startMaxHp * MaxHp);
                     }
                     return;
 
