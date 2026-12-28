@@ -2032,17 +2032,17 @@ namespace PCRCaculator
         /// <returns></returns>
         public BaseData GetEquipmentData(int level)
         {
-            if (level >= GetMaxLevel())
-            {
-                return BaseData.CeilToInt(data + GetMaxLevel() * data_rate);
-            }
+            level = Math.Min(level, GetMaxLevel());
+            if (level <= 0) return data;
 
-            if (level > 0)
+            // 国服先转换单件装备的成长率，再对强化增量向上取整，HP 也参与。
+            var result = new BaseData();
+            for (int i = 0; i < result.dataint.Length; i++)
             {
-                return BaseData.CeilToInt(data + level * data_rate);
+                double rate = (double)(decimal)(data_rate.dataint[i] / 100f);
+                result.dataint[i] = data.dataint[i] + (long)Math.Ceiling(rate * level) * 100;
             }
-
-            return data;
+            return result;
         }
 
         public void Override2With(EquipmentData other)
