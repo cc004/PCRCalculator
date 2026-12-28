@@ -1723,7 +1723,7 @@ namespace Elements
                     battleManager != null &&
                     (MyGameCtrl.Instance.BattleStats.NeedsUbTime() ||
                      (MyGameCtrl.Instance.BattleStats.NeedsCoreStats() &&
-                      value == ActionState.SKILL_1)))
+                      value == ActionState.UNION_BURST)))
                 {
                     MyGameCtrl.Instance.BattleStats.RecordStateChange(
                         this,
@@ -4904,7 +4904,7 @@ this.updateCurColor();
             return hadPositiveHpBeforeDamage &&
                    (long)Hp <= 0L &&
                    !IsDead &&
-                   (CurrentState < ActionState.DIE || CurrentState == ActionState.SUMMON);
+                   CurrentState < ActionState.DIE;
         }
 
         private bool IsSummonDerivedUnitForZeroHpRepair()
@@ -6220,7 +6220,7 @@ this.updateCurColor();
                     switch (CurrentState)
                     {
                         case ActionState.ATK:
-                        case ActionState.SKILL_1:
+                        case ActionState.UNION_BURST:
                         case ActionState.SKILL:
                             CancelByConvert = true;
                             idleStartAfterWaitFrame = (float)m_fCastTimer <= (double)DeltaTimeForPause;
@@ -8322,7 +8322,7 @@ this.updateCurColor();
         {
             return state == ActionState.ATK ||
                    state == ActionState.SKILL ||
-                   state == ActionState.SKILL_1;
+                   state == ActionState.UNION_BURST;
         }
         public bool IsBuffDebuff(BuffParamKind _kind, bool _isBuff)
         {
@@ -10702,8 +10702,8 @@ this.updateCurColor();
             double OverrideDamageLimit = _damageData.OverrideDamageLimit;
             if (OverrideDamageLimit == -1)
             {
-                num5 = a.Min(9999999f);
-                b = b.Min(9999999f);
+                num5 = a.Min(BattleDefine.MAX_DAMAGE);
+                b = b.Min(BattleDefine.MAX_DAMAGE);
             }
             else
             {
@@ -11146,7 +11146,7 @@ this.updateCurColor();
                     }
                     if (flag2)
                     {
-                        if (CurrentState == ActionState.SKILL_1 && _damageData.ActionType == eActionType.INHIBIT_HEAL)
+                        if (CurrentState == ActionState.UNION_BURST && _damageData.ActionType == eActionType.INHIBIT_HEAL)
                         {
                             //battleCameraEffect.StopZoomEffect(this);
                             battleManager.StopScaleChange();
@@ -12506,7 +12506,7 @@ this.updateCurColor();
                 CancelByConvert = false;
                 CancelByToad = false;
             }
-            if (_state == ActionState.SKILL_1)
+            if (_state == ActionState.UNION_BURST)
             {
                 _skillId = UnionBurstSkillId;
                 BattleLogIntreface battleLog = this.battleLog;
@@ -12551,7 +12551,7 @@ this.updateCurColor();
                     SemanOnEventCallback?.Invoke(UnitId, eSemanEvent.SKILL);
                     setStateAttack();
                     break;
-                case ActionState.SKILL_1:
+                case ActionState.UNION_BURST:
                     SemanOnEventCallback?.Invoke(UnitId, eSemanEvent.UB);
                     setStateSkill1();
                     break;
@@ -12779,7 +12779,7 @@ this.updateCurColor();
             {
                 switch (_unit.CurrentState)
                 {
-                    case ActionState.SKILL_1:
+                    case ActionState.UNION_BURST:
                     case ActionState.DAMAGE:
                     case ActionState.DIE:
                         _unit.unitActionController.CancelAction(skillId);
@@ -12879,7 +12879,7 @@ this.updateCurColor();
                 this.playUbVoice4WithDelay();
             }*/
             ExecUbTriggerSealActions();
-            CurrentState = ActionState.SKILL_1;
+            CurrentState = ActionState.UNION_BURST;
             CurrentSkillId = UnionBurstSkillId;
             battleManager.HELHEEOHPFO = this;
             if (unitActionController.GetIsSkillPrincessForm(UnionBurstSkillId))
@@ -13703,7 +13703,7 @@ this.updateCurColor();
             {
                 switch (unitCtrl.CurrentState)
                 {
-                    case ActionState.SKILL_1:
+                    case ActionState.UNION_BURST:
                     case ActionState.DAMAGE:
                     case ActionState.DIE:
                         unitCtrl.isRunForCatchUp = false;
@@ -13796,7 +13796,7 @@ this.updateCurColor();
             switch (CurrentState)
             {
                 case ActionState.ATK:
-                case ActionState.SKILL_1:
+                case ActionState.UNION_BURST:
                 case ActionState.SKILL:
                 case ActionState.WALK:
                 case ActionState.DAMAGE:
@@ -14513,7 +14513,7 @@ this.updateCurColor();
                 flag = true;
             switch (CurrentState)
             {
-                case ActionState.SKILL_1:
+                case ActionState.UNION_BURST:
                     flag = !_isSkill1;
                     break;
                 case ActionState.DAMAGE:
@@ -14534,7 +14534,7 @@ this.updateCurColor();
                 case ActionState.LOSE:
                     result = true;
                     break;
-                case ActionState.SKILL_1:
+                case ActionState.UNION_BURST:
                     result = !_isSkill1;
                     break;
             }
@@ -14895,7 +14895,7 @@ this.updateCurColor();
                 }*/
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) && !IsUnbeatableForAutoRevival &&
                        !UbIsDisableByChangePattern &&
-                       ((CurrentState != ActionState.SKILL_1 ||
+                       ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
                        (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
@@ -14904,7 +14904,7 @@ this.updateCurColor();
                          (!isAwakeMotion && !unitActionController.DisableUBByModeChange))) &&
                        SkillLevels[UnionBurstSkillId] != 0 &&
                        !GetIsReduceEnergy() && battleManager.LAMHAIODABF == 0;
-                //return this.ToadDatas.Count <= 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && (this.CurrentState != UnitCtrl.ActionState.SKILL_1 || this.unitActionController.Skill1IsChargeTime) && (!this.IsUnableActionState() && this.CurrentState != UnitCtrl.ActionState.DAMAGE && (this.UnionBurstSkillId != 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE))) && (!this.IsDead && this.CurrentState != UnitCtrl.ActionState.DIE && (!this.IsConfusionOrConvert() && (long)this.Hp > 0L) && (!this.isAwakeMotion && !this.unitActionController.DisableUBByModeChange && ((double)this.Energy >= 1000.0 && this.SkillLevels[this.UnionBurstSkillId] != 0))) && !this.GetIsReduceEnergy() && this.battleManager.LAMHAIODABF == 0;
+                //return this.ToadDatas.Count <= 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && (this.CurrentState != UnitCtrl.ActionState.UNION_BURST || this.unitActionController.Skill1IsChargeTime) && (!this.IsUnableActionState() && this.CurrentState != UnitCtrl.ActionState.DAMAGE && (this.UnionBurstSkillId != 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE))) && (!this.IsDead && this.CurrentState != UnitCtrl.ActionState.DIE && (!this.IsConfusionOrConvert() && (long)this.Hp > 0L) && (!this.isAwakeMotion && !this.unitActionController.DisableUBByModeChange && ((double)this.Energy >= 1000.0 && this.SkillLevels[this.UnionBurstSkillId] != 0))) && !this.GetIsReduceEnergy() && this.battleManager.LAMHAIODABF == 0;
             }
         }
 
@@ -14935,7 +14935,7 @@ this.updateCurColor();
                 }*/
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&
-                       ((CurrentState != ActionState.SKILL_1 ||
+                       ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
                        (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
@@ -14944,7 +14944,7 @@ this.updateCurColor();
                          (!isAwakeMotion && !unitActionController.DisableUBByModeChange))) &&
                        ((double)1000.0 >= 1000.0 && SkillLevels[UnionBurstSkillId] != 0 &&
                         !GetIsReduceEnergy()) && battleManager.LAMHAIODABF == 0;
-                //return this.ToadDatas.Count <= 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && (this.CurrentState != UnitCtrl.ActionState.SKILL_1 || this.unitActionController.Skill1IsChargeTime) && (!this.IsUnableActionState() && this.CurrentState != UnitCtrl.ActionState.DAMAGE && (this.UnionBurstSkillId != 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE))) && (!this.IsDead && this.CurrentState != UnitCtrl.ActionState.DIE && (!this.IsConfusionOrConvert() && (long)this.Hp > 0L) && (!this.isAwakeMotion && !this.unitActionController.DisableUBByModeChange && ((double)this.Energy >= 1000.0 && this.SkillLevels[this.UnionBurstSkillId] != 0))) && !this.GetIsReduceEnergy() && this.battleManager.LAMHAIODABF == 0;
+                //return this.ToadDatas.Count <= 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && (this.CurrentState != UnitCtrl.ActionState.UNION_BURST || this.unitActionController.Skill1IsChargeTime) && (!this.IsUnableActionState() && this.CurrentState != UnitCtrl.ActionState.DAMAGE && (this.UnionBurstSkillId != 0 && !this.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE))) && (!this.IsDead && this.CurrentState != UnitCtrl.ActionState.DIE && (!this.IsConfusionOrConvert() && (long)this.Hp > 0L) && (!this.isAwakeMotion && !this.unitActionController.DisableUBByModeChange && ((double)this.Energy >= 1000.0 && this.SkillLevels[this.UnionBurstSkillId] != 0))) && !this.GetIsReduceEnergy() && this.battleManager.LAMHAIODABF == 0;
             }
         }
 
@@ -15034,15 +15034,14 @@ this.updateCurColor();
         {
             IDLE = 0,
             ATK = 1,
-            SKILL_1 = 2,
+            UNION_BURST = 2,
             SKILL = 3,
             WALK = 4,
             DAMAGE = 5,
-            DIE = 6,
-            GAME_START = 7,
+            SUMMON = 6,
+            DIE = 7,
+            GAME_START = 8,
             LOSE = 9,
-            SUMMON = 10,
-
         }
 
         public delegate void OnDamageDelegate(bool byAttack, LongWithEx damage, bool critical);

@@ -1246,7 +1246,7 @@ namespace ExcelHelper
                         //int length = Mathf.RoundToInt((exec.currentFrameCount - lastFrameCount) / 60.0f);
                         int endLoc = Mathf.RoundToInt(exec.currentFrameCount / 30.0f)+3;
                         int length = endLoc - currentLoc;
-                        if (length < 1 && exec.changStateFrom == UnitCtrl.ActionState.SKILL_1)
+                        if (length < 1 && exec.changStateFrom == UnitCtrl.ActionState.UNION_BURST)
                         {
                             worksheet2.Cells[lineNum - 1, currentLoc].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                             worksheet2.Cells[lineNum - 1, currentLoc].Style.Fill.PatternType = ExcelFillStyle.DarkGray;

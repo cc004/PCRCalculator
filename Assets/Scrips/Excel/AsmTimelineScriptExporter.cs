@@ -188,7 +188,7 @@ namespace ExcelHelper
                          .Where(pair => pair.Value != null)
                          .SelectMany(pair =>
                              pair.Value.Select(item => (pair.Key, item)))
-                         .Where(item => item.item.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                         .Where(item => item.item.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                          .OrderBy(item => item.item.realFrameCount))
             {
                 int unitId = unit;

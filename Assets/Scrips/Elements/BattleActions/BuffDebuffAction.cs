@@ -7,7 +7,7 @@ namespace Elements
     public class BuffDebuffAction : ActionParameter
     {
         private const int THOUSAND = 1000;
-        private const float PERCENT_DIGIT = 100f;
+        private const double PERCENT_DIGIT = 100d;
         private const int UNDESPELABLE_NUMBER = 2;
         private const int DETAIL_DIGIT = 10;
         private const int DETAIL_DEBUFF = 1;

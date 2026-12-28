@@ -7,7 +7,7 @@ namespace Elements
 {
     public class ChangeParameterFieldData : AbnormalStateDataBase
     {
-        private const float PERCENT_DIGIT = 100f;
+        private const double PERCENT_DIGIT = 100d;
 
         public UnitCtrl.BuffParamKind BuffParamKind { get; set; }
 

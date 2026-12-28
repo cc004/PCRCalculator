@@ -137,7 +137,7 @@ namespace ExcelHelper
             // Script frames use realFrameCount (waitFrame), not currentFrameCount (lframe).
             foreach (var pair in timelineData.allUnitStateChangeDic
                          .SelectMany(pair => pair.Value.Select(data => (unitId: pair.Key, data)))
-                         .Where(item => item.data.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                         .Where(item => item.data.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                          .OrderBy(item => item.data.realFrameCount)
                          .ThenBy(item => item.data.currentFrameCount))
             {

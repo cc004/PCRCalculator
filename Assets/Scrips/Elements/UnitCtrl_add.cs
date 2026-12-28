@@ -434,7 +434,7 @@ namespace Elements
                             var uc = battleManager.UnitList[i];
                             var list = GuildCalculator.Instance.allUnitStateChangeDic[uc.UnitId];
                             var result = list
-                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.SKILL_1
+                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.UNION_BURST
                                 );
                             if (!result.Equals(default(UnitStateChangeData)))
                             {
@@ -451,7 +451,7 @@ namespace Elements
                             var uc = battleManager.EnemyList[i];
                             var list = GuildCalculator.Instance.allUnitStateChangeDic[uc.UnitId];
                             var result = list
-                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.SKILL_1
+                                .LastOrDefault(e => e.currentFrameCount >= toggle && e.changStateTo == ActionState.UNION_BURST
                                 );
                             if (!result.Equals(default(UnitStateChangeData)))
                             {

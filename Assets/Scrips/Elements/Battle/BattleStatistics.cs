@@ -190,7 +190,7 @@ namespace Elements.Battle
                 return;
             }
 
-            if (nextState != UnitCtrl.ActionState.SKILL_1 || unit.IsOther)
+            if (nextState != UnitCtrl.ActionState.UNION_BURST || unit.IsOther)
             {
                 if (!NeedsUbTime())
                 {
@@ -206,7 +206,7 @@ namespace Elements.Battle
                 changStateTo = nextState
             });
 
-            if (!NeedsUbTime() || nextState != UnitCtrl.ActionState.SKILL_1 || unit.IsOther)
+            if (!NeedsUbTime() || nextState != UnitCtrl.ActionState.UNION_BURST || unit.IsOther)
             {
                 return;
             }
@@ -791,7 +791,7 @@ namespace Elements.Battle
                     }
 
                     return stateHistory
-                        .Where(state => state.changStateTo == UnitCtrl.ActionState.SKILL_1)
+                        .Where(state => state.changStateTo == UnitCtrl.ActionState.UNION_BURST)
                         .Select(state => (state, playerWithIndex.pos));
                 })
                 .GroupBy(s => s.state.currentFrameCount).SelectMany(g => g.OrderBy(t => t.state.realFrameCount)

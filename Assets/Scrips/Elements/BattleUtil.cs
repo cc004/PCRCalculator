@@ -7,7 +7,7 @@ namespace Elements
 {
   public class BattleUtil
   {
-    internal const long MaxBattleParameter = 2_000_000_000L;
+    internal const long MaxBattleParameter = BattleDefine.MAX_PARAMETER_VALUE;
 
     // The segment selector is truncated, while any negative value guarantees all hits.
     internal static bool GuaranteedCriticalSegment(double selector, int index) =>
@@ -293,7 +293,7 @@ namespace Elements
 
     public static double DoubleToPerMile(double _value)
     {
-      return DoubleToLong(_value * 1000d) / 1000d;
+      return DoubleToLong(_value * BattleDefine.TRANCATION_DIGIT) / (double)BattleDefine.TRANCATION_DIGIT;
     }
     public static FloatWithEx FloatToIntReverseTruncate(FloatWithEx _num)
     {

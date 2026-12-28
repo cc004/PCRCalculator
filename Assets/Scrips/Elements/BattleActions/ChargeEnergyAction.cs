@@ -5,7 +5,7 @@ namespace Elements
 {
   public class ChargeEnergyAction : ActionParameter
   {
-    private const float PERCENT_DIGIT = 100f;
+    private const double PERCENT_DIGIT = 100d;
 
     public override void ExecActionOnStart(
       Skill _skill,

@@ -40,7 +40,7 @@ namespace Elements
     public void Exec(UnitCtrl _target, UnitCtrl _source, LongWithEx _recovery, Action _callback)
     {
       Execed = true;
-      if (_target.CurrentState == UnitCtrl.ActionState.SKILL_1)
+      if (_target.CurrentState == UnitCtrl.ActionState.UNION_BURST)
         _target.AppendCoroutine(waitStateIdle(_target, () => execImpl(_target, _source, _recovery, _callback)), ePauseType.SYSTEM, _source);
       else
         execImpl(_target, _source, _recovery, _callback);
@@ -48,7 +48,7 @@ namespace Elements
 
     private IEnumerator waitStateIdle(UnitCtrl _target, Action _callback)
     {
-      while (_target.CurrentState == UnitCtrl.ActionState.SKILL_1)
+      while (_target.CurrentState == UnitCtrl.ActionState.UNION_BURST)
         yield return null;
       _callback.Call();
     }
