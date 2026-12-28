@@ -15465,8 +15465,8 @@ this.updateCurColor();
             BUFF_ENHANCE = 200, // 0x000000C8
             [Description("Debuff增强")]
             DEBUFF_ENHANCE = 210, // 0x000000D2
-            NONE = 201, // 0x000000C9
-            NUM = 201, // 0x000000C9
+            NONE = 101, // 0x00000065
+            NUM = 101, // 0x00000065
         }
 
         public class BuffParamKind_DictComparer : IEqualityComparer<BuffParamKind>

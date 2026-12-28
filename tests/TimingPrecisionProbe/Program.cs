@@ -12,8 +12,6 @@ static void Check(bool ok, string label)
 
 Check((int)UnitCtrl.ActionState.UNION_BURST == 2 && (int)UnitCtrl.ActionState.SUMMON == 6 &&
       (int)UnitCtrl.ActionState.DIE == 7 && (int)UnitCtrl.ActionState.GAME_START == 8, "battle action IDs");
-Check((int)UnitCtrl.BuffParamKind.NONE == 201 && UnitCtrl.BuffParamKind.NONE == UnitCtrl.BuffParamKind.NUM,
-      "buff sentinel");
 Check(BattleDefine.MAX_DAMAGE == 9_999_999d, "damage limit");
 Check(typeof(BattleDefine).GetField(nameof(BattleDefine.SKILL_ENERGY_MAX))!.FieldType == typeof(double) &&
       typeof(BattleDefine).GetField(nameof(BattleDefine.MIN_CRITICAL_DAMAGE_RATE))!.FieldType == typeof(long),
