@@ -277,6 +277,33 @@ finally
     BattleManager.Instance = previousManager;
 }
 
+var beforeEnvironment = BattleManager.Instance;
+try
+{
+    var caster = new UnitCtrl();
+    var blackout = new List<UnitCtrl> { caster };
+    var routines = new CoroutineManager();
+    routines.Init(blackout);
+    var battle = BattleManager.Instance = new BattleManager { EnvironmentCounterDic = new(), CurrentEnvironmentId = 7 };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(caster, battle);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(caster, (LongWithEx)1L);
+    var environment = new EnvironmentData { SourceUnit = caster, LimitTime = 10f };
+    environment.StartEnvironment();
+    Check(environment.Enable && environment.environmentId == 7 && battle.CurrentEnvironmentId == 8, "assign one environment ID");
+    routines._Update();
+    routines._Update();
+    Check(environment.timer == 0f, "the caster's blackout does not advance a global environment");
+    blackout.Clear();
+    routines._Update();
+    routines._Update();
+    Check(environment.timer == BattleManager.DeltaTime_60fps, "the environment resumes with the system");
+}
+finally
+{
+    BattleManager.Instance = beforeEnvironment;
+}
+
 var fieldTarget = new UnitCtrl();
 const BindingFlags fieldFlags = BindingFlags.Instance | BindingFlags.NonPublic;
 var indices = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
