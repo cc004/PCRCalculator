@@ -768,6 +768,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EnemyData> MirageEnemyParameterDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> MirageWaveGroupDataDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> LabyrinthWaveGroupDataDic { get; private set; }
+        public Dictionary<int, WaveGroupDataBase> DimensionFaultWaveGroupDataDic { get; private set; }
         public Dictionary<int, SkillData> Dic3 { get; private set; }
         public Dictionary<int, SkillAction> Dic4 { get; private set; }
         public Dictionary<int, UnitAttackPattern> Dic5 { get; private set; }
@@ -783,6 +784,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, string> ExEquipmentName_cn { get; private set; }
         public Dictionary<int, string[]> Dic11 { get; private set; }
         public Dictionary<int, string> Dic12 { get; private set; }
+        public Dictionary<int, float> DodgeTpRecovery { get; private set; } = new();
         public RecoveryAttenuation[] TpRecoveryAttenuation { get; private set; }
         public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
@@ -884,6 +886,9 @@ namespace PCRCaculator.SQL
 
         internal void LoadRecoveryAttenuation()
         {
+            DodgeTpRecovery = ReadDatas<dodge_tp_recovery>(null, allowMissingSchema: true,
+                query: "SELECT system_id, recovery_ratio FROM dodge_tp_recovery")
+                .ToDictionary(row => row.system_id, row => (float)row.recovery_ratio);
             TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
             LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
             NewAllLogBarrierEnabled = ReadDatas<labyrinth_setting>(null, allowMissingSchema: true,
@@ -1066,6 +1071,19 @@ namespace PCRCaculator.SQL
                             5 => data.enemy_id_5,
                             _ => 0,
                         };
+                    }, optional: true)));
+            tasks.Add(
+                Task.Run(() => DimensionFaultWaveGroupDataDic = GetWaveGroupDataDic<tdf_wave_group_data>(
+                    data => data.wave_group_id,
+                    data => data.wave_group_id,
+                    (data, index) => index switch
+                    {
+                        1 => data.enemy_id_1,
+                        2 => data.enemy_id_2,
+                        3 => data.enemy_id_3,
+                        4 => data.enemy_id_4,
+                        5 => data.enemy_id_5,
+                        _ => 0,
                     }, optional: true)));
             tasks.Add(
                 Task.Run(() => Dic3 = GetSkillDataDic()));

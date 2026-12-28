@@ -4018,7 +4018,6 @@ namespace Elements.Battle
             // if (Singleton<UserData>.Instance.InitSettingParameter.BattleLogType != null)
             //     this.BattleLogEnable = this.battleLog.GetLogEnable(Singleton<UserData>.Instance.InitSettingParameter.BattleLogType);
             //this.BattleCategory = this.tempData.PHDACAOAOMA.CLCOKFOINCL;
-            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio();
 
             BattleCategory = eBattleCategory.ARENA;//设定战斗系统为JJC
                                                         //this.battleProcessor = this.createBattleProcessor(PPNELKAAIKP);
@@ -4818,6 +4817,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
             // 资源准备放到线程池上并发跑，主线程只轮询进度：不会再把整个战斗启动卡住。

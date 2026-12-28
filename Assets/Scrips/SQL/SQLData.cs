@@ -20,6 +20,12 @@ namespace PCRCaculator.SQL
         public double correction_value { get; set; }
     }
 
+    public class dodge_tp_recovery
+    {
+        public int system_id { get; set; }
+        public double recovery_ratio { get; set; }
+    }
+
     public class tp_recovery_at : RecoveryAttenuation { }
     public class hp_drain_at : RecoveryAttenuation { }
 
@@ -1503,6 +1509,15 @@ namespace PCRCaculator.SQL
     public class abyss_wave_group_data : DbBaseData
     {
         public int id { get; set; }
+        public int wave_group_id { get; set; }
+        public int enemy_id_1 { get; set; }
+        public int enemy_id_2 { get; set; }
+        public int enemy_id_3 { get; set; }
+        public int enemy_id_4 { get; set; }
+        public int enemy_id_5 { get; set; }
+    }
+    public class tdf_wave_group_data : DbBaseData
+    {
         public int wave_group_id { get; set; }
         public int enemy_id_1 { get; set; }
         public int enemy_id_2 { get; set; }

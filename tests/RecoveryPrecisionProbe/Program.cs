@@ -181,6 +181,11 @@ try
 
     ReadRules();
     Check(db.TpRecoveryAttenuation.Length == 0 && db.LifeStealAttenuation.Length == 0, "missing tables");
+    Check(db.DodgeTpRecovery.Count == 0, "missing dodge TP table");
+    ReadRules("CREATE TABLE dodge_tp_recovery(system_id INTEGER, recovery_ratio REAL)",
+        "INSERT INTO dodge_tp_recovery VALUES(401,0.1),(107,0.5),(125,0)");
+    Check(db.DodgeTpRecovery[401] == .1f && db.DodgeTpRecovery[107] == .5f && db.DodgeTpRecovery[125] == 0f,
+        "dodge TP ratio is narrowed only after reading the system row");
     ReadRules("CREATE TABLE tp_recovery_at(limit_value INTEGER)",
         "INSERT INTO tp_recovery_at VALUES(-1)",
         "CREATE TABLE hp_drain_at(correction_value REAL, limit_value INTEGER)",

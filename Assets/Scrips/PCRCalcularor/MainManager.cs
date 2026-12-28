@@ -74,6 +74,7 @@ namespace PCRCaculator
             public Dictionary<int, UnitStoryData> unitStoryDic = new Dictionary<int, UnitStoryData>();//角色羁绊奖励列表
             public Dictionary<int, List<int>> unitStoryEffectDic = new Dictionary<int, List<int>>();//角色的马甲列表
             public Dictionary<int, Dictionary<int, promotion_bonus>> rbs = new Dictionary<int, Dictionary<int, promotion_bonus>>();
+            public Dictionary<int, float> dodgeTpRecovery = new();
             public RecoveryAttenuation[] tpRecoveryAttenuation = Array.Empty<RecoveryAttenuation>();
             public RecoveryAttenuation[] lifeStealAttenuation = Array.Empty<RecoveryAttenuation>();
             public List<EReduction> ereductionTable = new List<EReduction>();
@@ -103,6 +104,7 @@ namespace PCRCaculator
             public Dictionary<int, WaveGroupDataBase> abyssWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> mirageWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> LabyrinthWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
+            public Dictionary<int, WaveGroupDataBase> dimensionFaultWaveGroupDataDic = new();
             public Dictionary<int, EnemyData> summonEnemyParameters = new();
             public Dictionary<int, EnemyData> enemyDataDic = new Dictionary<int, EnemyData>();
             public Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts> enemyMPartsDic = new Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts>();
@@ -227,6 +229,7 @@ namespace PCRCaculator
         public Dictionary<int, WaveGroupDataBase> AbyssWaveGroupDataDic { get => databaseCache.abyssWaveGroupDataDic; }
         public Dictionary<int, WaveGroupDataBase> MirageWaveGroupDataDic { get => databaseCache.mirageWaveGroupDataDic; }
         public Dictionary<int, WaveGroupDataBase> LabyrinthWaveGroupDataDic { get => databaseCache.LabyrinthWaveGroupDataDic; }
+        public Dictionary<int, WaveGroupDataBase> DimensionFaultWaveGroupDataDic => databaseCache.dimensionFaultWaveGroupDataDic;
         public Dictionary<int, EnemyData> EnemyDataDic { get => databaseCache.enemyDataDic; }
         public Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts> EnemyMPartsDic { get => databaseCache.enemyMPartsDic; }
         public Dictionary<int, int> UnitStoryLoveDic { get => databaseCache.unitStoryLoveDic; }
@@ -798,6 +801,11 @@ namespace PCRCaculator
                                 databaseCache.talentQuestWaveGroupDataDic = dbTool.TalentQuestWaveGroupDataDic ?? databaseCache.talentQuestWaveGroupDataDic;
                                 databaseCache.abyssWaveGroupDataDic = dbTool.AbyssWaveGroupDataDic ?? databaseCache.abyssWaveGroupDataDic;
                                 databaseCache.mirageWaveGroupDataDic = dbTool.MirageWaveGroupDataDic ?? databaseCache.mirageWaveGroupDataDic;
+                                databaseCache.dimensionFaultWaveGroupDataDic = masterRef.DimensionFaultWaveGroupDataDic;
+                                // Keep the environment from the same master as the wave before merging region data.
+                                const int dimensionFault = (int)eBattleCategory.DIMENSION_FAULT;
+                                var dimensionFaultExtraEffects = masterRef.ExtraEffectDataDic
+                                    .Where(p => p.Value.content_type == dimensionFault).ToArray();
                                 databaseCache.uniqueEquipmentDataDic = dbTool2.Dic9 ?? databaseCache.uniqueEquipmentDataDic;
                                 databaseCache.uniqueEquipment2DataDic = dbTool2.Dic92 ?? databaseCache.uniqueEquipment2DataDic;
                                 databaseCache.talentSkillNodeDic = dbTool.TalentSkillNodeDic ?? databaseCache.talentSkillNodeDic;
@@ -851,6 +859,7 @@ namespace PCRCaculator
                                 databaseCache.masterUnitSkillDataRf = masterRef.masterUnitSkillDataRf ?? databaseCache.masterUnitSkillDataRf;
                                 databaseCache.unitStoryEffectDic2 = (masterRef.Pair.Item2 ?? databaseCache.unitStoryEffectDic2);
                                 databaseCache.ereductionTable = masterRef.eReductions ?? databaseCache.ereductionTable;
+                                databaseCache.dodgeTpRecovery = masterRef.DodgeTpRecovery;
                                 databaseCache.tpRecoveryAttenuation = masterRef.TpRecoveryAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.lifeStealAttenuation = masterRef.LifeStealAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.rbs = masterRef.rbs ?? databaseCache.rbs;
@@ -994,6 +1003,10 @@ namespace PCRCaculator
                                     );
                                 }
                                 catch (AggregateException ex) { Debug.LogError($"补充数据覆盖部分失败（非致命）: {ex.InnerExceptions?.FirstOrDefault()?.Message}"); }
+
+                                foreach (var pair in databaseCache.extraEffectDataDic.Where(p => p.Value.content_type == dimensionFault).ToArray())
+                                    databaseCache.extraEffectDataDic.Remove(pair.Key);
+                                databaseCache.extraEffectDataDic.OverrideWith(dimensionFaultExtraEffects);
                             },
                         () =>
                         {
@@ -1703,10 +1716,14 @@ namespace PCRCaculator
         ///闪避时加TP的比率
         /// </summary>
         /// <returns></returns>
-        internal float GetDodgeTPRecoveryRatio()
+        internal float GetDodgeTPRecoveryRatio(TempData battle)
         {
-            return 0;
+            var ratios = databaseCache.dodgeTpRecovery;
+            if (ratios == null || ratios.Count == 0) return 0f;
+            int systemId = MyGameCtrl.GetBattleSystemId(battle);
+            return ratios.TryGetValue(systemId, out var ratio) ? ratio : 0f;
         }
+
         public int GetMotionType(int unitid, int skinid)
         {
             if (skinid == 170361 || unitid == 170301)

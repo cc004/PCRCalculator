@@ -24,7 +24,7 @@ internal static class CurrentEnemyCheck
 
     internal static void Run()
     {
-        Check(DatabaseCacheContract.CurrentSchemaVersion > 17, "old and experimental enemy indexes must miss");
+        Check(DatabaseCacheContract.CurrentSchemaVersion > 21, "reject pre-growth battle-mode caches");
         var source = new UnitCtrl();
         source.DummyPartsData = new BasePartsData { Owner = source };
         var part = new PartsData { Owner = source, Index = 2 };
@@ -40,10 +40,107 @@ internal static class CurrentEnemyCheck
         var folder = Directory.CreateTempSubdirectory();
         try
         {
+            CheckDimensionFaultEffects();
             CheckIndex(Path.Combine(folder.FullName, "enemies.db"));
             CheckCacheIsolation(folder.FullName);
         }
         finally { folder.Delete(true); }
+    }
+
+    private static void CheckDimensionFaultEffects()
+    {
+        var previous = MainManager.Instance;
+        try
+        {
+            var main = new MainManager();
+            MainManager.Instance = main;
+            const int firstWave = 74007401;
+            const int explicitWave = 74007404;
+            const int firstBoss = 550107141;
+            const int explicitBoss = 550107441;
+            const int partner = 550107442;
+            const int firstEffect = 740074011;
+            const int explicitEffect = 740074041;
+            const int unrelatedWave = 502000401;
+
+            void AddWave(int wave, params int[] enemies) =>
+                main.DimensionFaultWaveGroupDataDic.Add(wave, new WaveGroupDataBase
+                {
+                    id = wave, wave_group_id = wave, enemy_ids = enemies.ToList()
+                });
+
+            void AddEffect(int id, eBattleCategory category, int target, int enemy, int secondaryTarget = 0) =>
+                main.ExtraEffectDataDic.Add(id, new extra_effect_data
+                {
+                    extra_effect_id = id, content_type = (int)category, target_value_1 = target,
+                    target_value_2 = secondaryTarget, enemy_id_1 = enemy, exec_timing_1 = 1
+                });
+
+            TempData Battle(int wave, params int[] enemies) => new TempData
+            {
+                waveGroupId = wave,
+                guildEnemy = enemies.Select(id => new EnemyData { enemy_id = id }).ToList()
+            };
+
+            AddWave(firstWave, firstBoss);
+            AddWave(explicitWave, explicitBoss);
+            AddEffect(firstWave, eBattleCategory.DIMENSION_FAULT, 123, 1);
+            AddEffect(firstEffect + 1, eBattleCategory.DIMENSION_FAULT, firstWave, 2, secondaryTarget: 1);
+            AddEffect(firstEffect, eBattleCategory.DIMENSION_FAULT, firstWave, 550107146);
+            AddEffect(explicitEffect, eBattleCategory.DIMENSION_FAULT, explicitWave, 550107446);
+            AddEffect(unrelatedWave, eBattleCategory.DUNGEON, 321, 3);
+
+            var inferred = Battle(0, firstBoss);
+            inferred.isGuildBattle = true;
+            var getRatio = typeof(MainManager).GetMethod("GetDodgeTPRecoveryRatio", Hidden)!
+                .CreateDelegate<Func<TempData, float>>(main);
+            main.databaseCache.dodgeTpRecovery = new() { [125] = .125f, [401] = .4f, [107] = .1f, [104] = .25f };
+            var clan = Battle(0, 401812405);
+            clan.isGuildBattle = true;
+            Check(getRatio(inferred) == .125f && getRatio(clan) == .1f && getRatio(new TempData()) == .4f,
+                "dodge recovery uses this battle's system, not the previous battle");
+            inferred.guildEnemy.Add(new EnemyData { enemy_id = 550107146 });
+            inferred.extra_effect_cnt = 1;
+            Check(getRatio(inferred) == .125f, "appended environment units do not change the system");
+            inferred.guildEnemy.RemoveAt(1);
+            inferred.extra_effect_cnt = 0;
+            var slot = MyGameCtrl.BuildExtraEffectEnemySlots(inferred).Single();
+            Check(slot.EnemyId == 550107146 && slot.ExecTiming == 1 && slot.SourceId == firstEffect &&
+                  inferred.waveGroupId == 0, "missing TDF wave uses exact target and preserves the request");
+            Check(MyGameCtrl.BuildExtraEffectEnemySlots(Battle(explicitWave, explicitBoss)).Single().EnemyId == 550107446,
+                "a known TDF wave selects its opening environment enemy");
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(unrelatedWave, firstBoss))?.extra_effect_id == unrelatedWave,
+                "a nonzero other wave keeps its existing category and effect");
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss + 1)) == null,
+                "a nearby enemy ID without an exact master entry does not imply a wave");
+
+            AddWave(explicitWave + 100, explicitBoss, partner);
+            AddEffect(explicitEffect + 1000, eBattleCategory.DIMENSION_FAULT, explicitWave + 100, 4);
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, explicitBoss, partner))?.enemy_id_1 == 4,
+                "the full formation may differ from a single-enemy wave sharing its leader");
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, partner, explicitBoss)) == null &&
+                  MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss, partner)) == null,
+                "a reordered or partial formation cannot supply a missing wave");
+
+            AddWave(firstWave + 100, firstBoss);
+            AddEffect(firstBoss, eBattleCategory.DUNGEON, firstBoss, 5);
+            Check(getRatio(inferred) == .125f && MyGameCtrl.GetExtraEffectEnemyData(inferred) == null,
+                "ambiguous TDF waves keep their mode without borrowing dungeon effects");
+            var dungeon = Battle(unrelatedWave, firstBoss);
+            dungeon.isGuildBattle = true;
+            Check(getRatio(dungeon) == .25f, "explicit unrelated wave keeps dungeon recovery");
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss)) == null,
+                "two master waves matching an omitted wave are ambiguous even if only one has an effect");
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(firstWave, firstBoss))?.extra_effect_id == firstEffect,
+                "an explicit master wave resolves an ambiguous formation");
+
+            main.ExtraEffectDataDic.Remove(firstBoss);
+            main.DimensionFaultWaveGroupDataDic.Clear();
+            Check(MyGameCtrl.GetExtraEffectEnemyData(Battle(0, firstBoss)) == null &&
+                  MyGameCtrl.GetExtraEffectEnemyData(Battle(firstWave, firstBoss)) == null,
+                "a source without the optional wave table leaves TDF effects unselected");
+        }
+        finally { MainManager.Instance = previous; }
     }
 
     private static void CheckCacheIsolation(string folder)
