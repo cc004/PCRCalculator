@@ -1747,7 +1747,7 @@ namespace Elements
 
         private double SkillStackValDmg { get; set; }
 
-        private float skillStackVal { get; set; }
+        public double SkillStackVal { get; private set; }
 
         private List<UnitCtrl> skillTargetList { get; set; }
 
@@ -2885,15 +2885,15 @@ this.updateCurColor();
             {
                 case eUnitBattlePos.FRONT:
                     SkillStackValDmg = SkillStackValDmg * battleManager.EnergyStackRatioDamagedFront;
-                    skillStackVal = battleManager.EnergyGainValueSkillFront;
+                    SkillStackVal = battleManager.EnergyGainValieSkillFront;
                     break;
                 case eUnitBattlePos.MIDDLE:
                     SkillStackValDmg = SkillStackValDmg * battleManager.EnergyStackRatioDamagedMiddle;
-                    skillStackVal = battleManager.EnergyGainValueSkillMiddle;
+                    SkillStackVal = battleManager.EnergyGainValieSkillMiddle;
                     break;
                 case eUnitBattlePos.BACK:
                     SkillStackValDmg = SkillStackValDmg * battleManager.EnergyStackRatioDamagedBack;
-                    skillStackVal = battleManager.EnergyGainValueSkillBack;
+                    SkillStackVal = battleManager.EnergyGainValieSkillBack;
                     break;
             }
             unitActionController = GetComponent<UnitActionController>();
@@ -12760,7 +12760,7 @@ this.updateCurColor();
             else if (unitActionController.StartAction(skillId) || IsBoss)
             {
                 MyGameCtrl.Instance.BattleStats.RecordActionProgressMotionStart(this);
-                ChargeEnergy(eSetEnergyType.BY_ATK, skillStackVal, _source: this, _hasNumberEffect: false);
+                ChargeEnergy(eSetEnergyType.BY_ATK, SkillStackVal, _source: this, _hasNumberEffect: false);
                 AppendCoroutine(updateSkill(skillId), ePauseType.SYSTEM, this);
                 //if (!this.voiceTypeDictionary.ContainsKey(skillId) || !this.judgePlayVoice("skill", 2, true, 0.5f))
                  //   return;
@@ -13587,7 +13587,7 @@ this.updateCurColor();
             if (actionController.StartAction(1))
             {
                 MyGameCtrl.Instance.BattleStats.RecordActionProgressMotionStart(this);
-                ChargeEnergy(eSetEnergyType.BY_ATK, skillStackVal, _source: this, _hasNumberEffect: false);
+                ChargeEnergy(eSetEnergyType.BY_ATK, SkillStackVal, _source: this, _hasNumberEffect: false);
                 //if (this.judgePlayVoice("attack", 1, false, 0.0f))
                 //    this.PlayVoice(SoundManager.eVoiceType.ATTACK, 0, true, false);
                 AppendCoroutine(updateAttack(actionController), ePauseType.SYSTEM, this);

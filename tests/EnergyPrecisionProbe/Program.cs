@@ -43,4 +43,14 @@ Set(1000.01d);
 Check(unit.Energy == 1000d, "clamp at maximum");
 Check(clamp(100.9d, 70.2509d) == 70.25d, "clamp before truncation");
 
+var manager = new BattleManager();
+Check(manager.EnergyGainValieSkillFront == 90 && manager.EnergyGainValieSkillMiddle == 90 &&
+      manager.EnergyGainValieSkillBack == 90 && manager.EnergyStackValueDefeat == 200, "default action and kill TP");
+const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+typeof(BattleManager).GetField("energyGainValueSkillMiddle", hidden)!.SetValue(manager, 90.000001d);
+typeof(BattleManager).GetField("energyStackValueDefeat", hidden)!.SetValue(manager, 200.000001d);
+var stack = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.SkillStackVal))!;
+stack.SetValue(unit, manager.EnergyGainValieSkillMiddle);
+Check(unit.SkillStackVal == 90.000001d && manager.EnergyStackValueDefeat == 200.000001d, "no Single narrowing on TP");
+
 Console.WriteLine("PASS EnergyPrecisionProbe");
