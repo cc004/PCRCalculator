@@ -50,6 +50,26 @@ typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.StartMaxHP))!.SetValue(wide.Owner, 
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtrl.BuffParamKind.MAX_HP, false)
     == -4_040_733, "wide start HP in percentage debuffs");
 
+{
+    var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+    attack.Initialize();
+    new UnityEngine.GameObject().AddComponent(wide.Owner);
+    wide.Owner.Awake();
+    attack.ActionExecTimeList = new() { new() };
+    attack.ActionWeightSum = 1d;
+    attack.LimitDamageDictionaryAtk = new() { [wide] = 100 };
+    attack.LimitDamageDictionaryMgc = new() { [wide] = 100 };
+    var create = typeof(AttackAction).GetMethod("createDamageData", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    foreach (bool physical in new[] { true, false })
+    {
+        var hit = (DamageData)create.Invoke(attack, new object[] { wide.Owner, wide, 0, new ValueDictionary(),
+            AttackActionBase.eAttackType.PHYSICAL, false, new Skill(), eActionType.ATTACK, physical })!;
+        double first = Math.BitDecrement(40d);
+        Check(hit.LimitDamageFunc(first) == first && hit.LimitDamageFunc(80d) == 60d &&
+            hit.LimitDamageFunc(1d) == 0d, "charge 40 to the damage limit without rounding the outgoing hit");
+    }
+}
+
 var weights = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1.3d }, 10);
 var action = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
 action.Value = new ValueDictionary();

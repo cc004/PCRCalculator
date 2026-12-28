@@ -298,47 +298,30 @@ namespace Elements
                 ActionType = _actionType,
                 IsAlwaysChargeEnegry = IsAlwaysChargeEnegry
             };
-            if (_isPhysicalForTarget)
-            {
-                if (base.LimitDamageDictionaryAtk.ContainsKey(_target))
-                {
-                    damageData.LimitDamageFunc = delegate (double _damage)
-                    {
-                        long num10 = base.LimitDamageDictionaryAtk[_target];
-                        if (num10 == 0L)
-                        {
-                            return 0f;
-                        }
-                        if (num10 > 0 && (double)num10 < _damage)
-                        {
-                            base.LimitDamageDictionaryAtk[_target] = 0L;
-                            return num10;
-                        }
-                        base.LimitDamageDictionaryAtk[_target] -= (long)_damage;
-                        return _damage;
-                    };
-                }
-            }
-            else if (base.LimitDamageDictionaryMgc.ContainsKey(_target))
-            {
-                damageData.LimitDamageFunc = delegate (double _damage)
-                {
-                    long num9 = base.LimitDamageDictionaryMgc[_target];
-                    if (num9 == 0L)
-                    {
-                        return 0f;
-                    }
-                    if (num9 > 0 && (double)num9 < _damage)
-                    {
-                        base.LimitDamageDictionaryMgc[_target] = 0L;
-                        return num9;
-                    }
-                    base.LimitDamageDictionaryMgc[_target] -= (long)_damage;
-                    return _damage;
-                };
-            }
+            var limits = _isPhysicalForTarget ? LimitDamageDictionaryAtk : LimitDamageDictionaryMgc;
+            if (limits.ContainsKey(_target))
+                setupLimitDamageData(damageData, limits, _target);
             return damageData;
         }
+
+        private void setupLimitDamageData(DamageData _damageData,
+            Dictionary<BasePartsData, long> _limitDamageDictionary, BasePartsData _target)
+        {
+            _damageData.LimitDamageFunc = delegate (double _damage)
+            {
+                long remaining = _limitDamageDictionary[_target];
+                if (remaining == 0)
+                    return 0d;
+                if (remaining > 0 && remaining < _damage)
+                {
+                    _limitDamageDictionary[_target] = 0;
+                    return remaining;
+                }
+                _limitDamageDictionary[_target] -= BattleUtil.DoubleToLong(_damage);
+                return _damage;
+            };
+        }
+
         private LongWithEx calcTotalDamage(UnitCtrl _source, BasePartsData _target, int _num, ValueDictionary _valueDictionary, LongWithEx _atk)
         {
             var num = _valueDictionary[eValueNumber.VALUE_1] + (DoubleWithEx)_atk * _valueDictionary[eValueNumber.VALUE_3];
