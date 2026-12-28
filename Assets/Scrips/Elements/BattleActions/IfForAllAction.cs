@@ -176,12 +176,12 @@ namespace Elements
                         for (int i = 0; i < base.TargetList.Count; i++)
                         {
                             UnitCtrl owner = base.TargetList[i].Owner;
-                            if (owner.SealDictionary.TryGetValue(key, out var value2) && value2.GetCurrentCount() != 0)
+                            if (!owner.GetIsProtected() && owner.SealDictionary.TryGetValue(key, out var value2) && value2.GetCurrentCount() != 0)
                             {
                                 hashSet.Add(owner);
                             }
                         }
-                        flag = hashSet.Count >= BattleUtil.DoubleToLong(base.Value[eValueNumber.VALUE_4]);
+                        flag = hashSet.Count >= BattleUtil.DoubleToInt(base.Value[eValueNumber.VALUE_4]);
                         break;
                     }
                 case eIfType.CRITICAL:
@@ -241,14 +241,13 @@ namespace Elements
                         int filterType = (ActionDetail1 == 2000 ? 1 : 2);
                         for (int index = 0; index < TargetList.Count && index < TargetNum; ++index)
                         {
-                            if (TargetList[index].Owner.AtkType == filterType)
-                                filterUnit.Add(TargetList[index].Owner);
+                            var owner = TargetList[index].Owner;
+                            if (owner.GetIsProtected())
+                                owner = owner.ProtectionTargetData.ProtectionParts.Owner;
+                            if (owner.AtkType == filterType)
+                                filterUnit.Add(owner);
                         }
-                        int threshold = BattleUtil.DoubleToInt(_valueDictinary[eValueNumber.VALUE_3]);
-                        if (threshold <= filterUnit.Count)
-                        {
-                            flag = true;
-                        }
+                        flag = filterUnit.Count >= BattleUtil.DoubleToInt(Value[eValueNumber.VALUE_3]);
                     }
                     else if (ActionDetail1 >= 3000)
                     {

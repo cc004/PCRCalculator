@@ -58,6 +58,28 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
         branch.ExecAction(unit, parts, 0, branchController, skill, 0, new(), branch.Value);
         Check(skill.EffectBranchId == (slow ? 11 : 22), "1501 follows SLOW, independent of skill count");
     }
+    var protector = new UnitCtrl { ToadDatas = new() };
+    typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(target, 1);
+    typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(protector, 2);
+    target.ProtectionTargetData = new ProtectionData { Enable = true, ProtectionParts = new BasePartsData { Owner = protector } };
+    Check(target.GetIsProtected(), "active protection");
+    branch.TargetList = new() { parts };
+    branch.TargetNum = 1;
+    branch.Value[eValueNumber.VALUE_3] = 1;
+    int Choose(int detail)
+    {
+        branch.ActionDetail1 = detail;
+        var skill = new Skill();
+        branch.ExecAction(unit, parts, 0, branchController, skill, 0, new(), new ValueDictionary { [eValueNumber.VALUE_3] = 2 });
+        return skill.EffectBranchId;
+    }
+    Check(Choose(2000) == 22 && Choose(2001) == 11, "count the protector by attack type using the action threshold");
+    typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.SealDictionary))!.SetValue(target, new Dictionary<eStateIconType, SealData>());
+    target.SealDictionary[(eStateIconType)1] = new SealData { Count = 1, Max = 1 };
+    branch.Value[eValueNumber.VALUE_4] = 1;
+    Check(Choose(721) == 22, "protected seal owner is skipped");
+    target.ProtectionTargetData.Enable = false;
+    Check(Choose(721) == 11 && Choose(2000) == 11, "unprotected owner counts");
 }
 
 SharedSpineCheck.Run();
