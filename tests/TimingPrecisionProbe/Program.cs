@@ -51,6 +51,37 @@ Check(!job.MoveNext(), "expire below zero");
 
 BattleFrameBoundaryCheck.Run();
 
+var beforeAction = BattleManager.Instance;
+try
+{
+    BattleManager.Instance = new BattleManager();
+    var centerInAir = typeof(UnitActionController)
+        .GetMethod("IsReflectionCenteredOnFlyingTarget", BindingFlags.NonPublic | BindingFlags.Static)!
+        .CreateDelegate<Func<ActionParameter, bool>>();
+    var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
+        .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
+    var flying = new UnitCtrl();
+    var air = new BasePartsData { Owner = flying };
+    var ground = new BasePartsData { Owner = new UnitCtrl() };
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(flying)!;
+    flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = true;
+    var reflection = new AttackAction { ActionType = eActionType.REFLEXIVE, TargetList = new() { air } };
+    foreach (int detail in new[] { 1, 2, 3, 4 })
+    {
+        reflection.ActionDetail1 = detail;
+        var child = new AttackAction
+        {
+            ReferencedByReflection = true, IsFlightStateTargetByReflection = centerInAir(reflection),
+            TargetAssignment = eTargetAssignment.OTHER_SIDE, TargetNum = 2, TargetList = new() { ground, air }
+        };
+        filter(child);
+        Check(child.TargetList.Single() == (detail == 1 || detail == 4 ? air : ground), "reflection center " + detail);
+    }
+    flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = false;
+    Check(!centerInAir(reflection), "do not retain a previous target's flight state");
+}
+finally { BattleManager.Instance = beforeAction; }
+
 var shot = new Shot();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
 Check(!shot.Test(-10, 1) && !shot.Test(10, -1), "not reached");

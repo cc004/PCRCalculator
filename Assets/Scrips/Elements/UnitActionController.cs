@@ -743,6 +743,7 @@ namespace Elements
                     {
                         ActionParameter actionParameter2 = _skill.ActionParameters[actionParameter.ActionChildrenIndexes[j]];
                         actionParameter2.Position = position;
+                        actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter);
                         searchAndSortTarget(_skill, actionParameter2, basePosition, false, considerBodyWidth);
                     }
                 }
@@ -1400,6 +1401,13 @@ namespace Elements
             battleManager.SetForegroundEnable(true);
         }
 
+        private static bool IsReflectionCenteredOnFlyingTarget(ActionParameter reflection)
+        {
+            return (reflection.ActionDetail1 == 1 || reflection.ActionDetail1 == 4)
+                && reflection.TargetList.Count > 0
+                && reflection.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
+        }
+
         public void AddBlackoutTarget(int _skillId)
         {
             Skill skill = skillDictionary[_skillId];
@@ -1442,6 +1450,7 @@ namespace Elements
                                 for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                                 {
                                     ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
+                                    actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter1);
                                     searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                     for (int index4 = 0; index4 < actionParameter2.TargetNum && index4 != actionParameter2.TargetList.Count; ++index4)
                                     {
@@ -1496,6 +1505,7 @@ namespace Elements
                             for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                             {
                                 ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
+                                actionParameter2.IsFlightStateTargetByReflection = IsReflectionCenteredOnFlyingTarget(actionParameter1);
                                 searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                 actionParameter2.IsSearchAndSorted = false;
                             }
