@@ -129,6 +129,28 @@ Drain(5);
 Check(skill.AccumulatedTpRecovery.Count == 0 && (long)skill.AccumulatedLifeSteal == 0, "reset and disabled accumulation");
 
 Check(DatabaseCacheContract.CurrentSchemaVersion > 15, "reject caches containing defaulted rates");
+var beforeAction = BattleManager.Instance;
+try
+{
+    BattleManager.Instance = battle;
+    var turns = new CoroutineManager();
+    turns.Init(new());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
+    var target = Target();
+    target.IsBoss = true;
+    target.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.DISABLE_HEAL, new());
+    var inhibit = new InhibitHealAction { ActionDetail1 = 2, ActionType = eActionType.INHIBIT_HEAL, SkipAppendIsAlreadyExeced = true };
+    inhibit.Initialize();
+    inhibit.ActionEffectList = new();
+    inhibit.ExecAction(target, target.DummyPartsData, 0, null, new Skill { Level = 1 }, 0, null,
+        new ValueDictionary { [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_2] = 10 });
+    target.SetRecovery(100, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, target);
+    Check(target.IsAbnormalState(UnitCtrl.eAbnormalState.DISABLE_HEAL) && (long)target.Hp == 1000,
+        "action 59/2 disables recovery");
+}
+finally { BattleManager.Instance = beforeAction; }
+
 var folder = Directory.CreateTempSubdirectory();
 try
 {
