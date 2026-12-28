@@ -624,6 +624,13 @@ namespace PCRCaculator.SQL
         public int unit_id { get; set; }
         public int promotion_level { get; set; }
     }
+    public class unlock_rarity_6 : DbBaseData
+    {
+        public int unit_id { get; set; }
+        public int slot_id { get; set; }
+        public int unlock_level { get; set; }
+    }
+
     public class unit_rarity : DbBaseData
     {
         [PrimaryKey]

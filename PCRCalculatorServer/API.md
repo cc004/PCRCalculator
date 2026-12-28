@@ -171,6 +171,7 @@ curl --fail-with-body \
 | `equipLevel` | `int[6]` | 六个装备槽，`-1` 为未穿戴，`0..5` 为强化等级 |
 | `skillLevel` | `int[4]` | 依次为 UB、技能 1、技能 2、EX 技能等级 |
 | `playLoveDic` | `object` | 角色好感数据，键为字符串形式的角色 ID，值为好感等级 |
+| `unlock_rarity_6_item` | `object` | 五星角色已投入的六星解放槽等级，例如 `{"slot_1":1,"slot_2":0,"slot_3":2}`。省略或填 0 表示对应槽未解放，升六星后不再叠加 |
 | `uniqueEqLv` | `int` | 专武 1 等级 |
 | `uniqueEq2Lv` | `int` | 专武 2 等级，默认 `-1` |
 | `uniqueEqPlus`、`uniqueEq2Plus` | `bool` | 对应专武 SP+ 标识 |

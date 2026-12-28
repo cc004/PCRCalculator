@@ -148,6 +148,40 @@ Check(opening(group, enemy) == 49_999_998L, "violent boss uses maximum");
 enemy.unit_id = 209000;
 Check(opening(group, enemy) == 99_999_999L, "non-boss uses maximum");
 
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var unit = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.UnitData>(
+        @"{""unitId"":100701,""rarity"":5,""unlock_rarity_6_item"":{""slot_1"":1,""slot_3"":2}}")!;
+    manager.UnitStoryEffectDic[unit.unitId] = new();
+    var stats = new UnitRarityData
+    {
+        unitId = unit.unitId, rankData = new UnitRankData(),
+        unlockRarity6 = new PCRCaculator.SQL.unlock_rarity_6[]
+        {
+            new() { slot_id = 1, unlock_level = 1, hp = 1500, def = 10, dodge = 4 },
+            new() { slot_id = 3, unlock_level = 1, hp = 50 },
+            new() { slot_id = 3, unlock_level = 2, hp = 100 }
+        }
+    };
+    for (int i = 0; i < 6; i++)
+    {
+        stats.raritydatas.Add(new BaseData { Hp = 37685, Def = 741 });
+        stats.ratitydatas_rate.Add(new double[17]);
+    }
+    var copy = unit.Clone();
+    copy.unlock_rarity_6_item.slot_3 = 0;
+    Check(unit.GetHashCode() != copy.GetHashCode() && stats.GetBaseData(unit).RealHp == 39285, "current slot level only");
+    var equipped = stats.GetBaseData(copy);
+    var tp = stats.GetBaseDataForEnergyCalc(copy);
+    Check(equipped.RealHp == 39185 && equipped.Dodge == 4 && tp.RealHp == 39185 && tp.Def == 751, "five-star slots");
+    copy.rarity = 6;
+    Check(stats.GetBaseData(copy).RealHp == 37685 && stats.GetBaseDataForEnergyCalc(copy).Def == 741, "six-star base");
+    unit.unlock_rarity_6_item = null;
+    Check(stats.GetBaseData(unit).RealHp == 37685, "omitted slots");
+    MainManager.Instance = oldManager;
+}
+
 var parse = typeof(GuildBossDataEditdr).GetMethod("TryParseCurrentHp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<ParseHp>();
 const long limit = long.MaxValue / 100;

@@ -226,12 +226,14 @@ namespace PCRCaculator.Calc
             return 0;
         }
     }
+    [Serializable]
     public class Unlock6Item
     {
         public int quest_clear = 0;
         public int slot_1 = 0;
         public int slot_2 = 0;
         public int slot_3 = 0;
+        public Unlock6Item Clone() => (Unlock6Item)MemberwiseClone();
         public Unlock6Item() { }
         public Unlock6Item(int a)
         {

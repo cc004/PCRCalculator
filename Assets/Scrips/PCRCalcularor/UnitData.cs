@@ -83,6 +83,29 @@ namespace PCRCaculator
         public UnitDetailData detailData;
         public UnitSkillData skillData;
 
+        public SQL.unlock_rarity_6[] unlockRarity6;
+
+        private BaseData AddHighRarityParameters(BaseData result, UnitData unit)
+        {
+            var slots = unit.unlock_rarity_6_item;
+            if (unit.rarity != 5 || slots == null || unlockRarity6 == null) return result;
+
+            // 每个槽只取当前解放等级的整行数值，不能累加之前的等级。
+            foreach (var row in unlockRarity6)
+            {
+                int level = row.slot_id switch
+                {
+                    1 => slots.slot_1,
+                    2 => slots.slot_2,
+                    3 => slots.slot_3,
+                    _ => 0
+                };
+                if (level > 0 && level == row.unlock_level)
+                    result += row.GetBaseData();
+            }
+            return result;
+        }
+
         public BaseData GetBonusData(UnitData a)
         {
             var result = new BaseData();
@@ -301,7 +324,7 @@ namespace PCRCaculator
                 }
 
                 result += BaseData.Round(d1);
-
+                result = AddHighRarityParameters(result, a);
 
                 var exParam = new BaseData();
                 for (int slot = 0; slot < 3; ++slot)
@@ -564,11 +587,7 @@ namespace PCRCaculator
                 result += BaseData.Round(d1);
             }
 
-            d1 = new BaseData();
-
-            result += BaseData.Round(d1);
-
-            return result;
+            return AddHighRarityParameters(result, a);
         }
     }
     /// <summary>
@@ -596,6 +615,8 @@ namespace PCRCaculator
         public int[] equipLevel = new int[6] { -1, -1, -1, -1, -1, -1 };//装备等级，-1-未装备，0~5表示强化等级
         public int[] skillLevel = new int[4] { 0, 0, 0, 1 };//技能等级，0123对应UB/技能1/技能2/EX技能
         public Dictionary<int, int> playLoveDic = new Dictionary<int, int>();
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Calc.Unlock6Item unlock_rarity_6_item;
         public int uniqueEqLv;//专武等级
         public int uniqueEq2Lv = -1;//专武2等级
         public int connectRank;
@@ -928,7 +949,10 @@ namespace PCRCaculator
         /// <returns></returns>
         public UnitData Copy()
         {
-            return new UnitData(unitId, level, rarity, love, rank, equipLevel, skillLevel, playLoveDic, uniqueEqLv, uniqueEq2Lv, uniqueEqPlus, uniqueEq2Plus, connectRank, connectRankLimit);
+            return new UnitData(unitId, level, rarity, love, rank, equipLevel, skillLevel, playLoveDic, uniqueEqLv, uniqueEq2Lv, uniqueEqPlus, uniqueEq2Plus, connectRank, connectRankLimit)
+            {
+                unlock_rarity_6_item = unlock_rarity_6_item?.Clone()
+            };
         }
 
         public UnitData Clone()
@@ -943,6 +967,7 @@ namespace PCRCaculator
                 equipLevel = this.equipLevel?.ToArray(),
                 skillLevel = this.skillLevel?.ToArray(),
                 playLoveDic = this.playLoveDic != null ? new Dictionary<int, int>(this.playLoveDic) : null,
+                unlock_rarity_6_item = this.unlock_rarity_6_item?.Clone(),
                 uniqueEqLv = this.uniqueEqLv,
                 uniqueEq2Lv = this.uniqueEq2Lv,
                 connectRank = this.connectRank,
@@ -1178,6 +1203,12 @@ namespace PCRCaculator
                 hashCode = (hashCode * 397) ^ skillLevel[1];
                 hashCode = (hashCode * 397) ^ skillLevel[2];
                 hashCode = (hashCode * 397) ^ skillLevel[3];
+                if (rarity == 5 && unlock_rarity_6_item != null)
+                {
+                    hashCode = (hashCode * 397) ^ unlock_rarity_6_item.slot_1;
+                    hashCode = (hashCode * 397) ^ unlock_rarity_6_item.slot_2;
+                    hashCode = (hashCode * 397) ^ unlock_rarity_6_item.slot_3;
+                }
                 hashCode = (hashCode * 397) ^ uniqueEqLv;
                 hashCode = (hashCode * 397) ^ uniqueEq2Lv;
                 hashCode = (hashCode * 397) ^ connectRank;

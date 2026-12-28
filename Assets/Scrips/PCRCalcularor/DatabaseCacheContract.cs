@@ -124,6 +124,7 @@ namespace PCRCaculator
                     pair.Value.skillData.loopStart < 1 ||
                     pair.Value.skillData.loopEnd < pair.Value.skillData.loopStart ||
                     pair.Value.skillData.loopEnd > pair.Value.skillData.atkPatterns.Length ||
+                    pair.Value.unlockRarity6 == null ||
                     pair.Value.raritydatas == null ||
                     pair.Value.raritydatas.Count == 0 ||
                     pair.Value.raritydatas.Any(data => data == null) ||
