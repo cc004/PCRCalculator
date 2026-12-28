@@ -339,6 +339,30 @@ try
     cache.lifeStealAttenuation = db.LifeStealAttenuation;
     Check(db.LifeStealAttenuation.Length == 2 && db.LifeStealAttenuation[0].limit_value == -1 &&
         (long)BattleUtil.CalcAttenuationForLifeSteal(90, 30) == 10, "sorted tiers with explicit zero");
+
+    var loadResist = typeof(SQLData).GetMethod("LoadResistVariationData", hidden)!.CreateDelegate<Action>(db);
+    try { loadResist(); }
+    finally { db.CloseDB(); }
+    Check(db.ResistVariationData.Count == 0, "missing variation table");
+    using (var conn = new SQLiteConnection(path))
+    {
+        conn.Execute("CREATE TABLE resist_variation_data(resist_variation_id INTEGER, value_1 INTEGER, value_2 INTEGER, value_3 INTEGER, value_4 INTEGER)");
+        conn.Execute("INSERT INTO resist_variation_data VALUES(9051,10,20,30,40)");
+    }
+    try { loadResist(); }
+    finally { db.CloseDB(); }
+    var serialized = Newtonsoft.Json.JsonConvert.SerializeObject(db.ResistVariationData);
+    cache.resistVariationData = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.Battle.MasterResistVariationData>(serialized)!;
+    Check(cache.resistVariationData.Get(9051).DebuffDecrement.SequenceEqual(new[] { 10, 20, 30, 40 }),
+        "cached resistance row rebuilds its four decrements");
+    var enemy = new Elements.UnitData(1, default, 1, 1, 1, 1, 0, default, new(), new(), new(), new(), 7, 9051);
+    var part = new BasePartsData();
+    part.SetDebuffResistId(enemy.ResistVariationId, true);
+    for (int i = 1; i <= 4; i++)
+        Check(part.GetDebuffResistPercent((UnitCtrl.BuffParamKind)i) == 10 * i, "variation column " + i);
+    part.SetDebuffResistId(0, false);
+    Check(part.GetDebuffResistPercent((UnitCtrl.BuffParamKind)1) == 0, "no variation");
+
     ReadRules("DROP TABLE tp_recovery_at", "CREATE TABLE tp_recovery_at(correction_value REAL)",
         "INSERT INTO tp_recovery_at VALUES(1)", "DROP TABLE hp_drain_at",
         "CREATE TABLE hp_drain_at(limit_value INTEGER)", "INSERT INTO hp_drain_at VALUES(-1)");

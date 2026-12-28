@@ -450,7 +450,7 @@ namespace Elements
             debuffResistIdDictionary.AddIfNoContains(_resistId, new Dictionary<UnitCtrl.BuffParamKind, int>());
             if (_resistId != 0)
             {
-                ResistVariationData resistVariationData = StaticAilmentData.resistVariationDataDic[_resistId];
+                var resistVariationData = MainManager.Instance.databaseCache.resistVariationData.Get(_resistId);
                 for (int i = 0; i < 4; i++)
                 {
                     debuffResistIdDictionary[_resistId][(UnitCtrl.BuffParamKind)(i + 1)] = resistVariationData.DebuffDecrement[i];
