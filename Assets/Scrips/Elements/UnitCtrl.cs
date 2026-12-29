@@ -3237,7 +3237,6 @@ this.updateCurColor();
 
         private void SetContentsEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
         {
-            labyrinthBuffParameter.Clear();
             setLabyrinthEnhance(_enhanceParameter);
         }
 
@@ -3249,7 +3248,7 @@ this.updateCurColor();
             foreach (var pair in _enhanceParameter.LabyrinthBuffParameterDictionary)
             {
                 labyrinthBuffParameter.TryGetValue(pair.Key, out long current);
-                labyrinthBuffParameter[pair.Key] = current + pair.Value;
+                labyrinthBuffParameter[pair.Key] = unchecked(current + (long)pair.Value);
             }
         }
 

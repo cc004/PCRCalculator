@@ -966,7 +966,6 @@ namespace Elements
             unitCtrl.IsShadow = !isplayer &&
                 ((UnitUtility.IsPersonUnit(unitParameter.MasterData.UnitId) && !staticBattleManager.IsDefenceReplayMode) ||
                  unitParameter.MasterData.VisualChangeFlag == 1);
-            //unitCtrl.IsOther = !isplayer;
             unitCtrl.unitData = data;
             battleSpineController.gameObject.transform.SetParent(unitCtrl.transform.TargetTransform, false);
             //battleSpineController.gameObject.name = "rotate_center";
@@ -990,7 +989,7 @@ namespace Elements
             var extra = new ExtraEnhanceParameterContainer(
                 isplayer ? PlayerTeamEnhanceForCurrentBattle : EnemyTeamEnhanceForCurrentBattle,
                 isplayer ? tempData.LabyrinthEnhanceParameter : null);
-            unitCtrl.Initialize(unitParameter, false, true, false, extra, unitData);
+            unitCtrl.Initialize(unitParameter, !isplayer, true, false, extra, unitData);
             unitCtrl.BattleStartProcess(respawnPos);
             //callBack.Call<UnitCtrl>(unitCtrl);
             //if (!IsAutoMode && isplayer)

@@ -211,6 +211,12 @@ var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
     Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
     typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
     Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+    var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    load.Invoke(enhanced, new object[] { next });
+    load.Invoke(enhanced, new object[] { null! });
+    Check(loadedNodes[key] == (long)int.MinValue - 3, "node loads accumulate signed Int32 values in the Int64 bucket");
 }
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
