@@ -51,6 +51,17 @@ static void Check(bool ok, string label)
     Check(target.GetNegativeEffectCount() == 1, "leave the GiveValue action's count unchanged");
     effect.DebuffDamageUpLimitValue = 1.05d;
     Check(target.GetDebuffDamageUpValue() == 1.05d, "apply the cap after counting all effects");
+
+    var reduction = new DebuffDamageUpData
+    {
+        EffectType = DebuffDamageUpData.eEffectType.SUBTRACT,
+        DebuffDamageUpValue = Math.BitIncrement(.125d), DebuffDamageUpLimitValue = .6d, DebuffDamageUpTimer = 180f
+    };
+    target.AddDebuffDamageUpData(reduction);
+    Check(target.GetDebuffDamageUpValue() == 1.05d * Math.BitDecrement(.625d),
+        "preserve double precision when combining capped addition and subtraction");
+    reduction.DebuffDamageUpLimitValue = .75d;
+    Check(target.GetDebuffDamageUpValue() == 1.05d * .75d, "apply the subtraction floor before multiplying");
 }
 
 Check(BattleUtil.DoubleToLong(16_777_216.999999996) == 16_777_217L, "wide round");
