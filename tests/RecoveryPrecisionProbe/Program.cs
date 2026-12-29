@@ -160,6 +160,17 @@ UnitCtrl Target()
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1000L);
     return unit;
 }
+{
+    var statusTarget = Target();
+    var extension = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 79 && (int)UnitCtrl.eAbnormalStateCategory.END == 78,
+        "CN category count excludes extensions");
+    statusTarget.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM, new());
+    statusTarget.SetCategoryDataSafe(extension, new() { MainValue = 42 });
+    Check(statusTarget.GetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM) == null &&
+          statusTarget.GetCategoryDataSafe(extension).MainValue == 42, "JP category slot stays usable");
+}
+
 var shielded = Target();
 var caster = Target();
 Check(caster.GetHealDownValue() == 1d, "heal source default");
