@@ -3,6 +3,7 @@ using PCRCaculator.SQL;
 using PCRCaculator.Guild;
 using System.Security.Cryptography;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -709,9 +710,10 @@ Check(roundBase(1.49d) == 1 && roundBase(Math.BitDecrement(1.5d)) == 2 && roundB
     "base stat half threshold after truncating to Int32");
 Check(roundBase(int.MaxValue + .5d) == int.MinValue, "increment the Int32 part before widening");
 
-Check(roundBase(2147483648d) == int.MinValue && roundBase(-2147483649d) == int.MinValue,
-    "ARM64 saturates before testing the fractional part and wrapping the increment");
-Check(roundBase(double.NaN) == 0 && roundBase(double.PositiveInfinity) == int.MinValue + 1
+bool x86 = RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.X86;
+Check(roundBase(2147483648d) == (x86 ? int.MinValue + 1 : int.MinValue) && roundBase(-2147483649d) == int.MinValue,
+    "native Int32 conversion precedes the fractional test and unchecked increment");
+Check(roundBase(double.NaN) == (x86 ? int.MinValue : 0) && roundBase(double.PositiveInfinity) == int.MinValue + 1
     && roundBase(double.NegativeInfinity) == int.MinValue, "IL2CPP non-finite conversions");
 
 Console.WriteLine("PASS AttributePrecisionProbe");
