@@ -93,10 +93,8 @@ namespace Elements
                 dictionary.Add(owner.DummyPartsData, appliedValues[owner.DummyPartsData]);
             owner.EnableBuffParam(BuffParamKind, dictionary, _enable: false, null, IsBuff, _additional: false,
                 ShowsIcon, _triggerCall: TriggerCall, extraKey: this, _statsSource: Source);
-            _parts.Owner.DisableBuffDebuffField(node[_parts.Owner]);
+            owner.EnableBuffDebuffField(false, this);
         }
-
-        private Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>> node = new Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>>();
 
         private readonly Dictionary<BasePartsData, LongWithEx> appliedValues = new Dictionary<BasePartsData, LongWithEx>();
 
@@ -132,8 +130,8 @@ namespace Elements
             owner.fieldTime = remaining;
             owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, null, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false, _statsSource: Source);
             owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, null, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this, _statsSource: Source);
-            node[owner] = owner.EnableBuffDebuffField(this);
-    }
+            owner.EnableBuffDebuffField(true, this);
+        }
 
         public enum eValueType
         {

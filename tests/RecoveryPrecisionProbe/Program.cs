@@ -842,6 +842,27 @@ void CheckBuffExpiration(CoroutineManager turns)
         joint.SetCurrentHpZero();
         turns._Update();
         Check(joint.MaxHp == 10000 && !joint.IsBuffDebuff(maxHp, false), "timeout wins over simultaneous zero HP");
+
+        var fields = Body();
+        foreach (int amount in new[] { 20, 40 })
+        {
+            var field = new ChangeParameterFieldData
+            {
+                Source = fields, BuffParamKind = def, IsBuff = true, Value = amount,
+                ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+            };
+            field.StartField();
+            field.OnEnter(fields.DummyPartsData);
+        }
+        var removalDefenses = new List<long>();
+        fields.OnChangeState = (unit, icon, active) =>
+        {
+            if (!active && icon == eStateIconType.BUFF_PHYSICAL_DEF)
+                removalDefenses.Add((long)unit.Def);
+        };
+        fields.DespeleBuffDebuff(true, null);
+        Check(removalDefenses.SequenceEqual(new[] { 560L, 520L }) && (long)fields.Def == 500,
+            "dispel removes the newest field first and restores defense");
     }
     finally
     {

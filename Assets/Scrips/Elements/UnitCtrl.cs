@@ -8003,7 +8003,7 @@ this.updateCurColor();
         private bool isStopBuffDebuffEffectTimer;
 
         public List<BuffDebuffCoroutineDataSet> buffDebuffCoroutineList = new List<BuffDebuffCoroutineDataSet>();
-        private LinkedList<ChangeParameterFieldData> buffDebuffFieldDataList = new LinkedList<ChangeParameterFieldData>();
+        private List<ChangeParameterFieldData> buffDebuffFieldDataList = new List<ChangeParameterFieldData>();
 
         public void DisableEnvironmentCoroutine(int _environmentId)
         {
@@ -8053,9 +8053,9 @@ this.updateCurColor();
             }
             isStopBuffDebuffEffectTimer = false;
 
-            foreach (var item in buffDebuffFieldDataList.ToArray())
+            for (int i = buffDebuffFieldDataList.Count - 1; i >= 0; i--)
             {
-                item.DispelImmediately(this);
+                buffDebuffFieldDataList[i].DispelImmediately(this);
             }
         }
 
@@ -15551,14 +15551,12 @@ this.updateCurColor();
             }
         }
 
-        public LinkedListNode<ChangeParameterFieldData> EnableBuffDebuffField(ChangeParameterFieldData _data)
+        public void EnableBuffDebuffField(bool _isEnable, ChangeParameterFieldData _data)
         {
-            return buffDebuffFieldDataList.AddLast(_data);
-        }
-
-        public void DisableBuffDebuffField(LinkedListNode<ChangeParameterFieldData> _data)
-        {
-            buffDebuffFieldDataList.Remove(_data);
+            if (_isEnable)
+                buffDebuffFieldDataList.Add(_data);
+            else
+                buffDebuffFieldDataList.Remove(_data);
         }
 
         public int CompareHpAscSameLeft(BasePartsData _a, BasePartsData _b)
