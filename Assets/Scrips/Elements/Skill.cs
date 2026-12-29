@@ -100,6 +100,8 @@ namespace Elements
         [JsonIgnore]
         public bool AlreadyAddAttackSelfSeal { get; set; }
         [JsonIgnore]
+        public bool AlreadyAddAttackSealForAllEnemy { get; set; }
+        [JsonIgnore]
         public bool AlreadyExexActionByHit { get; set; }
         [JsonIgnore]
         public int LifeSteal { get; set; }

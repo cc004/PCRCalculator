@@ -664,6 +664,7 @@ namespace Elements
             _skill.DefeatByThisSkill = false;
             _skill.AlreadyAddAttackSelfSeal = false;
             _skill.AlreadyExexActionByHit = false;
+            _skill.AlreadyAddAttackSealForAllEnemy = false;
             _skill.LifeSteal = 0;
             _skill.Cancel = false;
             _skill.EffectBranchId = 0;
@@ -1434,7 +1435,7 @@ namespace Elements
                                         flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                         break;
                                     case 2:
-                                        _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
+                                        _basePosition = transform.position + new Vector3((Owner.IsLeftDir ? -1f : 1f) * (float)actionParameter1.Value[eValueNumber.VALUE_1] / 540f, 0.0f);
                                         break;
                                     case 3:
                                         _basePosition = transform.position;
@@ -1492,7 +1493,7 @@ namespace Elements
                                     flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                     break;
                                 case 2:
-                                    _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
+                                    _basePosition = transform.position + new Vector3((Owner.IsLeftDir ? -1f : 1f) * (float)actionParameter1.Value[eValueNumber.VALUE_1] / 540f, 0.0f);
                                     break;
                                 case 3:
                                     _basePosition = transform.position;

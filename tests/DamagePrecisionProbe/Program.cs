@@ -85,6 +85,46 @@ Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtr
     }
 }
 
+{
+    UnitCtrl Fighter(bool isOther)
+    {
+        var unit = new UnitCtrl { IsOther = isOther };
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        unit.Atk = 0;
+        return unit;
+    }
+    var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+    attack.Initialize();
+    attack.ActionExecTimeList = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1d }, 3).ToList();
+    attack.ActionWeightSum = 3d;
+    attack.LimitDamageDictionaryAtk = new();
+    attack.LimitDamageDictionaryMgc = new();
+    var create = typeof(AttackAction).GetMethod("createDamageData", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    (long total, long damage) Hit(UnitCtrl from, UnitCtrl to, int index)
+    {
+        var hit = (DamageData)create.Invoke(attack, new object[] { from, new BasePartsData { Owner = to }, index,
+            new ValueDictionary { [eValueNumber.VALUE_1] = 300, [eValueNumber.VALUE_3] = 0,
+                [eValueNumber.VALUE_5] = 0, [eValueNumber.VALUE_6] = 0, [eValueNumber.VALUE_7] = 0 },
+            AttackActionBase.eAttackType.PHYSICAL, false, new Skill(), eActionType.ATTACK, true })!;
+        return ((long)hit.TotalDamageForLogBarrier, (long)hit.Damage);
+    }
+
+    var attacker = Fighter(false);
+    var victim = Fighter(true);
+    attacker.AccumulativeDamageSourceDataDictionary[1] = new(eAccumulativeDamageType.FIXED, 10, 5);
+    Check(Hit(attacker, victim, 0) == (330, 100), "the first hit already counts the ramp of later segments");
+    Check(Hit(attacker, victim, 1) == (330, 110), "segment offsets start from the first hit");
+    Check(Hit(attacker, victim, 2) == (330, 120), "the total stays the same through the last segment");
+
+    var stacked = Fighter(false);
+    victim = Fighter(true);
+    for (int i = 0; i < 2; i++)
+        stacked.AccumulativeDamageSourceDataDictionary[i] = new(eAccumulativeDamageType.PERCENTAGE, 10, 5);
+    Hit(stacked, victim, 0);
+    Check(Hit(stacked, victim, 1) == (360, 120), "every source scales the unboosted segment");
+}
+
 var weights = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1.3d }, 10);
 var action = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
 action.Value = new ValueDictionary();
@@ -167,6 +207,26 @@ try
     Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
     Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");
     Check(Eval("pure:-16777217:WideInt|pure:16777216|add:0:1") == -1, "wide intermediate");
+    if (!typeof(LongWithEx).IsValueType)
+    {
+        var draw = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+        var split = BattleUtil.DoubleToLong(6999999d + 2d * draw) * (LongWithEx)1399999999L / (LongWithEx)1400000199L;
+        var text = new System.Text.StringBuilder();
+        typeof(LongWithEx).GetMethod("ToExpression", flags)!.Invoke(split, new object[] { text, 123456, 0 });
+        string expression = text.ToString().TrimEnd('|');
+        Check(expression.Contains("mulLong:") && expression.Contains("divLong:"), "export integer split");
+        for (int seed = 201; seed <= 232; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            vars["seed"] = seed;
+            long expected = (6999999L + 2L * (long)draw.Emulate(seed)) * 1399999999L / 1400000199L;
+            Check(split.Emulate(seed) == expected && Eval(expression) == expected, "script and memory split identically");
+        }
+    }
+    Check(Eval("pure:7000001|pure:1399999999:WideInt|mulLong:0:1|pure:1400000199:WideInt|divLong:2:3") == 6999999,
+        "keep the exact product beyond Double precision until integer division");
+    Check(Eval("pureLong:9007199254740993|pure:9007199254740992:WideInt|subLong:0:1") == 1,
+        "integer literals retain the low bit beyond 2^53");
     Check(Eval("pure:2147483649:WideInt|ceil:0:ReverseLong") == 2147483649, "wide reverse");
 }
 finally
