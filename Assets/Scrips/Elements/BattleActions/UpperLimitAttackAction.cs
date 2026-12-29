@@ -51,8 +51,8 @@ namespace Elements
                 double weight = ActionExecTimeList[_num].Weight / ActionWeightSum;
                 var raw = BattleUtil.DoubleToLong((DoubleWithEx)damage / weight / criticalRate);
                 long first = ActionDetail2, second = ActionDetail3;
-                var aboveFirst = raw.Select(x => x > first ? 1d : 0d, $"above:{first}");
-                var aboveSecond = raw.Select(x => x > second ? 1d : 0d, $"above:{second}");
+                var aboveFirst = raw.Above(first);
+                var aboveSecond = raw.Above(second);
                 var limited = raw;
                 if (!aboveFirst.StrictlyEquals(0d) || !aboveSecond.StrictlyEquals(0d))
                 {

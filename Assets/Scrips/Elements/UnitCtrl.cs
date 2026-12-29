@@ -10970,19 +10970,18 @@ this.updateCurColor();
             var num6 = BattleUtil.DoubleToLong(_fDamage);
 
             bool flag2 = (long)Hp > 0L;
-            long num7 = (long)Hp > MaxHp * 0.200000002980232 ? 1 : 0;
+            bool wasAboveVoiceThreshold = (float)(long)Hp > (float)MaxHp * 0.2f;
             var hp = Hp;
             if (!isDamageIgnore(_energyAdd))
             {
-                _hp = (Hp - (num6 - _overRecoverValue.Max(0)));
+                _hp = Hp - num6 + _overRecoverValue.Max(0L);
             }
             if (_onDamageHit != null & flag2)
                 _onDamageHit(num6);
             //if ((long)this.Hp == 0L && this.battleManager.BattleCategory == eBattleCategory.GLOBAL_RAID && (SekaiUtility.IsBossDead() && this.IsBoss))
             //    this.Hp = (long)1L;
-            _hp = Hp.Min(MaxHp);
+            _hp = Hp.Max(0L);
             var hp2 = Hp;
-            _hp = Hp.ZeroCapForHp();
 
             if (IsAbnormalState(eAbnormalState.HP_LOWER_LIMIT))
             {
@@ -10990,7 +10989,7 @@ this.updateCurColor();
 #if DONT_USE_EX
                 Hp = hp <= hpLowerLimit ? hp : Hp.Max(hpLowerLimit);
 #else
-                var aboveFloor = hp.Select(x => x > hpLowerLimit ? 1d : 0d, $"above:{hpLowerLimit}");
+                var aboveFloor = hp.Above(hpLowerLimit);
                 Hp = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
 #endif
                 hp2 = Hp;
@@ -11023,38 +11022,22 @@ this.updateCurColor();
             else
                 GuildCalculator.Instance.bossValues.Add((BattleHeaderController.CurrentFrameCount, Hp));
 
-            if (Hp <= 0)
+            var remainingHp = Hp;
+            if ((long)Hp == 0L)
             {
-                if (IsTough)
+                bool survived = IsTough;
+                if (!survived)
                 {
-                    if (Hp <= 0)
-                        Hp = 1;
-                }
-                else
-                {
-                    bool trigger = ExecKnightGuard();
+                    survived = ExecKnightGuard();
                     if (_damageData.ActionType != eActionType.INHIBIT_HEAL)
-                        trigger |= ExecGuts();
-                    trigger |= AutoRevivalData?.TryExec() ?? false;
-                    if (trigger)
-                    {
-                        if (Hp <= 0)
-                            Hp = 1;
-                    }
-                    else
-                    {
-                        // Hp = _hp;
-                        // Hp = _hp.ZeroCapForHp();
-                        Hp = hp2;
-                    }
+                        survived |= ExecGuts();
+                    survived |= AutoRevivalData?.TryExec() ?? false;
                 }
+                remainingHp = survived && (long)Hp == 0L ? (LongWithEx)1L : Hp;
             }
-            else
-            {
-                Hp = Hp;
-            }
+            Hp = remainingHp.Min(MaxHp);
 
-            //if (num7 != 0 && (double)(long)this.Hp < (double)(long)this.MaxHp * 0.200000002980232)
+            //if (wasAboveVoiceThreshold && (float)(long)Hp < (float)MaxHp * 0.2f)
             //    this.playDamageVoice();
 
             if (this.IsBoss)

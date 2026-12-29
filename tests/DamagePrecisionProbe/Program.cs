@@ -264,11 +264,36 @@ try
             long expected = (6999999L + 2L * (long)draw.Emulate(seed)) * 1399999999L / 1400000199L;
             Check(split.Emulate(seed) == expected && Eval(expression) == expected, "script and memory split identically");
         }
+
+        const long floor = 1L << 53;
+        var above = typeof(LongWithEx).GetMethod("Above", flags)!.CreateDelegate<Func<LongWithEx, long, DoubleWithEx>>();
+        var choose = typeof(LongWithEx).GetMethod("SelectCritical", BindingFlags.Static | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<DoubleWithEx, LongWithEx, LongWithEx, LongWithEx>>();
+        var before = (LongWithEx)(floor + 2L) - BattleUtil.DoubleToLong(2d * draw);
+        var after = choose(above(before, floor), (before - (LongWithEx)1L).Max(floor), before);
+        var loss = (before - after).Max(0L);
+        text.Clear();
+        typeof(LongWithEx).GetMethod("ToExpression", flags)!.Invoke(loss, new object[] { text, 123457, 0 });
+        expression = text.ToString().TrimEnd('|');
+        var losses = new HashSet<long>();
+        for (int seed = 201; seed <= 232; ++seed)
+        {
+            DoubleWithEx.SetState(seed);
+            vars["seed"] = seed;
+            long expected = draw.Emulate(seed) == 0d ? 1L : 0L;
+            Check(loss.Emulate(seed) == expected && Eval(expression) == expected, "keep HP floor selection in Int64");
+            losses.Add(expected);
+        }
+        Check(losses.Count == 2, "exercise both HP floor branches");
     }
     Check(Eval("pure:7000001|pure:1399999999:WideInt|mulLong:0:1|pure:1400000199:WideInt|divLong:2:3") == 6999999,
         "keep the exact product beyond Double precision until integer division");
     Check(Eval("pureLong:9007199254740993|pure:9007199254740992:WideInt|subLong:0:1") == 1,
         "integer literals retain the low bit beyond 2^53");
+    Check(Eval("pureLong:9007199254740993|aboveLong:9007199254740992:0") == 1,
+        "compare Int64 HP before converting to Double");
+    Check(Eval("pure:1|pure:0|div:0:1|selectDouble:0:0:2") == 1,
+        "an unselected infinite result does not poison the selected branch");
     Check(Eval("pure:2147483649:WideInt|ceil:0:ReverseLong") == 2147483649, "wide reverse");
 }
 finally

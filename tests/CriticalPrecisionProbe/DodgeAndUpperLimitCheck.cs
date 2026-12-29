@@ -34,6 +34,7 @@ static class DodgeAndUpperLimitCheck
             CheckRatioAndReference();
             CheckTriggeredCounter();
             CheckLimitDamageReread();
+            CheckHpFloor();
             CheckLifeStealSplit();
             CheckDamageReplay();
             CheckConvertedTicks();
@@ -415,6 +416,33 @@ static class DodgeAndUpperLimitCheck
         target.SetDamage(hit, false, 0, _skill: new Skill());
         Check(first == 1 && replacement == 1, "the HP callback can replace the damage TP callback");
         Check(InitialHp - target.Hp == 80 && (double)target.Energy == 3d, "HP and TP use separate limits");
+    }
+
+    private static void CheckHpFloor()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        var target = NewUnit(battle);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { source, target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        source.DummyPartsData = new BasePartsData { Owner = source };
+        target.DummyPartsData = new DodgePart(target, 0);
+        const long floor = 1L << 53;
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.MaxHp))!.SetValue(target, floor + 2L);
+        States(target)[(int)State.HP_LOWER_LIMIT] = true;
+        target.SetCategoryDataSafe(Category.HP_LOWER_LIMIT, new AbnormalStateCategoryData { MainValue = floor });
+        foreach (long start in new[] { floor - 1L, floor, floor + 1L, floor + 2L })
+        {
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(target, (LongWithEx)start);
+            var hit = new DamageData
+            {
+                Source = source, Target = target.DummyPartsData, ActionType = eActionType.RATIO_DAMAGE,
+                Damage = 1, IgnoreDef = true, IgnoreLogBarrier = true
+            };
+            long damage = target.SetDamage(hit, false, 0, _energyAdd: false);
+            long expected = start > floor ? 1L : 0L;
+            Check((long)target.Hp == start - expected && damage == expected, "native HP lower limit at the Double boundary");
+        }
     }
 
     private static void CheckLifeStealSplit()
