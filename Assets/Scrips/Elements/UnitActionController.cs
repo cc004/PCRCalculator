@@ -664,6 +664,7 @@ namespace Elements
             _skill.DefeatByThisSkill = false;
             _skill.AlreadyAddAttackSelfSeal = false;
             _skill.AlreadyExexActionByHit = false;
+            _skill.AlreadyAddAttackSealForAllEnemy = false;
             _skill.LifeSteal = 0;
             _skill.Cancel = false;
             _skill.EffectBranchId = 0;

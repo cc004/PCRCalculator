@@ -17,6 +17,7 @@ void CheckInvertedHeal()
     const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
     var oldGame = MyGameCtrl.Instance;
     var oldMain = MainManager.Instance;
+    var oldBattle = BattleManager.Instance;
     try
     {
         MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
@@ -54,6 +55,56 @@ void CheckInvertedHeal()
         unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
 
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
+        {
+            var turns = new CoroutineManager();
+            turns.Init(new());
+            typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+            BattleManager.Instance = battle;
+            var marker = new UnitCtrl { IsOther = true };
+            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+            marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
+            void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+            Mark(null);
+            Check(!unit.SealDictionary.ContainsKey(eStateIconType.NONE), "damage without a skill adds no once-per-skill seal");
+            var marking = new Skill { AlreadyAddAttackSelfSeal = true };
+            Mark(marking);
+            Mark(marking);
+            Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 1 && marking.AlreadyAddAttackSealForAllEnemy,
+                "one seal per skill, independent of the caster's own seal");
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
+            long beforeCounter = unit.Hp;
+            new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
+            Check(beforeCounter - unit.Hp == 1, "a negative counter still lands and is floored at one damage");
+
+            var ratio = (RatioDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RatioDamageAction));
+            ratio.Initialize();
+            ratio.ActionDetail1 = 1;
+            ratio.ActionDetail2 = (int)DamageData.eDamageType.ATK;
+            ratio.ActionExecTimeList = new() { new() { Weight = 1d } };
+            ratio.ActionWeightSum = 1d;
+            ratio.SkipAppendIsAlreadyExeced = true;
+            ratio.HitOnceProbDic = new();
+            typeof(RatioDamageAction).GetField("targetCurrentHps", hidden)!.SetValue(ratio, new Dictionary<BasePartsData, LongWithEx>());
+            unit.unitActionController = new UnitActionController { Owner = unit };
+            foreach (bool ignore in new[] { true, false })
+            {
+                var guard = new StrikeBackData { StrikeBackType = StrikeBackData.eStrikeBackType.BOTH_GUARD, Source = unit };
+                unit.StrikeBackDictionary[default] = new() { DataList = new() { guard } };
+                ratio.IgnoreTriggerCausedByTrigger = ignore;
+                long before = unit.Hp;
+                ratio.ExecAction(unit, unit.DummyPartsData, 0, null, new Skill { ActionParameters = new() { ratio } }, 0, null,
+                    new ValueDictionary { [eValueNumber.VALUE_1] = 1, [eValueNumber.VALUE_3] = 0 }, _ => { });
+                Check(guard.Execed != ignore && (before - unit.Hp == 100) == ignore,
+                    "ratio damage triggered by another trigger skips counters");
+                unit.StrikeBackDictionary.Clear();
+            }
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
+            unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
+        }
+
         void Hit(double rate, bool disabled, long expected)
         {
             flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
@@ -100,6 +151,7 @@ void CheckInvertedHeal()
     }
     finally
     {
+        BattleManager.Instance = oldBattle;
         MainManager.Instance = oldMain;
         MyGameCtrl.Instance = oldGame;
     }
