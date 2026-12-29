@@ -280,8 +280,24 @@ Check(opening(group, enemy) == 99_999_999L, "non-boss uses maximum");
     stats.unlockRarity6[0].hp = int.MaxValue;
     stats.unlockRarity6[2].hp = 1;
     long wrapped = 37685L + int.MinValue;
-    Check(stats.GetBaseData(unit).RealHp == wrapped && stats.GetBaseDataForEnergyCalc(unit).RealHp == wrapped,
-        "sum slots as Int32 before widening the signed result");
+    var addSlots = typeof(UnitRarityData).GetMethod("AddHighRarityParameters", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Func<BaseData, PCRCaculator.UnitData, bool, BaseData>>(stats);
+    Check(addSlots(new BaseData { Hp = 37685 }, unit, false).RealHp == wrapped
+        && stats.GetBaseDataForEnergyCalc(unit).RealHp == wrapped, "slot sum wraps before widening for HP");
+    stats.unlockRarity6[0].atk = int.MaxValue;
+    int atkIndex = (int)eParamType.ATK - 1;
+    Check(addSlots(new BaseData { Atk = 1 }, unit, false).dataint[atkIndex] == int.MinValue * 100L,
+        "panel ATK wraps before EX equipment");
+    Check(addSlots(new BaseData { Atk = 1 }, unit, true).dataint[atkIndex] == 2147483648L * 100,
+        "damaged energy adds the slot total in Int64");
+    copy.unlock_rarity_6_item.slot_1 = 2;
+    Check(stats.GetBaseData(copy).RealHp == 37685, "a missing panel row contributes zero");
+    try
+    {
+        stats.GetBaseDataForEnergyCalc(copy);
+        throw new InvalidOperationException("missing positive TP unlock level was accepted");
+    }
+    catch (KeyNotFoundException) { }
     copy.rarity = 6;
     Check(stats.GetBaseData(copy).RealHp == 37685 && stats.GetBaseDataForEnergyCalc(copy).Def == 741, "six-star base");
     unit.unlock_rarity_6_item = null;

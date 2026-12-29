@@ -88,13 +88,17 @@ namespace PCRCaculator
         private BaseData AddHighRarityParameters(BaseData result, UnitData unit, bool forDamagedEnergy)
         {
             var slots = unit.unlock_rarity_6_item;
-            if (unit.rarity != 5 || slots == null || unlockRarity6 == null) return result;
+            if (unit.rarity != 5 || slots == null) return result;
 
             SQL.unlock_rarity_6 GetSlot(byte slotId, int level)
             {
                 if (forDamagedEnergy && level <= 0) return null;
                 byte unlockLevel = unchecked((byte)level);
-                return Array.Find(unlockRarity6, row => row.slot_id == slotId && row.unlock_level == unlockLevel);
+                var row = unlockRarity6 == null ? null : Array.Find(unlockRarity6,
+                    r => r.slot_id == slotId && r.unlock_level == unlockLevel);
+                if (forDamagedEnergy && row == null)
+                    throw new KeyNotFoundException($"unlock_rarity_6: unit={unitId}, slot={slotId}, level={unlockLevel}");
+                return row;
             }
 
             var first = GetSlot(1, slots.slot_1);
@@ -105,7 +109,11 @@ namespace PCRCaculator
                 var type = (eParamType)(i + 1);
                 int sum = unchecked((first?.GetParam(type) ?? 0) + (second?.GetParam(type) ?? 0)
                     + (third?.GetParam(type) ?? 0));
-                result.dataint[i] += (long)sum * 100;
+                long current = result.GetTruncatedParameter(type);
+                long total = forDamagedEnergy || type == eParamType.HP
+                    ? unchecked(current + sum)
+                    : unchecked((int)current + sum);
+                result.SetWholeParameter(type, total);
             }
             return result;
         }
