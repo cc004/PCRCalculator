@@ -1999,27 +1999,8 @@ namespace PCRCaculator.SQL
 
         private IEnumerable<unique_equip_enhance_rate> Combine(unique_equip_enhance_rate[] a, unique_equipment_enhance_rate[] b)
         {
-            if (a == null)
-            {
-                foreach (var x in b)
-                {
-                    yield return x;
-                }
-                yield break;
-            }
-
-            var set = new HashSet<int>();
-
-            foreach (var x in a)
-            {
-                yield return x;
-                set.Add(x.equipment_id);
-            }
-
-            foreach (var x in b)
-            {
-                if (!set.Contains(x.equipment_id)) yield return x;
-            }
+            // 同一 ID 可能同时存在两张表，选段要等到知道实际强化等级。
+            return (a ?? Array.Empty<unique_equip_enhance_rate>()).Concat(b);
         }
 
         private Dictionary<int, string> GetExEquipmentName_cn()

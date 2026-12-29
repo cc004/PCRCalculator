@@ -31,10 +31,9 @@ public static class Extensions
     private static void AddUniqueValues(double[] totals, unique_equip_enhance_rate[] rates, int level)
     {
         var item = rates[0].baseData;
-        var legacy = rates[0] as unique_equipment_enhance_rate;
-        var current = legacy == null
-            ? rates.OrderByDescending(r => r.min_lv).FirstOrDefault(r => r.min_lv - 1 <= level)
-            : null;
+        var current = rates.Where(r => !r.isLegacy).OrderByDescending(r => r.min_lv)
+            .FirstOrDefault(r => r.min_lv - 1 <= level);
+        var legacy = current == null ? rates.FirstOrDefault(r => r.isLegacy) : null;
         var bonus = item.bonuses?.OrderByDescending(b => b.min_lv).FirstOrDefault(b => b.min_lv <= level);
         for (int i = 0; i < totals.Length; i++)
         {
@@ -50,7 +49,7 @@ public static class Extensions
             double start = 0;
             foreach (var prior in rates)
             {
-                if (prior.max_lv == -1 || prior.max_lv >= current.min_lv) continue;
+                if (prior.isLegacy || prior.max_lv == -1 || prior.max_lv >= current.min_lv) continue;
                 start += ConvertFloatToDouble(prior.GetFloatValue(type) * (prior.max_lv - prior.min_lv + 1));
             }
 

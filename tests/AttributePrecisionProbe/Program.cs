@@ -1,4 +1,5 @@
 using PCRCaculator;
+using PCRCaculator.SQL;
 using PCRCaculator.Guild;
 using System.Security.Cryptography;
 using System.Text;
@@ -109,6 +110,25 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
 }
 var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
 Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
+{
+    var loader = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SQLData));
+    var combine = typeof(SQLData).GetMethod("Combine", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    var old = new unique_equipment_enhance_rate { equipment_id = 1, def = .334 };
+    var next = new unique_equip_enhance_rate { equipment_id = 1, min_lv = 6, max_lv = -1, def = .1 };
+    foreach (var segments in new[] { Array.Empty<unique_equip_enhance_rate>(), new[] { next } })
+    {
+        var rows = ((IEnumerable<unique_equip_enhance_rate>)combine.Invoke(loader, new object[] { segments, new[] { old } })!).ToArray();
+        foreach (var row in rows)
+            row.baseData = new unique_equipment_data { def = 100, bonuses = new[] { new unique_equipment_bonus { min_lv = 1, def = 7 } } };
+        var cached = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(rows))!;
+        foreach (var data in new[] { rows, cached })
+        {
+            Check(data.CalcUniqueValue(4).Def == 102, "old growth before the first eligible segment, without its bonus");
+            Check(data.CalcUniqueValue(5).Def == (segments.Length == 0 ? 102 : 107), "the new table takes over at min_lv minus one");
+        }
+    }
+}
 
 var statOwner = new UnitCtrl();
 var rateBattle = new BattleManager();
