@@ -371,6 +371,21 @@ RequestEnhancementCheck.Run();
     manager.SkillActionDic[1007].target_assigment = 2;
     manager.SkillActionDic[1007].details = new[] { (int)eParamType.HP, 0, 0 };
     manager.SkillDataDic[12].skillactions = new[] { 1001, 1005, 1006, 1007 };
+    void CheckMissingPassive(int skillId)
+    {
+        var info = new SkillLevelInfo();
+        info.SetSkillId(skillId);
+        try
+        {
+            typeof(UnitCtrl).GetMethod("initializePassiveSkill", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, new object[] { info, ePassiveInitType.OWNER, 0, owner });
+        }
+        catch (TargetInvocationException e) when (e.InnerException is KeyNotFoundException) { return; }
+        throw new InvalidOperationException("a nonzero missing skill or action must not be skipped");
+    }
+    CheckMissingPassive(123456);
+    manager.SkillDataDic[123456] = new PCRCaculator.SkillData { skillactions = new[] { 0, 123457 } };
+    CheckMissingPassive(123456);
     var previousBattle = BattleManager.Instance;
     BattleManager.Instance = battle;
     foreach (bool enemySide in new[] { false, true })

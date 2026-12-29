@@ -9473,8 +9473,7 @@ this.updateCurColor();
         {
             if (_skillLevelInfo.SkillId == 0)
                 return;
-            if (!MainManager.Instance.SkillDataDic.TryGetValue(_skillLevelInfo.SkillId, out var skill))
-                return;
+            var skill = MainManager.Instance.SkillDataDic[_skillLevelInfo.SkillId];
             foreach (int actionId in skill.skillactions)
                 initializePassiveAction(actionId, _skillLevelInfo.SkillLevel, _passiveInitType, _waveNumber, _unit);
         }
@@ -9486,8 +9485,10 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            if (_actionId == 0 || !MainManager.Instance.SkillActionDic.TryGetValue(_actionId, out var action)
-                || action.type != 90)
+            if (_actionId == 0)
+                return;
+            var action = MainManager.Instance.SkillActionDic[_actionId];
+            if (action.type != 90)
                 return;
             var actionData = new MasterSkillAction.SkillAction(action);
             switch (_passiveInitType)
