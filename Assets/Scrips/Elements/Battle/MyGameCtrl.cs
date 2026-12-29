@@ -1117,8 +1117,8 @@ namespace Elements
         public UnitCtrl LoadSummonPrefabImmediately(SummonData summonData)
         {
             int unitid = summonData.SummonId;
-            int prefab = ABExTool.GetPrefabId(unitid);
-            if (unitid >= 999999 && MainManager.Instance.TryGetEnemyParameter(unitid, out var summonEnemyData))
+            int prefab = UnitUtility.GetSummonResourceId(unitid);
+            if (unitid >= 1000000 && MainManager.Instance.TryGetEnemyParameter(unitid, out var summonEnemyData))
             {
                 unitid = summonEnemyData.unit_id;
             }
@@ -1154,7 +1154,7 @@ namespace Elements
         public static void CreateSummonSpine(SummonData summonData,UnitCtrl summonUnitCtrl, GameObject exitObj,
           Action<BattleSpineController> _callback = null)
         {
-            int prefabID = ABExTool.GetPrefabId(summonData.SummonId);
+            int prefabID = UnitUtility.GetSummonResourceId(summonData.SummonId);
             //SkeletonDataAsset dataAsset = ScriptableObject.CreateInstance<SkeletonDataAsset>();
             //dataAsset = Resources.Load<SkeletonDataAsset>("Unit/" + prefabID + "/" + prefabID + "_SkeletonData");
             //if (dataAsset == null)

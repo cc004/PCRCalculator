@@ -59,9 +59,18 @@ Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time
         Check(((IEnumerable<int>)collect.Invoke(null, new object[] { enemyId })!).SequenceEqual(new[] { enemyId, 4567 }),
             "prepare division and summon resources, not body width");
         var prefab = new GameObject();
-        var cache = typeof(PCRCaculator.ABExTool).GetField("prefabCache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        cache.GetType().GetMethod("Add")!.Invoke(cache, new object[] { 207000, prefab });
-        foreach (int id in new[] { 0, enemyId })
+    const int mappedEnemy = 610019401;
+    main.EnemyDataDic[mappedEnemy] = new() { unit_id = 307804, detailData = new() { prefab_id = 307801 } };
+    main.EnemyDataDic[610019101] = new() { unit_id = 307801, detailData = new() { prefab_id = 307800 } };
+    var cache = typeof(PCRCaculator.ABExTool).GetField("GetAssetBundleByNameCache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+    foreach (int resolved in new[] { 207000, 307801 })
+    {
+        PCRCaculator.ABExTool.AssetBundleDic[$"all_battleunit_{resolved}.unity3d"] = null;
+        PCRCaculator.ABExTool.AssetBundleDic[$"all_battleunit_{resolved / 100 * 100 + 99}.unity3d"] = null;
+        cache.GetType().GetMethod("Add")!.Invoke(cache, new object[] {
+            (typeof(GameObject), $"all_battleunitprefab_{resolved}.unity3d", "prefab", true), prefab });
+    }
+    foreach (int id in new[] { 0, enemyId, mappedEnemy })
         {
             var division = new DivisionAction
             {

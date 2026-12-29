@@ -2654,19 +2654,18 @@ namespace PCRCaculator
 #endif
 
         private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
-        public static GameObject LoadUnitPrefab(int unitid)
+        public static GameObject LoadUnitPrefab(int prefabId)
         {
 #if ENABLE_THREADING
-            if (prefabCache.TryGetValue(unitid, out var cached)) return cached;
+            if (prefabCache.TryGetValue(prefabId, out var cached)) return cached;
             lock (loadBundleLock)
 #endif
-                return LoadUnitPrefabCore(unitid);
+                return LoadUnitPrefabCore(prefabId);
         }
 
-        private static GameObject LoadUnitPrefabCore(int unitid)
+        private static GameObject LoadUnitPrefabCore(int prefabId)
         {
-            if (prefabCache.TryGetValue(unitid, out var val)) return val;
-            var prefabId = GetPrefabId(unitid);
+            if (prefabCache.TryGetValue(prefabId, out var val)) return val;
             var battleunitBundleName = GetBattleunitBundleName(prefabId);
             var fallbackBattleunitBundleName = GetFallbackBattleunitBundleName(prefabId);
             var loadedBattleunitBundleName = battleunitBundleName;
@@ -2686,7 +2685,7 @@ namespace PCRCaculator
                 }
             }
             var prefabBundleName = "all_battleunitprefab_" + prefabId + ".unity3d";
-            var prefab = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", unitid > 200000);
+            var prefab = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", prefabId > 200000);
 #if DONT_USE_EX
             // Only fully materialized prefabs are safe to keep without the backing battleunit files.
             if (prefab != null && battleunitBundle != null &&
@@ -2698,7 +2697,7 @@ namespace PCRCaculator
                     AssetBundleDic.Remove(loadedBattleunitBundleName);
             }
 #endif
-            prefabCache[unitid] = prefab;
+            prefabCache[prefabId] = prefab;
             return prefab;
         }
 
