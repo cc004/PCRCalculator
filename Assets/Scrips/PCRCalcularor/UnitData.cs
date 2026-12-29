@@ -85,22 +85,7 @@ namespace PCRCaculator
 
         public BaseData GetBonusData(UnitData a)
         {
-            var result = new BaseData();
-            if (unitId < 200000)
-            {
-                for (int i = 0; i < 6; i++)
-                {
-                    if (a.equipLevel[i] >= 0)
-                    {
-                        int key = ((a.rank <= rankData.rankEquipments.Count) ? rankData.rankEquipments[a.rank - 1][i] : 999999);
-                        if (MainManager.Instance.EquipmentDic.TryGetValue(key, out var value))
-                        {
-                            result += value.GetEquipmentData(a.equipLevel[i]);
-                        }
-                    }
-                }
-            }
-            result = CalcEquipParameter(result, a);
+            var result = CalcEquipParameter(a);
             if (a.love >= 0 && unitId <= 200000)
             {
                 foreach (int id0 in MainManager.Instance.UnitStoryEffectDic[unitId])
@@ -118,15 +103,29 @@ namespace PCRCaculator
             return result;
         }
 
-        private BaseData CalcEquipParameter(BaseData equipment, UnitData unit)
+        private double[] CalcNormalEquipParameter(UnitData unit, int rank)
         {
+            var totals = new double[17];
+            if (unitId >= 200000) return totals;
+            for (int i = 0; i < 6; i++)
+            {
+                if (unit.equipLevel[i] < 0) continue;
+                int id = rank <= rankData.rankEquipments.Count ? rankData.rankEquipments[rank - 1][i] : 999999;
+                if (MainManager.Instance.EquipmentDic.TryGetValue(id, out var equipment))
+                    equipment.AddEquipmentValues(totals, unit.equipLevel[i]);
+            }
+            return totals;
+        }
+
+        private BaseData CalcEquipParameter(UnitData unit)
+        {
+            var totals = CalcNormalEquipParameter(unit, unit.rank);
             SQL.unique_equip_enhance_rate[] first = null, second = null;
             if (unitId <= 200000 && unit.uniqueEqLv > 0)
                 MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
             if (unitId <= 200000 && unit.uniqueEq2Lv >= 0)
                 MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(unit.unitId, out second);
-            if (first == null && second == null) return BaseData.Round(equipment);
-            return equipment.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
+            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
         }
 
         public UnitRarityData() { }
@@ -236,24 +235,8 @@ namespace PCRCaculator
                 MainManager.Instance.Rbs.TryGetValue(a.unitId, out var bonuses);
                 var rankBonus = bonuses != null && bonuses.TryGetValue(a.rank, out var row) ? row.GetBaseData() : null;
                 BaseData result = CalcBaseParameters(a.rarity, a.level, a.rank, rankBonus);
+                result += CalcEquipParameter(a);
                 BaseData d1 = new BaseData();
-                if (unitId < 200000)
-                {
-                    for (int i = 0; i < 6; i++)//计算装备属性
-                    {
-                        if (a.equipLevel[i] < 0)
-                        {
-                            continue;
-                        }
-                        int rankid = a.rank <= rankData.rankEquipments.Count ? rankData.rankEquipments[a.rank - 1][i] : 999999;
-                        if (MainManager.Instance.EquipmentDic.TryGetValue(rankid, out var equipmentData))
-                        {
-                            d1 += equipmentData.GetEquipmentData(a.equipLevel[i]);
-                        }
-                    }
-                }
-                result += CalcEquipParameter(d1, a);
-                d1 = new BaseData();
 
                 //计算羁绊加成
                 if (a.love >= 0 && unitId <= 200000)
@@ -528,30 +511,8 @@ namespace PCRCaculator
                 --rank;
 
             BaseData result = CalcBaseParameters(a.rarity, a.level, rank, null);
-            BaseData d1;
             if (unitId < 200000 && (!MainManager.Instance.Rbs.ContainsKey(unitId) || !MainManager.Instance.Rbs[unitId].ContainsKey(rank)))
-            {
-                d1 = new BaseData();
-
-                for (int i = 0; i < 6; i++)//计算装备属性
-                {
-                    if (a.equipLevel[i] < 0)
-                    {
-                        continue;
-                    }
-                    int rankid = rank <= rankData.rankEquipments.Count ? rankData.rankEquipments[rank - 1][i] : 999999;
-                    if (MainManager.Instance.EquipmentDic.TryGetValue(rankid, out var equipmentData))
-                    {
-                        d1 += equipmentData.GetEquipmentData(a.equipLevel[i]);
-                    }
-                }
-
-                result += BaseData.Round(d1);
-            }
-
-            d1 = new BaseData();
-
-            result += BaseData.Round(d1);
+                result += CalcNormalEquipParameter(a, rank).CalcEquipParameter(null, 0, null, 0);
 
             return result;
         }
@@ -1919,11 +1880,11 @@ namespace PCRCaculator
         public int equipmentEnhancePoint;
         public int salePrice;
         public int requireLevel;
-        public BaseData data;
-        public BaseData data_rate;
+        public SQL.DbBaseData data;
+        public SQL.DbBaseData data_rate;
         public static EquipmentData EMPTYDATA { get => GetEmptyData(); }
         public EquipmentData() { }
-        public EquipmentData(int id, string name, int prolevel, BaseData data, BaseData data_rate)
+        public EquipmentData(int id, string name, int prolevel, SQL.DbBaseData data, SQL.DbBaseData data_rate)
         {
             equipment_id = id;
             equipment_name = name;
@@ -1942,11 +1903,11 @@ namespace PCRCaculator
             equipmentEnhancePoint = int.Parse(data0[5]);
             salePrice = int.Parse(data0[6]);
             requireLevel = int.Parse(data0[7]);
-            this.data = new BaseData(data0[8]);
-            data_rate = new BaseData(data0[9]);
+            this.data = JsonConvert.DeserializeObject<SQL.DbBaseData>(data0[8]);
+            data_rate = JsonConvert.DeserializeObject<SQL.DbBaseData>(data0[9]);
         }
         public EquipmentData(int equipment_id, string equipment_name, int promotion_level, string description, bool craftFlg,
-            int equipmentEnhancePoint, int salePrice, int requireLevel, BaseData data, BaseData data_rate)
+            int equipmentEnhancePoint, int salePrice, int requireLevel, SQL.DbBaseData data, SQL.DbBaseData data_rate)
         {
             this.equipment_id = equipment_id;
             this.equipment_name = equipment_name;
@@ -1961,7 +1922,7 @@ namespace PCRCaculator
         }
         public static EquipmentData GetEmptyData()
         {
-            return new EquipmentData(999999, "空", 1, "空", false, 0, 0, 1, new BaseData(), new BaseData());
+            return new EquipmentData(999999, "空", 1, "空", false, 0, 0, 1, new SQL.DbBaseData(), new SQL.DbBaseData());
         }
 
         /// <summary>
@@ -1979,17 +1940,24 @@ namespace PCRCaculator
         /// <returns></returns>
         public BaseData GetEquipmentData(int level)
         {
-            level = Math.Min(level, GetMaxLevel());
-            if (level <= 0) return data;
-
-            // 国服先转换单件装备的成长率，再对强化增量向上取整，HP 也参与。
+            var totals = new double[17];
+            AddEquipmentValues(totals, level);
             var result = new BaseData();
-            for (int i = 0; i < result.dataint.Length; i++)
-            {
-                double rate = (double)(decimal)(data_rate.dataint[i] / 100f);
-                result.dataint[i] = data.dataint[i] + (long)Math.Ceiling(rate * level) * 100;
-            }
+            for (int i = 0; i < totals.Length; i++)
+                result.dataint[i] = (long)Math.Round(totals[i] * 100d);
             return result;
+        }
+
+        internal void AddEquipmentValues(double[] totals, int level)
+        {
+            level = Math.Min(level, GetMaxLevel());
+            for (int i = 0; i < totals.Length; i++)
+            {
+                var type = (eParamType)(i + 1);
+                totals[i] += (double)(decimal)data.GetFloatValue(type);
+                if (level > 0)
+                    totals[i] += Math.Ceiling((double)(decimal)data_rate.GetFloatValue(type) * level);
+            }
         }
 
         public void Override2With(EquipmentData other)
@@ -2001,7 +1969,7 @@ namespace PCRCaculator
         public override string ToString()
         {
             string[] str = new string[10] { equipment_id + "", equipment_name, promotion_level + "",description,(craftFlg?"1":"0"),
-                equipmentEnhancePoint + "",salePrice + "",requireLevel + "", data.ToString(), data_rate.ToString() };
+                equipmentEnhancePoint + "",salePrice + "",requireLevel + "", JsonConvert.SerializeObject(data), JsonConvert.SerializeObject(data_rate) };
             return string.Join("-", str);
         }
 

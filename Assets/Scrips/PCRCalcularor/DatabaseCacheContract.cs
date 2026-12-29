@@ -206,7 +206,7 @@ namespace PCRCaculator
 
                 // Cached BaseData contains converted hundredths. Identical source files
                 // previously produced different integers through a float intermediate.
-                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\nUniqueEquipmentBonus:v1\nUniqueEquipmentLegacy:v1\n");
+                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\nUniqueEquipmentBonus:v1\nUniqueEquipmentLegacy:v1\nEquipmentRaw:v1\n");
                 foreach (var source in orderedSources)
                 {
                     if (string.IsNullOrWhiteSpace(source.Path) || !File.Exists(source.Path))
