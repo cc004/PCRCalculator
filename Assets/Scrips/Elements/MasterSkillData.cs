@@ -8,7 +8,7 @@ namespace Elements
 {
     public class MasterSkillData : AbstractMasterData
     {
-        public const string TABLE_NAME = "skill_data";
+        public const string TABLE_NAME = "v1_34f8b61469da2780301bcc1107f3f2f1ea341b55e898cc5b195e75e2c104d37f";
         //private MasterSkillDatabase _db;
         private Dictionary<int, SkillData> _lazyPrimaryKeyDictionary = new Dictionary<int, SkillData>();
 

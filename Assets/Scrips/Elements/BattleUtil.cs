@@ -9,6 +9,15 @@ namespace Elements
   {
     internal const long MaxBattleParameter = BattleDefine.MAX_PARAMETER_VALUE;
 
+    // ARM64 FCVTZS saturates finite overflow. IL2CPP handles positive infinity separately.
+    internal static int TruncateToInt32(double value)
+    {
+        if (double.IsNaN(value)) return 0;
+        if (double.IsPositiveInfinity(value) || value <= int.MinValue) return int.MinValue;
+        if (value >= int.MaxValue) return int.MaxValue;
+        return (int)value;
+    }
+
     // The segment selector is truncated, while any negative value guarantees all hits.
     internal static bool GuaranteedCriticalSegment(double selector, int index) =>
         selector < 0d || (int)selector == index + 1;

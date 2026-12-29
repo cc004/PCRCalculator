@@ -4,7 +4,7 @@ namespace Elements
 {
     public class MasterEnemyMParts : AbstractMasterData
     {
-        public const string TABLE_NAME = "enemy_m_parts";
+        public const string TABLE_NAME = "v1_5cc446d40e1d4fe9a617cfe4af79c4387c47d44672be64bbaa3e8505745e154b";
         //private MasterEnemyDatabase _db;
         //private Dictionary<int, MasterEnemyMParts.EnemyMParts> _strictPrimaryKeyDictionary;
         //private Dictionary<int, MasterEnemyMParts.EnemyMParts> _lazyPrimaryKeyDictionary;

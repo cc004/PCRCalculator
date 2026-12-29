@@ -59,7 +59,7 @@ namespace Elements
       bool flag = false; // use in effect, ignore
       if (!_target.IsStealth && _target.IsOther != _source.IsOther)
       {
-        if (Damage > 0)
+        if (Damage != 0)
         {
           DamageData _damageData = new DamageData
           {

@@ -6,7 +6,7 @@ namespace Elements
 {
   public class MasterResistData : AbstractMasterData
   {
-    public const string TABLE_NAME = "resist_data";
+    public const string TABLE_NAME = "v1_a5153eafe56bc89e833d9d0549d7edeab34ca37cda36ee11c7afdd80f6d59209";
     //private MasterEnemyDatabase _db;
     private Dictionary<int, ResistData> _lazyPrimaryKeyDictionary;
 
