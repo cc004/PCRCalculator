@@ -2665,6 +2665,15 @@ namespace PCRCaculator
         }
 #endif
 
+        public static Elements.ExSkillScriptable LoadExSkillScriptable(int skillId)
+        {
+            string name = $"equipment_skill_{skillId:D7}";
+            string bundle = $"all_{name}.unity3d";
+            if (!TryGetManifestContent(bundle, mgrCharacter, out _))
+                return null;
+            return GetAssetBundleByName<Elements.ExSkillScriptable>(bundle, name);
+        }
+
         private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
         public static GameObject LoadUnitPrefab(int unitid)
         {

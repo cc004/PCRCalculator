@@ -362,7 +362,26 @@ var enhanced = new UnitCtrl();
 const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
-var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
+{
+    var key = eParamType.PHYSICAL_PENETRATE;
+    var content = new LabyrinthEnhanceParameter(new() { [key] = int.MinValue }, new() { [key] = 7 });
+    var extra = new ExtraEnhanceParameterContainer(null, content);
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    content.LabyrinthBuffParameterDictionary[key] = 11;
+    content.LabyrinthRelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
+    Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+    var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    load.Invoke(enhanced, new object[] { next });
+    load.Invoke(enhanced, new object[] { null! });
+    Check(loadedNodes[key] == (long)int.MinValue - 3, "node loads accumulate signed Int32 values in the Int64 bucket");
+}
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
 typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);
@@ -371,6 +390,9 @@ Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just ab
 enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
 Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
 
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1L << 62);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 4L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013, "HP enhancement multiplies in Int64 before converting to Double");
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;

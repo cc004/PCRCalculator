@@ -349,6 +349,8 @@ namespace Elements.Battle
         public Dictionary<int, long> BossHpByEnemyId { get; set; }
         public bool IsGuildBattle { get; set; } = true;
         public bool IsSkipping { get; set; } = true;
+        // Shield prefab entries in descending StartValue order, starting at 100%.
+        public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList { get; set; }
         public int WaveGroupId { get; set; } = 0;
         public List<bool> SetToggles { get; set; }
         public bool NeedOnceResult { get; set; }
@@ -381,6 +383,8 @@ namespace Elements.Battle
                 BattleTime = this.BattleTime,
                 RepeatCount = 1,
                 ActionProgressFrames = this.ActionProgressFrames?.ToList(),
+                ShieldEffectList = ShieldEffectList?.Select(x => new SpBattleShieldEffect.ShieldEffectData
+                    { StartValue = x.StartValue, AbsorberValue = x.AbsorberValue }).ToList(),
                 WaveGroupId = this.WaveGroupId,
                 IsAutoMode = this.IsAutoMode,
                 IsSetMode = this.IsSetMode,

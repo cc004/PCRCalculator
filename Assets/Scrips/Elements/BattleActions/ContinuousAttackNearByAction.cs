@@ -37,8 +37,8 @@ namespace Elements
         BaseDamage = _valueDictionary[eValueNumber.VALUE_2],
         AttackEfficiency = _valueDictionary[eValueNumber.VALUE_4],
         Timer = actionDetail1 == eReleaseType.TIMER ? (float)_valueDictionary[eValueNumber.VALUE_6] : 0.0f,
-        ReduceEnergy = actionDetail1 == eReleaseType.ENERGY ? (float)_valueDictionary[eValueNumber.VALUE_6] : 0.0f,
-        AbsorberValue = battleManager.KIHOGJBONDH,
+        ReduceEnergy = actionDetail1 == eReleaseType.ENERGY ? (double)_valueDictionary[eValueNumber.VALUE_6] : 0d,
+        AbsorberValue = battleManager.AbsorberValue,
         Skill = _skill,
         ActionId = ActionId
       };
@@ -53,7 +53,7 @@ namespace Elements
         skillEffectCtrl.SetPossitionAppearanceType(actionEffect, _target, _target.Owner, _skill);
         skillEffectCtrl.ExecAppendCoroutine();
       }*/
-      //_target.Owner.StartCountinuousAttackNearByAttack(_data);
+      _target.Owner.StartCountinuousAttackNearByAttack(_data);
     }
 
     public override void SetLevel(int _level)

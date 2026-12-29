@@ -85,6 +85,13 @@ namespace PCRCaculator.SQL
         public int child_enemy_parameter_4 { get; set; }
         public int child_enemy_parameter_5 { get; set; }
     }
+    public class hatsune_special_battle
+    {
+        public int wave_group_id { get; set; }
+        public int purpose_type { get; set; }
+        public int purpose_count { get; set; }
+    }
+
     public class wave_group_data
     {
         public int id { get; set; }
@@ -566,6 +573,8 @@ namespace PCRCaculator.SQL
             return ids;
         }
     }
+    public class labyrinth_skill_action_replace : skill_action { }
+
     public class skill_action
     {
         [PrimaryKey]

@@ -100,6 +100,7 @@ namespace PCRCaculator
             public Dictionary<int, TalentSkillNode> talentSkillNodeDic = new Dictionary<int, TalentSkillNode>();
             public Dictionary<int, unique_equip_enhance_rate[]> uniqueEquipment2DataDic = new Dictionary<int, unique_equip_enhance_rate[]>();//角色专武2字典
             public Dictionary<int, unique_equip_enhance_rate[]> uniqueEquipmentDataDic = new Dictionary<int, unique_equip_enhance_rate[]>();//角色专武字典
+            public Dictionary<int, hatsune_special_battle> HatsuneSpecialBattleDic;
             public Dictionary<int, WaveGroupDataBase> secretDungeonWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> talentQuestWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> abyssWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
@@ -132,6 +133,7 @@ namespace PCRCaculator
             public Dictionary<int, connect_rank_limit_common> ConnectRankLimitCommonDic = new();
             public Dictionary<int, List<connect_rank_limit_item>> ConnectRankLimitItemDic = new();
             public Dictionary<int, List<connect_rank_enhance>> ConnectRankEnhanceDic = new();
+            public Dictionary<int, SkillAction> LabyrinthSkillActionReplaceDic = new();
             public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic = new();
             public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic = new();
             public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic = new();
@@ -256,6 +258,7 @@ namespace PCRCaculator
         public Dictionary<int, connect_rank_limit_common> ConnectRankLimitCommonDic { get => databaseCache.ConnectRankLimitCommonDic; }
         public Dictionary<int, List<connect_rank_limit_item>> ConnectRankLimitItemDic { get => databaseCache.ConnectRankLimitItemDic; }
         public Dictionary<int, List<connect_rank_enhance>> ConnectRankEnhanceDic { get => databaseCache.ConnectRankEnhanceDic; }
+        public Dictionary<int, SkillAction> LabyrinthSkillActionReplaceDic => databaseCache.LabyrinthSkillActionReplaceDic;
         public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic { get => databaseCache.LabyrinthEnhanceNodeDic; }
         public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic { get => databaseCache.LabyrinthEnhanceDataDic; }
         public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic { get => databaseCache.LabyrinthEnhanceInformationDic; }
@@ -799,6 +802,7 @@ namespace PCRCaculator
                                 databaseCache.abyssEnemyParameterDic = dbTool.AbyssEnemyParameterDic ?? databaseCache.abyssEnemyParameterDic;
                                 databaseCache.labyrinthEnemyParameterDic = dbTool.LabyrinthEnemyParameterDic ?? databaseCache.labyrinthEnemyParameterDic;
                                 databaseCache.mirageEnemyParameterDic = dbTool.MirageEnemyParameterDic ?? databaseCache.mirageEnemyParameterDic;
+                                databaseCache.HatsuneSpecialBattleDic = dbTool.HatsuneSpecialBattleDic;
                                 databaseCache.secretDungeonWaveGroupDataDic = dbTool.SecretDungeonWaveGroupDataDic ?? databaseCache.secretDungeonWaveGroupDataDic;
                                 databaseCache.talentQuestWaveGroupDataDic = dbTool.TalentQuestWaveGroupDataDic ?? databaseCache.talentQuestWaveGroupDataDic;
                                 databaseCache.abyssWaveGroupDataDic = dbTool.AbyssWaveGroupDataDic ?? databaseCache.abyssWaveGroupDataDic;
@@ -839,6 +843,7 @@ namespace PCRCaculator
                                 databaseCache.ConnectRankEnhanceDic = connectRankDb.ConnectRankEnhanceDic ?? databaseCache.ConnectRankEnhanceDic;
                                 ConnectRankTempData.Instance.ClearCache();
 
+                                databaseCache.LabyrinthSkillActionReplaceDic = dbTool.LabyrinthSkillActionReplaceDic ?? databaseCache.LabyrinthSkillActionReplaceDic;
                                 databaseCache.LabyrinthEnhanceNodeDic = dbTool.LabyrinthEnhanceNodeDic ?? databaseCache.LabyrinthEnhanceNodeDic;
                                 databaseCache.LabyrinthEnhanceDataDic = dbTool.LabyrinthEnhanceDataDic ?? databaseCache.LabyrinthEnhanceDataDic;
                                 databaseCache.LabyrinthEnhanceInformationDic = dbTool.LabyrinthEnhanceInformationDic ?? databaseCache.LabyrinthEnhanceInformationDic;

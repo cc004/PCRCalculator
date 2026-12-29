@@ -205,6 +205,7 @@ namespace Elements.Battle
         private SoundManager soundManager = ManagerSingleton<SoundManager>.Instance;
         private DialogManager dialogManager = ManagerSingleton<DialogManager>.Instance;
         private LoadingManager loadingManager = ManagerSingleton<LoadingManager>.Instance;*/
+        public bool IsLabyrinth => tempData?.IsLabyrinthBattle == true;
         private TempData tempData;// = Singleton<EHPLBCOOOPK>.Instance;
         /*[SerializeField]
         private UIPanel skillExeScreen;*/
@@ -314,9 +315,8 @@ namespace Elements.Battle
         private Dictionary<eStateIconType, AllUnitSealDamageCutData> enemyAllUnitSealDamageCutDataDic { get; set; } = new Dictionary<eStateIconType, AllUnitSealDamageCutData>();
 
 
-        public int FICLPNJNOEP { get; private set; } // CurrentEnemyPoint
-
-        //public SpBattleShieldEffect FICPCPIFKCD { get; set; }
+        public long CurrentEnemyPoint { get; private set; }
+        public SpBattleShieldEffect SpBattleShieldEffect { get; private set; }
 
         public List<int> NOMJJDDCBAN { get; private set; }
 
@@ -2557,7 +2557,11 @@ namespace Elements.Battle
                 HBDACBKGHIK = null;
             }
             ChargeSkillTurn = eChargeSkillTurn.NONE;
-            //this.showTotalDamage();
+            if (!skipping)
+            {
+                for (int i = 0; i < BlackOutUnitList.Count; ++i)
+                    BlackOutUnitList[i].ShowLifeStealNum();
+            }
             Action<IEnumerable<UnitCtrl>> action = list =>
             {
                 foreach (var unitCtrl in list)
@@ -2837,8 +2841,6 @@ namespace Elements.Battle
         /*private void showTotalDamage()
         {
             int num = 0;
-            for (int index = 0; index < this.BlackOutUnitList.Count; ++index)
-                this.BlackOutUnitList[index].ShowLifeStealNum();
             for (int index1 = 0; index1 < this.BlackoutUnitTargetList.Count; ++index1)
             {
                 UnitCtrl unitCtrl = this.BlackoutUnitTargetList[index1];
@@ -4881,6 +4883,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            InitializeAbsorber(tempData);
             DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
@@ -5927,11 +5930,37 @@ namespace Elements.Battle
             }
         }
 
-        public long KIHOGJBONDH { get; set; }
+        public long AbsorberValue { get; set; }
+        private hatsune_special_battle specialBattle;
 
-        //public int GetPurposeCount() => this.battleProcessor.GetPurposeCount();
+        public long GetPurposeCount() => specialBattle?.purpose_count ?? 0;
+        public eSpecialBattlePurpose GetPurpose() => specialBattle == null
+            ? eSpecialBattlePurpose.INVALID_VALUE : (eSpecialBattlePurpose)specialBattle.purpose_type;
 
-        //public eHatsuneSpecialPurpose GetPurpose() => this.battleProcessor.GetPurpose();
+        private void InitializeAbsorber(TempData data)
+        {
+            CurrentEnemyPoint = 0L;
+            AbsorberValue = 0L;
+            SpBattleShieldEffect = null;
+            specialBattle = null;
+            if (MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle) != true ||
+                data.ShieldEffectList == null || data.ShieldEffectList.Count == 0)
+                return;
+
+            AttachShield(BossUnit, data.ShieldEffectList);
+        }
+
+        internal void AttachShield(UnitCtrl source, List<SpBattleShieldEffect.ShieldEffectData> stages)
+        {
+            if (CurrentEnemyPoint >= GetPurposeCount())
+                return;
+
+            // The prefab may be shared by simultaneous server battles.
+            var host = gameObject ?? new GameObject();
+            SpBattleShieldEffect = host.GetComponent<SpBattleShieldEffect>() ?? host.AddComponent<SpBattleShieldEffect>();
+            SpBattleShieldEffect.Initialize(this, stages);
+            SpBattleShieldEffect.SetEnemyPoint(CurrentEnemyPoint, source, true, (float)GetPurposeCount());
+        }
 
         /*public void InstantiatePointCounter(
           Transform JOMMBAJFOFM,
@@ -5964,36 +5993,16 @@ namespace Elements.Battle
           ref int MAEOBJJBBBK,
           ref int PIKPGKDJBDO) => this.battleProcessor.SetDamageGoldModeMaxHpAttackNum(ref HFFGLNMNFKH, ref KLFEGBADIOE, ref BLAFDFNAEEC, ref MAEOBJJBBBK, ref PIKPGKDJBDO);
          */
-        public void SubstructEnemyPoint(long PBAANIPPIGL)
+        public void SubstructEnemyPoint(long _point)
         {
-            /*this.FICLPNJNOEP += PBAANIPPIGL;
-            int purposeCount = this.GetPurposeCount();
-            this.FICLPNJNOEP = Mathf.Min(purposeCount, this.FICLPNJNOEP);
-            BattleHeaderController..Instance.SetEnemyPoint(this.FICLPNJNOEP);
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.SetEnemyPoint(this.FICLPNJNOEP, this.BossUnit, false, (float)this.GetPurposeCount());
-            if (this.FICLPNJNOEP < purposeCount || this.battleResult == eBattleResult.WIN)
+            CurrentEnemyPoint = unchecked(CurrentEnemyPoint + _point);
+            long purposeCount = GetPurposeCount();
+            CurrentEnemyPoint = Math.Min(purposeCount, CurrentEnemyPoint);
+            SpBattleShieldEffect?.SetEnemyPoint(CurrentEnemyPoint, BossUnit, false, (float)GetPurposeCount());
+            if (CurrentEnemyPoint < purposeCount || battleResult == eBattleResult.WIN)
                 return;
-            bool flag = this.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER;
-            if (flag && this.KIHOGJBONDH == 0)
-                return;
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.PlayBreak(this.BossUnit);
-            if (flag)
-            {
-                this.BossUnit.AuraEffectList.Remove((SkillEffectCtrl)this.FICPCPIFKCD);
-                this.KIHOGJBONDH = 0;
-            }
-            else
-            {
-                for (int index = 0; index < this.EnemyList.Count; ++index)
-                    this.EnemyList[index].IdleOnly = true;
-                for (int index = 0; index < this.UnitList.Count; ++index)
-                    this.UnitList[index].IdleOnly = true;
-                this.isPauseTimeLimit = true;
-                this.battleResult = eBattleResult.WIN;
-                this.AppendCoroutine(this.waitAndFinishBattle(), ePauseType.SYSTEM);
-            }*/
+            if (GetPurpose() == eSpecialBattlePurpose.ABSORBER && AbsorberValue != 0L)
+                AbsorberValue = 0L;
         }
 
         /*private IEnumerator waitAndFinishBattle()
@@ -6327,7 +6336,9 @@ namespace Elements.Battle
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
-                unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
+                var extra = new ExtraEnhanceParameterContainer(teamEnhance,
+                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     _summonData.ConsiderEquipmentAndBonus ? (
                         MainManager.Instance.PlayerSetting.exDivisionFixed ?
@@ -6335,8 +6346,6 @@ namespace Elements.Battle
                         new BaseData()
                         // MainManager.Instance.UnitRarityDic[_summonData.Owner.UnitId].GetEXSkillValueNoEv(unitData_my)
                     ) : null,
-                    labyrinthEnhanceParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null,
-                    labyrinthRelicPassiveParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthRelicPassiveParameter : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
                 if (!flag)
