@@ -6321,12 +6321,11 @@ namespace Elements.Battle
                 }
                 else
                 {
-                    //parameter = UnitUtility.CreateSummonUnitParameter(this._summonData.Owner.UnitParameter, this._summonData.SummonId, this._summonData.Skill.Level, this._summonData.ConsiderEquipmentAndBonus, this._summonData.Owner.MainSkill1Evolved);
                     PCRCaculator.UnitData ownerData = _summonData.Owner.unitData;
                     unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,ownerData.rarity,ownerData.rank);
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
-                    parameter = TempData.CreateUnitParameter(unitData_my);
+                    parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 

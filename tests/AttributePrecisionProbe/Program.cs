@@ -652,25 +652,59 @@ RequestEnhancementCheck.Run();
     typeof(MainManager).GetField("playerSetting", flags)!.SetValue(manager, settings);
     battle.PassiveDic_1[0][eParamType.HP] = new PassiveActionValue { Value = 100 };
     battle.PassiveDic_3[0][eParamType.ATK] = new PassiveActionValue { Value = -25 };
+    manager.UnitRarityDic[425801] = new UnitRarityData
+    {
+        unitId = 425801, detailData = new UnitDetailData(),
+        skillData = new PCRCaculator.UnitSkillData { EXskill = 11, EXskill_ev = 12, skill_1 = 13 }
+    };
+    manager.SkillDataDic[11] = new PCRCaculator.SkillData { skillactions = new[] { 1008 } };
+    Action(1008, 1, 15, 1, 15);
+    manager.SkillDataDic[13] = new PCRCaculator.SkillData { skillactions = new[] { 1009 } };
+    Action(1009, 1, 10, 1);
+    manager.SkillActionDic[1009].details[0] = (int)eParamType.DEF;
     foreach (var summonType in new[] { SummonAction.eSummonType.SUMMON, SummonAction.eSummonType.PHANTOM })
+    foreach (int rank in new[] { 6, 7 })
+    foreach (int stars in new[] { 4, 5 })
+    foreach (bool inherit in new[] { true, false })
     foreach (bool useEx in new[] { true, false })
     {
         settings.exDivisionFixed = useEx;
-        var summon = new UnitCtrl { SummonType = summonType, unitActionController = new UnitActionController(), MagicStr = 0, Atk = 10131 };
+        var scenario = $"{summonType} rank={rank} stars={stars} inherit={inherit} useEx={useEx}";
+        var input = new PCRCaculator.UnitData(425801, 150, stars, rank);
+        var summonData = TempData.CreateSummonUnitParameter(input, inherit).UniqueData;
+        bool hasEx = inherit && rank == 7;
+        Check(summonData.ExSkill.Count == (hasEx ? 1 : 0), $"EX slots: {scenario}");
+        if (hasEx)
+            Check(summonData.ExSkill[0].SkillId == (stars == 5 ? 12 : 11) && summonData.ExSkill[0].SkillLevel == 150,
+                $"EX selection: {scenario}");
+        // The same DEF passive in Free and Main should register twice, independently of EX.
+        summonData.FreeSkill.Add(new SkillLevelInfo(13, 150, 0));
+        var summon = new UnitCtrl
+        {
+            SummonType = summonType, unitActionController = new UnitActionController(), MagicStr = 0, Atk = 10131, Def = 0
+        };
         typeof(UnitCtrl).GetField("staticBattleManager", flags)!.SetValue(summon, battle);
         typeof(UnitCtrl).GetProperty("OwnerPassiveAction")!.SetValue(summon, new Dictionary<eParamType, PassiveActionValue>());
         typeof(UnitCtrl).GetProperty("StartAtk")!.SetValue(summon, 10131L);
         typeof(UnitCtrl).GetProperty("StartMaxHP")!.SetValue(summon, 1000L);
         typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(summon, 1000L);
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(summon, (LongWithEx)500L);
-        UnitCtrl.InitializeExAndFreeSkill(data, ePassiveInitType.OWNER, 0, summon);
-        summon.ApplyPassiveSkill(true, false);
-        Check(summon.MaxHp == 1000 && summon.Hp == 500 && summon.Atk == 10131, "summon without equipment and bonuses");
-        summon.ApplyPassiveSkill(true, true);
-        Check(summon.StartHpWithoutPassive == 500 && summon.MaxHp == 1100 && summon.Hp == 550,
-            "summons and phantoms apply team HP to the opening snapshots");
-        Check(summon.Atk == (useEx ? 13600 : 10106), "summon EX applies once alongside the opposing passive");
+        UnitCtrl.InitializeExAndFreeSkill(summonData, ePassiveInitType.OWNER, 0, summon);
+        bool registerEx = hasEx && useEx;
+        Check(summon.OwnerPassiveAction.ContainsKey(eParamType.ATK) == registerEx, $"owner EX: {scenario}");
+        Check(summon.OwnerPassiveAction[eParamType.DEF].Value == 20, $"Free and Main: {scenario}");
+        summon.ApplyPassiveSkill(true, inherit);
+        Check(summon.StartHpWithoutPassive == 500 && summon.MaxHp == (inherit ? 1100 : 1000)
+            && summon.Hp == (inherit ? 550 : 500), $"team HP: {scenario}");
+        int expectedAtk = inherit ? 10106 : 10131;
+        if (registerEx)
+            expectedAtk = stars == 5 ? 13600 : 12371;
+        Check(summon.Atk == expectedAtk && summon.Def == (inherit ? 20 : 0), $"applied passives: {scenario}");
     }
+
+    manager.UnitRarityDic[425801].skillData.EXskill_ev = 0;
+    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true)
+        .UniqueData.ExSkill.Count == 0, "no placeholder for a missing summon EX");
 
     Action(1006, 1, 70, 1);
     manager.SkillActionDic[1006].target_assigment = 2;
@@ -714,6 +748,8 @@ RequestEnhancementCheck.Run();
     BattleManager.Instance = previousBattle;
     unit.rank = 6;
     Check(stats.GetEXSkillValue(unit).Atk == 0, "EX rank requirement");
+    Check(TempData.CreateUnitParameter(unit).UniqueData.ExSkill.Single().SkillLevel == 0,
+        "ordinary units retain their locked EX slot");
     MainManager.Instance = oldManager;
 }
 

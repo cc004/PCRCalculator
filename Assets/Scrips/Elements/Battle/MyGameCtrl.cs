@@ -1472,11 +1472,34 @@ namespace Elements
             AllUnitParameters.Add(PlayerParameters);
             AllUnitParameters.Add(EnemyParameters);
         }
+
+        private const int ExSkillUnlockRank = 7;
+
         public static UnitParameter CreateUnitParameter(PCRCaculator.UnitData unitData)
         {
-            UnitRarityData rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
-            //int[] skillList = rarityData.GetSkillList(unitData);
-            //int[] skillList = rarityData.GetFullSkillList();
+            var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
+            int id = rarityData.skillData.GetSkillList(unitData)[3];
+            int level = unitData.rank < ExSkillUnlockRank ? 0 : unitData.skillLevel[3];
+            return CreateCharacterParameter(unitData, rarityData,
+                new List<SkillLevelInfo> { new SkillLevelInfo(id, level, 0) });
+        }
+
+        public static UnitParameter CreateSummonUnitParameter(PCRCaculator.UnitData unitData, bool considerEquipmentAndBonus)
+        {
+            var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
+            var exSkills = new List<SkillLevelInfo>();
+            if (considerEquipmentAndBonus && unitData.rank >= ExSkillUnlockRank)
+            {
+                int id = rarityData.skillData.GetSkillList(unitData)[3];
+                if (id != 0)
+                    exSkills.Add(new SkillLevelInfo(id, unitData.skillLevel[3], 0));
+            }
+            return CreateCharacterParameter(unitData, rarityData, exSkills);
+        }
+
+        private static UnitParameter CreateCharacterParameter(PCRCaculator.UnitData unitData,
+            UnitRarityData rarityData, List<SkillLevelInfo> exSkills)
+        {
             UnitSkillData skillData = rarityData.skillData;
             int[] skillLvEv = unitData.GetEvlotionSkillLv();
             int[] skillLvEv2 = unitData.GetRevlotionSkillLv();
@@ -1502,9 +1525,7 @@ namespace Elements
                         new SkillLevelInfo(skillData.skill_1_rev, skillLvEv2[1], 0),
                         new SkillLevelInfo(skillData.skill_2_rev, skillLvEv2[2], 0)
                     },
-                    new List<SkillLevelInfo> {
-                        new SkillLevelInfo(skillData.GetSkillList(unitData)[3], unitData.rank < 7 ? 0 : unitData.skillLevel[3], 0)
-                    },
+                    exSkills,
                     new List<SkillLevelInfo>(), 0, 0);
             int connectRankLimit = unitData.connectRankLimit > 0
                 ? unitData.connectRankLimit
