@@ -173,6 +173,17 @@ void CheckAbsorber()
         }
         var caster = CreateUnit(false);
         var boss = CreateUnit(true);
+        init(new TempData { waveGroupId = data.waveGroupId });
+        var prefab = new UnityEngine.GameObject();
+        var shield = prefab.AddComponent<SpBattleShieldEffect>();
+        typeof(SpBattleShieldEffect).GetField("shieldEffectList", hidden)!.SetValue(shield, data.ShieldEffectList);
+        boss.IsLeftDir = true;
+        typeof(UnitCtrl).GetField("gameStartEffects", hidden)!.SetValue(boss,
+            new List<PrefabWithTime> { new() { PrefabLeft = prefab, Time = boss.DeltaTimeForPause } });
+        var start = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("CreateGameStartShield", hidden)!.Invoke(boss, null)!;
+        Check(start.MoveNext() && battle.AbsorberValue == 0, "start time equality waits for the next frame");
+        Check(start.MoveNext() && battle.AbsorberValue == 50 && battle.SpBattleShieldEffect != shield,
+            "game start uses the facing prefab and a per-battle shield without request data");
         battle.UnitList = new() { caster };
         battle.EnemyList = new() { boss };
         const long wide = 4_294_967_297L;

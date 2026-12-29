@@ -5940,8 +5940,19 @@ namespace Elements.Battle
                 data.ShieldEffectList == null || data.ShieldEffectList.Count == 0)
                 return;
 
-            SpBattleShieldEffect = new SpBattleShieldEffect(this, data.ShieldEffectList);
-            SpBattleShieldEffect.SetEnemyPoint(CurrentEnemyPoint, BossUnit, true, (float)GetPurposeCount());
+            AttachShield(BossUnit, data.ShieldEffectList);
+        }
+
+        internal void AttachShield(UnitCtrl source, List<SpBattleShieldEffect.ShieldEffectData> stages)
+        {
+            if (CurrentEnemyPoint >= GetPurposeCount())
+                return;
+
+            // The prefab may be shared by simultaneous server battles.
+            var host = gameObject ?? new GameObject();
+            SpBattleShieldEffect = host.GetComponent<SpBattleShieldEffect>() ?? host.AddComponent<SpBattleShieldEffect>();
+            SpBattleShieldEffect.Initialize(this, stages);
+            SpBattleShieldEffect.SetEnemyPoint(CurrentEnemyPoint, source, true, (float)GetPurposeCount());
         }
 
         /*public void InstantiatePointCounter(

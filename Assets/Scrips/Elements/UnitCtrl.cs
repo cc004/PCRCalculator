@@ -177,9 +177,9 @@ namespace Elements
         public int CurrentRotateCoroutineId;
         [SerializeField]
         private List<ShakeEffect> gameStartShakes;
-        /*
         [SerializeField]
         private List<PrefabWithTime> gameStartEffects;
+        /*
         [SerializeField]
         private List<PrefabWithTime> dieEffects;
         [SerializeField]
@@ -9015,7 +9015,7 @@ this.updateCurColor();
             {
                 float distance = Mathf.Abs(part.GetLocalPosition().x - transform.localPosition.x);
                 float range = _data.Size + part.GetBodyWidth() * 0.5f + BodyWidth * 0.5f;
-                if (distance > range && !BattleUtil.Approximately(distance, range))
+                if (!(range >= distance || BattleUtil.Approximately(distance, range)))
                     return;
 
                 var source = GetFirstParts();
@@ -12742,14 +12742,41 @@ this.updateCurColor();
             SetState(ActionState.IDLE);
         }
 
+        private IEnumerator CreateGameStartShield()
+        {
+            float time = 0f;
+            var created = new bool[gameStartEffects.Count];
+            int pending = gameStartEffects.Count;
+            while (pending > 0)
+            {
+                time += DeltaTimeForPause;
+                for (int i = 0; i < gameStartEffects.Count; i++)
+                {
+                    var item = gameStartEffects[i];
+                    if (created[i] || time <= item.Time)
+                        continue;
+                    created[i] = true;
+                    pending--;
+                    var prefab = IsLeftDir ? item.PrefabLeft : item.Prefab;
+                    var shield = prefab?.GetComponent<SpBattleShieldEffect>();
+                    if (shield != null)
+                        battleManager.AttachShield(this, shield.Stages);
+                }
+                yield return null;
+            }
+        }
+
         private IEnumerator updateGameStart()
         {
             //MyOnChangeState?.Invoke(UnitId, CurrentState, BattleHeaderController.CurrentFrameCount);
             UnitCtrl unitCtrl = this;
             float time = 0.0f;
             bool[] shakeStarted = new bool[unitCtrl.gameStartShakes.Count];
-            //if (unitCtrl.battleManager.GetPurpose() == eHatsuneSpecialPurpose.SHIELD || unitCtrl.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && unitCtrl.battleManager.FICLPNJNOEP < unitCtrl.battleManager.GetPurposeCount())
-            //unitCtrl.AppendCoroutine(unitCtrl.CreatePrefabWithTime(unitCtrl.gameStartEffects, _isShieldEffect: true), ePauseType.SYSTEM);
+            var purpose = battleManager.GetPurpose();
+            if (gameStartEffects != null && battleManager.SpBattleShieldEffect == null &&
+                (purpose == eSpecialBattlePurpose.SHIELD ||
+                 purpose == eSpecialBattlePurpose.ABSORBER && battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount()))
+                AppendCoroutine(CreateGameStartShield(), ePauseType.SYSTEM);
             while (true)
             {
                 unitCtrl.GetCurrentSpineCtrl().Pause();

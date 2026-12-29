@@ -10,8 +10,15 @@ namespace Elements
         DEFEAT = 1, DEFEAT_OTHERS, GET_POINT, SHIELD, ABSORBER, INVALID_VALUE = -1
     }
 
-    // Only the simulation data from the shield prefab is needed by the calculator.
-    public sealed class SpBattleShieldEffect
+    [Serializable]
+    public class PrefabWithTime
+    {
+        public GameObject Prefab;
+        public GameObject PrefabLeft;
+        public float Time;
+    }
+
+    public sealed class SpBattleShieldEffect : SkillEffectCtrl
     {
         [Serializable]
         public class ShieldEffectData
@@ -20,13 +27,14 @@ namespace Elements
             public int AbsorberValue;
         }
 
-        private readonly BattleManager battleManager;
-        private readonly List<ShieldEffectData> shieldEffectList;
+        [SerializeField] private List<ShieldEffectData> shieldEffectList;
+        internal List<ShieldEffectData> Stages => shieldEffectList;
+        private BattleManager owner;
         private int currentIndex;
 
-        internal SpBattleShieldEffect(BattleManager manager, List<ShieldEffectData> effects)
+        internal void Initialize(BattleManager manager, List<ShieldEffectData> effects)
         {
-            battleManager = manager;
+            owner = manager;
             shieldEffectList = effects;
         }
 
@@ -35,7 +43,7 @@ namespace Elements
             int index = getCurrentIndex(Mathf.CeilToInt((_purposeCount - (float)_num) / _purposeCount * 100f));
             if (!_init && index == currentIndex)
                 return;
-            battleManager.AbsorberValue = shieldEffectList[index].AbsorberValue;
+            owner.AbsorberValue = shieldEffectList[index].AbsorberValue;
             currentIndex = index;
         }
 
