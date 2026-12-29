@@ -1728,6 +1728,7 @@ namespace Elements
 
         public bool IsForceLeftDirOrPartsBoss => IsForceLeftDir || IsPartsBoss;
 
+        private bool stopUpdateDamageFlag { get; set; }
         private ActionState currentState;
         public ActionState CurrentState
         {
@@ -6624,7 +6625,7 @@ this.updateCurColor();
             NoSkipOnChangeAbnormalState?.Invoke(this, ABNORMAL_CONST_DATA[_abnormalState].IconType,
                 _enable, GetCategoryDataSafe(abnormalStateCategory).Duration, describe);
             CallBackAbnormalStateChanged(GetCategoryDataSafe(abnormalStateCategory));
-            if (_enable || _switch)
+            if (_enable || _switch || _skipRestartField)
                 return;
             battleManager.RestartAbnormalStateField(this, _abnormalState, false);
         }
@@ -13577,11 +13578,16 @@ this.updateCurColor();
             }
         }
 
+        public void StopUpdateDamage()
+        {
+            stopUpdateDamageFlag = true;
+        }
+
         private IEnumerator updateDamage(int _thisId)
         {
             //MyOnChangeState?.Invoke(UnitId,CurrentState, BattleHeaderController.CurrentFrameCount);
             float time = 0.0f;
-            while (_thisId == damageCoroutineId)
+            while (!stopUpdateDamageFlag && _thisId == damageCoroutineId)
             {
                 if ((long)Hp <= 0L)
                 {
@@ -13648,12 +13654,10 @@ this.updateCurColor();
                         }
                         while (IsUnableActionState() && (long)Hp > 0L)
                         {
-                            /*if (_thisId != damageCoroutineId)
-                                yield break;
-                            yield return null;*/
                             BattleSpineController currentSpineCtrl3 = GetCurrentSpineCtrl();
-                            if (_thisId != damageCoroutineId)
+                            if (stopUpdateDamageFlag || _thisId != damageCoroutineId)
                             {
+                                stopUpdateDamageFlag = false;
                                 yield break;
                             }
                             if (!isInitPause && !isSpecialSleepStatus)
@@ -13690,13 +13694,14 @@ this.updateCurColor();
                     if (!GetCurrentSpineCtrl().IsPlayAnimeBattle && !IsUnableActionState())
                     {
                         if (ToadRelease && IdleOnly)
-                            break;
+                            yield break;
                         SetState(ActionState.IDLE);
-                        break;
+                        yield break;
                     }
                     yield return null;
                 }
             }
+            stopUpdateDamageFlag = false;
         }
 
         private bool isPauseDamageMotion() => IsUnableActionState() && GetCurrentSpineCtrl().IsStopState && (specialSleepStatus == eSpecialSleepStatus.INVALID || specialSleepStatus == eSpecialSleepStatus.RELEASE);

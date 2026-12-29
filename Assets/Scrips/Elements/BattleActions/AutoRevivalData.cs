@@ -111,7 +111,9 @@ namespace Elements
             foreach (var state in Enum.GetValues(typeof(UnitCtrl.eAbnormalState)))
             {
                 UnitCtrl.eAbnormalState abnormalState = (UnitCtrl.eAbnormalState)state;
-                if (judgeReleaseTargetState(abnormalState))
+                if (abnormalState == UnitCtrl.eAbnormalState.NONE || abnormalState == UnitCtrl.eAbnormalState.NUM)
+                    continue;
+                if (owner.IsAbnormalState(abnormalState) && judgeReleaseTargetState(abnormalState))
                 {
                     owner.EnableAbnormalState(abnormalState, false, false, false, true);
                 }
@@ -229,6 +231,8 @@ namespace Elements
                 {
                     owner.CancelByAwake = true;
                     owner.CurrentTriggerSkillId = skill.SkillId;
+                    if (owner.CurrentState == UnitCtrl.ActionState.DAMAGE)
+                        owner.StopUpdateDamage();
                     owner.SetState(UnitCtrl.ActionState.SKILL, 0, skill.SkillId, false);
                     if (isEnchantUnbeatable)
                     {

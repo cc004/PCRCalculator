@@ -1,0 +1,98 @@
+using System.Collections;
+using System.Reflection;
+using Elements;
+using Elements.Battle;
+using State = Elements.UnitCtrl.eAbnormalState;
+using Category = Elements.UnitCtrl.eAbnormalStateCategory;
+
+static class AutoRevivalCheck
+{
+    const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    sealed class Field : AbnormalStateDataBase
+    {
+        public readonly List<State> Resets = new();
+        public override void ResetTarget(UnitCtrl unit, State state, bool strict = false) => Resets.Add(state);
+    }
+
+    static AutoRevivalData Create(UnitCtrl unit) => new(unit.DummyPartsData, 1, 0, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = 2, [eValueNumber.VALUE_2] = 10, [eValueNumber.VALUE_4] = 0,
+        [eValueNumber.VALUE_5] = 60, [eValueNumber.VALUE_6] = 1
+    }, unit, eStateIconType.NONE, eEffectType.COMMON, new Skill());
+
+    public static void Run(BattleManager battle, Func<UnitCtrl> target)
+    {
+        var previous = MyGameCtrl.Instance;
+        var fields = typeof(BattleManager).GetProperty("FieldDataDictionary", Hidden)!;
+        var saved = fields.GetValue(battle);
+        var field = new Field();
+        var failures = new List<string>();
+        void Expect(bool ok, string message) { if (!ok) failures.Add(message); }
+        UnitCtrl Body()
+        {
+            var unit = target();
+            unit.ToadDatas = new();
+            unit.MotionPrefix = -1;
+            unit.UnitSpineCtrl = new BattleSpineController();
+            new UnityEngine.GameObject().AddComponent(unit.UnitSpineCtrl);
+            unit.UnitSpineCtrl.state = new Spine.AnimationState(new Spine.AnimationStateData(new Spine.SkeletonData()));
+            unit.UnitSpineCtrl.IsPlayAnimeBattle = true;
+            unit.unitActionController = new UnitActionController { Owner = unit };
+            typeof(UnitActionController).GetProperty("skillDictionary")!.SetValue(unit.unitActionController, new Dictionary<int, Skill>());
+            return unit;
+        }
+
+        try
+        {
+            MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+            fields.SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>> { [1] = new() { field } });
+            var u = Body();
+            var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", Hidden)!.GetValue(u)!;
+            flags[(int)State.SILENCE] = flags[(int)State.FREEZE] = true;
+            u.GetCategoryDataSafe(Category.FREEZE).ActionType = eActionType.FORCE_CHANGE_SPEED;
+            int changes = 0;
+            u.NoSkipOnChangeAbnormalState = (_, _, _, _, _) => changes++;
+            var revival = Create(u);
+            Expect(revival.TryExec() && !revival.TryExec() && (long)u.Hp == 2000, "revive and heal once");
+            Expect(!u.IsAbnormalState(State.SILENCE) && u.IsAbnormalState(State.FREEZE) && changes == 1,
+                "clear only active, removable states");
+            Expect(field.Resets.Count == 0, "revival must not restart a field");
+            field.Resets.Clear();
+            flags[(int)State.SILENCE] = true;
+            u.EnableAbnormalState(State.SILENCE, false);
+            Expect(field.Resets.SequenceEqual(new[] { State.SILENCE }), "ordinary removal still restarts its field");
+
+            var damage = typeof(UnitCtrl).GetMethod("updateDamage", Hidden)!;
+            foreach (var (state, paused) in new[]
+            {
+                (UnitCtrl.ActionState.DAMAGE, false),
+                (UnitCtrl.ActionState.DAMAGE, true),
+                (UnitCtrl.ActionState.UNION_BURST, false)
+            })
+            {
+                var actor = Body();
+                actor.CurrentState = state;
+                IEnumerator Routine() => (IEnumerator)damage.Invoke(actor, new object[] { 0 })!;
+                var states = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", Hidden)!.GetValue(actor)!;
+                states[(int)State.FREEZE] = actor.UnitSpineCtrl.IsStopState = paused;
+                var active = Routine();
+                Expect(active.MoveNext(), "damage coroutine initially running");
+                Expect(Create(actor).TryExec(), "trigger auto revival");
+                Expect(actor.UnitSpineCtrl.IsPlayAnimeBattle, "inactive pause must not terminate the current animation");
+                actor.UnitSpineCtrl.IsPlayAnimeBattle = true;
+                // Reapply control before the paused iterator resumes, exercising its inner loop.
+                states[(int)State.FREEZE] = paused;
+                Expect(active.MoveNext() == (state != UnitCtrl.ActionState.DAMAGE), $"stop old damage from {state}, paused={paused}");
+                states[(int)State.FREEZE] = false;
+                Expect(Routine().MoveNext(), "a later damage coroutine can run");
+            }
+        }
+        finally
+        {
+            fields.SetValue(battle, saved);
+            MyGameCtrl.Instance = previous;
+        }
+        if (failures.Count != 0) throw new InvalidOperationException(string.Join(", ", failures));
+    }
+}
