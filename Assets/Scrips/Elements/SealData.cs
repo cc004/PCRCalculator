@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Cute;
 using Elements.Battle;
 using UnityEngine;
@@ -55,7 +56,7 @@ namespace Elements
 
 	public class SealBuffDebuffData // TypeDefIndex: 20474
 	{
-		private bool isEnable; // 0x54
+		private bool isEnable = true; // 0x54
 
 		public UnitCtrl Source { get; set; }
 		public UnitCtrl Target { get; set; }
@@ -135,19 +136,19 @@ namespace Elements
 		// RVA: 0x2817FEC Offset: 0x2817FEC VA: 0x2817FEC
 		private IEnumerator updateTimer()
 		{
-			// 基于Duration属性递减timer
-			timer = Duration;
-			
-			while (timer > 0 && isEnable && Target != null && !Target.IsDead)
+			while (timer < Duration && !Target.IdleOnly && !Target.IsDead)
 			{
-				timer -= Target.DeltaTimeForPause;
+				if (!isEnable)
+					yield break;
+
+				timer += Target.DeltaTimeForPause;
 				yield return null;
 			}
-			
-			// 时间到或目标死亡时，删除封印效果
+
 			if (isEnable)
 			{
 				DeleteValue();
+				ParentSealData.RemoveSealBuffDebuff(this);
 			}
 		}
 	}
@@ -181,6 +182,11 @@ namespace Elements
 		public Action<int, bool> OnAddAction { get; set; }
 		public Action<int, bool> OnRemoveAction { get; set; }
 
+		public void RemoveSealBuffDebuff(SealBuffDebuffData _data)
+		{
+			int key = SealBuffDebuffDataDictionary.First(pair => pair.Value == _data).Key;
+			SealBuffDebuffDataDictionary.Remove(key);
+		}
 
 		public void RemoveSeal(int _count, bool _isPassiveSeal)
 		{
