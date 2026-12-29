@@ -185,6 +185,7 @@ namespace Elements
         public string select, op;
         private string rnd;
         public DoubleWithEx op1, op2;
+        internal LongWithEx IntegerSource;
 
         public DoubleWithEx(double value = 0.0, double avg = 0.0, double min = 0.0, double max = 0.0,
             Func<int, double> root = null)
@@ -277,7 +278,7 @@ namespace Elements
 
         private static DoubleWithEx Default = new DoubleWithEx(0.0);
 
-        private static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
+        internal static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
             Func<double, double, double> op, string ops)
         {
             a ??= Default;
@@ -518,6 +519,12 @@ namespace Elements
         {
             if (this.hash == hash) return num;
             this.hash = hash;
+            if (IntegerSource is LongWithEx integer)
+            {
+                num = integer.ToExpression(sb, hash, num);
+                id = integer.id;
+                return num;
+            }
             if (pure)
             {
                 // Integer leaves can also occur inside a mixed damage expression.
