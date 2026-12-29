@@ -1976,10 +1976,10 @@ namespace PCRCaculator.SQL
 
         private Dictionary<int, unique_equip_enhance_rate[]> GetUEQData(int slot)
         {
-            var dic = GetDatasDic<unit_unique_equipment>(
-                x => x.equip_id)?.ToDictionary(p => p.Key, p => p.Value as unit_unique_equip);
-
-            dic = dic ?? GetDatasDic<unit_unique_equip>(x => x.equip_id);
+            var slots = GetOptionalDatas<unit_unique_equipment>();
+            var dic = slots.Length > 0
+                ? slots.ToDictionary(x => x.equip_id, x => (unit_unique_equip)x)
+                : GetDatasDic<unit_unique_equip>(x => x.equip_id);
 
             var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
 
@@ -1987,7 +1987,12 @@ namespace PCRCaculator.SQL
                 if (basearr.TryGetValue(group.Key, out var item))
                     item.bonuses = group.ToArray();
 
-            return Combine(GetDatas<unique_equip_enhance_rate>(), GetDatas<unique_equipment_enhance_rate>())
+            // 同一 ID 可能同时存在两张表，选段要等到知道实际强化等级。
+            var segments = GetOptionalDatas<unique_equip_enhance_rate>();
+            var legacy = segments.Length == 0
+                ? GetDatas<unique_equipment_enhance_rate>()
+                : GetOptionalDatas<unique_equipment_enhance_rate>();
+            return segments.Concat(legacy)
                 .GroupBy(x => x.equipment_id)
                 .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == slot)
                 .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
@@ -1995,12 +2000,6 @@ namespace PCRCaculator.SQL
                     x.baseData = basearr[x.equipment_id];
                     return x;
                 }).ToArray());
-        }
-
-        private IEnumerable<unique_equip_enhance_rate> Combine(unique_equip_enhance_rate[] a, unique_equipment_enhance_rate[] b)
-        {
-            // 同一 ID 可能同时存在两张表，选段要等到知道实际强化等级。
-            return (a ?? Array.Empty<unique_equip_enhance_rate>()).Concat(b);
         }
 
         private Dictionary<int, string> GetExEquipmentName_cn()

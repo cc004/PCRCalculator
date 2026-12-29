@@ -123,22 +123,50 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
 var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
 Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
 {
-    var loader = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SQLData));
-    var combine = typeof(SQLData).GetMethod("Combine", BindingFlags.NonPublic | BindingFlags.Instance)!;
-    var old = new unique_equipment_enhance_rate { equipment_id = 1, def = .334 };
-    var next = new unique_equip_enhance_rate { equipment_id = 1, min_lv = 6, max_lv = -1, def = .1 };
-    foreach (var segments in new[] { Array.Empty<unique_equip_enhance_rate>(), new[] { next } })
+    var db = SQLData.OpenDB(new UniqueEquipmentSource());
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var getSlot = typeof(SQLData).GetMethod("GetUEQData", hidden)!
+        .CreateDelegate<Func<int, Dictionary<int, unique_equip_enhance_rate[]>>>(db);
+    var path = Path.GetTempFileName();
+    typeof(SQLiteTool).GetField("path", hidden)!.SetValue(db, path);
+    try
     {
-        var rows = ((IEnumerable<unique_equip_enhance_rate>)combine.Invoke(loader, new object[] { segments, new[] { old } })!).ToArray();
-        foreach (var row in rows)
-            row.baseData = new unique_equipment_data { def = 100, bonuses = new[] { new unique_equipment_bonus { min_lv = 1, def = 7 } } };
-        var cached = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
-            Newtonsoft.Json.JsonConvert.SerializeObject(rows))!;
-        foreach (var data in new[] { rows, cached })
+        void Execute(params string[] sql)
         {
-            Check(data.CalcUniqueValue(4).Def == 102, "old growth before the first eligible segment, without its bonus");
-            Check(data.CalcUniqueValue(5).Def == (segments.Length == 0 ? 102 : 107), "the new table takes over at min_lv minus one");
+            using var conn = new SQLite4Unity3d.SQLiteConnection(path);
+            foreach (var statement in sql) conn.Execute(statement);
         }
+        Execute("CREATE TABLE unit_unique_equipment (equip_id INTEGER, unit_id INTEGER, equip_slot INTEGER)",
+            "INSERT INTO unit_unique_equipment VALUES (1, 100101, 1)",
+            "CREATE TABLE unique_equipment_data (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_data VALUES (1, 100)",
+            "CREATE TABLE unique_equipment_bonus (equipment_id INTEGER, min_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_bonus VALUES (1, 1, 7)",
+            "CREATE TABLE unique_equipment_enhance_rate (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_enhance_rate VALUES (1, .334)");
+        void CheckSlot(int before, int atBoundary)
+        {
+            var rows = getSlot(1)[100101];
+            db.CloseDB();
+            var cached = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+                Newtonsoft.Json.JsonConvert.SerializeObject(rows))!;
+            foreach (var data in new[] { rows, cached })
+            {
+                Check(data.CalcUniqueValue(4).Def == before, "fallback before the first segment excludes its bonus");
+                Check(data.CalcUniqueValue(5).Def == atBoundary, "the first segment applies at min_lv minus one");
+            }
+        }
+        CheckSlot(102, 102);
+        Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
+        CheckSlot(102, 107);
+        Execute("DROP TABLE unique_equipment_enhance_rate", "ALTER TABLE unit_unique_equipment RENAME TO unit_unique_equip");
+        CheckSlot(100, 107);
+    }
+    finally
+    {
+        db.CloseDB();
+        File.Delete(path);
     }
 }
 
@@ -461,3 +489,9 @@ Check(calculatePassive(0, new(eParamType.ATK, new() { Value = -1.2 })) == -1, "n
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);
+
+sealed class UniqueEquipmentSource : PCRApi.CN.IDataBaseManager
+{
+    public string DataVer => "unique-equipment-probe";
+    public byte[] ResolveDatabase() => throw new NotSupportedException();
+}
