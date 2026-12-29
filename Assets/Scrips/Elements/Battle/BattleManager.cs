@@ -2360,12 +2360,15 @@ namespace Elements.Battle
             ? enemyEnvironment 
             : unitEnvironment;
 
-            if (currentEnv != null && currentEnv.EnvironmentType == env.EnvironmentType)
+            if (currentEnv != null && currentEnv.Enable)
             {
-                currentEnv.ResetTimer();
-                return;
+                if (currentEnv.EnvironmentType == env.EnvironmentType)
+                {
+                    currentEnv.ResetTimer();
+                    return;
+                }
+                currentEnv.StopEnvironmentImmediately();
             }
-            currentEnv?.StopEnvironmentImmediately();
 
             if (isEnemySide) enemyEnvironment = env;
             else             unitEnvironment  = env;

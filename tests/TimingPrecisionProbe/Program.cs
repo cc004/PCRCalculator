@@ -316,19 +316,43 @@ try
     var routines = new CoroutineManager();
     routines.Init(blackout);
     var battle = BattleManager.Instance = new BattleManager { EnvironmentCounterDic = new(), CurrentEnvironmentId = 7 };
+    typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, blackout);
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
     typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(caster, battle);
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(caster, (LongWithEx)1L);
-    var environment = new EnvironmentData { SourceUnit = caster, LimitTime = 10f };
-    environment.StartEnvironment();
+    var environment = new EnvironmentData { SourceUnit = caster, LimitTime = BattleManager.DeltaTime_60fps };
+    battle.ExecEnvironment(environment, false);
     Check(environment.Enable && environment.environmentId == 7 && battle.CurrentEnvironmentId == 8, "assign one environment ID");
     routines._Update();
     routines._Update();
     Check(environment.timer == 0f, "the caster's blackout does not advance a global environment");
     blackout.Clear();
     routines._Update();
+    Check(environment.timer == battle.DeltaTime && environment.Enable, "first active tick counts and equality stays active");
     routines._Update();
-    Check(environment.timer == BattleManager.DeltaTime_60fps, "the environment resumes with the system");
+    Check(environment.timer == 2 * battle.DeltaTime && !environment.Enable, "stop on the first tick beyond the limit");
+
+    var next = new EnvironmentData { SourceUnit = caster, LimitTime = 10f };
+    battle.ExecEnvironment(next, false);
+    Check(next.Enable && battle.EnvironmentCounterDic[0] == 1, "expired environment can start again");
+    var other = new EnvironmentData { SourceUnit = new UnitCtrl { IsOther = true }, LimitTime = 10f };
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(other.SourceUnit, battle);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(other.SourceUnit, (LongWithEx)1L);
+    battle.ExecEnvironment(other, true);
+    Check(other.WaitingAnotherEnvironmentEnd && battle.EnvironmentCounterDic[0] == 2, "second environment waits");
+    next.StopEnvironmentImmediately();
+    Check(!other.WaitingAnotherEnvironmentEnd && battle.EnvironmentCounterDic[0] == 1, "resume the other side at one remaining environment");
+
+    void CheckWaveStop(EnvironmentData current, eBattleGameState state)
+    {
+        typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, state);
+        routines._Update();
+        Check(!current.Enable && battle.EnvironmentCounterDic[0] == 0, "environment stops at " + state);
+    }
+    CheckWaveStop(other, eBattleGameState.WAIT_WAVE_END);
+    var last = new EnvironmentData { SourceUnit = caster, LimitTime = 10f };
+    battle.ExecEnvironment(last, false);
+    CheckWaveStop(last, eBattleGameState.NEXT_WAVE_PROCESS);
 }
 finally
 {
