@@ -64,6 +64,14 @@ namespace PCRCaculator.SQL
             physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
             energy_reduce_rate, accuracy);
         }
+        /// <summary>主表原值，顺序同 BaseData，不舍入到百分位。</summary>
+        public double[] GetRawValues()
+        {
+            return new[] { hp, atk, def, magic_str, magic_def, physical_critical,//0-5
+            magic_critical, dodge, life_steal, wave_hp_recovery, wave_energy_recovery, //6-9
+            physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
+            energy_reduce_rate, accuracy };
+        }
     }
 
     public class enemy_m_parts
@@ -845,6 +853,10 @@ namespace PCRCaculator.SQL
     public class unique_equip_enhance_rate : DbBaseData
     {
         public unique_equipment_data baseData;
+        /// <summary>同一专武在旧强化表里的成长值，等级低于所有分段时使用。</summary>
+        public double[] legacyGrowth;
+        // 缓存按基类数组反序列化，不能靠运行时子类辨认旧表行。
+        public bool isLegacyRate;
         public virtual int min_lv { get; set; }
         public virtual int max_lv { get; set; }
         public int equipment_id { get; set; }

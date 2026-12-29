@@ -39,30 +39,89 @@ long cap(long value, long buff)
 Check(cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
 Check(cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
 Check(cap(-10, 30) == 30, "nonnegative base");
-var sword = new EquipmentData(103012, "龙纹剑", 3, new BaseData { Hp = 115 }, new BaseData { Hp = 38.4f });
-var armor = new EquipmentData(103311, "armor", 3, new BaseData { Hp = 245 }, new BaseData { Hp = 81.7f });
+double[] Raw(params (eParamType type, double value)[] entries)
+{
+    var values = new double[17];
+    foreach (var (type, value) in entries) values[(int)type - 1] = value;
+    return values;
+}
+var sword = new EquipmentData(103012, "龙纹剑", 3, new BaseData { Hp = 115 }, Raw((eParamType.HP, 38.4)));
+var armor = new EquipmentData(103311, "armor", 3, new BaseData { Hp = 245 }, Raw((eParamType.HP, 81.7)));
 Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
 Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
 Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
-var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f }, new BaseData { Atk = 0.2f });
+var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f },
+    Raw((eParamType.ATK, 0.2), (eParamType.DEF, 0.334)));
 Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
+Check(fractional.GetEquipmentData(3).Def == 2f, "enhancement growth keeps the master value beyond hundredths");
 
-var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
-var initial = new BaseData();
-initial.dataint[0] = 1025;
-rarity.raritydatas.Add(initial);
-var bonus = new BaseData();
-bonus.dataint[0] = 25;
+{
+    var rates = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new()
+        {
+            min_lv = 5, max_lv = -1, hp = 1, legacyGrowth = Raw((eParamType.HP, 2.3)),
+            baseData = new PCRCaculator.SQL.unique_equipment_data { hp = 100 }
+        }
+    };
+    rates = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SQL.unique_equip_enhance_rate[]>(
+        Newtonsoft.Json.JsonConvert.SerializeObject(rates))!;
+    Check(rates.CalcUniqueValue(3).RealHp == 105 && rates.CalcUniqueValue(0).RealHp == 98,
+        "below every segment, use the legacy table offset by one level");
+    Check(rates.CalcUniqueValue(4).RealHp == 100 && rates.CalcUniqueValue(6).RealHp == 102,
+        "a segment already applies one level before its first level");
+}
+
+{
+    var legacy = new PCRCaculator.SQL.unique_equipment_enhance_rate { equipment_id = 1, def = 0.334 };
+    var combine = typeof(PCRCaculator.SQL.SQLData).GetMethod("Combine", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    var rates = ((IEnumerable<PCRCaculator.SQL.unique_equip_enhance_rate>)combine.Invoke(
+        PCRCaculator.SQL.SQLData.OpenDB(null), new object[] { Array.Empty<PCRCaculator.SQL.unique_equip_enhance_rate>(), new[] { legacy } })!).ToArray();
+    rates[0].baseData = new PCRCaculator.SQL.unique_equipment_data { def = 100 };
+    Check(rates.CalcUniqueValue(4).Def == 102, "legacy-only rate uses level minus one and its raw value");
+    rates = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SQL.unique_equip_enhance_rate[]>(
+        Newtonsoft.Json.JsonConvert.SerializeObject(rates))!;
+    Check(rates.CalcUniqueValue(4).Def == 102, "legacy-only rate survives cache round trip");
+}
+
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var unit = new PCRCaculator.UnitData { unitId = 102801 };
+    var stats = new UnitRarityData { unitId = unit.unitId, rankData = new UnitRankData() };
+    manager.UnitStoryEffectDic[unit.unitId] = new();
+    stats.rankData.rankEquipments.Add(new[] { 1, 2, 0, 0, 0, 0 });
+    stats.raritydatas.Add(new double[17]);
+    stats.ratitydatas_rate.Add(new double[17]);
+    var row = new PCRCaculator.SQL.equipment_data { def = 10.499 };
+    var item = new EquipmentData(1, "base", 3, row.GetBaseData(), new double[17]) { rawBase = row.GetRawValues() };
+    manager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
+        Newtonsoft.Json.JsonConvert.SerializeObject(item))!;
+    unit.equipLevel[0] = 0;
+    Check(stats.GetBaseData(unit).Def == 10 && stats.GetBaseDataForEnergyCalc(unit).Def == 10 &&
+        stats.GetBonusData(unit).Def == 10, "ordinary base stats keep precision in all three equipment paths");
+    manager.EquipmentDic[2] = new EquipmentData(2, "second", 3, new BaseData(), new double[17])
+        { rawBase = Raw((eParamType.DEF, 0.002)) };
+    unit.equipLevel[1] = 0;
+    Check(stats.GetBaseData(unit).Def == 11 && stats.GetBaseDataForEnergyCalc(unit).Def == 11,
+        "round ordinary base stats only after summing slots");
+    MainManager.Instance = oldManager;
+}
+
+var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { Raw((eParamType.DEF, 0.25)) } } };
+rarity.raritydatas.Add(Raw((eParamType.HP, 10.25), (eParamType.DEF, 10.246), (eParamType.MAGIC_DEF, 10.246)));
+var bonus = Raw((eParamType.HP, 0.25), (eParamType.MAGIC_DEF, 0.25));
 var growth = new double[17];
 growth[1] = 1.004;
 growth[5] = growth[6] = growth[7] = 1;
 rarity.ratitydatas_rate.Add(growth);
 var calc = typeof(UnitRarityData).GetMethod("CalcBaseParameters", BindingFlags.NonPublic | BindingFlags.Instance)!
-    .CreateDelegate<Func<int, int, int, BaseData, BaseData>>(rarity);
+    .CreateDelegate<Func<int, int, int, double[], BaseData>>(rarity);
 var panel = calc(1, 198, 2, bonus);
 Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus before rounding");
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
+Check(panel.Def == 10 && panel.Magic_def == 10, "initial, promotion and bonus values are summed before any rounding");
 
 var statOwner = new UnitCtrl();
 var rateBattle = new BattleManager();
@@ -258,12 +317,12 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     var manager = MainManager.Instance = new MainManager();
     var owner = new PCRCaculator.UnitData { unitId = 100101 };
     var stats = new UnitRarityData { unitId = owner.unitId, rankData = new UnitRankData() };
-    stats.raritydatas.Add(new BaseData { Atk = 1001 });
+    stats.raritydatas.Add(Raw((eParamType.ATK, 1001)));
     stats.ratitydatas_rate.Add(new double[17]);
     manager.UnitStoryEffectDic[owner.unitId] = new();
     var equip = new PCRCaculator.SQL.ex_equipment_data
     {
-        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5,
+        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5, enhanceRecordCount = 5,
         status = { [eParamType.ATK] = new[] { 50, 100 } }
     };
     manager.UnitExEquips[owner.unitId] = new[] { new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = equip } };
@@ -273,6 +332,15 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
     equip.rarity = 4;
     Check(stats.GetBaseData(owner).Atk == 1052, "ordinary EX growth ignores substats");
+    equip.levelMax = 6;
+    owner.exEquipLevel[0] = 3;
+    Check(stats.GetBaseData(owner).Atk == 1036, "interpolate over the enhancement record count");
+    var steal = new PCRCaculator.SQL.ex_equipment_data { rarity = 5, default_life_steal = int.MaxValue };
+    manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
+        new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
+    owner.exEquip[1] = 1;
+    Check(stats.GetBaseData(owner).dataint[(int)eParamType.LIFE_STEAL - 1] == -200, "sum EX slots in Int32");
+    owner.exEquip[1] = 0;
     MainManager.Instance = oldManager;
 }
 
@@ -305,8 +373,8 @@ RequestEnhancementCheck.Run();
     manager.UnitStoryEffectDic[unit.unitId] = new();
     for (int i = 0; i < 6; i++)
     {
-        stats.rankData.datas.Add(new BaseData());
-        stats.raritydatas.Add(new BaseData { Atk = 10131 });
+        stats.rankData.datas.Add(new double[17]);
+        stats.raritydatas.Add(Raw((eParamType.ATK, 10131)));
         stats.ratitydatas_rate.Add(new double[17]);
     }
     void Action(int id, int mode, double value, int sign, double growth = 0) =>
