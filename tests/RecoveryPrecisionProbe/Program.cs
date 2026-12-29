@@ -32,6 +32,27 @@ void CheckInvertedHeal()
         typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 10000L);
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
         unit.DummyPartsData = new BasePartsData { Owner = unit };
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
+        foreach (double multiplier in new[] { -.25d, 0d, .25d })
+        {
+            double before = unit.Energy;
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true },
+                false, 0, _skill: new Skill(), _energyChargeMultiple: multiplier);
+            Check((double)unit.Energy == before + (multiplier > 0 ? .25d : 0d), $"damage TP multiplier {multiplier}");
+        }
+
+        foreach (var (type, tracked) in new[] { (eActionType.RATIO_DAMAGE, true), (eActionType.ATTACK_FIELD, false),
+            (eActionType.SLIP_DAMAGE, false), (eActionType.INHIBIT_HEAL, false), (eActionType.DAMAGE_BY_ATTACK, false) })
+        {
+            var shared = new Skill();
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData, ActionType = type, Damage = 100,
+                IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: shared);
+            Check(shared.AccumulatedTpRecovery.ContainsKey(unit) == tracked, $"{type}: damage TP counted per skill is {tracked}");
+        }
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+        unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
+
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
         void Hit(double rate, bool disabled, long expected)
         {
@@ -63,7 +84,7 @@ void CheckInvertedHeal()
         var snapshot = new DamageData
         {
             Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.ATTACK,
-            LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
+            Damage = 100, LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
             TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
         };
         var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
