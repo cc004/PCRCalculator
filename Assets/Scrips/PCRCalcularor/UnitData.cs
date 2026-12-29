@@ -233,24 +233,9 @@ namespace PCRCaculator
                     value += rank * growth[i];
                 if (bonus != null)
                     value += (double)(decimal)(float)bonus[i];
-                result.SetWholeParameter(type, RoundBaseParameter(value));
+                result.SetWholeParameter(type, UnitUtility.round(value));
             }
             return result;
-        }
-
-        // UnitUtility.round converts to Int32 before checking the fractional part.
-        private static int RoundBaseParameter(double value)
-        {
-            int whole = (int)value;
-            if (value - whole >= 0.5d || IsDoubleApproximately(whole + 0.5d, value))
-                return unchecked(whole + 1);
-            return whole;
-        }
-
-        private static bool IsDoubleApproximately(double a, double b)
-        {
-            double max = Math.Max(Math.Abs(a), Math.Abs(b));
-            return Math.Max(max * 1e-14d, 2.220446049250313e-16d) > Math.Abs(b - a);
         }
 
         public BaseData GetBaseData(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
