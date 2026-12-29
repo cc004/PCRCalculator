@@ -87,6 +87,12 @@ unique.bonuses = new[]
 };
 Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
 Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
+var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+var uniqueSum = new[] { .01d };
+addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
 var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
 {
     baseData = new() { hp = 100.499, atk = 100.5, def = 12_345_678 }, min_lv = 2, max_lv = -1
@@ -125,6 +131,8 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
 {
     var db = SQLData.OpenDB(new UniqueEquipmentSource());
     const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var normalRates = new Dictionary<int, equipment_enhance_rate>();
+    typeof(SQLData).GetField("dic2", hidden)!.SetValue(db, normalRates);
     var getSlot = typeof(SQLData).GetMethod("GetUEQData", hidden)!
         .CreateDelegate<Func<int, Dictionary<int, unique_equip_enhance_rate[]>>>(db);
     var path = Path.GetTempFileName();
@@ -160,8 +168,16 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
             "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
         CheckSlot(102, 107);
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
         Execute("DROP TABLE unique_equipment_enhance_rate", "ALTER TABLE unit_unique_equipment RENAME TO unit_unique_equip");
         CheckSlot(100, 107);
+        Execute("DROP TABLE unique_equip_enhance_rate");
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
+        CheckSlot(100, 100);
     }
     finally
     {

@@ -18,42 +18,44 @@ public static class Extensions
         var equipment = new BaseData();
         // 两件专武的基础值和成长都计入后，才对整套装备的属性取整。
         for (int i = 0; i < totals.Length; i++)
-        {
-            int whole = (int)totals[i];
-            if (totals[i] - whole >= 0.5d || BattleUtil.Approximately(whole + 0.5d, totals[i])) whole = unchecked(whole + 1);
-            equipment.SetWholeParameter((eParamType)(i + 1), whole);
-        }
+            equipment.SetWholeParameter((eParamType)(i + 1), UnitUtility.round(totals[i]));
         return equipment;
     }
 
     private static void AddUniqueValues(double[] totals, unique_equip_enhance_rate[] rates, int level)
     {
         var item = rates[0].baseData;
-        var current = rates.Where(r => !r.isLegacy).OrderByDescending(r => r.min_lv)
-            .FirstOrDefault(r => r.min_lv - 1 <= level);
-        var legacy = current == null ? rates.FirstOrDefault(r => r.isLegacy) : null;
-        var bonus = item.bonuses?.OrderByDescending(b => b.min_lv).FirstOrDefault(b => b.min_lv <= level);
+        var normal = item.normalRate;
+        var current = normal == null ? rates.Where(r => !r.isBaseOnly && !r.isLegacy).OrderByDescending(r => r.min_lv)
+            .FirstOrDefault(r => r.min_lv - 1 <= level) : null;
+        var legacy = normal == null && current == null ? rates.FirstOrDefault(r => r.isLegacy) : null;
+        var bonus = current == null ? null : item.bonuses?.OrderByDescending(b => b.min_lv)
+            .FirstOrDefault(b => b.min_lv <= level);
         for (int i = 0; i < totals.Length; i++)
         {
             var type = (eParamType)(i + 1);
-            totals[i] += ConvertFloatToDouble(item.GetFloatValue(type));
-            if (legacy != null)
+            double baseValue = ConvertFloatToDouble(item.GetFloatValue(type));
+            double addition;
+            if (current != null)
             {
-                totals[i] += Math.Ceiling(ConvertFloatToDouble(legacy.GetFloatValue(type)) * (level - 1));
-                continue;
-            }
-            if (current == null) continue;
+                double start = 0;
+                foreach (var prior in rates)
+                {
+                    if (prior.isLegacy || prior.max_lv == -1 || prior.max_lv >= current.min_lv) continue;
+                    start += ConvertFloatToDouble(prior.GetFloatValue(type) * (prior.max_lv - prior.min_lv + 1));
+                }
 
-            double start = 0;
-            foreach (var prior in rates)
+                float growth = current.GetFloatValue(type) * (level - current.min_lv + 1);
+                float inner = (bonus?.GetFloatValue(type) ?? 0f) + growth;
+                addition = Math.Ceiling(start + ConvertFloatToDouble(inner));
+            }
+            else
             {
-                if (prior.isLegacy || prior.max_lv == -1 || prior.max_lv >= current.min_lv) continue;
-                start += ConvertFloatToDouble(prior.GetFloatValue(type) * (prior.max_lv - prior.min_lv + 1));
+                DbBaseData rate = (DbBaseData)normal ?? legacy;
+                int offset = normal == null ? -1 : 0;
+                addition = Math.Ceiling(rate == null ? 0d : ConvertFloatToDouble(rate.GetFloatValue(type)) * (level + offset));
             }
-
-            float growth = current.GetFloatValue(type) * (level - current.min_lv + 1);
-            growth = (bonus?.GetFloatValue(type) ?? 0f) + growth;
-            totals[i] += Math.Ceiling(start + ConvertFloatToDouble(growth));
+            totals[i] += baseValue + addition;
         }
     }
 

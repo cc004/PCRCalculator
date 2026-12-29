@@ -814,6 +814,7 @@ namespace PCRCaculator.SQL
     }
     public class unique_equipment_data : DbBaseData
     {
+        public equipment_enhance_rate normalRate;
         public unique_equipment_bonus[] bonuses;
 
         [PrimaryKey]
@@ -853,6 +854,7 @@ namespace PCRCaculator.SQL
     public class unique_equip_enhance_rate : DbBaseData
     {
         // JSON 以基类反序列化，不能只依靠运行时类型区分两张成长表。
+        public bool isBaseOnly;
         public bool isLegacy;
         public unique_equipment_data baseData;
         public virtual int min_lv { get; set; }

@@ -1113,10 +1113,12 @@ namespace PCRCaculator.SQL
             tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
                 dic2Task,
                 () => Dic8 = GetEquipmentData()));
-            tasks.Add(
-                Task.Run(() => Dic9 = GetUEQData(1)));
-            tasks.Add(
-                Task.Run(() => Dic92 = GetUEQData(2)));
+            tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
+                dic2Task,
+                () => Dic9 = GetUEQData(1)));
+            tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
+                dic2Task,
+                () => Dic92 = GetUEQData(2)));
             tasks.Add(
                 Task.Run(() => Pair = GetUnitStoryData()));
             tasks.Add(
@@ -1987,19 +1989,20 @@ namespace PCRCaculator.SQL
                 if (basearr.TryGetValue(group.Key, out var item))
                     item.bonuses = group.ToArray();
 
-            // 同一 ID 可能同时存在两张表，选段要等到知道实际强化等级。
-            var segments = GetOptionalDatas<unique_equip_enhance_rate>();
-            var legacy = segments.Length == 0
-                ? GetDatas<unique_equipment_enhance_rate>()
-                : GetOptionalDatas<unique_equipment_enhance_rate>();
-            return segments.Concat(legacy)
-                .GroupBy(x => x.equipment_id)
-                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == slot)
-                .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
+            var rates = GetOptionalDatas<unique_equip_enhance_rate>()
+                .Concat(GetOptionalDatas<unique_equipment_enhance_rate>())
+                .ToLookup(x => x.equipment_id);
+            return basearr.Values
+                .Where(item => dic.TryGetValue(item.equipment_id, out var val) && val.equip_slot == slot)
+                .ToDictionary(item => dic[item.equipment_id].unit_id, item =>
                 {
-                    x.baseData = basearr[x.equipment_id];
-                    return x;
-                }).ToArray());
+                    int id = item.equipment_id;
+                    dic2.TryGetValue(id, out item.normalRate);
+                    // 只有普通成长或无成长的专武也需要保留基础属性。
+                    var rows = rates[id].DefaultIfEmpty(new unique_equip_enhance_rate { equipment_id = id, isBaseOnly = true }).ToArray();
+                    foreach (var row in rows) row.baseData = item;
+                    return rows;
+                });
         }
 
         private Dictionary<int, string> GetExEquipmentName_cn()
