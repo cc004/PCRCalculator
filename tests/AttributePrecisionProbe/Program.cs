@@ -1,4 +1,5 @@
 using PCRCaculator;
+using PCRCaculator.SQL;
 using PCRCaculator.Guild;
 using System.Security.Cryptography;
 using System.Text;
@@ -83,6 +84,115 @@ Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus
 Check(panel.Def == 10 && panel.Magic_def == 10, "initial, promotion and bonus values are summed before any rounding");
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
+
+var unique = new PCRCaculator.SQL.unique_equipment_data { hp = 25, magic_str = 96, physical_critical = 12 };
+var rates = new[]
+{
+    new PCRCaculator.SQL.unique_equip_enhance_rate
+    {
+        baseData = unique, hp = 1.25, magic_str = 4.8, physical_critical = 0.6, min_lv = 2, max_lv = 260
+    },
+    new PCRCaculator.SQL.unique_equip_enhance_rate { baseData = unique, hp = 1.25, min_lv = 261, max_lv = -1 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 25 && rates.CalcUniqueValue(2).RealHp == 27, "unique HP growth");
+var single = rates.CalcUniqueValue(166);
+Check(single.Magic_str == 889 && single.Physical_critical == 112, "convert after Single multiplication");
+Check(rates.CalcUniqueValue(261).RealHp == 350, "ceil after combining both growth segments");
+unique.bonuses = new[] { new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 290, hp = 1.5 } };
+Check(rates.CalcUniqueValue(289).RealHp == 385 && rates.CalcUniqueValue(290).RealHp == 388, "bonus before ceil");
+unique.bonuses = new[]
+{
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 1, hp = 5 },
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 260, hp = 10 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
+Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
+var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+var uniqueSum = new[] { .01d };
+addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
+var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
+{
+    baseData = new() { hp = 100.499, atk = 100.5, def = 12_345_678 }, min_lv = 2, max_lv = -1
+} };
+var boundary = fractionalUnique.CalcUniqueValue(1);
+Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)eParamType.DEF - 1] == 1_234_568_000L,
+    $"unique base conversion: {boundary.RealHp}, {boundary.Atk}, {boundary.dataint[(int)eParamType.DEF - 1]}");
+{
+    var saved = MainManager.Instance;
+    var equipmentManager = MainManager.Instance = new MainManager();
+    var wearer = new PCRCaculator.UnitData { unitId = 200000, uniqueEqLv = 1, uniqueEq2Lv = 1 };
+    equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
+    equipmentManager.UniqueEquipmentDataDic[wearer.unitId] = fractionalUnique;
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new() { baseData = new() { hp = 0.002 }, min_lv = 2, max_lv = -1 }
+    };
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
+        "combine both unique slots before rounding");
+    MainManager.Instance = saved;
+}
+var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
+Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
+{
+    var db = SQLData.OpenDB(new UniqueEquipmentSource());
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var normalRates = new Dictionary<int, equipment_enhance_rate>();
+    typeof(SQLData).GetField("dic2", hidden)!.SetValue(db, normalRates);
+    var getSlot = typeof(SQLData).GetMethod("GetUEQData", hidden)!
+        .CreateDelegate<Func<int, Dictionary<int, unique_equip_enhance_rate[]>>>(db);
+    var path = Path.GetTempFileName();
+    typeof(SQLiteTool).GetField("path", hidden)!.SetValue(db, path);
+    try
+    {
+        void Execute(params string[] sql)
+        {
+            using var conn = new SQLite4Unity3d.SQLiteConnection(path);
+            foreach (var statement in sql) conn.Execute(statement);
+        }
+        Execute("CREATE TABLE unit_unique_equipment (equip_id INTEGER, unit_id INTEGER, equip_slot INTEGER)",
+            "INSERT INTO unit_unique_equipment VALUES (1, 100101, 1)",
+            "CREATE TABLE unique_equipment_data (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_data VALUES (1, 100)",
+            "CREATE TABLE unique_equipment_bonus (equipment_id INTEGER, min_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_bonus VALUES (1, 1, 7)",
+            "CREATE TABLE unique_equipment_enhance_rate (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_enhance_rate VALUES (1, .334)");
+        void CheckSlot(int before, int atBoundary)
+        {
+            var rows = getSlot(1)[100101];
+            db.CloseDB();
+            var cached = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+                Newtonsoft.Json.JsonConvert.SerializeObject(rows))!;
+            foreach (var data in new[] { rows, cached })
+            {
+                Check(data.CalcUniqueValue(4).Def == before, "fallback before the first segment excludes its bonus");
+                Check(data.CalcUniqueValue(5).Def == atBoundary, "the first segment applies at min_lv minus one");
+            }
+        }
+        CheckSlot(102, 102);
+        Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
+        CheckSlot(102, 107);
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
+        Execute("DROP TABLE unique_equipment_enhance_rate", "ALTER TABLE unit_unique_equipment RENAME TO unit_unique_equip");
+        CheckSlot(100, 107);
+        Execute("DROP TABLE unique_equip_enhance_rate");
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
+        CheckSlot(100, 100);
+    }
+    finally
+    {
+        db.CloseDB();
+        File.Delete(path);
+    }
+}
 
 var statOwner = new UnitCtrl();
 var rateBattle = new BattleManager();
@@ -414,3 +524,9 @@ Check(roundBase(double.NaN) == 0 && roundBase(double.PositiveInfinity) == int.Mi
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);
+
+sealed class UniqueEquipmentSource : PCRApi.CN.IDataBaseManager
+{
+    public string DataVer => "unique-equipment-probe";
+    public byte[] ResolveDatabase() => throw new NotSupportedException();
+}

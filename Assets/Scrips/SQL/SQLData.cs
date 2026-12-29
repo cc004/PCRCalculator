@@ -815,8 +815,16 @@ namespace PCRCaculator.SQL
         return ids;*/
         }
     }
+    public class unique_equipment_bonus : DbBaseData
+    {
+        public int equipment_id { get; set; }
+        public int min_lv { get; set; }
+    }
     public class unique_equipment_data : DbBaseData
     {
+        public equipment_enhance_rate normalRate;
+        public unique_equipment_bonus[] bonuses;
+
         [PrimaryKey]
         public int equipment_id { get; set; }
         public string equipment_name { get; set; }
@@ -837,6 +845,7 @@ namespace PCRCaculator.SQL
 
     public class unique_equipment_enhance_rate : unique_equip_enhance_rate
     {
+        public unique_equipment_enhance_rate() { isLegacy = true; }
         public override int max_lv { get => -1; }
         public override int min_lv { get => 2; }
     }
@@ -852,6 +861,9 @@ namespace PCRCaculator.SQL
 
     public class unique_equip_enhance_rate : DbBaseData
     {
+        // JSON 以基类反序列化，不能只依靠运行时类型区分两张成长表。
+        public bool isBaseOnly;
+        public bool isLegacy;
         public unique_equipment_data baseData;
         public virtual int min_lv { get; set; }
         public virtual int max_lv { get; set; }

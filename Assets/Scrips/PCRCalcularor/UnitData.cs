@@ -100,6 +100,7 @@ namespace PCRCaculator
                     }
                 }
             }
+            result = CalcEquipParameter(result, a);
             if (a.love >= 0 && unitId <= 200000)
             {
                 foreach (int id0 in MainManager.Instance.UnitStoryEffectDic[unitId])
@@ -114,16 +115,18 @@ namespace PCRCaculator
                     }
                 }
             }
-            if (a.uniqueEqLv > 0 && unitId <= 200000 && MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(a.unitId, out var value3))
-            {
-                result += BaseData.CeilToInt(value3.CalcUniqueValue(a.uniqueEqLv));
-            }
-            if (a.uniqueEq2Lv >= 0 && unitId <= 200000 && MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(a.unitId, out var value4))
-            {
-                result += BaseData.CeilToInt(value4.CalcUniqueValue(a.uniqueEq2Lv));
-            }
-
             return result;
+        }
+
+        private BaseData CalcEquipParameter(BaseData equipment, UnitData unit)
+        {
+            SQL.unique_equip_enhance_rate[] first = null, second = null;
+            if (unitId <= 200000 && unit.uniqueEqLv > 0)
+                MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
+            if (unitId <= 200000 && unit.uniqueEq2Lv >= 0)
+                MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(unit.unitId, out second);
+            if (first == null && second == null) return BaseData.Round(equipment);
+            return equipment.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
         }
 
         public UnitRarityData() { }
@@ -249,24 +252,7 @@ namespace PCRCaculator
                         }
                     }
                 }
-                //计算专武加成
-                if (a.uniqueEqLv > 0 && unitId <= 200000)
-                {
-                    if (MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(a.unitId, out var equipmentData))
-                    {
-                        d1 += BaseData.CeilToInt(equipmentData.CalcUniqueValue(a.uniqueEqLv));
-                    }
-                }
-                //计算专武2加成
-                if (a.uniqueEq2Lv >= 0 && unitId <= 200000)
-                {
-                    if (MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(a.unitId, out var equipmentData))
-                    {
-                        d1 += BaseData.CeilToInt(equipmentData.CalcUniqueValue(a.uniqueEq2Lv));
-                    }
-                }
-
-                result += BaseData.Round(d1);
+                result += CalcEquipParameter(d1, a);
                 d1 = new BaseData();
 
                 //计算羁绊加成
