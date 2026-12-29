@@ -6,7 +6,7 @@ namespace Elements
 {
   public class MasterEnemyParameter : AbstractMasterData
   {
-    public const string TABLE_NAME = "enemy_parameter";
+    public const string TABLE_NAME = "v1_2cf4135fc8d047c351a21c589f16a2f0f234fa3073b752e7c5b6e4c2ab22feb5";
     //private MasterEnemyDatabase _db;
     private Dictionary<int, EnemyParameter> _lazyPrimaryKeyDictionary;
 
