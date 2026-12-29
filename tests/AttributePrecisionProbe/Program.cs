@@ -299,6 +299,18 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     owner.level = 1;
     stats.ratitydatas_rate[0][stealIndex] = 1;
     Check(stats.GetBaseData(owner).dataint[stealIndex] == 0, "wrap base plus EX as Int32 before the clamp");
+    // Both bases reach 2^31 after equipping. ATK wraps before the rate multiplication, HP stays positive.
+    stats.ratitydatas_rate[0][(int)eParamType.HP - 1] = int.MaxValue / 2d;
+    stats.ratitydatas_rate[0][(int)eParamType.ATK - 1] = (int.MaxValue - 1001d) / 2d;
+    owner.uniqueEqLv = 1;
+    manager.UniqueEquipmentDataDic[owner.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new() { baseData = new() { hp = 1, atk = 1 }, min_lv = 2, max_lv = -1 }
+    };
+    steal.default_hp = steal.default_atk = 100;
+    var rated = stats.GetBaseData(owner);
+    Check(rated.RealHp == 2_168_958_485L && rated.dataint[(int)eParamType.ATK - 1] == 2_126_008_812L * 100,
+        $"sign-extend ATK before multiplying the EX rate: HP {rated.RealHp}, ATK {rated.dataint[(int)eParamType.ATK - 1] / 100}");
     MainManager.Instance = oldManager;
 }
 

@@ -337,9 +337,14 @@ namespace PCRCaculator
                         }
 
                         // Combine this slot's rates before rounding its contribution.
-                        int bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? Elements.BattleUtil.TruncateToInt32(Math.Ceiling((double)unchecked(result.GetTruncatedParameter(type) * value) / 10000.0))
-                            : value;
+                        int bonus = value;
+                        if (ExtraEquipDefine.IsRateParam(type))
+                        {
+                            long status = result.GetTruncatedParameter(type);
+                            if (type != eParamType.HP) status = unchecked((int)status);
+                            long product = unchecked(status * value);
+                            bonus = Elements.BattleUtil.TruncateToInt32(Math.Ceiling((double)product / 10000.0));
+                        }
                         // 国服用 Int32 累加三个槽位。
                         exBonus[j] = unchecked(exBonus[j] + bonus);
                     }
