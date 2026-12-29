@@ -8102,31 +8102,30 @@ this.updateCurColor();
             EnableBuffParam(_kind, _value, true, _source, _isBuff, _additional, _isShowIcon, _maxTime, _triggerCall: _triggerCall, _skillId: _skillId, _actionId: _actionId, _describe: _describe, _statsSource: _statsSource);
             MyGameCtrl.Instance.BattleStats.RecordBuffDebuffStart(eventToken, this, _statsSource, _kind, _isBuff, (long)_value.Values.Sum(v => v), _skillId, _actionId, _describe);
             float time = 0.0f;
-            var buffId = getBuffDebuffParamValue(_kind, _isBuff, _additional);
             bool dispelled;
             while (true)
             {
                 if (!isStopBuffDebuffEffectTimer)
                     time += DeltaTimeForPause;
 
-                dispelled = _despelable && (_buffDebuffId <= (_isBuff ? clearedBuffIndex : clearedDebuffIndex)
-                    || (BuffDebuffTypeIndex.Count != 0 && BuffDebuffTypeIndex.TryGetValue(buffId, out int clearedTypeIndex)
-                        && _buffDebuffId <= clearedTypeIndex));
+                int clearedIndex = _isBuff ? clearedBuffIndex : clearedDebuffIndex;
+                BuffDebuffTypeIndex.TryGetValue(getBuffDebuffParamValue(_kind, _isBuff, _additional), out int clearedTypeIndex);
+                dispelled = _despelable && ((_buffDebuffId <= clearedIndex) | (_buffDebuffId <= clearedTypeIndex));
                 // HP and IdleOnly can change again before this coroutine resumes.
-                if (time >= _maxTime || IdleOnly || (long)Hp <= 0L || dispelled || !_coroutineDataSet.Enable)
+                if ((time >= _maxTime || IdleOnly || (long)Hp <= 0L) | dispelled)
+                    break;
+                if (!_coroutineDataSet.Enable)
                     break;
                 yield return null;
             }
 
-            if (time >= _maxTime || dispelled || IdleOnly || _kind != BuffParamKind.MAX_HP)
+            if (((time >= _maxTime) | dispelled) || IdleOnly || _kind != BuffParamKind.MAX_HP)
             {
                 EnableBuffParam(_kind, _value, _enable: false, _source, _isBuff, _additional, _isShowIcon, _maxTime, _skillId: _skillId, _actionId: _actionId, _describe: _describe + ",结束", _statsSource: _statsSource);
             }
             else
             {
-#if !REDUCE_ANALYSE
                 OnChangeState.Call(this, eStateIconType.DEBUFF_MAX_HP, ADIFIOLCOPN: false);
-#endif
                 MaxHp = MaxHpAfterPassive;
             }
             if (_kind == BuffParamKind.MAX_HP)

@@ -823,8 +823,12 @@ void CheckBuffExpiration(CoroutineManager turns)
         var stopped = Body();
         Apply(stopped, maxHp, environment: 7);
         Apply(stopped, maxHp);
+        var maxHpEvents = new List<(eStateIconType, bool, long)>();
+        stopped.OnChangeState = (unit, icon, active) => maxHpEvents.Add((icon, active, unit.MaxHp));
         stopped.DisableEnvironmentCoroutine(7);
         turns._Update();
+        Check(maxHpEvents.SequenceEqual(new[] { (eStateIconType.DEBUFF_MAX_HP, false, 9800L) }),
+            "environment exit reports MAX_HP removal once before restoring the maximum");
         Check(stopped.MaxHp == stopped.MaxHpAfterPassive, "environment-only exit uses the MAX_HP special path");
 
         var dispel = Body();
