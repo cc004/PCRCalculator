@@ -11946,7 +11946,7 @@ this.updateCurColor();
                 BasePartsData parts = GetFirstParts(true);
                 float scale = (float)size / 100f;
                 Vector3 offset = Vector3.up * (scale * COMBO_EFFECT_OFFSET_ADDITION) * (float)energyHealComboCount;
-                int value = Math.Min(BattleUtil.DoubleToInt((double)num), (int)BattleDefine.MAX_RECOVERY_VALUE);
+                double value = (double)Math.Min((long)BattleUtil.DoubleToInt((double)num), BattleDefine.MAX_RECOVERY_VALUE);
                 UIManager.SetEnergyNumber(parts.GetPosition() + offset, value, scale);
 #endif
             }
