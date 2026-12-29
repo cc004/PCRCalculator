@@ -100,8 +100,13 @@ namespace Elements
             var skillData = new MasterSkillData.SkillData(MainManager.Instance.SkillDataDic[_id]);
 
 
-            foreach (var action in skillData.ActionDataList)
+            var replacements = MainManager.Instance.LabyrinthSkillActionReplaceDic;
+            foreach (var original in skillData.ActionDataList)
             {
+                var action = original;
+                if (battleManager.IsLabyrinth && !Owner.IsOther &&
+                    replacements.TryGetValue(original.action_id, out var replacement))
+                    action = new MasterSkillAction.SkillAction(replacement);
                 skill.ActionParameters.Add(createExEquipActionParameter(action, _exSkillScriptable, _exSkillData));
                 skill.ActionParameters[skill.ActionParameters.Count - 1].IsExEquipSkillAction = true; // temporary fix
             }

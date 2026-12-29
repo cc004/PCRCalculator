@@ -566,6 +566,8 @@ namespace PCRCaculator.SQL
             return ids;
         }
     }
+    public class labyrinth_skill_action_replace : skill_action { }
+
     public class skill_action
     {
         [PrimaryKey]

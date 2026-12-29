@@ -208,7 +208,7 @@ namespace Elements
             exSkillScriptable = PCRCaculator.ABExTool.LoadExSkillScriptable(_id);
             skill = _actionController.CreateExSkill(_id, exSkillScriptable, this);
             if (UseCoolTime)
-                _battleManager.AppendCoroutine(updateCoolTime(_battleManager), ePauseType.SYSTEM);
+                _battleManager.AppendCoroutine(updateCoolTime(_battleManager), ePauseType.SYSTEM, owner);
         }
 
         private IEnumerator updateCoolTime(BattleManager _battleManager)

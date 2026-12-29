@@ -376,6 +376,7 @@ try
         (typeof(ExSkillScriptable), bundle, "equipment_skill_0000001", false), asset
     });
     var exController = new UnitActionController { Owner = unit };
+    typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(exController, BattleManager.Instance);
     var ex = new ExSkillData();
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     var skillField = typeof(ExSkillData).GetField("skill", hidden)!;
@@ -388,15 +389,40 @@ try
     Check(((Skill)skillField.GetValue(ex)!).ActionParameters.Single().KnockAnimationCurve == null,
         "headless EX action does not reuse a previous asset");
 
+    var stage = new TempData { IsLabyrinthBattle = true };
+    typeof(BattleManager).GetField("tempData", hidden)!.SetValue(BattleManager.Instance, stage);
+    main.LabyrinthSkillActionReplaceDic[7] = new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.ATTACK, target_range = 23,
+        details = new int[3], values = new[] { Math.BitIncrement(1d), 0d, 0d, 0d, 0d, 0d, 0d }
+    };
+    var wasEnemy = unit.IsOther;
+    foreach (bool enemy in new[] { false, true })
+    {
+        unit.IsOther = enemy;
+        ex.Initialize(1, unit, exController, BattleManager.Instance);
+        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
+        Check(selected.TargetWidth == (enemy ? 1f : 23f) &&
+              selected.MasterData.action_value_1 == (enemy ? 0d : Math.BitIncrement(1d)),
+              "only allied labyrinth actions use the replacement and retain Double values");
+    }
+    unit.IsOther = wasEnemy;
+    stage.IsLabyrinthBattle = false;
+    var clocks = new CoroutineManager();
+    clocks.Init(new List<UnitCtrl>());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(BattleManager.Instance, clocks);
     typeof(UnitCtrl).GetProperty("Level")!.SetValue(unit, 350);
     main.SkillActionDic[7] = new PCRCaculator.SkillAction
     {
         actionid = 7, type = (int)eActionType.EX_CONDITION_PASSIVE, target_range = 1,
         details = new[] { (int)eExSkillCondition.DODGE, 0, 1 },
-        values = new[] { .01d, .0001d, 0d, 0d, Math.BitDecrement(10d), 0d, 0d }
+        values = new[] { .01d, .0001d, 0d, 2d, Math.BitDecrement(10d), 0d, 0d }
     };
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
+    var clockGroups = (CoroutineData[])typeof(CoroutineManager).GetField("coroutineDataDictionary", hidden)!.GetValue(clocks)!;
+    Check(clockGroups[(int)ePauseType.SYSTEM].CoroutineDataDictionary.ContainsKey(unit),
+        "EX cooldown is scheduled on its owner");
     Check(BitConverter.SingleToInt32Bits(passive.HitRate) == 0x3D3851EC && !(0.045f > passive.HitRate),
         "EX passive keeps double precision until storing the rate");
     Check((int)passive.IconType == 10, "EX passive icon corrects the double immediately below ten");
