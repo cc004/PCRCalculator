@@ -9790,6 +9790,16 @@ this.updateCurColor();
         public Action<float> OnLifeAmmountChange { get; set; }
         public Action<float> OnMaxLifeAmmountChange { get; set; }
 
+        private static DoubleWithEx LogBarrierRatio(DoubleWithEx total, double start, double effect)
+        {
+            double Ratio(double x) => x > start ? (Math.Log((x - start) / effect + 1d) * effect + start) / x : 1d;
+#if DONT_USE_EX
+            return Ratio(total);
+#else
+            return total.Select(Ratio, $"barrier:{effect:R}:{start:R}");
+#endif
+        }
+
         public void RecoverDodgeTP(
             DamageData.eDamageType _damageType, long _damage, eActionType _actionType,
             bool _targetIncludeMyTeam, long _logBarrierExpectedDamageForEnergyCalc, long _totalDamageForLogBarrier,
@@ -9917,14 +9927,14 @@ this.updateCurColor();
             if (_isIgnoreTalentBonusForRatioSlip)
                 return 100.0;
 
-            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION?.Contains(_actionType) ?? false)
+            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION.Contains(_actionType))
                 return 100.0;
 
             if (_targetIncludeMyTeam)
                 return 100.0;
 
-            // if (battleManager == null || !battleManager.IsReleasedKnightEnhance)
-            //     return 100.0;
+            if (!battleManager.IsReleasedKnightEnhance)
+                return 100.0;
 
             if (_source == null || _target == null)
                 return 100.0;
@@ -10524,47 +10534,34 @@ this.updateCurColor();
                 // }
                 a *= t;
             }
-            bool flag1 = false;
-            if (_damageData.ActionType == eActionType.ATTACK)
-            {
-                flag1 = true;
-                // it seems always true when attack in 10.7.1
-                // if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                //     flag1 = true;
-                // else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                //     flag1 = true;
-                // else if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                //     flag1 = true;
-            }
-
+            DoubleWithEx totalForBarrier = a;
             DoubleWithEx b = a;
 
-            bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
-
-            if (flag1)
+            if (_damageData.ActionType == eActionType.ATTACK)
             {
                 a = (DoubleWithEx)_damageData.LogBarrierExpectedDamage;
                 b = (DoubleWithEx)_damageData.LogBarrierExpectedDamageForEnergyCalc;
-                isNoDamageByResist = _damageData.LogBarrierExpectedIsNoDamageByResist;
             }
             if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
-                double num2 = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ATK_DAMAGE) / 100f;
-                a *= 1f - num2;
-                b *= 1f - num2;
+                double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ATK_DAMAGE) / -100d + 1d;
+                a *= rate;
+                b *= rate;
             }
             else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.CUT_MGC_DAMAGE))
             {
-                double num2 = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_MGC_DAMAGE) / 100f;
-                a *= 1f - num2;
-                b *= 1f - num2;
+                double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_MGC_DAMAGE) / -100d + 1d;
+                a *= rate;
+                b *= rate;
             }
 
-            if (!ignore_damage_cut_action && IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE))
+            bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
+            bool cutAllDamage = IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE);
+            if (cutAllDamage && !ignore_damage_cut_action)
             {
-                double num2 = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / 100f;
-                a *= 1f - num2;
-                b *= 1f - num2;
+                double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / -100d + 1d;
+                a *= rate;
+                b *= rate;
             }
 
             double wholeDamageCutRate = WholeDamageCutPercentOrMin / 100.0;
@@ -10606,9 +10603,13 @@ this.updateCurColor();
                 b *= 1f - damageCutRate;
             }
 
-            Tuple<StrikeBackData, List<StrikeBackData>> tuple =  searchStrikeBack(_damageData);
+            var tuple = searchStrikeBack(_damageData);
+            if (_hasEffect)
+                OnDamageForUIShake.Call();
 
-            if (!flag1)
+            if (_damageData.ActionType == eActionType.ATTACK)
+                isNoDamageByResist = _damageData.LogBarrierExpectedIsNoDamageByResist;
+            else
             {
                 if (!_damageData.IgnoreDef && _damageData.DamageType != DamageData.eDamageType.NONE)
                 {
@@ -10633,7 +10634,9 @@ this.updateCurColor();
                         }
                         var reduced = (defense - (double)_damageData.DefPenetrate).Max(0d);
                         var energyReduced = (energyDefense - (double)_damageData.DefPenetrate).Max(0d);
-                        a *= 1d - reduced / (defense + 100d);
+                        var defenseRate = 1d - reduced / (defense + 100d);
+                        a *= defenseRate;
+                        totalForBarrier *= defenseRate;
                         b *= 1d - energyReduced / (energyDefense + 100d);
                     }
                 }
@@ -10649,83 +10652,74 @@ this.updateCurColor();
                     out isNoDamageByResist
                 );
                 a *= talentDamageRate;
+                totalForBarrier *= talentDamageRate;
                 b *= talentDamageRate;
             }
 
-
-            // 属性
-            double execBarrier(double total, double main, double sub)
+            bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
+            bool logTarget = usesSegmentSnapshot ||
+                _damageData.ActionType == eActionType.SLIP_DAMAGE ||
+                _damageData.ActionType == eActionType.CONTINUOUS_ATTACK ||
+                _damageData.ActionType == eActionType.CONTINUOUS_ATTACK_NEARBY ||
+                _damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK ||
+                _damageData.ActionType == eActionType.ATTACK_FIELD ||
+                _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
+            if (battleManager.isReleaseSlipDamageLogBarrier ? logTarget && !_damageData.IgnoreLogBarrier : usesSegmentSnapshot)
             {
-                if (total > sub)
-                    return (Math.Log((total - sub) / main + 1.0) * main + sub) / total;
-                return 1;
-            }
-
-            bool logBarrierApplied = false;
-            DoubleWithEx totalDamageForTranscend = a;
-
-            if (battleManager.isReleaseSlipDamageLogBarrier ||
-                _damageData.ActionType == eActionType.ATTACK)
-            {
-                if ((_damageData.ActionType == eActionType.ATTACK ||
-                    _damageData.ActionType == eActionType.SLIP_DAMAGE ||
-                    _damageData.ActionType == eActionType.CONTINUOUS_ATTACK ||
-                    _damageData.ActionType == eActionType.CONTINUOUS_ATTACK_NEARBY ||
-                    _damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK ||
-                    _damageData.ActionType == eActionType.ATTACK_FIELD ||
-                    _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK) &&
-                    !_damageData.IgnoreLogBarrier)
-                {
-                    DoubleWithEx TotalDamageForLogBarrier = 0;
-                    if (_damageData.ActionType == eActionType.ATTACK)
-                        TotalDamageForLogBarrier = (DoubleWithEx)_damageData.TotalDamageForLogBarrier;
-                    else
-                        TotalDamageForLogBarrier = (DoubleWithEx)a;
-
-                    void ApplyLogBarrier(double effect, double start)
-                    {
-                        logBarrierApplied |= (double)TotalDamageForLogBarrier > start;
+                DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
 #if DONT_USE_EX
-                        var ratio = execBarrier(TotalDamageForLogBarrier, effect, start);
+                bool transcend = false;
 #else
-                        var ratio = TotalDamageForLogBarrier.Select(x =>
-                            execBarrier(x, effect, start), $"barrier:{effect}:{start}");
+                DoubleWithEx transcend = 0d;
 #endif
-                        a *= ratio;
-                        b *= ratio;
-                        TotalDamageForLogBarrier *= ratio;
-                    }
 
-                    if (!battleManager.NewAllLogBarrierEnabled)
-                        ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
-                    if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
-                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR));
-                    else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR),
-                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR));
-                    if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                        ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
-                            GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
-                    if (battleManager.NewAllLogBarrierEnabled)
-                        ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
-                    totalDamageForTranscend = TotalDamageForLogBarrier;
+                void ApplyLogBarrier(eAbnormalStateCategory? category = null, bool grantsTranscend = true)
+                {
+                    double start = category.HasValue ? GetAbnormalStateSubValue(category.Value) : battleManager.allLogBarrierStartValue;
+                    bool active = (double)total > start;
+#if DONT_USE_EX
+                    if (!active) return;
+#else
+                    if (!active && total.IsConstant) return;
+#endif
+                    double effect = category.HasValue ? GetAbnormalStateMainValue(category.Value) : battleManager.allLogBarrierEffectValue;
+                    var ratio = LogBarrierRatio(total, start, effect);
+#if DONT_USE_EX
+                    transcend |= grantsTranscend && active;
+#else
+                    if (grantsTranscend)
+                        transcend = total.Above(start).SelectCritical(1d, transcend);
+#endif
+                    total *= ratio;
+                    a *= ratio;
+                    b *= ratio;
                 }
-            }
 
-            UnitCtrl transcendSource = _damageData.Source ?? _damageData.StrikeBackSource;
-            if (logBarrierApplied && transcendSource != null)
-            {
-                DoubleWithEx transcendDamage = transcendSource.CalcTranscendDamageForSkillAction(a, totalDamageForTranscend);
-                a += transcendDamage;
-                b += transcendDamage;
-            }
+                if (!battleManager.NewAllLogBarrierEnabled)
+                    ApplyLogBarrier(grantsTranscend: false);
+                if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ATK_BARRIR);
+                else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_MGC_BARRIR);
+                if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ALL_BARRIR);
+                if (battleManager.NewAllLogBarrierEnabled)
+                    ApplyLogBarrier();
 
-            if (_hasEffect)
-            {
-                OnDamageForUIShake.Call();
-                //if (!this.DisableFlash)
-                //    this.AppendCoroutine(this.setColorOffsetDefaultWithDelay(), ePauseType.NO_DIALOG);
+                var transcendSource = _damageData.Source ?? _damageData.StrikeBackSource;
+#if DONT_USE_EX
+                if (transcend && transcendSource != null)
+#else
+                if (!transcend.StrictlyEquals(0d) && transcendSource != null)
+#endif
+                {
+                    DoubleWithEx transcendDamage = transcendSource.CalcTranscendDamageForSkillAction(a, total);
+#if !DONT_USE_EX
+                    transcendDamage = transcend.SelectCritical(transcendDamage, 0d);
+#endif
+                    a += transcendDamage;
+                    b += transcendDamage;
+                }
             }
 
             var num5 = a;

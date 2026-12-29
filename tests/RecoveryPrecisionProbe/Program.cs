@@ -142,6 +142,52 @@ void CheckInvertedHeal()
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
+        var newGlobal = typeof(BattleManager).GetProperty("NewAllLogBarrierEnabled")!;
+        battle.allLogBarrierStartValue = 0;
+        battle.allLogBarrierEffectValue = 100;
+        unit.TranscendDamageListForSkillAction.Add(new() { TranscendRate = 1, TranscendLimit = 1000 });
+        void BarrierHit(long damage, double tp)
+        {
+            long before = unit.Hp;
+            double energy = unit.Energy;
+            unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = 1d, ActionParameters = new() { attack } });
+            Check(before - unit.Hp == damage && Math.Abs((double)unit.Energy - energy - tp) < 1e-12,
+                $"barrier HP {before - unit.Hp}, TP {(double)unit.Energy - energy:R}");
+        }
+        newGlobal.SetValue(battle, false);
+        battle.isReleaseSlipDamageLogBarrier = false;
+        BarrierHit(69, 1.386d); // Legacy attacks bypass IgnoreLogBarrier.
+        snapshot.IgnoreDef = true;
+        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
+        BarrierHit(100, 2d); // The two initial snapshots survive, but the new action bypasses the legacy barrier.
+        unit.OnDamageForUIShake = null;
+        snapshot.ActionType = eActionType.ATTACK;
+        battle.isReleaseSlipDamageLogBarrier = true;
+        BarrierHit(100, 2d);
+        snapshot.IgnoreLogBarrier = false;
+        BarrierHit(69, 1.386d);
+        newGlobal.SetValue(battle, true);
+        BarrierHit(138, 2.079d);
+
+        var weakness = typeof(UnitCtrl).GetMethod("calcTalentWeaknessPercent", hidden)!
+            .CreateDelegate<Func<eActionType, bool, UnitCtrl, BasePartsData, bool, double>>(unit);
+        var caster = new UnitCtrl { TalentIds = new() { 1 } };
+        var part = new BasePartsData { talentWeaknessPercent = new() { [1] = 150 } };
+        Check(weakness(eActionType.ATTACK_FIELD, false, caster, part, false) == 150d, "knight enhancement enabled");
+        battle.IsReleasedKnightEnhance = false;
+        Check(weakness(eActionType.ATTACK_FIELD, false, caster, part, false) == 100d, "knight enhancement disabled");
+        battle.IsReleasedKnightEnhance = true;
+
+        unit.TranscendDamageListForSkillAction.Clear();
+        snapshot.ActionType = eActionType.ATTACK_FIELD;
+        snapshot.DamageType = DamageData.eDamageType.ATK;
+        snapshot.IgnoreDef = true;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = true;
+        unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CUT_ATK_DAMAGE, new() { MainValue = 50 });
+        BarrierHit(34, .346d); // 50 damage, but the shield still reads 100.
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = false;
+        battle.allLogBarrierStartValue = 10000000;
+
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
@@ -519,6 +565,7 @@ typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new Coro
 forced.Atk = 0;
 var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
 guard.SkipAppendIsAlreadyExeced = true;
+forced.Atk = 0;
 guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
     new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d,
         [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0 }, _ => { });
