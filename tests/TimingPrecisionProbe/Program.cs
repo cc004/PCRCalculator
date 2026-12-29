@@ -354,7 +354,16 @@ try
     asset.KnockAnimationCurve = new AnimationCurve();
     asset.KnockDownAnimationCurve = new AnimationCurve();
     asset.EffectType = eEffectType.NONE;
-    main.ExSkillScriptables.Add(1, asset);
+    // Use the normal manifest and typed bundle cache without downloading game data.
+    const string bundle = "all_equipment_skill_0000001.unity3d";
+    var registry = PCRCaculator.ABExTool.mgrCharacter.registries;
+    registry.Add("a/" + bundle, new PCRApi.Content());
+    var cache = typeof(PCRCaculator.ABExTool).GetField("GetAssetBundleByNameCache",
+        BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    cache.GetType().GetMethod("Add")!.Invoke(cache, new object[]
+    {
+        (typeof(ExSkillScriptable), bundle, "equipment_skill_0000001", false), asset
+    });
     var exController = new UnitActionController { Owner = unit };
     var ex = new ExSkillData();
     ex.Initialize(1, unit, exController, BattleManager.Instance);
@@ -363,7 +372,7 @@ try
     Check(ReferenceEquals(action.KnockAnimationCurve, asset.KnockAnimationCurve) &&
           ReferenceEquals(action.KnockDownAnimationCurve, asset.KnockDownAnimationCurve) &&
           action.EffectType == eEffectType.NONE, "EX action uses both curves and the effect from its skill asset");
-    main.ExSkillScriptables.Clear();
+    registry.Remove("a/" + bundle);
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     Check(((Skill)skillField.GetValue(ex)!).ActionParameters.Single().KnockAnimationCurve == null,
         "headless EX action does not reuse a previous asset");

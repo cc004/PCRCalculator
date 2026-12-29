@@ -234,8 +234,6 @@ namespace PCRCaculator
         public Dictionary<int, EnemyData> EnemyDataDic { get => databaseCache.enemyDataDic; }
         public Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts> EnemyMPartsDic { get => databaseCache.enemyMPartsDic; }
         public Dictionary<int, int> UnitStoryLoveDic { get => databaseCache.unitStoryLoveDic; }
-        // Preloaded Unity assets, keyed by skill ID. Headless data sets may omit them.
-        public readonly Dictionary<int, ExSkillScriptable> ExSkillScriptables = new Dictionary<int, ExSkillScriptable>();
         public Dictionary<int, SkillData> SkillDataDic { get => databaseCache.skillDataDic; }  // 所有的技能列表
         public Elements.MasterUnitSkillDataRf MasterUnitSkillDataRf { get => databaseCache.masterUnitSkillDataRf; }  // 未来可期
         public Dictionary<int, SkillAction> SkillActionDic { get => databaseCache.skillActionDic; }  // 所有小技能列表
