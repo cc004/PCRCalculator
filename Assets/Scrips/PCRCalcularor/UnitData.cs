@@ -311,7 +311,7 @@ namespace PCRCaculator
                     var def = equip.GetDefaultBaseData();
                     bool isFiveStar = equip.rarity == 5;
                     var max = isFiveStar ? null : equip.GetMaxBaseData();
-                    var levelRatio = equip.enhanceRecordCount > 0 ? (double)a.exEquipLevel[slot] / equip.enhanceRecordCount : 0.0;
+                    double levelRatio = isFiveStar ? 0d : equip.GetEnhanceRatio(a.exEquipLevel[slot]);
                     int[] subs = null;
                     if (isFiveStar) a.exEquipSubs?.TryGetValue(slot, out subs);
                     var types = subs == null ? null : equip.status.Keys.ToArray();

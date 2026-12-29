@@ -276,6 +276,18 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     equip.levelMax = 6;
     owner.exEquipLevel[0] = 3;
     Check(stats.GetBaseData(owner).Atk == 1036, "interpolate over the enhancement record count");
+    var ratio = equip.GetType().GetMethod("GetEnhanceRatio", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Func<int, double>>(equip);
+    Check(ratio(0) == 0d && ratio(5) == 1d, "both ends of the low-rarity enhancement cache are valid");
+    foreach (int level in new[] { -1, 6 })
+    {
+        try
+        {
+            ratio(level);
+            throw new InvalidOperationException("extrapolated outside the low-rarity enhancement cache");
+        }
+        catch (ArgumentOutOfRangeException) { }
+    }
     var steal = new PCRCaculator.SQL.ex_equipment_data { rarity = 5, default_life_steal = int.MaxValue };
     manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
         new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
