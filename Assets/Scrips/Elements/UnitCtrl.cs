@@ -9492,10 +9492,9 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            if (_passiveInitType != ePassiveInitType.OWNER || _skillLevelInfo.SkillId == 0)
+            if (_skillLevelInfo.SkillId == 0)
                 return;
-            if (!MainManager.Instance.SkillDataDic.TryGetValue(_skillLevelInfo.SkillId, out var skill))
-                return;
+            var skill = MainManager.Instance.SkillDataDic[_skillLevelInfo.SkillId];
             foreach (int actionId in skill.skillactions)
                 initializePassiveAction(actionId, _skillLevelInfo.SkillLevel, _passiveInitType, _waveNumber, _unit);
         }
@@ -9507,13 +9506,26 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            if (_actionId == 0 || !MainManager.Instance.SkillActionDic.TryGetValue(_actionId, out var action)
-                || action.type != 90)
+            if (_actionId == 0)
                 return;
-            initializePassiveActionOwner(new MasterSkillAction.SkillAction(action), _level, _unit);
+            var action = MainManager.Instance.SkillActionDic[_actionId];
+            if (action.type != 90)
+                return;
+            var actionData = new MasterSkillAction.SkillAction(action);
+            switch (_passiveInitType)
+            {
+                case ePassiveInitType.ALL_BY_ENEMY:
+                    initializePassiveActionAllByEnemy(actionData, _level, _waveNumber);
+                    break;
+                case ePassiveInitType.ALL_BY_UNIT:
+                    initializePassiveActionAllByUnit(actionData, _level, _waveNumber);
+                    break;
+                case ePassiveInitType.OWNER:
+                    initializePassiveActionOwner(actionData, _level, _unit);
+                    break;
+            }
         }
 
-#if !ENABLE_THREADING
         private static void initializePassiveActionAllByEnemy(
           MasterSkillAction.SkillAction _actionData,
           int _level,
@@ -9522,12 +9534,12 @@ this.updateCurColor();
             switch ((ePassiveSideType)(int)_actionData.target_assignment)
             {
                 case ePassiveSideType.ALL:
-                    appendPassiveSkill(staticBattleManager.PassiveDic_4[_waveNumber], _actionData, _level);
+                    appendPassiveSkill(BattleManager.Instance.PassiveDic_4[_waveNumber], _actionData, _level);
                     break;
                 case ePassiveSideType.ALL_OTHER:
                     if (_actionData.action_detail_1 == 1)
                         break;
-                    appendPassiveSkill(staticBattleManager.PassiveDic_3[_waveNumber], _actionData, _level);
+                    appendPassiveSkill(BattleManager.Instance.PassiveDic_3[_waveNumber], _actionData, _level);
                     break;
             }
         }
@@ -9539,16 +9551,15 @@ this.updateCurColor();
             switch ((ePassiveSideType)(int)_actionData.target_assignment)
             {
                 case ePassiveSideType.ALL:
-                    appendPassiveSkill(staticBattleManager.PassiveDic_1[_waveNumber], _actionData, _level);
+                    appendPassiveSkill(BattleManager.Instance.PassiveDic_1[_waveNumber], _actionData, _level);
                     break;
                 case ePassiveSideType.ALL_OTHER:
                     if (_actionData.action_detail_1 == 1)
                         break;
-                    appendPassiveSkill(staticBattleManager.PassiveDic_2[_waveNumber], _actionData, _level);
+                    appendPassiveSkill(BattleManager.Instance.PassiveDic_2[_waveNumber], _actionData, _level);
                     break;
             }
         }
-#endif
 
         private static void initializePassiveActionOwner(
           MasterSkillAction.SkillAction _actionData,
