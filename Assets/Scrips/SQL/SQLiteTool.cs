@@ -743,6 +743,7 @@ namespace PCRCaculator.SQL
         private Dictionary<int, unit_data> unitDic;
         private Dictionary<int, unit_enemy_data> dic1;
         private Dictionary<int, equipment_enhance_rate> dic2;
+        public Dictionary<int, hatsune_special_battle> HatsuneSpecialBattleDic { get; private set; }
         private Dictionary<int, wave_group_data> waveDic;
         public (Dictionary<int, UnitStoryData>, Dictionary<int, List<int>>, Dictionary<int, int>) Pair { get; private set; }
         public Dictionary<int, UnitRarityData> Dic1 { get; private set; }
@@ -946,6 +947,8 @@ namespace PCRCaculator.SQL
             });
             var waveDicTask = Task.Run(() =>
             {
+                HatsuneSpecialBattleDic = GetOptionalDatasDic<hatsune_special_battle>(
+                    a => a.wave_group_id, a => a.purpose_type == (int)eSpecialBattlePurpose.ABSORBER);
                 waveDic = GetDatasDic<wave_group_data>(a => a.wave_group_id);
             });
             var enemyTalentWeaknessTask = Task.Run(() =>

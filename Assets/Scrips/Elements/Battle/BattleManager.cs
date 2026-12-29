@@ -311,9 +311,8 @@ namespace Elements.Battle
         private Dictionary<eStateIconType, AllUnitSealDamageCutData> enemyAllUnitSealDamageCutDataDic { get; set; } = new Dictionary<eStateIconType, AllUnitSealDamageCutData>();
 
 
-        public int FICLPNJNOEP { get; private set; } // CurrentEnemyPoint
-
-        //public SpBattleShieldEffect FICPCPIFKCD { get; set; }
+        public long CurrentEnemyPoint { get; private set; }
+        public SpBattleShieldEffect SpBattleShieldEffect { get; private set; }
 
         public List<int> NOMJJDDCBAN { get; private set; }
 
@@ -4880,6 +4879,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            InitializeAbsorber(tempData);
             DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
@@ -5926,11 +5926,37 @@ namespace Elements.Battle
             }
         }
 
-        public long KIHOGJBONDH { get; set; }
+        public long AbsorberValue { get; set; }
+        private hatsune_special_battle specialBattle;
 
-        //public int GetPurposeCount() => this.battleProcessor.GetPurposeCount();
+        public long GetPurposeCount() => specialBattle?.purpose_count ?? 0;
+        public eSpecialBattlePurpose GetPurpose() => specialBattle == null
+            ? eSpecialBattlePurpose.INVALID_VALUE : (eSpecialBattlePurpose)specialBattle.purpose_type;
 
-        //public eHatsuneSpecialPurpose GetPurpose() => this.battleProcessor.GetPurpose();
+        private void InitializeAbsorber(TempData data)
+        {
+            CurrentEnemyPoint = 0L;
+            AbsorberValue = 0L;
+            SpBattleShieldEffect = null;
+            specialBattle = null;
+            if (MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle) != true ||
+                data.ShieldEffectList == null || data.ShieldEffectList.Count == 0)
+                return;
+
+            AttachShield(BossUnit, data.ShieldEffectList);
+        }
+
+        internal void AttachShield(UnitCtrl source, List<SpBattleShieldEffect.ShieldEffectData> stages)
+        {
+            if (CurrentEnemyPoint >= GetPurposeCount())
+                return;
+
+            // The prefab may be shared by simultaneous server battles.
+            var host = gameObject ?? new GameObject();
+            SpBattleShieldEffect = host.GetComponent<SpBattleShieldEffect>() ?? host.AddComponent<SpBattleShieldEffect>();
+            SpBattleShieldEffect.Initialize(this, stages);
+            SpBattleShieldEffect.SetEnemyPoint(CurrentEnemyPoint, source, true, (float)GetPurposeCount());
+        }
 
         /*public void InstantiatePointCounter(
           Transform JOMMBAJFOFM,
@@ -5963,36 +5989,16 @@ namespace Elements.Battle
           ref int MAEOBJJBBBK,
           ref int PIKPGKDJBDO) => this.battleProcessor.SetDamageGoldModeMaxHpAttackNum(ref HFFGLNMNFKH, ref KLFEGBADIOE, ref BLAFDFNAEEC, ref MAEOBJJBBBK, ref PIKPGKDJBDO);
          */
-        public void SubstructEnemyPoint(long PBAANIPPIGL)
+        public void SubstructEnemyPoint(long _point)
         {
-            /*this.FICLPNJNOEP += PBAANIPPIGL;
-            int purposeCount = this.GetPurposeCount();
-            this.FICLPNJNOEP = Mathf.Min(purposeCount, this.FICLPNJNOEP);
-            BattleHeaderController..Instance.SetEnemyPoint(this.FICLPNJNOEP);
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.SetEnemyPoint(this.FICLPNJNOEP, this.BossUnit, false, (float)this.GetPurposeCount());
-            if (this.FICLPNJNOEP < purposeCount || this.battleResult == eBattleResult.WIN)
+            CurrentEnemyPoint = unchecked(CurrentEnemyPoint + _point);
+            long purposeCount = GetPurposeCount();
+            CurrentEnemyPoint = Math.Min(purposeCount, CurrentEnemyPoint);
+            SpBattleShieldEffect?.SetEnemyPoint(CurrentEnemyPoint, BossUnit, false, (float)GetPurposeCount());
+            if (CurrentEnemyPoint < purposeCount || battleResult == eBattleResult.WIN)
                 return;
-            bool flag = this.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER;
-            if (flag && this.KIHOGJBONDH == 0)
-                return;
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.PlayBreak(this.BossUnit);
-            if (flag)
-            {
-                this.BossUnit.AuraEffectList.Remove((SkillEffectCtrl)this.FICPCPIFKCD);
-                this.KIHOGJBONDH = 0;
-            }
-            else
-            {
-                for (int index = 0; index < this.EnemyList.Count; ++index)
-                    this.EnemyList[index].IdleOnly = true;
-                for (int index = 0; index < this.UnitList.Count; ++index)
-                    this.UnitList[index].IdleOnly = true;
-                this.isPauseTimeLimit = true;
-                this.battleResult = eBattleResult.WIN;
-                this.AppendCoroutine(this.waitAndFinishBattle(), ePauseType.SYSTEM);
-            }*/
+            if (GetPurpose() == eSpecialBattlePurpose.ABSORBER && AbsorberValue != 0L)
+                AbsorberValue = 0L;
         }
 
         /*private IEnumerator waitAndFinishBattle()

@@ -177,9 +177,9 @@ namespace Elements
         public int CurrentRotateCoroutineId;
         [SerializeField]
         private List<ShakeEffect> gameStartShakes;
-        /*
         [SerializeField]
         private List<PrefabWithTime> gameStartEffects;
+        /*
         [SerializeField]
         private List<PrefabWithTime> dieEffects;
         [SerializeField]
@@ -227,7 +227,7 @@ namespace Elements
         //private IAutoLogic[] mainUnionBurstAutoLogics;
 
         //private IAutoLogic[] subUnionBurstAutoLogics;
-        //private PrefabWithTime.eEffectDifficulty effectDifficulty;
+        public PrefabWithTime.eEffectDifficulty EffectDifficulty { get; private set; }
         //private static Yggdrasil<UnitCtrl> staticSingletonTree = (Yggdrasil<UnitCtrl>)null;
         private static BattleLogIntreface staticBattleLog;
         //private static INADFELJLMH staticBattleCameraEffect = (INADFELJLMH)null;
@@ -5744,7 +5744,7 @@ this.updateCurColor();
 
                     if (_action != null)
                         stateCategoryData.EnergyChargeMultiple = _action.EnergyChargeMultiple;
-                    stateCategoryData.AbsorberValue = battleManager.KIHOGJBONDH;
+                    stateCategoryData.AbsorberValue = battleManager.AbsorberValue;
                     if (isAlreadyAbnormalState)
                         return;
                     stateCategoryData.CurrentAbnormalState = _abnormalState;
@@ -8941,119 +8941,109 @@ this.updateCurColor();
             return flag;
         }
 
-        /*public void StartCountinuousAttackNearByAttack(
-          ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
+        public void StartCountinuousAttackNearByAttack(ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
         {
             if (_data.StateIconType != eStateIconType.NONE)
-                this.OnChangeState.Call<UnitCtrl, eStateIconType, bool>(this, _data.StateIconType, true);
+                OnChangeState.Call(this, _data.StateIconType, true);
             if (_data.ReleaseType == ContinuousAttackNearByAction.eReleaseType.ENERGY)
-                this.IsReduceEnergyDictionary[UnitCtrl.eReduceEnergyType.CONTINUOUS_DAMAGE_NEARBY] = true;
-            this.AppendCoroutine(this.updateContinuousDamageNearBy(_data), ePauseType.SYSTEM, this);
-        }*/
+                IsReduceEnergyDictionary[eReduceEnergyType.CONTINUOUS_DAMAGE_NEARBY] = true;
+            AppendCoroutine(updateContinuousDamageNearBy(_data), ePauseType.SYSTEM, this);
+        }
 
-        /*public void FinishContinuousAttackNearByAttack(
-          ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
+        public void FinishContinuousAttackNearByAttack(ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
         {
             _data.Enable = false;
             if (_data.StateIconType != eStateIconType.NONE)
-                this.OnChangeState.Call<UnitCtrl, eStateIconType, bool>(this, _data.StateIconType, false);
+                OnChangeState.Call(this, _data.StateIconType, false);
             if (_data.ReleaseType == ContinuousAttackNearByAction.eReleaseType.ENERGY)
-                this.IsReduceEnergyDictionary[UnitCtrl.eReduceEnergyType.CONTINUOUS_DAMAGE_NEARBY] = false;
-            if (!((UnityEngine.Object)_data.Effect != (UnityEngine.Object)null))
-                return;
-            _data.Effect.SetTimeToDie(true);
-        }*/
+                IsReduceEnergyDictionary[eReduceEnergyType.CONTINUOUS_DAMAGE_NEARBY] = false;
+            if (_data.Effect != null)
+                _data.Effect.SetTimeToDie(true);
+        }
 
-        /*private IEnumerator updateContinuousDamageNearBy(
-          ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
+        private IEnumerator updateContinuousDamageNearBy(ContinuousAttackNearByAction.ContinuousAttackNearByData _data)
         {
-            UnitCtrl unitCtrl1 = this;
-            float time = 0.0f;
-            while (!unitCtrl1.IdleOnly && !unitCtrl1.IsDead)
+            float time = 0f;
+            while (!IdleOnly && !IsDead)
             {
-                yield return (object)null;
-                switch (_data.ReleaseType)
+                yield return null;
+                if (_data.ReleaseType == ContinuousAttackNearByAction.eReleaseType.ENERGY)
                 {
-                    case ContinuousAttackNearByAction.eReleaseType.ENERGY:
-                        unitCtrl1.SetEnergy(unitCtrl1.Energy - unitCtrl1.DeltaTimeForPause * _data.ReduceEnergy, eSetEnergyType.BY_MODE_CHANGE);
-                        if ((double)unitCtrl1.Energy == 0.0 || unitCtrl1.IsDead)
-                        {
-                            unitCtrl1.FinishContinuousAttackNearByAttack(_data);
-                            yield break;
-                        }
-                        else
-                            break;
-                    case ContinuousAttackNearByAction.eReleaseType.TIMER:
-                        _data.Timer -= unitCtrl1.DeltaTimeForPause;
-                        if ((double)_data.Timer < 0.0)
-                        {
-                            unitCtrl1.FinishContinuousAttackNearByAttack(_data);
-                            yield break;
-                        }
-                        else
-                            break;
+                    SetEnergy(Energy - DeltaTimeForPause * _data.ReduceEnergy, eSetEnergyType.BY_MODE_CHANGE);
+                    if (BattleUtil.Approximately((double)Energy, 0d) || IsDead)
+                        break;
                 }
-                time += unitCtrl1.DeltaTimeForPause;
-                if ((double)time > 1.0)
+                else if (_data.ReleaseType == ContinuousAttackNearByAction.eReleaseType.TIMER)
                 {
-                    List<UnitCtrl> unitCtrlList = unitCtrl1.IsOther && !unitCtrl1.IsConfusionOrConvert() || !unitCtrl1.IsOther && unitCtrl1.IsConfusionOrConvert() ? unitCtrl1.battleManager.UnitList : unitCtrl1.battleManager.EnemyList;
-                    int index = 0;
-                    for (int count = unitCtrlList.Count; index < count; ++index)
+                    _data.Timer -= DeltaTimeForPause;
+                    if (_data.Timer < 0f)
+                        break;
+                }
+
+                time += DeltaTimeForPause;
+                if (time <= 1f)
+                    continue;
+
+                var targets = IsOther != IsConfusionOrConvert() ? battleManager.UnitList : battleManager.EnemyList;
+                int count = targets.Count;
+                for (int i = 0; i < count; ++i)
+                {
+                    var target = targets[i];
+                    if (target == this || target.IsPhantom || target.IsStealth)
+                        continue;
+                    if (target.IsPartsBoss)
                     {
-                        UnitCtrl unitCtrl2 = unitCtrlList[index];
-                        if (!((UnityEngine.Object)unitCtrl2 == (UnityEngine.Object)unitCtrl1) && !unitCtrl2.IsPhantom && !unitCtrl2.IsStealth)
-                        {
-                            System.Action<BasePartsData> action = (System.Action<BasePartsData>)(_parts =>
-                           {
-                               float _a = Mathf.Abs(_parts.GetLocalPosition().x - this.transform.localPosition.x);
-                               float _b = (float)((double)_data.Size + (double)_parts.GetBodyWidth() / 2.0 + (double)this.BodyWidth / 2.0);
-                               if ((double)_a > (double)_b && !BattleUtil.Approximately(_a, _b))
-                                   return;
-                               float num1 = _data.BaseDamage + _data.AttackEfficiency * (_data.AttackType == AttackActionBase.eAttackType.PHYSICAL ? (float)this.GetFirstParts().GetAtkZero() : (float)this.GetFirstParts().GetMagicStrZero());
-                               DamageData damageData = DamageData.Rent();
-                               try
-                               {
-                               damageData.Target = _parts;
-                               damageData.Damage = (long)(int)num1;
-                               damageData.DamageType = DamageData.eDamageType.NONE;
-                               damageData.Source = this;
-                               damageData.ActionType = eActionType.CONTINUOUS_ATTACK_NEARBY;
-                               damageData.ExecAbsorber = (Func<long, long>)(_damage =>
-                     {
-                                   if (_damage > _data.AbsorberValue)
-                                   {
-                                       long num2 = _damage - _data.AbsorberValue;
-                                       this.battleManager.SubstructEnemyPoint(_data.AbsorberValue);
-                                       _data.AbsorberValue = 0;
-                                       return num2;
-                                   }
-                                   _data.AbsorberValue -= _damage;
-                                   this.battleManager.SubstructEnemyPoint(_damage);
-                                   return 0;
-                               });
-                               UnitCtrl owner = _parts.Owner;
-                               DamageData _damageData = damageData;
-                               Skill skill = _data.Skill;
-                               int actionId = _data.ActionId;
-                               Skill _skill = skill;
-                               owner.SetDamage(_damageData, false, actionId, _skill: _skill);
-                               }
-                               finally { damageData.Return(); }
-                           });
-                            if (unitCtrl2.IsPartsBoss)
-                            {
-                                foreach (PartsData partsData in unitCtrl2.BossPartsListForBattle)
-                                    action((BasePartsData)partsData);
-                            }
-                            else
-                                action(unitCtrl2.GetFirstParts());
-                        }
+                        foreach (var part in target.BossPartsListForBattle)
+                            ApplyDamage(part);
                     }
-                    time = 0.0f;
+                    else
+                        ApplyDamage(target.GetFirstParts());
+                }
+                time = 0f;
+            }
+            FinishContinuousAttackNearByAttack(_data);
+
+            void ApplyDamage(BasePartsData part)
+            {
+                float distance = Mathf.Abs(part.GetLocalPosition().x - transform.localPosition.x);
+                float range = _data.Size + part.GetBodyWidth() * 0.5f + BodyWidth * 0.5f;
+                if (!(range >= distance || BattleUtil.Approximately(distance, range)))
+                    return;
+
+                var source = GetFirstParts();
+                long attack = _data.AttackType == AttackActionBase.eAttackType.PHYSICAL
+                    ? source.GetAtkZero() : source.GetMagicStrZero();
+                var damage = DamageData.Rent();
+                try
+                {
+                    damage.Target = part;
+                    damage.Damage = BattleUtil.DoubleToLong(_data.BaseDamage + _data.AttackEfficiency * attack);
+                    damage.DamageType = DamageData.eDamageType.NONE;
+                    damage.Source = this;
+                    damage.ActionType = eActionType.CONTINUOUS_ATTACK_NEARBY;
+                    damage.ExecAbsorber = Absorb;
+                    part.Owner.SetDamage(damage, false, _data.ActionId, _skill: _data.Skill);
+                }
+                finally
+                {
+                    damage.Return();
                 }
             }
-            unitCtrl1.FinishContinuousAttackNearByAttack(_data);
-        }*/
+
+            long Absorb(long damage)
+            {
+                long remaining = _data.AbsorberValue;
+                if (damage > remaining)
+                {
+                    battleManager.SubstructEnemyPoint(remaining);
+                    _data.AbsorberValue = 0;
+                    return damage - remaining;
+                }
+                _data.AbsorberValue -= damage;
+                battleManager.SubstructEnemyPoint(damage);
+                return 0;
+            }
+        }
 
         public void AddPassiveSeal(PassiveSealAction.ePassiveTiming _timing, PassiveSealData _data)
         {
@@ -10889,43 +10879,45 @@ this.updateCurColor();
             var _fDamage = num5;
             if (!isNoDamageByResist)
                 _fDamage = num5.Max(1);
-            /*if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && this.battleManager.KIHOGJBONDH != 0 && this.IsBoss)
+
+            if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
-                long PBAANIPPIGL = BattleUtil.DoubleToLong(_fDamage);
+                long amount = BattleUtil.DoubleToLong((double)_fDamage);
                 switch (_damageData.ActionType)
                 {
                     case eActionType.ATTACK:
                     case eActionType.CONTINUOUS_ATTACK:
                     case eActionType.RATIO_DAMAGE:
                     case eActionType.UPPER_LIMIT_ATTACK:
-                        if (PBAANIPPIGL < _skill.AbsorberValue)
+                        if (amount < _skill.AbsorberValue)
                         {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
-                            _skill.AbsorberValue -= PBAANIPPIGL;
+                            battleManager.SubstructEnemyPoint(amount);
+                            _fDamage = 0d;
+                            _skill.AbsorberValue = unchecked(_skill.AbsorberValue - amount);
                             break;
                         }
-                        this.battleManager.SubstructEnemyPoint(_skill.AbsorberValue);
-                        _fDamage -= (float)_skill.AbsorberValue;
-                        _skill.AbsorberValue = 0;
+                        battleManager.SubstructEnemyPoint(_skill.AbsorberValue);
+                        _fDamage -= (double)_skill.AbsorberValue;
+                        _skill.AbsorberValue = 0L;
                         break;
                     case eActionType.SLIP_DAMAGE:
                     case eActionType.CONTINUOUS_ATTACK_NEARBY:
                     case eActionType.ATTACK_FIELD:
-                        _fDamage = (float)_damageData.ExecAbsorber(PBAANIPPIGL);
+                    case eActionType.DAMAGE_BY_ATTACK:
+                        _fDamage = (double)_damageData.ExecAbsorber(amount);
                         break;
                     case eActionType.ENCHANT_STRIKE_BACK:
-                        if (PBAANIPPIGL < this.battleManager.KIHOGJBONDH)
+                        if (amount < battleManager.AbsorberValue)
                         {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
+                            battleManager.SubstructEnemyPoint(amount);
+                            _fDamage = 0d;
                             break;
                         }
-                        this.battleManager.SubstructEnemyPoint(this.battleManager.KIHOGJBONDH);
-                        _fDamage -= (float)_skill.AbsorberValue;
+                        battleManager.SubstructEnemyPoint(battleManager.AbsorberValue);
+                        _fDamage -= (double)_skill.AbsorberValue;
                         break;
                 }
-            }*/
+            }
             LongWithEx _overRecoverValue = 0;
             if (_damageData.ActionType != eActionType.INHIBIT_HEAL && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
                 this.execBarrier(_damageData, ref _fDamage, ref _overRecoverValue);
@@ -12738,14 +12730,48 @@ this.updateCurColor();
             SetState(ActionState.IDLE);
         }
 
+        private IEnumerator CreateGameStartShield()
+        {
+            float time = 0f;
+            var effects = gameStartEffects.FindAll(item =>
+                item.EffectDifficlty == PrefabWithTime.eEffectDifficulty.ALL || EffectDifficulty == item.EffectDifficlty);
+            effects = effects.FindAll(item => item.Prefab?.GetComponent<SpBattleShieldEffect>() != null);
+            var created = new bool[effects.Count];
+            while (effects.Count > 0)
+            {
+                time += DeltaTimeForPause;
+                for (int i = 0; i < effects.Count; i++)
+                {
+                    if (created[i])
+                    {
+                        if (i == effects.Count - 1)
+                            yield break;
+                        continue;
+                    }
+                    var item = effects[i];
+                    var prefab = IsLeftDir ? item.PrefabLeft : item.Prefab;
+                    if (!(time > item.Time))
+                        continue;
+                    created[i] = true;
+                    var shield = prefab?.GetComponent<SpBattleShieldEffect>();
+                    if (shield != null)
+                        battleManager.AttachShield(this, shield.Stages);
+                }
+                yield return null;
+            }
+        }
+
         private IEnumerator updateGameStart()
         {
             //MyOnChangeState?.Invoke(UnitId, CurrentState, BattleHeaderController.CurrentFrameCount);
             UnitCtrl unitCtrl = this;
             float time = 0.0f;
             bool[] shakeStarted = new bool[unitCtrl.gameStartShakes.Count];
-            //if (unitCtrl.battleManager.GetPurpose() == eHatsuneSpecialPurpose.SHIELD || unitCtrl.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && unitCtrl.battleManager.FICLPNJNOEP < unitCtrl.battleManager.GetPurposeCount())
-            //unitCtrl.AppendCoroutine(unitCtrl.CreatePrefabWithTime(unitCtrl.gameStartEffects, _isShieldEffect: true), ePauseType.SYSTEM);
+            var purpose = battleManager.GetPurpose();
+            if (gameStartEffects != null && battleManager.SpBattleShieldEffect == null &&
+                (purpose == eSpecialBattlePurpose.SHIELD ||
+                 purpose == eSpecialBattlePurpose.ABSORBER && battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount()))
+                AppendCoroutine(CreateGameStartShield(), ePauseType.SYSTEM);
             while (true)
             {
                 unitCtrl.GetCurrentSpineCtrl().Pause();

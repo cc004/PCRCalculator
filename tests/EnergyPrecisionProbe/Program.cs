@@ -116,6 +116,162 @@ Check(clamp(received(1.0009d, 1d) * 1.5d, 1000d) == 1.501d, "multiply before tru
 Check(BattleUtil.LessThanOrApproximately(1000d, 999.9999999999997) && !BattleUtil.LessThanOrApproximately(1000d, 999.999), "UB comparison");
 Check(clamp(999.5d, 1000d) == 999.5d, "real deficit");
 
+{
+    var routines = new CoroutineManager();
+    routines.Init(new());
+    var areaBattle = new BattleManager { skipping = true };
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(areaBattle, routines);
+    var owner = new UnitCtrl { PlayingNoCutinMotion = true };
+    typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(owner, areaBattle);
+    var timer = new ContinuousAttackNearByAction.ContinuousAttackNearByData
+    {
+        Enable = true, ReleaseType = ContinuousAttackNearByAction.eReleaseType.TIMER,
+        Timer = owner.DeltaTimeForPause
+    };
+    owner.StartCountinuousAttackNearByAttack(timer);
+    routines._Update();
+    routines._Update();
+    Check(timer.Timer == 0f && timer.Enable, "nearby attack survives exact zero");
+    routines._Update();
+    Check(!timer.Enable, "nearby attack expires below zero");
+
+    var action = (ContinuousAttackNearByAction)System.Runtime.CompilerServices.RuntimeHelpers
+        .GetUninitializedObject(typeof(ContinuousAttackNearByAction));
+    typeof(ActionParameter).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .SetValue(action, areaBattle);
+    action.ActionDetail1 = (int)ContinuousAttackNearByAction.eReleaseType.ENERGY;
+    action.ExecAction(owner, new BasePartsData { Owner = owner }, 0, null, new Skill(), 0, null, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = 0, [eValueNumber.VALUE_2] = 0,
+        [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0
+    });
+    Check(owner.GetIsReduceEnergy(), "nearby energy attack starts on the target owner");
+    owner.IsDead = true;
+    routines._Update();
+    Check(!owner.GetIsReduceEnergy(), "death releases energy drain");
+}
+
+void CheckAbsorber()
+{
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var before = BattleManager.Instance;
+    var main = PCRCaculator.MainManager.Instance;
+    var guild = PCRCaculator.Guild.GuildCalculator.Instance;
+    var game = MyGameCtrl.Instance;
+    try
+    {
+        PCRCaculator.Guild.GuildCalculator.Instance = new PCRCaculator.Guild.GuildCalculator();
+        var data = new TempData
+        {
+            waveGroupId = 610042004,
+            ShieldEffectList = new()
+            {
+                new() { StartValue = 100f, AbsorberValue = 50 },
+                new() { StartValue = 50f, AbsorberValue = 17 }
+            }
+        };
+        MyGameCtrl.Instance = new MyGameCtrl { tempData = data };
+        var db = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        typeof(PCRCaculator.MainManager).GetField("playerSetting", hidden)!.SetValue(db, new PCRCaculator.PlayerSetting());
+        db.databaseCache.HatsuneSpecialBattleDic = new()
+        {
+            [data.waveGroupId] = new() { wave_group_id = data.waveGroupId, purpose_type = 5, purpose_count = 100 }
+        };
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("battleResult")!.SetValue(battle, eBattleResult.INVALID_VALUE);
+        var routines = new CoroutineManager();
+        routines.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl>());
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        var init = typeof(BattleManager).GetMethod("InitializeAbsorber", hidden)!.CreateDelegate<Action<TempData>>(battle);
+        init(data);
+        Check(battle.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battle.AbsorberValue == 50, "initial shield");
+        const long hp = 30_000_000_000L;
+        UnitCtrl CreateUnit(bool boss)
+        {
+            var u = new UnitCtrl { IsOther = boss, PlayingNoCutinMotion = true };
+            new UnityEngine.GameObject().AddComponent(u);
+            u.Awake();
+            u.CurrentState = UnitCtrl.ActionState.ATK;
+            u.IsBoss = boss;
+            u.Atk = 0;
+            u.DummyPartsData = new BasePartsData { Owner = u };
+            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(u, battle);
+            typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(u, hp);
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(u, (LongWithEx)hp);
+            return u;
+        }
+        var caster = CreateUnit(false);
+        var boss = CreateUnit(true);
+        init(new TempData { waveGroupId = data.waveGroupId });
+        var prefab = new UnityEngine.GameObject();
+        var shield = prefab.AddComponent<SpBattleShieldEffect>();
+        typeof(SpBattleShieldEffect).GetField("shieldEffectList", hidden)!.SetValue(shield, data.ShieldEffectList);
+        var right = new UnityEngine.GameObject();
+        var rightShield = right.AddComponent<SpBattleShieldEffect>();
+        typeof(SpBattleShieldEffect).GetField("shieldEffectList", hidden)!.SetValue(rightShield,
+            new List<SpBattleShieldEffect.ShieldEffectData> { new() { StartValue = 100f, AbsorberValue = 17 } });
+        boss.IsLeftDir = true;
+        typeof(UnitCtrl).GetField("gameStartEffects", hidden)!.SetValue(boss,
+            new List<PrefabWithTime>
+            {
+                new() { Prefab = prefab, PrefabLeft = prefab, EffectDifficlty = PrefabWithTime.eEffectDifficulty.HARD },
+                new() { Prefab = new UnityEngine.GameObject(), PrefabLeft = prefab },
+                new() { Prefab = prefab, PrefabLeft = prefab, Time = float.NaN },
+                new() { Prefab = right, PrefabLeft = prefab, Time = boss.DeltaTimeForPause }
+            });
+        var start = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("CreateGameStartShield", hidden)!.Invoke(boss, null)!;
+        Check(start.MoveNext() && battle.AbsorberValue == 0, "filter difficulty and default shield before checking facing and strict Single time");
+        Check(start.MoveNext() && battle.AbsorberValue == 50 && battle.SpBattleShieldEffect != shield,
+            "game start uses the facing prefab and a per-battle shield without request data");
+        Check(!start.MoveNext(), "stop once the last shield has been created");
+        battle.UnitList = new() { caster };
+        battle.EnemyList = new() { boss };
+        const long wide = 4_294_967_297L;
+        var nearby = new ContinuousAttackNearByAction.ContinuousAttackNearByData
+        {
+            Enable = true, ReleaseType = ContinuousAttackNearByAction.eReleaseType.TIMER, Timer = 2f,
+            BaseDamage = 103, AttackEfficiency = 0, Size = 50f, AbsorberValue = battle.AbsorberValue, Skill = new Skill()
+        };
+        caster.StartCountinuousAttackNearByAttack(nearby);
+        for (int i = 0; i < 80 && battle.CurrentEnemyPoint == 0; ++i) routines._Update();
+        Check(battle.CurrentEnemyPoint == 50 && battle.AbsorberValue == 17 && nearby.AbsorberValue == 0,
+            $"action 31 uses its snapshot and switches shield at equality ({battle.CurrentEnemyPoint}, {battle.AbsorberValue})");
+        Check(hp - (long)boss.Hp == 53, "action 31 applies only damage exceeding the snapshot");
+        long received = 0;
+        boss.SetDamage(new DamageData { Source = caster, Target = boss.DummyPartsData, Damage = wide + 17,
+            OverrideDamageLimit = wide + 17, ActionType = eActionType.CONTINUOUS_ATTACK_NEARBY,
+            DamageType = DamageData.eDamageType.NONE, IgnoreDef = true, IgnoreLogBarrier = true,
+            ExecAbsorber = amount => { received = amount; return amount - 17; } }, false, 0, _skill: new Skill());
+        Check(received == wide + 17 && hp - (long)boss.Hp == 53 + wide,
+            $"Int64 input and output on the action 31 callback ({received}, {hp - (long)boss.Hp})");
+        var skill = new Skill { AbsorberValue = wide };
+        boss.SetDamage(new DamageData { Source = caster, Target = boss.DummyPartsData, Damage = wide + 3, OverrideDamageLimit = wide + 3,
+            ActionType = eActionType.RATIO_DAMAGE, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+        Check(hp - (long)boss.Hp == 53 + wide + 3 && skill.AbsorberValue == 0, "subtract Int64 shield from Double damage");
+        Check(battle.CurrentEnemyPoint == 100 && battle.AbsorberValue == 0, "points capped and depleted shield disabled");
+        data.ShieldEffectList[1].StartValue = 60f;
+        init(data);
+        battle.SubstructEnemyPoint(40);
+        Check(battle.AbsorberValue == 50, "ceil(60f / 100f * 100f) is 61 in Single");
+        battle.SubstructEnemyPoint(1);
+        Check(battle.AbsorberValue == 17, "59 percent crosses the 60 percent shield boundary");
+        init(new TempData());
+        Check(battle.GetPurpose() == eSpecialBattlePurpose.INVALID_VALUE && battle.AbsorberValue == 0 &&
+              battle.CurrentEnemyPoint == 0, "ordinary wave drops the previous shield");
+    }
+    finally
+    {
+        BattleManager.Instance = before;
+        PCRCaculator.MainManager.Instance = main;
+        PCRCaculator.Guild.GuildCalculator.Instance = guild;
+        MyGameCtrl.Instance = game;
+    }
+}
+CheckAbsorber();
+
 // Check the actual setter used by both costs and gains, including a carry at the cap.
 var unit = new UnitCtrl();
 typeof(UnitCtrl).GetField("staticBattleManager", BindingFlags.Instance | BindingFlags.NonPublic)!

@@ -614,6 +614,7 @@ namespace Elements
             tempData.playerList = req.PlayerList ?? new List<PCRCaculator.UnitData>();
             tempData.isGuildBattle = req.IsGuildBattle;
             tempData.bossHpOverrides = req.BossHpByEnemyId != null ? new Dictionary<int, long>(req.BossHpByEnemyId) : new Dictionary<int, long>();
+            tempData.ShieldEffectList = req.ShieldEffectList;
             tempData.waveGroupId = req.WaveGroupId;
 
             tempData.playerList = tempData.playerList
@@ -1430,6 +1431,7 @@ namespace Elements
         public Dictionary<int, BaseData> playerUnitBaseDataDic;
         public GuildRandomData randomData;
         public bool skipping;
+        public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
         public bool IsLabyrinthBattle;
         public int LabyrinthQuestId;
