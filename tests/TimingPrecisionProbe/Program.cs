@@ -315,6 +315,49 @@ var beforeAction = BattleManager.Instance;
 try
 {
     BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
+    {
+        var owner = new UnitCtrl { gameObject = new GameObject() };
+        owner.DummyPartsData = new BasePartsData { Owner = owner };
+        typeof(UnitCtrl).GetField("bottomTransform", hidden)!.SetValue(owner, owner.gameObject.transform);
+        var ctrl = new UnitActionController { Owner = owner, transform = owner.transform };
+        typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(ctrl, BattleManager.Instance);
+        var shield = new AllUnitSealDamageCutAction { ActionDetail1 = 101, ActionDetail2 = 102 };
+        var direct = new ActionParameter { ActionId = 101, ActionChildrenIndexes = new() { 3 } };
+        var buff = new ActionParameter { ActionId = 102, ActionChildrenIndexes = new() };
+        var dependent = new ActionParameter { ActionChildrenIndexes = new() { 4 } };
+        var grandchild = new ActionParameter { ActionChildrenIndexes = new() };
+        var triggered = new Skill { ActionParameters = new() { shield, direct, buff, dependent, grandchild }, HasParentIndexes = new() { 3, 4 } };
+        foreach (var param in triggered.ActionParameters)
+        {
+            param.Initialize();
+            param.ActionType = param == shield ? eActionType.ALL_UNIT_SEAL_DAMAGE_CUT : eActionType.BUFF_DEBUFF;
+            param.TargetAssignment = eTargetAssignment.OWNER_SITE;
+            param.TargetSort = PriorityPattern.FORWARD;
+            param.TargetNum = 99;
+            param.TargetList = new();
+            param.Value = new() { [eValueNumber.VALUE_1] = 0 };
+        }
+        shield.ExecActionOnStart(triggered, owner, ctrl);
+        shield.ReadyAction(owner, ctrl, triggered);
+        var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON, SummonSource = owner };
+        summon.DummyPartsData = new BasePartsData { Owner = summon };
+        summon.DummyPartsData.SetAbnormalResistId(0, true);
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(summon, BattleManager.Instance);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(summon, (LongWithEx)1000L);
+        var team = BattleManager.Instance.UnitList;
+        team.Add(summon);
+        ctrl.ExecSkillWithTargetPartsAndActionList(triggered, owner.DummyPartsData, new() { buff }, true);
+        Check(buff.TargetList.Count == 1 && buff.TargetList[0].Owner == summon, "a summon arriving after cast receives the triggered buff");
+        Check(direct.NoDelayExecByTriggerOnly && buff.NoDelayExecByTriggerOnly && dependent.NoDelayExecByTriggerOnly &&
+            !shield.NoDelayExecByTriggerOnly && !grandchild.NoDelayExecByTriggerOnly, "seal damage cut marks targets and direct children only");
+
+        team.Clear();
+        ctrl.ExecSkillWithTargetPartsAndActionList(triggered, owner.DummyPartsData, new() { buff }, true);
+        Check(!ctrl.ExecActionWithDelayAndTarget(buff, triggered, summon.DummyPartsData, 0).MoveNext(),
+            "a trigger-only action does not start on its own delay");
+        Check(buff.TargetList.Count == 0, "a departed summon is not targeted again");
+    }
+
     var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
         .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
     var flying = new UnitCtrl();
