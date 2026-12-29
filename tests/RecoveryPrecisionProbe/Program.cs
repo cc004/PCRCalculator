@@ -936,6 +936,8 @@ try
     var turns = new CoroutineManager();
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    AutoRevivalCheck.Run(battle, Target);
+    turns.ClearAll();
     CheckBuffExpiration(turns);
     {
         var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
