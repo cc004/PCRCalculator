@@ -17,6 +17,22 @@ actionLevel.SetLevel(16_777_217);
 Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(actionLevel)!
     == 16_777_217, "SetLevel preserves the integer across virtual dispatch");
 
+foreach (var type in new[] { typeof(CopyAtkParamAction), typeof(LimitEnergyRecoveryRateAction) })
+{
+    var action = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+    action.MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+    {
+        details = new int[3], values = new[] { 0d, .25d, 0d, .125d, 0d, 0d, 0d }
+    });
+    action.Value = new ValueDictionary();
+    action.SetLevel(16_777_217);
+    Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(action)!
+        == 16_777_217, $"{type.Name} forwards the integer level");
+    if (action is LimitEnergyRecoveryRateAction)
+        Check((double)action.Value[eValueNumber.VALUE_1] == 4194304.25d &&
+            (double)action.Value[eValueNumber.VALUE_3] == 2097152.125d, "limit recovery keeps double growth");
+}
+
 var baseData = new BaseData(99_999_999, 10000.49, 10000.50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 Check(baseData.RealHp == 99_999_999 && baseData.dataint[0] == 9_999_999_900L, "initial HP");
 baseData = BaseData.Round(baseData);
