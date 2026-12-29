@@ -27,7 +27,8 @@ namespace PCRCaculator
         // v20 and v21 predate the combined growth and battle-mode layout.
         // v22 rounded initial and promotion values to hundredths before calculating stats.
         // v23 did not cache labyrinth skill action replacements.
-        public const int CurrentSchemaVersion = 24;
+        // v24 cached only ABSORBER waves and lost the other special battle purposes.
+        public const int CurrentSchemaVersion = 25;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

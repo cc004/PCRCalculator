@@ -12809,10 +12809,9 @@ this.updateCurColor();
             UnitCtrl unitCtrl = this;
             float time = 0.0f;
             bool[] shakeStarted = new bool[unitCtrl.gameStartShakes.Count];
-            var purpose = battleManager.GetPurpose();
             if (gameStartEffects != null && battleManager.SpBattleShieldEffect == null &&
-                (purpose == eSpecialBattlePurpose.SHIELD ||
-                 purpose == eSpecialBattlePurpose.ABSORBER && battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount()))
+                battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER &&
+                battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount())
                 AppendCoroutine(CreateGameStartShield(), ePauseType.SYSTEM);
             while (true)
             {
@@ -14985,6 +14984,14 @@ this.updateCurColor();
 
         //public void StartAnnihilation() => StartCoroutine(unitActionController.StartAnnihilationSkillAnimation(++AnnihilationId));
 
+        private bool IsUnionBurstBlockedByIdleOnly()
+        {
+            var purpose = battleManager.GetPurpose();
+            return (purpose == eSpecialBattlePurpose.GET_POINT ||
+                    purpose == eSpecialBattlePurpose.SHIELD ||
+                    purpose == eSpecialBattlePurpose.ABSORBER) && IdleOnly;
+        }
+
         public bool IsSkillReady
         {
             get
@@ -15007,14 +15014,8 @@ this.updateCurColor();
                      !battleManager.GetAdvPlayed() ||
                      ModeChangeEnd)
                     return false;
-                /*switch (this.battleManager.GetPurpose())
-                {
-                    case eHatsuneSpecialPurpose.SHIELD:
-                    case eHatsuneSpecialPurpose.ABSORBER:
-                        if (this.IdleOnly)
-                            return false;
-                        break;
-                }*/
+                if (IsUnionBurstBlockedByIdleOnly())
+                    return false;
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) && !IsUnbeatableForAutoRevival &&
                        !UbIsDisableByChangePattern &&
                        ((CurrentState != ActionState.UNION_BURST ||
@@ -15048,14 +15049,8 @@ this.updateCurColor();
                     battleManager.ActionStartTimeCounter > 0.0 ||
                     (battleManager.CountIsNotPartsBossReady > 0 || skillTargetList.Count == 0 || (battleManager.GameState != eBattleGameState.PLAY || !battleManager.GetAdvPlayed())) || ModeChangeEnd)
                     return false;
-                /*switch (this.battleManager.GetPurpose())
-                {
-                    case eHatsuneSpecialPurpose.SHIELD:
-                    case eHatsuneSpecialPurpose.ABSORBER:
-                        if (this.IdleOnly)
-                            return false;
-                        break;
-                }*/
+                if (IsUnionBurstBlockedByIdleOnly())
+                    return false;
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&
                        ((CurrentState != ActionState.UNION_BURST ||
