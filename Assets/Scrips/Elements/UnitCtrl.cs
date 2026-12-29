@@ -10148,7 +10148,7 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
@@ -11760,14 +11760,14 @@ this.updateCurColor();
 #endif
                 if (_isUnionBurstLifeSteal)
                 {
-                    unionburstLifeStealNum += (long)_value;
+                    unionburstLifeStealNum = Math.Min(unionburstLifeStealNum + (long)_value, BattleDefine.MAX_RECOVERY_VALUE);
                 }
                 else
                 {
 #if UNITY_5_3_OR_NEWER
                     if (_useNumberEffect && !battleManager.skipping)
                     {
-                        UIManager.SetHealNumber(gameObject.transform.position, (int)_value);
+                        UIManager.SetHealNumber(gameObject.transform.position, (int)Math.Min((long)_value, BattleDefine.MAX_RECOVERY_VALUE));
                     }   //this.createHealNumEffect(_value, _target);
 #endif
                     if (!_isEffect)
