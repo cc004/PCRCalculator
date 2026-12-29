@@ -10951,43 +10951,7 @@ this.updateCurColor();
             if (_damageData.ActionType == eActionType.CONVERT_DAMAGE_OVER_TIME)
                 _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
-            /*if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && this.battleManager.KIHOGJBONDH != 0 && this.IsBoss)
-            {
-                long PBAANIPPIGL = BattleUtil.DoubleToLong(_fDamage);
-                switch (_damageData.ActionType)
-                {
-                    case eActionType.ATTACK:
-                    case eActionType.CONTINUOUS_ATTACK:
-                    case eActionType.RATIO_DAMAGE:
-                    case eActionType.UPPER_LIMIT_ATTACK:
-                        if (PBAANIPPIGL < _skill.AbsorberValue)
-                        {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
-                            _skill.AbsorberValue -= PBAANIPPIGL;
-                            break;
-                        }
-                        this.battleManager.SubstructEnemyPoint(_skill.AbsorberValue);
-                        _fDamage -= (float)_skill.AbsorberValue;
-                        _skill.AbsorberValue = 0;
-                        break;
-                    case eActionType.SLIP_DAMAGE:
-                    case eActionType.CONTINUOUS_ATTACK_NEARBY:
-                    case eActionType.ATTACK_FIELD:
-                        _fDamage = (float)_damageData.ExecAbsorber(PBAANIPPIGL);
-                        break;
-                    case eActionType.ENCHANT_STRIKE_BACK:
-                        if (PBAANIPPIGL < this.battleManager.KIHOGJBONDH)
-                        {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
-                            break;
-                        }
-                        this.battleManager.SubstructEnemyPoint(this.battleManager.KIHOGJBONDH);
-                        _fDamage -= (float)_skill.AbsorberValue;
-                        break;
-                }
-            }*/
+
             LongWithEx _overRecoverValue = 0;
             if (_damageData.ActionType != eActionType.INHIBIT_HEAL && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
                 this.execBarrier(_damageData, ref _fDamage, ref _overRecoverValue);
