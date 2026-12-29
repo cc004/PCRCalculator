@@ -13,6 +13,7 @@ internal static class ProtectionCheck
         {
             foreach (bool enchanted in new[] { false, true })
             {
+                CheckRedirect(enchanted);
                 CheckAction(enchanted, 0d);
                 CheckAction(enchanted, Math.BitDecrement(2d));
             }
@@ -88,6 +89,60 @@ internal static class ProtectionCheck
         }
         ticks._Update();
         Check(icons.SequenceEqual(new[] { (owner, true), (owner, false) }), "one enable and disable on the icon owner");
+    }
+
+    private sealed class RecordingHit : ActionParameter
+    {
+        public BasePartsData Recipient { get; private set; }
+
+        public override void ExecAction(UnitCtrl source, BasePartsData target, int num,
+            UnitActionController controller, Skill skill, float startTime,
+            Dictionary<int, bool> children, ValueDictionary values) => Recipient = target;
+    }
+
+    private static void CheckRedirect(bool enchanted)
+    {
+        var (ticks, target, protector) = Create();
+        var original = new BasePartsData { Owner = target };
+        original.SetAbnormalResistId(0, true);
+        protector.DummyPartsData.SetAbnormalResistId(0, true);
+        var protection = Apply(target, protector, enchanted, 2d);
+        var battle = BattleManager.Instance;
+        battle.skipping = true;
+        var controller = new UnitActionController { Owner = new UnitCtrl { IsOther = true } };
+        typeof(UnitActionController).GetField("staticBattleManager", Hidden)!.SetValue(controller, battle);
+        var skill = new Skill { ActionParameters = new() };
+
+        RecordingHit Hit()
+        {
+            var hit = new RecordingHit
+            {
+                ActionType = eActionType.ATTACK, TargetAssignment = eTargetAssignment.OTHER_SIDE,
+                ActionChildrenIndexes = new(), Value = new()
+            };
+            hit.Initialize();
+            hit.AppendTargetNum(target, 0);
+            skill.ActionParameters.Add(hit);
+            controller.ExecAction(hit, skill, original, 0, 0f);
+            return hit;
+        }
+
+        var first = Hit();
+        Check(first.Recipient == protector.DummyPartsData && skill.ProtectParts[original] == first.Recipient,
+            "first hit and skill cache use the protector");
+        Check(first.ProtectedParts == original, "first redirect keeps the original target part");
+        Check(protection.Counter == 1, "first redirect consumes one protection");
+
+        protector.IsDead = true;
+        ticks._Update();
+        Check(!protection.Enable, "the timer has released protection");
+        var cached = Hit();
+        Check(cached.Recipient == first.Recipient && cached.ProtectedParts == original && protection.Counter == 1,
+            "another action in the same skill reuses the redirect without consuming protection");
+
+        skill.ReadySkill();
+        Check(Hit().Recipient == original && skill.ProtectParts.Count == 0,
+            "the next cast no longer redirects to the dead protector");
     }
 
     private static void CheckRemoval(bool protectorLeaves, bool dead)

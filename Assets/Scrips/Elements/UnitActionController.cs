@@ -1781,7 +1781,7 @@ namespace Elements
 
                                 currentTarget = ownerUnit.ProtectionTargetData.ProtectionParts;
                                 skill.ProtectParts[target] = currentTarget;
-                                action.ProtectedParts = currentTarget;
+                                action.ProtectedParts = target;
                                 action.SkipAppendIsAlreadyExeced = true;
                                 hasProtected = false;
                                 finalProtectedTarget = target;
