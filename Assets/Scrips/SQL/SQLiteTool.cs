@@ -887,6 +887,12 @@ namespace PCRCaculator.SQL
             return limit;
         }
 
+        internal void LoadSpecialBattlePurposes()
+        {
+            HatsuneSpecialBattleDic = GetOptionalDatasDic<hatsune_special_battle>(
+                row => row.wave_group_id, row => row.wave_group_id > 0);
+        }
+
         internal void LoadResistVariationData()
         {
             ResistVariationData = new Battle.MasterResistVariationData();
@@ -947,8 +953,7 @@ namespace PCRCaculator.SQL
             });
             var waveDicTask = Task.Run(() =>
             {
-                HatsuneSpecialBattleDic = GetOptionalDatasDic<hatsune_special_battle>(
-                    a => a.wave_group_id, a => a.purpose_type == (int)eSpecialBattlePurpose.ABSORBER);
+                LoadSpecialBattlePurposes();
                 waveDic = GetDatasDic<wave_group_data>(a => a.wave_group_id);
             });
             var enemyTalentWeaknessTask = Task.Run(() =>

@@ -12818,10 +12818,9 @@ this.updateCurColor();
             UnitCtrl unitCtrl = this;
             float time = 0.0f;
             bool[] shakeStarted = new bool[unitCtrl.gameStartShakes.Count];
-            var purpose = battleManager.GetPurpose();
             if (gameStartEffects != null && battleManager.SpBattleShieldEffect == null &&
-                (purpose == eSpecialBattlePurpose.SHIELD ||
-                 purpose == eSpecialBattlePurpose.ABSORBER && battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount()))
+                battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER &&
+                battleManager.CurrentEnemyPoint < battleManager.GetPurposeCount())
                 AppendCoroutine(CreateGameStartShield(), ePauseType.SYSTEM);
             while (true)
             {

@@ -5933,7 +5933,8 @@ namespace Elements.Battle
         public long AbsorberValue { get; set; }
         private hatsune_special_battle specialBattle;
 
-        public long GetPurposeCount() => specialBattle?.purpose_count ?? 0;
+        // UB readiness reads the wave purpose, but only ABSORBER uses the calculator's point counter.
+        public long GetPurposeCount() => GetPurpose() == eSpecialBattlePurpose.ABSORBER ? specialBattle.purpose_count : 0;
         public eSpecialBattlePurpose GetPurpose() => specialBattle == null
             ? eSpecialBattlePurpose.INVALID_VALUE : (eSpecialBattlePurpose)specialBattle.purpose_type;
 
@@ -5943,16 +5944,14 @@ namespace Elements.Battle
             AbsorberValue = 0L;
             SpBattleShieldEffect = null;
             specialBattle = null;
-            if (MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle) != true ||
-                data.ShieldEffectList == null || data.ShieldEffectList.Count == 0)
-                return;
-
-            AttachShield(BossUnit, data.ShieldEffectList);
+            MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle);
+            if (data.ShieldEffectList != null && data.ShieldEffectList.Count > 0)
+                AttachShield(BossUnit, data.ShieldEffectList);
         }
 
         internal void AttachShield(UnitCtrl source, List<SpBattleShieldEffect.ShieldEffectData> stages)
         {
-            if (CurrentEnemyPoint >= GetPurposeCount())
+            if (GetPurpose() != eSpecialBattlePurpose.ABSORBER || CurrentEnemyPoint >= GetPurposeCount())
                 return;
 
             // The prefab may be shared by simultaneous server battles.
