@@ -7348,6 +7348,8 @@ this.updateCurColor();
             }
             overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Clear();
             overlapAbnormalStateIndexList[eAbnormalState.HASTE_OVERLAP].Clear();
+            overlapAbnormalStateIndexList[eAbnormalState.HASTE].Clear();
+            overlapAbnormalStateIndexList[eAbnormalState.SLOW].Clear();
             damageByBehaviourDictionary.Clear();
             this.overwriteSpeedData.Clear();
             foreach (eStateIconType key in ChargeEnergyByReceiveDamageDictionary.Keys)
@@ -7396,6 +7398,8 @@ this.updateCurColor();
             ClearKnightGuard();
             ClearGuts();
             ClearAwe();
+            OnSetBuffForEnchantTrigger = null;
+            OnGiveCriticalDamage = null;
             AccumulativeDamageDataDictionary.Clear();
             AccumulativeDamageSourceDataDictionary.Clear();
             AccumulativeDamageDataForAllEnemyDictionary.Clear();
@@ -7416,7 +7420,9 @@ this.updateCurColor();
                     OnChangeState.Call(this, data.IconType, false);
                 }
             }
-
+            foreach (UnitCtrl tauntTarget in TauntTargetList)
+                tauntTarget.EnableAbnormalState(eAbnormalState.TAUNT, false);
+            TauntTargetList.Clear();
         }
         public void ClearAwe()
         {
