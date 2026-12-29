@@ -34,6 +34,8 @@ Check(BattleUtil.DoubleToLongReverseTruncate(4_294_967_296.25d) == 4_294_967_297
 var cpu = RuntimeInformation.ProcessArchitecture;
 bool x86 = cpu == Architecture.X64 || cpu == Architecture.X86;
 bool arm32 = cpu == Architecture.Arm;
+Check(BattleUtil.DoubleToIntReverseTruncate(double.NaN) == (x86 ? int.MinValue : 0),
+    "native Int32 unordered conversion");
 Check(BattleUtil.DoubleToIntReverseTruncate(2147483647.25d) == (x86 ? int.MinValue : int.MaxValue) &&
       BattleUtil.DoubleToIntReverseTruncate(-2147483648.25d) == int.MinValue, "native Int32 overflow");
 foreach (var (input, expected) in new (double, long)[]

@@ -201,14 +201,14 @@ namespace Elements
     {
       int whole = TruncateToInt32(_num);
       if (Approximately(whole, _num)) return whole;
-      return DoubleToInt(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToInt(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static long DoubleToLongReverseTruncate(double _num)
     {
       long whole = TruncateToInt64(_num);
       if (Approximately(whole, _num)) return whole;
-      return DoubleToLong(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToLong(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
