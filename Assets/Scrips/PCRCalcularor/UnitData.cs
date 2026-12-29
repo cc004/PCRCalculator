@@ -103,14 +103,14 @@ namespace PCRCaculator
             return result;
         }
 
-        private double[] CalcNormalEquipParameter(UnitData unit, int rank)
+        private double[] CalcNormalEquipParameter(UnitData unit)
         {
             var totals = new double[17];
             if (unitId >= 200000) return totals;
             for (int i = 0; i < 6; i++)
             {
                 if (unit.equipLevel[i] < 0) continue;
-                int id = rank <= rankData.rankEquipments.Count ? rankData.rankEquipments[rank - 1][i] : 999999;
+                int id = unit.rank <= rankData.rankEquipments.Count ? rankData.rankEquipments[unit.rank - 1][i] : 999999;
                 if (MainManager.Instance.EquipmentDic.TryGetValue(id, out var equipment))
                     equipment.AddEquipmentValues(totals, unit.equipLevel[i]);
             }
@@ -119,7 +119,7 @@ namespace PCRCaculator
 
         private BaseData CalcEquipParameter(UnitData unit)
         {
-            var totals = CalcNormalEquipParameter(unit, unit.rank);
+            var totals = CalcNormalEquipParameter(unit);
             SQL.unique_equip_enhance_rate[] first = null, second = null;
             if (unitId <= 200000 && unit.uniqueEqLv > 0)
                 MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
@@ -512,9 +512,9 @@ namespace PCRCaculator
 
             BaseData result = CalcBaseParameters(a.rarity, a.level, rank, null);
             BaseData d1;
-            if (unitId < 200000 && (!MainManager.Instance.Rbs.ContainsKey(unitId) || !MainManager.Instance.Rbs[unitId].ContainsKey(rank)))
+            if (unitId < 200000 && (!MainManager.Instance.Rbs.ContainsKey(unitId) || !MainManager.Instance.Rbs[unitId].ContainsKey(a.rank)))
             {
-                d1 = CalcNormalEquipParameter(a, rank).CalcEquipParameter(null, 0, null, 0);
+                d1 = CalcNormalEquipParameter(a).CalcEquipParameter(null, 0, null, 0);
                 result += d1;
             }
 
@@ -1949,7 +1949,7 @@ namespace PCRCaculator
         public BaseData GetEquipmentData(int level)
         {
             var totals = new double[17];
-            AddEquipmentValues(totals, level);
+            AddEquipmentValues(totals, Math.Min(level, GetMaxLevel()));
             var result = new BaseData();
             for (int i = 0; i < totals.Length; i++)
                 result.dataint[i] = (long)Math.Round(totals[i] * 100d);
@@ -1958,13 +1958,12 @@ namespace PCRCaculator
 
         internal void AddEquipmentValues(double[] totals, int level)
         {
-            level = Math.Min(level, GetMaxLevel());
             for (int i = 0; i < totals.Length; i++)
             {
                 var type = (eParamType)(i + 1);
-                totals[i] += (double)(decimal)data.GetFloatValue(type);
-                if (level > 0)
-                    totals[i] += Math.Ceiling((double)(decimal)data_rate.GetFloatValue(type) * level);
+                double baseValue = (double)(decimal)data.GetFloatValue(type);
+                double enhancement = data_rate == null ? 0d : (double)(decimal)data_rate.GetFloatValue(type) * level;
+                totals[i] += baseValue + Math.Ceiling(enhancement);
             }
         }
 

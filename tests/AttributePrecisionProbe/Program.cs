@@ -45,6 +45,15 @@ var armor = new EquipmentData(103311, "armor", 3, new DbBaseData { hp = 245 }, n
 Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
 Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
 Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
+var piece = new EquipmentData(1, "sum", 3, new DbBaseData { hp = .12 }, new DbBaseData { hp = 1 });
+var addPiece = typeof(EquipmentData).GetMethod("AddEquipmentValues", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Action<double[], int>>(piece);
+var itemSum = new[] { .01d };
+addPiece(itemSum, 1);
+Check(itemSum[0] == 1.1300000000000001d, "add the complete item to the running Double total");
+itemSum[0] = 0d;
+addPiece(itemSum, 4);
+Check(itemSum[0] == 4.12d, "use the actual slot level independently of preview bounds");
 var fractional = new EquipmentData(0, "fixture", 3, new DbBaseData { atk = 1.25f, def = 10.499d }, new DbBaseData { atk = 0.2f, def = .334d });
 Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
 
@@ -124,6 +133,19 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
     equipmentManager.EquipmentDic[2] = new EquipmentData(2, "second", 3, new DbBaseData { def = .002d }, new DbBaseData());
     wearer.equipLevel[1] = 0;
     Check(stats.GetBonusData(wearer).Def == 13, "combine base values before rounding the full set");
+    stats.raritydatas.Add(rarity.raritydatas[0]);
+    stats.ratitydatas_rate.Add(new double[17]);
+    stats.rankData.datas.AddRange(Enumerable.Repeat(rarity.rankData.datas[0], 2));
+    stats.rankData.rankEquipments.Add(new[] { 2, 1, 3, 4, 5, 6 });
+    stats.rankData.rankEquipments.Add(new[] { 1, 2, 3, 4, 5, 6 });
+    wearer.rank = 3;
+    wearer.equipLevel[0] = wearer.equipLevel[1] = -1;
+    equipmentManager.Rbs[wearer.unitId] = new() { [2] = new promotion_bonus() };
+    var unarmed = stats.GetBaseDataForEnergyCalc(wearer).Def;
+    wearer.equipLevel[0] = 0;
+    Check(stats.GetBaseDataForEnergyCalc(wearer).Def == unarmed + 10, "TP equipment uses the original rank across a bonus gap");
+    equipmentManager.Rbs[wearer.unitId][3] = new promotion_bonus();
+    Check(stats.GetBaseDataForEnergyCalc(wearer).Def == unarmed, "a bonus at the original rank excludes equipment");
     MainManager.Instance = saved;
 }
 var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
