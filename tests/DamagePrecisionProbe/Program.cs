@@ -85,6 +85,46 @@ Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, UnitCtr
     }
 }
 
+{
+    UnitCtrl Fighter(bool isOther)
+    {
+        var unit = new UnitCtrl { IsOther = isOther };
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        unit.Atk = 0;
+        return unit;
+    }
+    var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+    attack.Initialize();
+    attack.ActionExecTimeList = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1d }, 3).ToList();
+    attack.ActionWeightSum = 3d;
+    attack.LimitDamageDictionaryAtk = new();
+    attack.LimitDamageDictionaryMgc = new();
+    var create = typeof(AttackAction).GetMethod("createDamageData", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    (long total, long damage) Hit(UnitCtrl from, UnitCtrl to, int index)
+    {
+        var hit = (DamageData)create.Invoke(attack, new object[] { from, new BasePartsData { Owner = to }, index,
+            new ValueDictionary { [eValueNumber.VALUE_1] = 300, [eValueNumber.VALUE_3] = 0,
+                [eValueNumber.VALUE_5] = 0, [eValueNumber.VALUE_6] = 0, [eValueNumber.VALUE_7] = 0 },
+            AttackActionBase.eAttackType.PHYSICAL, false, new Skill(), eActionType.ATTACK, true })!;
+        return ((long)hit.TotalDamageForLogBarrier, (long)hit.Damage);
+    }
+
+    var attacker = Fighter(false);
+    var victim = Fighter(true);
+    attacker.AccumulativeDamageSourceDataDictionary[1] = new(eAccumulativeDamageType.FIXED, 10, 5);
+    Check(Hit(attacker, victim, 0) == (330, 100), "the first hit already counts the ramp of later segments");
+    Check(Hit(attacker, victim, 1) == (330, 110), "segment offsets start from the first hit");
+    Check(Hit(attacker, victim, 2) == (330, 120), "the total stays the same through the last segment");
+
+    var stacked = Fighter(false);
+    victim = Fighter(true);
+    for (int i = 0; i < 2; i++)
+        stacked.AccumulativeDamageSourceDataDictionary[i] = new(eAccumulativeDamageType.PERCENTAGE, 10, 5);
+    Hit(stacked, victim, 0);
+    Check(Hit(stacked, victim, 1) == (360, 120), "every source scales the unboosted segment");
+}
+
 var weights = Enumerable.Repeat(new Elements.ActionExecTime { Weight = 1.3d }, 10);
 var action = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
 action.Value = new ValueDictionary();
