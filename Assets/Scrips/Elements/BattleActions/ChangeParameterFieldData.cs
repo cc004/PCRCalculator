@@ -84,7 +84,7 @@ namespace Elements
                 return;
             UnitCtrl owner = _parts.Owner;
             var dictionary = new Dictionary<BasePartsData, LongWithEx>();
-            if (owner.IsPartsBoss && !isEffectBossBodyOnly())
+            if (owner.IsPartsBoss && !AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[BuffParamKind])
             {
                 foreach (var part in owner.BossPartsListForBattle)
                     dictionary.Add(part, appliedValues[part]);
@@ -100,16 +100,6 @@ namespace Elements
 
         private readonly Dictionary<BasePartsData, LongWithEx> appliedValues = new Dictionary<BasePartsData, LongWithEx>();
 
-        private bool isEffectBossBodyOnly()
-        {
-            return BuffParamKind == UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE ||
-                BuffParamKind == UnitCtrl.BuffParamKind.MOVE_SPEED ||
-                BuffParamKind == UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE ||
-                BuffParamKind == UnitCtrl.BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE ||
-                (BuffParamKind >= UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE &&
-                 BuffParamKind <= UnitCtrl.BuffParamKind.MAGIC_DAMAGE_UP_PERCENT);
-        }
-
         public override void OnEnter(BasePartsData _parts)
         {
             UnitCtrl owner = _parts.Owner;
@@ -123,7 +113,7 @@ namespace Elements
             else
                 AlreadyExecedTargetCount.Add(_parts.Owner, 1);
             var dictionary = new Dictionary<BasePartsData, LongWithEx>();
-            if (owner.IsPartsBoss && !isEffectBossBodyOnly())
+            if (owner.IsPartsBoss && !AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[BuffParamKind])
             {
                 foreach (var part in owner.BossPartsListForBattle)
                 {

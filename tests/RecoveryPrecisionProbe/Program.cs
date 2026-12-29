@@ -144,13 +144,26 @@ void CheckParameterFields()
         Check(descriptions.Count == 2 && descriptions.All(text => text.StartsWith("FieldCaster")),
             "both field events retain the caster in the defense graph");
 #endif
-        var bodyOnly = typeof(ChangeParameterFieldData).GetMethod("isEffectBossBodyOnly", hidden)!;
-        for (int i = 1; i <= 20; i++)
-        {
-            corrode.BuffParamKind = (UnitCtrl.BuffParamKind)i;
-            Check((bool)bodyOnly.Invoke(corrode, null)! == ((1039616 & (1 << i)) != 0), $"field part selection {i}");
-        }
         Check(logged.Sources.Count == 2 && logged.Sources.All(from => from == null), "parameter fields log no source unit");
+        var body = new PartsData { Owner = unit };
+        ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(body)!)[0] = new();
+        unit.BossPartsList.Add(body);
+        unit.BossPartsListForBattle = new() { body, new PartsData { Owner = unit } };
+        foreach (var kind in new[] { UnitCtrl.BuffParamKind.MAX_HP, UnitCtrl.BuffParamKind.BUFF_ENHANCE })
+        {
+            var field = new ChangeParameterFieldData
+            {
+                Source = marker, BuffParamKind = kind, Value = 1, IsBuff = true,
+                ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+            };
+            field.OnEnter(body);
+            var applied = (System.Collections.IDictionary)typeof(ChangeParameterFieldData)
+                .GetField("appliedValues", hidden)!.GetValue(field)!;
+            Check(applied.Count == 1 && applied.Contains(unit.DummyPartsData), $"boss body key for {kind}");
+            field.OnExit(body);
+        }
+        unit.BossPartsList.Clear();
         Check(stats.BossDefEvents.Count == 2 && stats.BossDefEvents.All(change => change.SourceUnitId == marker.UnitId) &&
             stats.BuffDebuffEvents.Count > 0 && stats.BuffDebuffEvents.All(change => change.SourceUnitId == marker.UnitId),
             "calculator statistics still name the field owner");
