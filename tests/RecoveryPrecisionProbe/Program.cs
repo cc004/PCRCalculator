@@ -443,10 +443,12 @@ Check((long)forced.Hp == 5_000_000_000L, "wide force HP difference");
 ForceHp(8_000_000_000d);
 Check((long)forced.Hp == forced.MaxHp, "force HP cap");
 typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+forced.Atk = 0;
 var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
 guard.SkipAppendIsAlreadyExeced = true;
 guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
-    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d }, _ => { });
+    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d,
+        [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0 }, _ => { });
 var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
     .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
 Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
@@ -551,6 +553,39 @@ try
     var turns = new CoroutineManager();
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    {
+        var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
+        Check(typeof(UnitCtrl).GetMethod("AddGuts")!.GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetConstructors().Single().GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetMethod("AddRemainCount")!.GetParameters()[1].ParameterType == healType,
+              "guts passes the same heal type through creation and subsequent seals");
+        var owner = Target();
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_000L,
+            30f, 1, 2, null, null, null, owner);
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_001L,
+            30f, 1, 2, null, null, null, owner);
+        var guts = ((Dictionary<eStateIconType, GutsData>)typeof(UnitCtrl)
+            .GetProperty("gutsDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!)[eStateIconType.NONE];
+        var stored = (System.Collections.IDictionary)typeof(GutsData)
+            .GetField("healValue", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(guts)!;
+        Check(stored.Values.Cast<object>().Select(x => x is long l ? l : (long)(LongWithEx)x).Order()
+            .SequenceEqual(new long[] { 5_000_000_000L, 5_000_000_001L }), "guts seals preserve Int64 heals");
+        var remove = typeof(GutsData).GetMethod("ExecByRemovedSeal", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            remove.Invoke(guts, new object[] { -1, false });
+            throw new InvalidOperationException("missing seal accepted");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is KeyNotFoundException) { }
+        Check(stored.Count == 2, "a missing seal must not consume another heal");
+        var negative = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, -1, 2, null, null, null, owner, owner);
+        Check(!negative.IsInfinityCount && !negative.IsEnable, "only zero creates a permanent seal");
+        var permanent = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, 0, 2, null, null, null, owner, owner);
+        Check(permanent.IsInfinityCount && permanent.IsEnable, "zero count adds one permanent seal");
+    }
+
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var target = Target();
     target.IsBoss = true;
