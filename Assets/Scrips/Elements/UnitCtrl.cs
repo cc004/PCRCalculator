@@ -11871,7 +11871,7 @@ this.updateCurColor();
             lastHpHealTime = time;
             float scale = (float)size / 100f;
             Vector3 offset = Vector3.up * (scale * COMBO_EFFECT_OFFSET_ADDITION) * (float)hpHealComboCount;
-            UIManager.SetHealNumber(_targetParts.GetPosition() + offset, (int)Math.Min(_value, BattleDefine.MAX_RECOVERY_VALUE), scale);
+            UIManager.SetHealNumber(_targetParts.GetPosition() + offset, Math.Min(_value, BattleDefine.MAX_RECOVERY_VALUE), scale);
 #endif
         }
 
@@ -11950,6 +11950,7 @@ this.updateCurColor();
             if (unionburstLifeStealNum == 0L)
                 return;
             createHealNumEffect(unionburstLifeStealNum, GetFirstParts(true), true);
+            OnLifeAmmountChange?.Invoke((float)(long)Hp / (float)MaxHpAfterPassive);
             unionburstLifeStealNum = 0L;
         }
 

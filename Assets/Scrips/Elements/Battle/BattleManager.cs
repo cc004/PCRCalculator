@@ -2553,8 +2553,11 @@ namespace Elements.Battle
                 HBDACBKGHIK = null;
             }
             ChargeSkillTurn = eChargeSkillTurn.NONE;
-            for (int i = 0; i < BlackOutUnitList.Count; ++i)
-                BlackOutUnitList[i].ShowLifeStealNum();
+            if (!skipping)
+            {
+                for (int i = 0; i < BlackOutUnitList.Count; ++i)
+                    BlackOutUnitList[i].ShowLifeStealNum();
+            }
             Action<IEnumerable<UnitCtrl>> action = list =>
             {
                 foreach (var unitCtrl in list)

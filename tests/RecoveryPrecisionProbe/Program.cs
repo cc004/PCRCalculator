@@ -173,8 +173,16 @@ void CheckInvertedHeal()
         battle.UnitList = new();
         battle.EnemyList = new();
         unit.CutInFrameSet = new CutInFrameData();
+    battle.OnBlackOutEnd(unit);
+    Check((long)drained.GetValue(unit)! == 99_999_999L, "skipping leaves the UB display counter untouched");
+    battle.skipping = false;
+    battle.BlackOutUnitList.Add(unit);
+    unit.MaxHpAfterPassive = 10_000L;
+    float lastLife = -1f;
+    unit.OnLifeAmmountChange = amount => lastLife = amount;
         long hpBeforeDisplay = (long)unit.Hp;
         battle.OnBlackOutEnd(unit);
+    Check(lastLife == (float)hpBeforeDisplay / (float)unit.MaxHpAfterPassive, "refresh HP at display time");
         Check((long)drained.GetValue(unit)! == 0 && (long)unit.Hp == hpBeforeDisplay, "UB end drains only the displayed total");
         battle.BlackOutUnitList.Add(unit);
         unit.SetRecovery(17, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
