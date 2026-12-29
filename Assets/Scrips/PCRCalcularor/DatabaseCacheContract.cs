@@ -25,7 +25,8 @@ namespace PCRCaculator
     public static class DatabaseCacheContract
     {
         // v20 and v21 predate the combined growth and battle-mode layout.
-        public const int CurrentSchemaVersion = 22;
+        // v22 rounded initial and promotion values to hundredths before calculating stats.
+        public const int CurrentSchemaVersion = 23;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -123,7 +124,7 @@ namespace PCRCaculator
                     pair.Value.rankData.rankEquipments.Any(row => row == null || row.Length != 6) ||
                     pair.Value.rankData.datas == null ||
                     pair.Value.rankData.datas.Count == 0 ||
-                    pair.Value.rankData.datas.Any(data => data == null) ||
+                    pair.Value.rankData.datas.Any(data => data?.Length != 17) ||
                     pair.Value.skillData == null ||
                     pair.Value.skillData.atkPatterns == null ||
                     pair.Value.skillData.atkPatterns.Length != 20 ||
@@ -132,7 +133,7 @@ namespace PCRCaculator
                     pair.Value.skillData.loopEnd > pair.Value.skillData.atkPatterns.Length ||
                     pair.Value.raritydatas == null ||
                     pair.Value.raritydatas.Count == 0 ||
-                    pair.Value.raritydatas.Any(data => data == null) ||
+                    pair.Value.raritydatas.Any(data => data?.Length != 17) ||
                     pair.Value.ratitydatas_rate == null ||
                     pair.Value.ratitydatas_rate.Count == 0 ||
                     pair.Value.raritydatas.Count != pair.Value.ratitydatas_rate.Count ||

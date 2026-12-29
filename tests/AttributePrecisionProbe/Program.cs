@@ -47,20 +47,24 @@ Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealH
 var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f }, new BaseData { Atk = 0.2f });
 Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
 
-var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { new BaseData() } } };
-var initial = new BaseData();
-initial.dataint[0] = 1025;
-rarity.raritydatas.Add(initial);
-var bonus = new BaseData();
-bonus.dataint[0] = 25;
+double[] Raw(params (eParamType type, double value)[] entries)
+{
+    var values = new double[17];
+    foreach (var (type, value) in entries) values[(int)type - 1] = value;
+    return values;
+}
+var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { Raw((eParamType.DEF, 0.25)) } } };
+rarity.raritydatas.Add(Raw((eParamType.HP, 10.25), (eParamType.DEF, 10.246), (eParamType.MAGIC_DEF, 10.246)));
+var bonus = Raw((eParamType.HP, 0.25), (eParamType.MAGIC_DEF, 0.25));
 var growth = new double[17];
 growth[1] = 1.004;
 growth[5] = growth[6] = growth[7] = 1;
 rarity.ratitydatas_rate.Add(growth);
 var calc = typeof(UnitRarityData).GetMethod("CalcBaseParameters", BindingFlags.NonPublic | BindingFlags.Instance)!
-    .CreateDelegate<Func<int, int, int, BaseData, BaseData>>(rarity);
+    .CreateDelegate<Func<int, int, int, double[], BaseData>>(rarity);
 var panel = calc(1, 198, 2, bonus);
 Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus before rounding");
+Check(panel.Def == 10 && panel.Magic_def == 10, "initial, promotion and bonus values are summed before any rounding");
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
 
@@ -258,7 +262,7 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     var manager = MainManager.Instance = new MainManager();
     var owner = new PCRCaculator.UnitData { unitId = 100101 };
     var stats = new UnitRarityData { unitId = owner.unitId, rankData = new UnitRankData() };
-    stats.raritydatas.Add(new BaseData { Atk = 1001 });
+    stats.raritydatas.Add(Raw((eParamType.ATK, 1001)));
     stats.ratitydatas_rate.Add(new double[17]);
     manager.UnitStoryEffectDic[owner.unitId] = new();
     var equip = new PCRCaculator.SQL.ex_equipment_data
@@ -305,8 +309,8 @@ RequestEnhancementCheck.Run();
     manager.UnitStoryEffectDic[unit.unitId] = new();
     for (int i = 0; i < 6; i++)
     {
-        stats.rankData.datas.Add(new BaseData());
-        stats.raritydatas.Add(new BaseData { Atk = 10131 });
+        stats.rankData.datas.Add(new double[17]);
+        stats.raritydatas.Add(Raw((eParamType.ATK, 10131)));
         stats.ratitydatas_rate.Add(new double[17]);
     }
     void Action(int id, int mode, double value, int sign, double growth = 0) =>

@@ -1302,13 +1302,13 @@ namespace PCRCaculator.SQL
             foreach (var pair in rarityDic)
             {
                 List<int[]> eq = new List<int[]>();
-                List<BaseData> datas1 = new List<BaseData>();
+                var datas1 = new List<double[]>();
                 try
                 {
                     foreach (var t2 in equipDic[pair.Key])
                         eq.Add(t2.GetEquips());
                     foreach (var t3 in rankStateDic[pair.Key])
-                        datas1.Add(t3.GetBaseData());
+                        datas1.Add(t3.GetRawValues());
                     //eq.RemoveAt(eq.Count - 1);
                     //datas1.RemoveAt(datas1.Count - 1);
                 }
@@ -1392,11 +1392,11 @@ namespace PCRCaculator.SQL
                 skillData.loopStart = pattern.loop_start;
                 skillData.loopEnd = pattern.loop_end;
                 skillData.atkPatterns = pattern.GetAllPatterns().ToArray();
-                List<BaseData> d1 = new List<BaseData>();
+                var d1 = new List<double[]>();
                 var d2 = new List<double[]>();
                 foreach (var t6 in pair.Value)
                 {
-                    d1.Add(t6.GetBaseData());
+                    d1.Add(t6.GetRawValues());
                     d2.Add(t6.GetBaseDataGrowth());
                 }
                 UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
