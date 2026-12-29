@@ -13,6 +13,7 @@ internal static class ProtectionCheck
         {
             foreach (bool enchanted in new[] { false, true })
             {
+                CheckInputs(enchanted);
                 CheckRedirect(enchanted);
                 CheckAction(enchanted, 0d);
                 CheckAction(enchanted, Math.BitDecrement(2d));
@@ -21,6 +22,7 @@ internal static class ProtectionCheck
             foreach (bool dead in new[] { false, true })
                 CheckRemoval(protectorLeaves, dead);
             CheckTimer();
+            CheckReplacementDuringNotification();
             CheckReplacement();
         }
         finally { BattleManager.Instance = previous; }
@@ -60,6 +62,44 @@ internal static class ProtectionCheck
         action.ExecAction(caster, (enchanted ? protector : target).DummyPartsData, 0, null,
             new Skill(), 0, new(), action.PrepareActionValue(caster), _ => { });
         return target.ProtectionTargetData;
+    }
+
+    private static void CheckInputs(bool enchanted)
+    {
+        var (ticks, target, protector) = Create();
+        var effect = new NormalSkillEffect
+        {
+            Prefab = new UnityEngine.GameObject(), PrefabLeft = new UnityEngine.GameObject(),
+            TargetBone = eTargetBone.HEAD, TrackType = eTrackType.BOTTOM
+        };
+        double aboveHalf = Math.BitIncrement(1d + Math.ScaleB(1d, -24));
+        ActionParameter action = enchanted ? new EnchantProtectAction() : new ProtectAction();
+        action.ActionEffectList = new() { effect };
+        action.ActionSubEffectList = new() { effect };
+        action.Value = new ValueDictionary
+        {
+            [eValueNumber.VALUE_1] = .75d, [eValueNumber.VALUE_3] = aboveHalf,
+            [eValueNumber.VALUE_5] = Math.BitDecrement(3d), [eValueNumber.VALUE_6] = Math.BitDecrement(aboveHalf)
+        };
+        var caster = enchanted ? target : protector;
+        action.ExecAction(caster, (enchanted ? protector : target).DummyPartsData, 0, null,
+            new Skill(), 0, new(), action.PrepareActionValue(caster), _ => { });
+        var data = target.ProtectionTargetData;
+        Check(!new ProtectionData().HasCountLimit && data.Counter == -1 && data.EffectMaxCount == 3,
+            "default and truncated zero are unlimited, effect count rounds independently");
+        Check(data.Timer == MathF.BitIncrement(1f) && data.EffectDuration == 1f,
+            "Single conversion at and just above the midpoint");
+        Check(data.EffectPrefab == effect.Prefab && data.EffectPrefabLeft == effect.PrefabLeft,
+            "primary protection effect");
+        Check(data.EffectPrefabForProtectionPartsList.Count == (enchanted ? 1 : 0), "protector effect list");
+        if (enchanted)
+        {
+            var part = data.EffectPrefabForProtectionPartsList[0];
+            Check(part.LeftEffectPrefab == effect.PrefabLeft && part.RightEffectPrefab == effect.Prefab &&
+                  part.TargetBone == effect.TargetBone && part.TrackType == effect.TrackType, "protector effect data");
+        }
+        ticks._Update();
+        Check(data.Timer == MathF.BitIncrement(1f) - BattleManager.DeltaTime_60fps, "Single timer decrement");
     }
 
     private static void CheckAction(bool enchanted, double count)
@@ -110,6 +150,7 @@ internal static class ProtectionCheck
         var battle = BattleManager.Instance;
         battle.skipping = true;
         var controller = new UnitActionController { Owner = new UnitCtrl { IsOther = true } };
+        typeof(UnitCtrl).GetField("staticBattleManager", Hidden)!.SetValue(controller.Owner, battle);
         typeof(UnitActionController).GetField("staticBattleManager", Hidden)!.SetValue(controller, battle);
         var skill = new Skill { ActionParameters = new() };
 
@@ -172,6 +213,19 @@ internal static class ProtectionCheck
         Check(data.Enable && data.Timer == 0f, "decrement to zero still yields");
         ticks._Update();
         Check(!data.Enable, "expire at next tick");
+    }
+
+    private static void CheckReplacementDuringNotification()
+    {
+        var (_, target, protector) = Create();
+        var old = Apply(target, protector, false, 0);
+        var other = new ProtectionData { Enable = true, Timer = 3f };
+        target.OnChangeStateNum += (_, _, _) => target.ProtectionTargetData = other;
+        var next = new ProtectionData { Enable = true, Target = target, IconType = old.IconType, Counter = 2,
+            ProtectionParts = protector.DummyPartsData, Timer = 8f };
+        target.EnchantProtection(next);
+        Check(!old.Enable && old.Timer == 0f && other.Enable && other.Timer == 3f && target.ProtectionTargetData == next,
+            "the timer cleared after icon callbacks belongs to the original protection");
     }
 
     private static void CheckReplacement()

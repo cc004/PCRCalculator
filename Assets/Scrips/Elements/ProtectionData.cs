@@ -14,17 +14,21 @@ namespace Elements
 {
     public class ProtectionData 
     {
-        private readonly List<eActionType> NoneEffectActionList; 
+        private readonly List<eActionType> NoneEffectActionList = new List<eActionType>
+        {
+            eActionType.IF_FOR_ALL, eActionType.IF_FOR_CHILDREN
+        };
         public float Timer; 
 
         public UnitCtrl Source { get; set; }
         public eStateIconType IconType { get; set; }
         public bool Enable { get; set; }
-        public int Counter { get; set; }
+        public int Counter { get; set; } = -1;
         public BasePartsData ProtectionParts { get; set; }
         public UnitCtrl Target { get; set; }
         public GameObject EffectPrefab { get; set; }
         public GameObject EffectPrefabLeft { get; set; }
+        public List<AbnormalStateEffectPrefabData> EffectPrefabForProtectionPartsList { get; set; } = new List<AbnormalStateEffectPrefabData>();
         public int EffectMaxCount { get; set; }
         public float EffectDuration { get; set; }
         private int effectCounter { get; set; }
@@ -40,31 +44,23 @@ namespace Elements
             }
         }
 
-        private UnitCtrl IconOwner => IsEnchantProtect ? ProtectionParts?.Owner : Target;
-
-        internal void EnableIcon()
+        public void DisableIcon()
         {
-            var owner = IconOwner;
-            owner?.OnChangeState?.Invoke(owner, IconType, true);
+            UnitCtrl owner = IsEnchantProtect ? ProtectionParts.Owner : Target;
+            owner.OnChangeState?.Invoke(owner, IconType, false);
         }
 
-        internal void DisableIcon()
+        public void EnableIcon()
         {
-            var owner = IconOwner;
-            owner?.OnChangeState?.Invoke(owner, IconType, false);
+            UnitCtrl owner = IsEnchantProtect ? ProtectionParts.Owner : Target;
+            owner.OnChangeState?.Invoke(owner, IconType, true);
         }
 
-        internal void UpdateIconCount()
+        public void UpdateIconCount()
         {
             if (!HasCountLimit) return;
-            var owner = IconOwner;
-            owner?.OnChangeStateNum?.Invoke(owner, IconType, Counter);
-        }
-
-        public void DisplayIcon()
-        {
-            EnableIcon();
-            UpdateIconCount();
+            UnitCtrl owner = IsEnchantProtect ? ProtectionParts.Owner : Target;
+            owner.OnChangeStateNum?.Invoke(owner, IconType, Counter);
         }
 
         private IEnumerator updateTimer()
@@ -72,8 +68,8 @@ namespace Elements
             // A replacement may have disabled this instance before its very first tick.
             while (Enable)
             {
-                var owner = ProtectionParts?.Owner;
-                if (Target.IdleOnly || Target.IsDead || Timer <= 0f || owner is null || owner.IdleOnly || owner.IsDead)
+                UnitCtrl owner = ProtectionParts.Owner;
+                if (Target.IdleOnly || Target.IsDead || Timer <= 0f || owner.IdleOnly || owner.IsDead)
                 {
                     Disable();
                     yield break;
@@ -102,7 +98,7 @@ namespace Elements
             if (owner == null)
                 return;
 
-            if (owner.IdleOnly || owner.Hp <= 0)
+            if (owner.IdleOnly || (long)owner.Hp <= 0L)
             {
                 Disable();
             }

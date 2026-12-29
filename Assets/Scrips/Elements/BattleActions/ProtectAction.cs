@@ -15,51 +15,39 @@ namespace Elements
         { 
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary, callBack);
 
-            if (_target == null)
+            if (UnityEngine.Object.Equals(_source, _target.Owner))
                 return;
 
-            if (!UnityEngine.Object.Equals(_source, _target.Owner))
+            var protector = _source;
+            var previous = protector.ProtectionSourceData;
+            if (previous != null && previous.Enable)
+                previous.Disable();
+
+            GameObject effectPrefab = null;
+            GameObject effectPrefabLeft = null;
+            if (ActionEffectList != null && ActionEffectList.Count > 0)
             {
-                if (_source != null && _source.ProtectionSourceData != null && _source.ProtectionSourceData.Enable)
-                {
-                    _source.ProtectionSourceData.Disable();
-                }
-
-                GameObject effectPrefab = null;
-                GameObject effectPrefabLeft = null;
-                // if (this.ActionEffectList != null && this.ActionEffectList.Count > 0)
-                // {
-                //     effectPrefab = this.ActionEffectList[0]?.effectPrefab;
-                //     effectPrefabLeft = this.ActionEffectList[0]?.effectPrefabLeft;
-                // }
-
-                int counter = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_1, out var count)
-                    ? BattleUtil.DoubleToInt(count) : 0;
-                var protectionData = new ProtectionData
-                {
-                    Target = _target.Owner,
-                    Timer = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_3, out var timerVal) ? (float)timerVal : 0f,
-                    Counter = counter == 0 ? -1 : counter,
-                    IconType = (eStateIconType)this.ActionDetail1,
-                    Enable = true,
-                    ProtectionParts = _source.GetFirstParts(),
-                    EffectPrefab = effectPrefab,
-                    EffectPrefabLeft = effectPrefabLeft,
-                    EffectMaxCount = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_5, out var maxCountVal)
-                        ? BattleUtil.DoubleToInt(maxCountVal)
-                        : 0,
-                    EffectDuration = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_6, out var durationVal) ? (float)durationVal : 0f,
-                    Source = _source,
-                };
-
-                _source.ProtectionSourceData = protectionData;
-
-                if (_target.Owner != null)
-                {
-                    _target.Owner.EnchantProtection(_source.ProtectionSourceData);
-                }
+                effectPrefab = ActionEffectList[0].Prefab;
+                effectPrefabLeft = ActionEffectList[0].PrefabLeft;
             }
 
+            var data = new ProtectionData
+            {
+                Target = _target.Owner,
+                Timer = (float)(double)_valueDictionary[eValueNumber.VALUE_3],
+                Counter = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]) != 0
+                    ? BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]) : -1,
+                IconType = (eStateIconType)ActionDetail1,
+                Enable = true,
+                ProtectionParts = _source.GetFirstParts(false, 0f),
+                EffectPrefab = effectPrefab,
+                EffectPrefabLeft = effectPrefabLeft,
+                EffectMaxCount = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_5]),
+                EffectDuration = (float)(double)_valueDictionary[eValueNumber.VALUE_6],
+                Source = _source
+            };
+            protector.ProtectionSourceData = data;
+            _target.Owner.EnchantProtection(data);
         }
 
         public override void SetLevel(int _level)
