@@ -390,6 +390,9 @@ Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just ab
 enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
 Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
 
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1L << 62);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 4L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013, "HP enhancement multiplies in Int64 before converting to Double");
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;
