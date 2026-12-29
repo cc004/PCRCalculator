@@ -736,6 +736,7 @@ namespace PCRCaculator.SQL
     public sealed class SQLData : SQLiteTool
     {
         private Dictionary<int, List<unit_rarity>> rarityDic;
+        internal Dictionary<int, int> UnlockSkillRanks { get; private set; }
         private Dictionary<int, unit_skill_data> unitSkillDataDic;
         private Dictionary<int, List<unit_attack_pattern>> unitAttackPatternDic;
         private Dictionary<int, List<unit_promotion>> equipDic;
@@ -925,6 +926,8 @@ namespace PCRCaculator.SQL
             var unitSkillDataDicTask = Task.Run(() =>
             {
                 unitSkillDataDic = GetDatasDic<unit_skill_data>(a => a.unit_id);
+                UnlockSkillRanks = GetOptionalDatas<unlock_skill_data>()
+                    .ToDictionary(row => row.unlock_skill, row => row.promotion_level);
             });
             var unitAttackPatternDicTask = Task.Run(() =>
             {

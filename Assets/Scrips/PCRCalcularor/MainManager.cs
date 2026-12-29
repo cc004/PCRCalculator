@@ -61,6 +61,8 @@ namespace PCRCaculator
         public class DatabaseCache
         {
             public int cacheSchemaVersion;
+            // 旧缓存和精简数据包没有 unlock_skill_data，沿用原有的解锁 Rank。
+            public Dictionary<int, int> unlockSkillRanks = new Dictionary<int, int> { [201] = 2, [202] = 4, [301] = 7 };
             public int playerProcessLimit;
             public int playerLevelLimit;
             public int uniqueEqLevelLimit;
@@ -787,6 +789,8 @@ namespace PCRCaculator
                                 if (databaseCache.equipmentDic != null && !databaseCache.equipmentDic.ContainsKey(999999))
                                     databaseCache.equipmentDic.Add(999999, EquipmentData.EMPTYDATA);
                                 databaseCache.unitRarityDic = dbTool.Dic1 ?? databaseCache.unitRarityDic;
+                                if (dbTool.UnlockSkillRanks.Count != 0)
+                                    databaseCache.unlockSkillRanks = dbTool.UnlockSkillRanks;
                                 databaseCache.extraEffectUnitGroupDic = dbTool.extraEffectUnitGroupDic ?? databaseCache.extraEffectUnitGroupDic;
                                 if (dbTool.Pair.Item1 != null) (databaseCache.unitStoryDic, databaseCache.unitStoryEffectDic, databaseCache.unitStoryLoveDic) = dbTool.Pair;
                                 databaseCache.skillDataDic = dbTool.Dic3 ?? databaseCache.skillDataDic;

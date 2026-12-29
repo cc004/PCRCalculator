@@ -6323,17 +6323,17 @@ namespace Elements.Battle
                 }
                 else
                 {
-                    //parameter = UnitUtility.CreateSummonUnitParameter(this._summonData.Owner.UnitParameter, this._summonData.SummonId, this._summonData.Skill.Level, this._summonData.ConsiderEquipmentAndBonus, this._summonData.Owner.MainSkill1Evolved);
                     PCRCaculator.UnitData ownerData = _summonData.Owner.unitData;
-                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,ownerData.rarity,ownerData.rank);
+                    var summonSkill = UnitUtility.searchSummonSkill(_summonData.Owner.UnitParameter, ownerData)
+                        .Find(skill => skill.SummonTargetUnitId == _summonData.SummonId);
+                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,
+                        ownerData.rarity, summonSkill?.PromotionLevel ?? ownerData.rank);
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
-                    parameter = TempData.CreateUnitParameter(unitData_my);
+                    parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
+                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
-
-                // TODO enemy & unit enhance info 
-                // may be ex+
 
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
@@ -6342,12 +6342,6 @@ namespace Elements.Battle
                     !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
                 unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
-                    _summonData.ConsiderEquipmentAndBonus ? (
-                        MainManager.Instance.PlayerSetting.exDivisionFixed ?
-                        MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetEXSkillValue(unitData_my) :
-                        new BaseData()
-                        // MainManager.Instance.UnitRarityDic[_summonData.Owner.UnitId].GetEXSkillValueNoEv(unitData_my)
-                    ) : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
                 if (!flag)
