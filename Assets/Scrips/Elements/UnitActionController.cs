@@ -1767,19 +1767,21 @@ namespace Elements
                     else
                     {
                         var ownerUnit = currentTarget.Owner;
-                        if (ownerUnit != null && ownerUnit.ProtectionTargetData != null)
+                        // A count or removal callback may install a new protection during TryExec.
+                        var protection = ownerUnit != null ? ownerUnit.ProtectionTargetData : null;
+                        if (protection != null)
                         {
-                            if (ownerUnit.ProtectionTargetData.TryExec())
+                            if (protection.TryExec())
                             {
                                 // var battleEffectPool = GetBattleEffectPool();
                                 // var battleManager = GetBattleManager();
-                                // ownerUnit.ProtectionTargetData.StartEffect(
+                                // protection.StartEffect(
                                 // ownerUnit, 
                                 // battleEffectPool, 
                                 // battleManager, 
                                 // action.ActionType);
 
-                                currentTarget = ownerUnit.ProtectionTargetData.ProtectionParts;
+                                currentTarget = protection.ProtectionParts;
                                 skill.ProtectParts[target] = currentTarget;
                                 action.ProtectedParts = target;
                                 action.SkipAppendIsAlreadyExeced = true;

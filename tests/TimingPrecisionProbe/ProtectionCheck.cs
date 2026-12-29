@@ -14,7 +14,8 @@ internal static class ProtectionCheck
             foreach (bool enchanted in new[] { false, true })
             {
                 CheckInputs(enchanted);
-                CheckRedirect(enchanted);
+                CheckRedirect(enchanted, replaceOnCount: false);
+                CheckRedirect(enchanted, replaceOnCount: true);
                 CheckAction(enchanted, 0d);
                 CheckAction(enchanted, Math.BitDecrement(2d));
             }
@@ -140,7 +141,7 @@ internal static class ProtectionCheck
             Dictionary<int, bool> children, ValueDictionary values) => Recipient = target;
     }
 
-    private static void CheckRedirect(bool enchanted)
+    private static void CheckRedirect(bool enchanted, bool replaceOnCount)
     {
         var (ticks, target, protector) = Create();
         var original = new BasePartsData { Owner = target };
@@ -168,11 +169,33 @@ internal static class ProtectionCheck
             return hit;
         }
 
+        ProtectionData replacement = null;
+        if (replaceOnCount)
+        {
+            var nextPart = new BasePartsData { Owner = new UnitCtrl { ToadDatas = new() } };
+            nextPart.SetAbnormalResistId(0, true);
+            replacement = new ProtectionData { Enable = true, Target = target, ProtectionParts = nextPart, Counter = 2 };
+            var iconOwner = enchanted ? protector : target;
+            iconOwner.OnChangeStateNum += (_, _, count) =>
+            {
+                if (count == 1) target.ProtectionTargetData = replacement;
+            };
+        }
+
         var first = Hit();
         Check(first.Recipient == protector.DummyPartsData && skill.ProtectParts[original] == first.Recipient,
             "first hit and skill cache use the protector");
         Check(first.ProtectedParts == original, "first redirect keeps the original target part");
         Check(protection.Counter == 1, "first redirect consumes one protection");
+
+        if (replaceOnCount)
+        {
+            Check(target.ProtectionTargetData == replacement && replacement.Counter == 2,
+                "the notification installs the next protection without spending its charges");
+            Check(Hit().Recipient == protector.DummyPartsData && replacement.Counter == 2,
+                "the rest of the skill still uses the protector that accepted the hit");
+            return;
+        }
 
         protector.IsDead = true;
         ticks._Update();
