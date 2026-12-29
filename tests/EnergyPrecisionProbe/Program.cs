@@ -37,6 +37,18 @@ void CheckEnergyOnHit()
         var onDamage = recipient.ChargeEnergyByReceiveDamageDictionary.Values.Single();
         for (int i = 0; i < 4; ++i) onDamage();
         Check((double)recipient.Energy == 9.375d, "exactly three charge-on-hit stacks");
+        var visibility = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var advance = typeof(UnitCtrl).GetMethod("UpdateEnergyHealCombo", visibility)!.CreateDelegate<Action<float>>(recipient);
+        var combo = typeof(UnitCtrl).GetField("energyHealComboCount", visibility)!;
+        advance(1f);
+        for (int i = 1; i <= 7; i++)
+        {
+            advance(1f + .45f);
+            Check((int)combo.GetValue(recipient)! == i % 7, "energy effect combo wraps at seven");
+        }
+        advance(1.5f);
+        advance(MathF.BitIncrement(1.5f + .45f));
+        Check((int)combo.GetValue(recipient)! == 0, "energy effect resets strictly after the Single deadline");
         battle.skipping = false;
         double energyAtDisplay = 0;
         recipient.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, 1.25d, _source: recipient,

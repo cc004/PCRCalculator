@@ -11842,6 +11842,13 @@ this.updateCurColor();
             component.SetDamageText(_value.ToString(), eDamageEffectColor.GREEN);
         }*/
 
+        private void UpdateEnergyHealCombo(float time)
+        {
+            if (time > lastEnergyHealTime + COMBO_DAMAGE_INTERVAL || ++energyHealComboCount >= 7)
+                energyHealComboCount = 0;
+            lastEnergyHealTime = time;
+        }
+
         private bool wasChargeByAtk = false;
 
         public void ChargeEnergy(
@@ -11893,18 +11900,10 @@ this.updateCurColor();
             if (_hasNumberEffect && !battleManager.skipping)
             {
                 action?.Invoke("目标能量增加<color=#4C5FFF>" + num + $"</color>点");
-                /*float time = Time.time;
-                if ((double)this.lastEnergyHealTime + 0.449999988079071 < (double)time)
-                    this.energyHealComboCount = 0;
-                else
-                    ++this.energyHealComboCount;
-                this.lastEnergyHealTime = time;
-                DamageEffectCtrl component = this.battleEffectPool.LoadNumberEffect(MDOJNMEMHLN).GetComponent<DamageEffectCtrl>();
-                component.SetPosition(this.GetFirstParts(true), Vector3.up * 0.1f * (float)this.energyHealComboCount, 1f);
-                component.SetSortOrder((this.IsFront ? 11500 : 0) + 11250);
-                component.SetDamageText(((int)num).ToString(), eDamageEffectColor.BLUE);*/
 #if UNITY_5_3_OR_NEWER
-                UIManager.SetEnergyNumber(gameObject.transform.position, (int)num);
+                UpdateEnergyHealCombo(Time.time);
+                var position = gameObject.transform.position + Vector3.up * COMBO_EFFECT_OFFSET_ADDITION * energyHealComboCount;
+                UIManager.SetEnergyNumber(position, (int)Math.Min(BattleUtil.DoubleToInt((double)num), BattleDefine.MAX_RECOVERY_VALUE));
 #endif
             }
             //if (!_hasEffect || _effectType != eEffectType.COMMON)
