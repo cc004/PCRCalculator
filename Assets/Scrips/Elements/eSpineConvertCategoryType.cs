@@ -7,13 +7,35 @@
     ROOM,
     STILL,
     MINIGAME,
+    TOPIC_TALK,
     EKD,
     OMP,
     UEK,
     NYX,
-    // Token: 0x0400893D RID: 35133
+    MHP,
+    NOP,
     RACE_ENEMY,
-    // Token: 0x0400893E RID: 35134
-    BLB_DRAMA
+    BLB_DRAMA,
+    TRAVEL_TOP,
+    TRAVEL_TOPDRAMA,
+    TRAVEL_EXDRAMA,
+    WAC,
+    LSV,
+    DSB,
+    FPC,
+    APG,
+    APG_BATTLE,
+    RAG,
+    SPOT_DRAMA,
+    CARAVAN,
+    CARAVAN_BUDDY,
+    TRAVEL_ROUNDDRAMA_ROOM,
+    TRAVEL_ROUNDDRAMA_BATTLE,
+    NBB,
+    ALCES,
+    BSM,
+    OBTENT,
+    LABYRINTH_EVENT_DRAMA_ROOM,
+    LABYRINTH_EVENT_DRAMA_BATTLE
   }
 }
