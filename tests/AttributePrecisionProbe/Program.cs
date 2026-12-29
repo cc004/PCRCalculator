@@ -384,11 +384,16 @@ Check(combined[eParamType.ATK].Value == 16_777_217 && initialPassive[eParamType.
 Check(calculatePassive(10, combined.Single()) == 16_777_228, "passive rounds up after both bonuses");
 Check(calculatePassive(0, new(eParamType.ATK, new() { Value = -1.2 })) == -1, "negative passive ceiling");
 
-var roundBase = typeof(UnitRarityData).GetMethod("RoundBaseParameter", BindingFlags.NonPublic | BindingFlags.Static)!
+var roundBase = typeof(UnitUtility).GetMethod("round", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<double, int>>();
 Check(roundBase(1.49d) == 1 && roundBase(Math.BitDecrement(1.5d)) == 2 && roundBase(-1.75d) == -1,
     "base stat half threshold after truncating to Int32");
 Check(roundBase(int.MaxValue + .5d) == int.MinValue, "increment the Int32 part before widening");
+
+Check(roundBase(2147483648d) == int.MinValue && roundBase(-2147483649d) == int.MinValue,
+    "ARM64 saturates before testing the fractional part and wrapping the increment");
+Check(roundBase(double.NaN) == 0 && roundBase(double.PositiveInfinity) == int.MinValue + 1
+    && roundBase(double.NegativeInfinity) == int.MinValue, "IL2CPP non-finite conversions");
 
 Console.WriteLine("PASS AttributePrecisionProbe");
 
