@@ -813,7 +813,7 @@ namespace PCRCaculator.Battle
             }
             SetPrefabNumber(pos + numberPosFix, numbers, head, scale);
         }
-        public void SetHealNumber(Vector3 pos, int value, float scale = 1)
+        public void SetHealNumber(Vector3 pos, long value, float scale = 1)
         {
             string valuestr = value.ToString();
             List<Sprite> numbers = new List<Sprite>();

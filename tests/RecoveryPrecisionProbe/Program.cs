@@ -148,6 +148,47 @@ void CheckInvertedHeal()
         Hit(.5, true, 1);
         Hit(.001, true, 1);
         Hit(.5, false, 60);
+        flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = false;
+        var ubSource = new UnitCtrl { IsOther = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(ubSource, battle);
+        void HitWithUb(Skill skill) => unit.SetDamage(new DamageData { Source = ubSource, Target = unit.DummyPartsData,
+            ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+        ubSource.UnionBurstSkillId = 7;
+        unit.DummyPartsData.TotalDamage = 99_999_800;
+        foreach (long total in new[] { 99_999_900L, 99_999_999L, 99_999_999L })
+        {
+            HitWithUb(new Skill { SkillId = 7 });
+            Check((long)unit.DummyPartsData.TotalDamage == total, $"union burst damage per part stops at 99,999,999, expected {total}");
+        }
+        var drained = typeof(UnitCtrl).GetField("unionburstLifeStealNum", hidden)!;
+        drained.SetValue(unit, 99_999_900L);
+        foreach (long total in new[] { 99_999_960L, 99_999_999L })
+        {
+            unit.SetRecovery(60, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
+            Check((long)drained.GetValue(unit)! == total, $"union burst drain stops at 99,999,999, expected {total}");
+        }
+        var coroutines = new CoroutineManager();
+        coroutines.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, coroutines);
+        battle.UnitList = new();
+        battle.EnemyList = new();
+        unit.CutInFrameSet = new CutInFrameData();
+    battle.OnBlackOutEnd(unit);
+    Check((long)drained.GetValue(unit)! == 99_999_999L, "skipping leaves the UB display counter untouched");
+    battle.skipping = false;
+    battle.BlackOutUnitList.Add(unit);
+    unit.MaxHpAfterPassive = 10_000L;
+    float lastLife = -1f;
+    unit.OnLifeAmmountChange = amount => lastLife = amount;
+        long hpBeforeDisplay = (long)unit.Hp;
+        battle.OnBlackOutEnd(unit);
+    Check(lastLife == (float)hpBeforeDisplay / (float)unit.MaxHpAfterPassive, "refresh HP at display time");
+        Check((long)drained.GetValue(unit)! == 0 && (long)unit.Hp == hpBeforeDisplay, "UB end drains only the displayed total");
+        battle.BlackOutUnitList.Add(unit);
+        unit.SetRecovery(17, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
+        Check((long)drained.GetValue(unit)! == 17, "next UB starts a new drain total");
+        battle.OnBlackOutEnd(unit);
+    Check((long)drained.GetValue(unit)! == 0, "second UB also clears its total");
     }
     finally
     {

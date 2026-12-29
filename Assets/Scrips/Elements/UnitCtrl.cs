@@ -10153,7 +10153,7 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
@@ -11777,15 +11777,13 @@ this.updateCurColor();
 #endif
                 if (_isUnionBurstLifeSteal)
                 {
-                    unionburstLifeStealNum += (long)_value;
+                    unionburstLifeStealNum = Math.Min(unchecked(unionburstLifeStealNum + (long)_value), BattleDefine.MAX_RECOVERY_VALUE);
                 }
                 else
                 {
 #if UNITY_5_3_OR_NEWER
-                    if (_useNumberEffect && !battleManager.skipping)
-                    {
-                        UIManager.SetHealNumber(gameObject.transform.position, (int)_value);
-                    }   //this.createHealNumEffect(_value, _target);
+                    if (_useNumberEffect)
+                        createHealNumEffect((long)_value, _target, battleManager.BlackOutUnitList.Count > 0);
 #endif
                     if (!_isEffect)
                         return;
@@ -11841,23 +11839,23 @@ this.updateCurColor();
             }
         }
 
-        /*private void createHealNumEffect(int _value, BasePartsData _targetParts)
+        private void createHealNumEffect(long _value, BasePartsData _targetParts, bool _isUb)
         {
-            GameObject nmjamhcpmdf = Singleton<LCEGKJFKOPD>.Instance.NMJAMHCPMDF;
-            DamageEffectCtrl component = this.battleEffectPool.LoadNumberEffect(nmjamhcpmdf).GetComponent<DamageEffectCtrl>();
+#if UNITY_5_3_OR_NEWER
+            if (battleManager.skipping)
+                return;
+            int size = Utility.BattleEffectUtility.GetHealNumEffectSize(_isUb, battleManager.BattleCategory);
+            if (size < 1)
+                return;
             float time = Time.time;
-            if ((double)this.lastHpHealTime + 0.449999988079071 < (double)time)
-                this.hpHealComboCount = 0;
-            else
-                ++this.hpHealComboCount;
-            this.lastHpHealTime = time;
-            component.transform.localScale = nmjamhcpmdf.transform.localScale;
-            component.SetPosition(_targetParts, Vector3.up * 0.1f * (float)this.hpHealComboCount, 1f);
-            this.sortOffsetResetTimer = 0.6f;
-            ++this.hitEffectSortOffset;
-            component.SetSortOrder((this.IsFront ? 11500 : 0) + 11250 + this.hitEffectSortOffset);
-            component.SetDamageText(_value.ToString(), eDamageEffectColor.GREEN);
-        }*/
+            if (time > lastHpHealTime + COMBO_DAMAGE_INTERVAL || ++hpHealComboCount >= 7)
+                hpHealComboCount = 0;
+            lastHpHealTime = time;
+            float scale = (float)size / 100f;
+            Vector3 offset = Vector3.up * (scale * COMBO_EFFECT_OFFSET_ADDITION) * (float)hpHealComboCount;
+            UIManager.SetHealNumber(_targetParts.GetPosition() + offset, Math.Min(_value, BattleDefine.MAX_RECOVERY_VALUE), scale);
+#endif
+        }
 
         private void UpdateEnergyHealCombo(float time)
         {
@@ -11937,15 +11935,14 @@ this.updateCurColor();
             //this.GetFirstParts(true).RecoveryEffect(this, true, this.battleEffectPool, _isRegenerate);
         }
 
-        /*public void ShowLifeStealNum()
+        public void ShowLifeStealNum()
         {
-            if (this.unionburstLifeStealNum == 0L)
+            if (unionburstLifeStealNum == 0L)
                 return;
-            this.createHealNumEffect((int)this.unionburstLifeStealNum, this.GetFirstParts(true));
-            if ((UnityEngine.Object)this.lifeGauge != (UnityEngine.Object)null)
-                this.lifeGauge.SetNormalizedLifeAmount((float)(long)this.Hp / (float)(long)this.MaxHp);
-            this.unionburstLifeStealNum = 0L;
-        }*/
+            createHealNumEffect(unionburstLifeStealNum, GetFirstParts(true), true);
+            OnLifeAmmountChange?.Invoke((float)(long)Hp / (float)MaxHpAfterPassive);
+            unionburstLifeStealNum = 0L;
+        }
 
         public void ResetTotalDamage()
         {
