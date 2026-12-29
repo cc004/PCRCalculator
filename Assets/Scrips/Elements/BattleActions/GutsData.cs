@@ -1,17 +1,22 @@
 using System;
 using System.Collections.Generic;
 using Cute;
+#if DONT_USE_EX
+using GutsHeal = System.Int64;
+#else
+using GutsHeal = Elements.LongWithEx;
+#endif
 
 namespace Elements
 {
     public class GutsData
     {
-        private readonly Dictionary<int, LongWithEx> healValue = new Dictionary<int, LongWithEx>();
+        private readonly Dictionary<int, GutsHeal> healValue = new Dictionary<int, GutsHeal>();
         private readonly NormalSkillEffect execEffectData;
         private readonly Skill skill;
         private readonly UnitCtrl target;
         private readonly UnitCtrl source;
-        private LongWithEx healValueForInfinity;
+        private GutsHeal healValueForInfinity;
         private SealData sealData;
 
         public eStateIconType StateIconType { get; private set; }
@@ -23,7 +28,7 @@ namespace Elements
         public GutsData(
             eStateIconType stateIconType,
             UnitCtrl.eInhibitHealType inhibitHealType,
-            LongWithEx healValue,
+            GutsHeal healValue,
             float limitTime,
             int remainCount,
             int remainMaxCount,
@@ -42,7 +47,7 @@ namespace Elements
             this.target = target;
             this.source = source;
 
-            int addCount = remainCount <= 1 ? 1 : remainCount;
+            int addCount = IsInfinityCount ? 1 : remainCount;
             sealData = new SealData
             {
                 Effect = effect,
@@ -58,7 +63,7 @@ namespace Elements
             sealData.OnRemoveAction = removeHealData;
         }
 
-        public void AddRemainCount(float limitTime, LongWithEx healValue, int count)
+        public void AddRemainCount(float limitTime, GutsHeal healValue, int count)
         {
             sealData.OnAddAction = (sealId, zeroToOne) => AddHealData(sealId, healValue);
             if (sealData.GetCurrentCount() == 0)
@@ -84,7 +89,7 @@ namespace Elements
             sealData.OnRemoveAction = removeHealData;
         }
 
-        private void AddHealData(int sealId, LongWithEx value)
+        private void AddHealData(int sealId, GutsHeal value)
         {
             if (IsInfinityCount)
             {
@@ -97,11 +102,8 @@ namespace Elements
 
         private void ExecByRemovedSeal(int sealId, bool oneToZero)
         {
-            if (healValue.TryGetValue(sealId, out LongWithEx value))
-            {
-                target.SetRecovery(value, 0, InhibitHealType, target, _isRevival: true);
-                healValue.Remove(sealId);
-            }
+            target.SetRecovery(healValue[sealId], 0, InhibitHealType, target, _isRevival: true);
+            healValue.Remove(sealId);
         }
 
         private void removeHealData(int sealId, bool oneToZero)
