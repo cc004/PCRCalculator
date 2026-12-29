@@ -285,7 +285,7 @@ namespace Elements
 
         private static DoubleWithEx Default = new DoubleWithEx(0.0);
 
-        private static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
+        internal static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
             Func<double, double, double> op, string ops)
         {
             a ??= Default;
@@ -522,10 +522,10 @@ namespace Elements
         {
             if (this.hash == hash) return num;
             this.hash = hash;
-            if (IntegerSource != null)
+            if (IntegerSource is LongWithEx integer)
             {
-                num = IntegerSource.ToExpression(sb, hash, num);
-                id = IntegerSource.id;
+                num = integer.ToExpression(sb, hash, num);
+                id = integer.id;
                 return num;
             }
             if (pure)

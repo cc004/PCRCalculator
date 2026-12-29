@@ -180,6 +180,7 @@ namespace Elements
     public class LongWithEx : IComparable<LongWithEx>, IEquatable<LongWithEx>, IWithEx
     {
         private bool pure => min == max;
+        internal bool IsConstant => pure;
 
         public double ToDouble() => value;
         public long ToLong() => value;
@@ -264,7 +265,7 @@ namespace Elements
 
         private static LongWithEx Default = new LongWithEx(0);
 
-        private static LongWithEx Op(LongWithEx a, LongWithEx b,
+        internal static LongWithEx Op(LongWithEx a, LongWithEx b,
             Func<long, long, long> op, string ops)
         {
             a ??= Default;

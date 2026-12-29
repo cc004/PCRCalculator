@@ -319,6 +319,28 @@ Check(BattleUtil.CalcAttenuationForLifeSteal(200L, 40L) == 10L &&
       BattleUtil.CalcAttenuationForLifeSteal(80L, 160L) == 80L, "row zero supplies the excess rate regardless of its limit");
 Check(BattleUtil.CalcAttenuationForEnergy(double.NaN, 40d) == 10d, "unordered TP start skips each bounded tier");
 Check(BattleUtil.CalcAttenuationForEnergy(200d, 40d) == 10d, "TP uses the same row convention");
+if (!typeof(DoubleWithEx).IsValueType)
+{
+    const BindingFlags expression = BindingFlags.NonPublic | BindingFlags.Static;
+    var tpReplay = typeof(BattleUtil).GetMethod("CalcAttenuationForEnergy", expression)!
+        .CreateDelegate<Func<DoubleWithEx, DoubleWithEx, DoubleWithEx>>();
+    var drainReplay = typeof(BattleUtil).GetMethod("CalcAttenuationForLifeSteal", expression)!
+        .CreateDelegate<Func<LongWithEx, LongWithEx, LongWithEx>>();
+    var draw = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+    var gain = .002d + draw * 29d;
+    var charge = tpReplay(80d, gain);
+    var previous = BattleUtil.DoubleToLong(150d + draw * 2d);
+    var drain = drainReplay(previous, long.MaxValue - 149L);
+    for (int seed = 201; seed <= 232; ++seed)
+    {
+        DoubleWithEx.SetState(seed);
+        double expected = BattleUtil.CalcAttenuationForEnergy(80d, gain.Emulate(seed));
+        Check(BitConverter.DoubleToInt64Bits(charge.Emulate(seed)) == BitConverter.DoubleToInt64Bits(expected),
+            "replay the original Double increment within a tier and across tiers");
+        Check(drain.Emulate(seed) == BattleUtil.CalcAttenuationForLifeSteal(previous.Emulate(seed), long.MaxValue - 149L),
+            "retain signed Int64 overflow and round once for each drain sample");
+    }
+}
 tiers[0].limit_value = -1;
 
 var skill = new Skill();

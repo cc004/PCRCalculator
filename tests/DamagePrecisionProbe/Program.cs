@@ -196,6 +196,21 @@ try
         code[0](0);
         return vars["result"];
     }
+    var previousMain = PCRCaculator.MainManager.Instance;
+    try
+    {
+        var main = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        main.databaseCache.tpRecoveryAttenuation = main.databaseCache.lifeStealAttenuation =
+            new PCRCaculator.SQL.RecoveryAttenuation[] {
+                new() { limit_value = -1, correction_value = .25 },
+                new() { limit_value = 100, correction_value = 1 },
+                new() { limit_value = 200, correction_value = .5 }
+            };
+        Check(Eval("pure:80|pure:0.002|attenuateTp:0:1|SetEnergy:2") == .002d, "script preserves sub-tier TP");
+        Check(Eval("pure:150|pureLong:9223372036854775658|attenuateDrainLong:0:1") == (double)(1L << 62),
+            "script compares the signed drain sum before converting to Double");
+    }
+    finally { PCRCaculator.MainManager.Instance = previousMain; }
     Check(Eval("pure:11000000|barrier:100000:10000000:0|pure:11023|mul:1:2|pure:0.005|mul:3:4|min:1000:5|max:0:6:SetEnergy") == 51.305,
         "a marked shield expression keeps double precision until TP is quantized");
     Check(Eval("pure:23.999999999999996|floor:0:TruncateLong") == 24 &&

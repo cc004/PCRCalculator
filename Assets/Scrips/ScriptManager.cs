@@ -794,7 +794,7 @@ namespace Assets.Scrips
                             var n = splits.Length;
                             // Keep double intermediates for expressions with battle rounding markers.
                             // Other scripts retain their original single-precision steps.
-                            bool preciseExpression = arg[0].Contains("Long:") || arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
+                            bool preciseExpression = arg[0].Contains("attenuateTp:") || arg[0].Contains("Long:") || arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
                                 || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
                                 || arg[0].Contains("|ReverseLong:") || arg[0].Contains(":TruncateLong")
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
@@ -814,6 +814,14 @@ namespace Assets.Scrips
                                 var exp = splits[i].Split(':');
                                 switch (exp[0])
                                 {
+                                    case "attenuateTp":
+                                        value[i] = Elements.BattleUtil.CalcAttenuationForEnergy(
+                                            value[int.Parse(exp[1])], value[int.Parse(exp[2])]);
+                                        break;
+                                    case "attenuateDrainLong":
+                                        StoreLong(i, Elements.BattleUtil.CalcAttenuationForLifeSteal(
+                                            ReadLong(int.Parse(exp[1])), ReadLong(int.Parse(exp[2]))));
+                                        break;
                                     case "pureLong":
                                         StoreLong(i, long.Parse(exp[1]));
                                         break;
