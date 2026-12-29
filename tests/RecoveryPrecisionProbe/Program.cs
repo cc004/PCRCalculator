@@ -141,6 +141,18 @@ var battle = new BattleManager { skipping = true };
         "the debuff of the same stat has an icon and is counted");
     owner.EnableBuffParam(kind, values, false, owner, false, false);
     Check(!owner.IsBuffDebuff(kind, false) && owner.MoveSpeed == start, "removing the debuff restores the stat and count");
+    var icon = typeof(UnitCtrl).GetMethod("findBuffDebuffIcon", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    Check((eStateIconType)icon.Invoke(owner, new object[] { UnitCtrl.BuffParamKind.DEF, false, true })! ==
+        eStateIconType.ADDITIONAL_BUFF_PHYSICAL_DEF, "additional icon takes precedence");
+    foreach (var (missing, extra) in new[] { (UnitCtrl.BuffParamKind.ATK, true), ((UnitCtrl.BuffParamKind)999, false) })
+    {
+        try
+        {
+            icon.Invoke(owner, new object[] { missing, true, extra });
+            throw new InvalidOperationException("missing icon accepted");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is KeyNotFoundException) { }
+    }
 }
 
 {

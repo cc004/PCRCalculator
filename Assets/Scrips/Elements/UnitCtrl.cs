@@ -8367,16 +8367,10 @@ this.updateCurColor();
 
         private eStateIconType findBuffDebuffIcon(BuffParamKind _kind, bool _isBuff, bool _additional)
         {
-            if (_additional && ADDITIONAL_BUFF_ICON_DIC.TryGetValue(_kind, out var additionalIcon))
-            {
-                return additionalIcon;
-            }
-            if (BUFF_DEBUFF_ICON_DIC.TryGetValue(_kind, out var buffDebuffIcons))
-            {
-                return _isBuff ? buffDebuffIcons.BuffIcon : buffDebuffIcons.DebuffIcon;
-            }
-            Debug.LogError("角色技能图标" + _kind.GetDescription() + "丢失！");
-            return eStateIconType.NONE;
+            if (_additional)
+                return ADDITIONAL_BUFF_ICON_DIC[_kind];
+            var icons = BUFF_DEBUFF_ICON_DIC[_kind];
+            return _isBuff ? icons.BuffIcon : icons.DebuffIcon;
         }
 
         private Color curColor { get; set; }
