@@ -254,8 +254,14 @@ namespace Elements
         private IEnumerator resetPositionY(Skill _skill, UnitCtrl _source)
         {
             MoveAction moveAction = this;
-            while (_source.GetCurrentSpineCtrl().IsPlayAnimeBattle && !_source.IsUnableActionState() && _source.CurrentState != UnitCtrl.ActionState.DAMAGE)
+            while (true)
+            {
+                if (_source.IdleOnly)
+                    yield break;
+                if (!_source.GetCurrentSpineCtrl().IsPlayAnimeBattle || _source.IsUnableActionState() || _source.CurrentState == UnitCtrl.ActionState.DAMAGE)
+                    break;
                 yield return null;
+            }
             _source.transform.localPosition += new Vector3(0.0f, _skill.OwnerReturnPosition.y - _source.transform.localPosition.y, 0.0f);
             List<UnitCtrl> unitCtrlList = _source.IsOther ? moveAction.battleManager.UnitList : moveAction.battleManager.EnemyList;
             for (int index = 0; index < unitCtrlList.Count; ++index)
