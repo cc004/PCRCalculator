@@ -87,6 +87,20 @@ static class AutoRevivalCheck
                 states[(int)State.FREEZE] = false;
                 Expect(Routine().MoveNext(), "a later damage coroutine can run");
             }
+
+            var pausedActor = Body();
+            pausedActor.CurrentState = UnitCtrl.ActionState.DAMAGE;
+            pausedActor.SemanOnChangeState = (_, state) => throw new InvalidOperationException($"unexpected {state} at nonzero HP");
+            var pausedStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", Hidden)!.GetValue(pausedActor)!;
+            pausedStates[(int)State.FREEZE] = pausedActor.UnitSpineCtrl.IsStopState = true;
+            var pausedDamage = (IEnumerator)damage.Invoke(pausedActor, new object[] { 0 })!;
+            Expect(pausedDamage.MoveNext() && pausedActor.UnitSpineCtrl.IsPause, "pause damage while frozen");
+            // The outer damage loop checks the sign. The suspended loop and resume path test all 64 bits for zero.
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(pausedActor, (LongWithEx)(-1L << 32));
+            Expect(pausedDamage.MoveNext() && pausedActor.UnitSpineCtrl.IsPause, "nonzero HP keeps frozen damage paused");
+            pausedStates[(int)State.FREEZE] = false;
+            Expect(pausedDamage.MoveNext() && !pausedActor.UnitSpineCtrl.IsPause
+                && pausedActor.CurrentState == UnitCtrl.ActionState.DAMAGE, "resuming at nonzero HP does not enter DIE");
         }
         finally
         {
