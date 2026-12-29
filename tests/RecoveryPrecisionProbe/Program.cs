@@ -291,6 +291,12 @@ void CheckParameterFields()
         weaken.OnExit(unit.DummyPartsData);
         Check((long)unit.Atk == 1000, "leaving a field removes the amount applied on entry");
 
+        var anonymous = new Dictionary<BasePartsData, LongWithEx> { [unit.DummyPartsData] = 5 };
+        unit.EnableBuffParam(UnitCtrl.BuffParamKind.ATK, anonymous, true, null, true, false, _showsIcon: false);
+        Check((long)unit.Atk == 1005, "an omitted source does not prevent a stat change in analysis builds");
+        unit.EnableBuffParam(UnitCtrl.BuffParamKind.ATK, anonymous, false, null, true, false, _showsIcon: false);
+        Check((long)unit.Atk == 1000, "an anonymous stat change can be removed");
+
         var stats = MyGameCtrl.Instance.BattleStats;
         stats.LogLevel = BattleStatisticsLogLevel.BuffFlow | BattleStatisticsLogLevel.BossDef;
         stats.Reset();
@@ -341,6 +347,44 @@ void CheckParameterFields()
         Check(stats.BossDefEvents.Count == 2 && stats.BossDefEvents.All(change => change.SourceUnitId == marker.UnitId) &&
             stats.BuffDebuffEvents.Count > 0 && stats.BuffDebuffEvents.All(change => change.SourceUnitId == marker.UnitId),
             "calculator statistics still name the field owner");
+        unit.DummyPartsData = ordinary;
+        unit.MagicDef = 500;
+        var curves = new List<string>();
+        unit.NoSkipOnBaseValueChanged += (_, _, _, _, text) => curves.Add(text);
+        var active = new PartsData { Owner = unit, Index = 1 };
+        var removed = new PartsData { Owner = unit, Index = 2 };
+        unit.BossPartsListForBattle = new() { active, removed };
+        unit.BossPartsList.AddRange(unit.BossPartsListForBattle);
+        foreach (var part in unit.BossPartsListForBattle)
+        {
+            typeof(PartsData).GetProperty("MagicDef")!.SetValue(part, (LongWithEx)500L);
+            ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+                .GetField("debuffResistIdDictionary", hidden)!.GetValue(part)!)[0] = new();
+        }
+        curves.Clear();
+        corrode.BuffParamKind = UnitCtrl.BuffParamKind.MAGIC_DEF;
+        corrode.OnEnter(active);
+        corrode.OnEnter(removed);
+        corrode.OnExit(removed);
+        unit.BossPartsListForBattle.Remove(removed);
+        corrode.OnExit(active);
+        Check((long)active.MagicDef == 500 && (long)removed.MagicDef == 400,
+            "field removal looks up entry values for the current parts only");
+        Check(curves.Count == 3 && curves.All(text => text.StartsWith("FieldCaster的技能")),
+            "multipart magic defense curve names the caster on entry and exit");
+
+        corrode.BuffParamKind = UnitCtrl.BuffParamKind.PHYSICAL_DAMAGE_UP_PERCENT;
+        corrode.IsBuff = true;
+        corrode.TriggerCall = false;
+        int triggers = 0;
+        unit.OnSetBuffForEnchantTrigger = () => triggers++;
+        corrode.OnEnter(active);
+        Check(unit.AdditionalPhysicalDamageUpPercent == 100 && triggers == 0, "body-only field honors TriggerCall");
+        corrode.OnExit(active);
+        Check(unit.AdditionalPhysicalDamageUpPercent == 0, "body-only field reverses on the dummy part");
+        unit.BossPartsList.Clear();
+        unit.BossPartsListForBattle.Clear();
+        unit.OnSetBuffForEnchantTrigger = null;
     }
     finally
     {
