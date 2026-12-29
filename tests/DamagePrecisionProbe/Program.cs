@@ -22,6 +22,48 @@ static void Check(bool ok, string label)
     Check((long)ally.Hp == 1000 && callbacks == 1, "skip a same-side counter and finish once");
 }
 
+{
+    var target = new UnitCtrl { ToadDatas = new() };
+    new UnityEngine.GameObject().AddComponent(target);
+    target.Awake();
+    var manager = new BattleManager { skipping = true };
+    var clock = new CoroutineManager();
+    clock.Init(new());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(manager, clock);
+    const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, manager);
+    var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(target)!;
+    var effect = new DebuffDamageUpData
+    {
+        EffectType = DebuffDamageUpData.eEffectType.ADD,
+        DebuffDamageUpValue = .02d, DebuffDamageUpLimitValue = 1.24d, DebuffDamageUpTimer = 180f
+    };
+    flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    Check(target.GetDebuffDamageUpValue() == 1d, "taunt alone grants no damage bonus");
+    target.AddDebuffDamageUpData(effect);
+    Check(target.GetDebuffDamageUpValue() == 1.02d, "taunt adds one negative effect");
+    flags[(int)UnitCtrl.eAbnormalState.TAUNT] = false;
+    flags[(int)UnitCtrl.eAbnormalState.UB_SILENCE] = true;
+    Check(target.GetDebuffDamageUpValue() == 1.02d, "UB silence adds one negative effect");
+    flags[(int)UnitCtrl.eAbnormalState.SILENCE] = true;
+    flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    Check(target.GetDebuffDamageUpValue() == 1.06d, "silence, UB silence and taunt count separately");
+    Check(target.GetNegativeEffectCount() == 1, "leave the GiveValue action's count unchanged");
+    effect.DebuffDamageUpLimitValue = 1.05d;
+    Check(target.GetDebuffDamageUpValue() == 1.05d, "apply the cap after counting all effects");
+
+    var reduction = new DebuffDamageUpData
+    {
+        EffectType = DebuffDamageUpData.eEffectType.SUBTRACT,
+        DebuffDamageUpValue = Math.BitIncrement(.125d), DebuffDamageUpLimitValue = .6d, DebuffDamageUpTimer = 180f
+    };
+    target.AddDebuffDamageUpData(reduction);
+    Check(target.GetDebuffDamageUpValue() == 1.05d * Math.BitDecrement(.625d),
+        "preserve double precision when combining capped addition and subtraction");
+    reduction.DebuffDamageUpLimitValue = .75d;
+    Check(target.GetDebuffDamageUpValue() == 1.05d * .75d, "apply the subtraction floor before multiplying");
+}
+
 Check(BattleUtil.DoubleToLong(16_777_216.999999996) == 16_777_217L, "wide round");
 Check(BattleUtil.DoubleToLong(2_147_483_648.9999995) == 2_147_483_649L, "64-bit conversion");
 Check(BattleUtil.DoubleToIntReverseTruncate(1000.00001) == 1001, "positive reverse");
