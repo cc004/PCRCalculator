@@ -39,6 +39,12 @@ namespace PCRCaculator.SQL
         public int[] values => new int[] { value_1, value_2, value_3, value_4, value_5 };
     }
 
+    internal sealed class ExEquipmentLevelOutOfRangeException : ArgumentOutOfRangeException
+    {
+        internal ExEquipmentLevelOutOfRangeException(int equipmentId, int level, int recordCount)
+            : base(nameof(level), level, $"EX equipment {equipmentId}: 0..{recordCount}") { }
+    }
+
     public class ex_equipment_data
     {
         public int levelMax;
@@ -47,7 +53,7 @@ namespace PCRCaculator.SQL
         internal double GetEnhanceRatio(int level)
         {
             if (level < 0 || level > enhanceRecordCount)
-                throw new ArgumentOutOfRangeException(nameof(level), level, $"EX equipment {ex_equipment_id}: 0..{enhanceRecordCount}");
+                throw new ExEquipmentLevelOutOfRangeException(ex_equipment_id, level, enhanceRecordCount);
             return (double)level / enhanceRecordCount;
         }
 
