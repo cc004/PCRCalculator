@@ -9942,14 +9942,14 @@ this.updateCurColor();
             if (_isIgnoreTalentBonusForRatioSlip)
                 return 100.0;
 
-            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION?.Contains(_actionType) ?? false)
+            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION.Contains(_actionType))
                 return 100.0;
 
             if (_targetIncludeMyTeam)
                 return 100.0;
 
-            // if (battleManager == null || !battleManager.IsReleasedKnightEnhance)
-            //     return 100.0;
+            if (!battleManager.IsReleasedKnightEnhance)
+                return 100.0;
 
             if (_source == null || _target == null)
                 return 100.0;
@@ -10568,11 +10568,10 @@ this.updateCurColor();
                 // }
                 a *= t;
             }
-            bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
             DoubleWithEx totalForBarrier = a;
             DoubleWithEx b = a;
 
-            if (usesSegmentSnapshot)
+            if (_damageData.ActionType == eActionType.ATTACK)
             {
                 a = (DoubleWithEx)_damageData.LogBarrierExpectedDamage;
                 b = (DoubleWithEx)_damageData.LogBarrierExpectedDamageForEnergyCalc;
@@ -10591,7 +10590,8 @@ this.updateCurColor();
             }
 
             bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
-            if (!ignore_damage_cut_action && IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE))
+            bool cutAllDamage = IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE);
+            if (cutAllDamage && !ignore_damage_cut_action)
             {
                 double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / -100d + 1d;
                 a *= rate;
@@ -10641,7 +10641,7 @@ this.updateCurColor();
             if (_hasEffect)
                 OnDamageForUIShake.Call();
 
-            if (usesSegmentSnapshot)
+            if (_damageData.ActionType == eActionType.ATTACK)
                 isNoDamageByResist = _damageData.LogBarrierExpectedIsNoDamageByResist;
             else
             {
@@ -10690,6 +10690,7 @@ this.updateCurColor();
                 b *= talentDamageRate;
             }
 
+            bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
             bool logTarget = usesSegmentSnapshot ||
                 _damageData.ActionType == eActionType.SLIP_DAMAGE ||
                 _damageData.ActionType == eActionType.CONTINUOUS_ATTACK ||
