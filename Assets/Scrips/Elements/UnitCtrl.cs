@@ -10359,10 +10359,7 @@ this.updateCurColor();
 
         private static bool ShouldRecordReductionDamage(eActionType actionType)
         {
-            int actionTypeValue = (int)actionType;
-            return actionTypeValue >= 0
-                && actionTypeValue <= 0x2F
-                && ((0x3FFFFFFFFFFDUL >> actionTypeValue) & 1UL) == 0UL;
+            return (uint)actionType < 48 && (0xC00000000002UL & (1UL << (int)actionType)) != 0;
         }
 
         private void applyReductionDamage(
@@ -10423,20 +10420,21 @@ this.updateCurColor();
             Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionaryForEnergy,
             ref Resistance isNoDamageByResist)
         {
-            if (damageData?.Target == null)
-                return;
-
+            bool shouldRecord = ShouldRecordReductionDamage(damageData.ActionType);
             double reductionValue = GetAbnormalStateMainValue(abnormalStateCategory);
-#if DONT_USE_EX
-            double usedReduction = 0.0;
-            double usedReductionForEnergy = 0.0;
-            reductionDamageDictionary?.TryGetValue(damageData.Target, out usedReduction);
-            reductionDamageDictionaryForEnergy?.TryGetValue(damageData.Target, out usedReductionForEnergy);
+            ReductionAmount usedReduction = 0d;
+            ReductionAmount usedReductionForEnergy = 0d;
+            if (reductionDamageDictionary != null)
+            {
+                if (reductionDamageDictionary.TryGetValue(damageData.Target, out var used))
+                    usedReduction = used;
+                if (reductionDamageDictionaryForEnergy.TryGetValue(damageData.Target, out var usedForEnergy))
+                    usedReductionForEnergy = usedForEnergy;
+            }
 
+#if DONT_USE_EX
             double remainingReduction = Math.Max(0.0, reductionValue - usedReduction);
             double remainingReductionForEnergy = Math.Max(0.0, reductionValue - usedReductionForEnergy);
-            bool shouldRecord = ShouldRecordReductionDamage(damageData.ActionType);
-
             if (remainingReduction > 0.0)
             {
                 double appliedReduction = Math.Min(damage, remainingReduction);
@@ -10449,7 +10447,7 @@ this.updateCurColor();
                     damage -= appliedReduction;
                     if (reductionDamageDictionary != null && shouldRecord)
                     {
-                        reductionDamageDictionary[damageData.Target] = usedReduction + appliedReduction;
+                        reductionDamageDictionary[damageData.Target] = appliedReduction + usedReduction;
                     }
                     if (BattleUtil.DoubleToLong(damage) <= 0)
                     {
@@ -10466,27 +10464,24 @@ this.updateCurColor();
                     damageForEnergy -= appliedReductionForEnergy;
                     if (reductionDamageDictionaryForEnergy != null && shouldRecord)
                     {
-                        reductionDamageDictionaryForEnergy[damageData.Target] = usedReductionForEnergy + appliedReductionForEnergy;
+                        reductionDamageDictionaryForEnergy[damageData.Target] = appliedReductionForEnergy + usedReductionForEnergy;
                     }
                 }
             }
 #else
             // HP 与受击 TP 分别消耗额度。上段未用完的部分也随同一组随机数重算。
-            var target = damageData.Target;
-            bool record = ShouldRecordReductionDamage(damageData.ActionType);
-            DoubleWithEx Reduce(ref DoubleWithEx amount, Dictionary<BasePartsData, DoubleWithEx> usedByTarget)
+            DoubleWithEx Reduce(ref DoubleWithEx amount, DoubleWithEx used, Dictionary<BasePartsData, DoubleWithEx> usedByTarget)
             {
-                DoubleWithEx used = usedByTarget != null && usedByTarget.TryGetValue(target, out var prior) ? prior : 0d;
                 var remaining = (reductionValue - used).Max(0d);
                 var applied = amount.MinWith(remaining).Max(0d);
                 amount -= applied;
-                if (record && usedByTarget != null && !applied.StrictlyEquals(0d))
-                    usedByTarget[target] = used + applied;
+                if (shouldRecord && usedByTarget != null && !applied.StrictlyEquals(0d))
+                    usedByTarget[damageData.Target] = applied + used;
                 return remaining;
             }
 
-            var budget = Reduce(ref damage, reductionDamageDictionary);
-            Reduce(ref damageForEnergy, reductionDamageDictionaryForEnergy);
+            var budget = Reduce(ref damage, usedReduction, reductionDamageDictionary);
+            Reduce(ref damageForEnergy, usedReductionForEnergy, reductionDamageDictionaryForEnergy);
             var positive = ((DoubleWithEx)BattleUtil.DoubleToLong(damage)).Above(0d);
             isNoDamageByResist = budget.Above(0d).SelectCritical(
                 positive.SelectCritical(isNoDamageByResist, 1d), isNoDamageByResist);

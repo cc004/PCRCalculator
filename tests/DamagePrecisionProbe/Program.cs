@@ -229,6 +229,14 @@ finally
     Check(reduce[3].ParameterType == amount.MakeByRefType() && reduce[4].ParameterType == amount.MakeByRefType() &&
           impl[1].ParameterType == amount.MakeByRefType() && impl[2].ParameterType == amount.MakeByRefType(),
           "pass both damage channels by reference without changing the build's numeric type");
+    var category = UnitCtrl.eAbnormalStateCategory.REDUCTION_ALL_DAMAGE;
+    wide.Owner.SetCategoryDataSafe(category, new() { MainValue = 30d, Source = wide.Owner });
+    object input = scalar ? (object)100d : (DoubleWithEx)100d;
+    object[] inputs = { new DamageData { ActionType = eActionType.ATTACK }, input, input, category,
+        null!, null!, scalar ? (object)false : (DoubleWithEx)0d };
+    typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+    double ReadAmount(object value) => scalar ? (double)value : (double)(DoubleWithEx)value;
+    Check(ReadAmount(inputs[1]) == 70d && ReadAmount(inputs[2]) == 70d, "no target required without reduction ledgers");
     Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
 }
 
