@@ -443,10 +443,12 @@ Check((long)forced.Hp == 5_000_000_000L, "wide force HP difference");
 ForceHp(8_000_000_000d);
 Check((long)forced.Hp == forced.MaxHp, "force HP cap");
 typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+forced.Atk = 0;
 var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
 guard.SkipAppendIsAlreadyExeced = true;
 guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
-    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d }, _ => { });
+    new ValueDictionary { [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 5_000_000_001d,
+        [eValueNumber.VALUE_4] = 0, [eValueNumber.VALUE_6] = 0 }, _ => { });
 var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
     .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
 Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
