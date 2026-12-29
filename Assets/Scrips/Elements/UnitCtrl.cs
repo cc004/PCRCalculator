@@ -10207,9 +10207,15 @@ this.updateCurColor();
                 {
                     foreach (var keyValuePair in _damageData.Source.AttackSealDataDictionary)
                     {
-                        if (keyValuePair.Value.ExecConditionType == AttackSealData.eExecConditionType.DAMAGE_ONCE &&
-                            (num1 == 0 || _skill.AlreadyAddAttackSelfSeal))
+                        if (keyValuePair.Value.ExecConditionType == AttackSealData.eExecConditionType.DAMAGE_ONCE)
+                        {
+                            if (_skill != null && num1 > 0L && !_skill.AlreadyAddAttackSealForAllEnemy)
+                            {
+                                keyValuePair.Value.AddSeal(this);
+                                _skill.AlreadyAddAttackSealForAllEnemy = true;
+                            }
                             continue;
+                        }
                         if (keyValuePair.Value.ExecConditionType == AttackSealData.eExecConditionType.TARGET)
                             continue;
                         if (keyValuePair.Value.ExecConditionType == AttackSealData.eExecConditionType.DAMAGE &&
