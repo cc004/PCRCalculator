@@ -210,6 +210,7 @@ ProtectionCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 IdleOnlyUnionBurstCheck.Run();
+WalkTargetCheck.Run();
 
 lists[UnitCtrl.eAbnormalState.SLOW].Add(2);
 lists[UnitCtrl.eAbnormalState.HASTE].Add(3);

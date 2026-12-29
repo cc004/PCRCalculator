@@ -4142,7 +4142,8 @@ this.updateCurColor();
 
             if (distance == lastSearchDistance && !battleManager.PositionChanged(skillTargetCacheKey))
             {
-                skillTargetList = (IsOther ? targetPlayerList : TargetEnemyList).ToList();
+                skillTargetList.Clear();
+                skillTargetList.AddRange(TargetEnemyList);
                 lastSearchDistanceForSkillReady = distance;
                 return;
             }
@@ -4182,14 +4183,16 @@ this.updateCurColor();
                 var _b1 = (float)(-_distance - num);
                 var _b2 = (float)(num);
                 return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this));
+                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this) &&
+                    (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this));
             }
             else
             {
                 var _b1 = (float)(- num);
                 var _b2 = (float)( _distance + num);
                 return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this));
+                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this) &&
+                    (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this));
             }
         }
 
@@ -4268,6 +4271,7 @@ this.updateCurColor();
         // RVA: 0x35DE838 Offset: 0x35DE838 VA: 0x35DE838
         public void AddEtherealizationCount(EtherealizationAction.eTargetAttackType _targetAttackType)
         {
+            battleManager.QueueUpdateSkillTarget();
             switch (_targetAttackType)
             {
                 case EtherealizationAction.eTargetAttackType.PHYSICAL:
@@ -6166,6 +6170,8 @@ this.updateCurColor();
             }
             GetCategoryDataSafe(abnormalStateCategory).enable = _enable;
             SetAbnormalStateSafe(_abnormalState, _enable);
+            if (_abnormalState == eAbnormalState.SPY)
+                battleManager.QueueUpdateSkillTarget();
             string describe = $"{GetCategoryDataSafe(abnormalStateCategory).MainValue}";
             /*switch (_abnormalState)
             {
@@ -13824,70 +13830,64 @@ this.updateCurColor();
         private IEnumerator updateWalk(int coroutineId)
         {
             UnitCtrl unitCtrl = this;
-            //MyOnChangeState?.Invoke(UnitId,CurrentState, BattleHeaderController.CurrentFrameCount,"");
-            while (coroutineId == unitCtrl.walkCoroutineId)
+            while (!unitCtrl.judgeWalkEnd(coroutineId))
             {
-                switch (unitCtrl.CurrentState)
+                List<UnitCtrl> unitCtrlList1 = unitCtrl.IsOther ? unitCtrl.battleManager.UnitList : unitCtrl.battleManager.EnemyList;
+                bool flag1 = unitCtrlList1.FindIndex(e => (long)e.Hp > 0L) == -1;
+                bool flag2 = unitCtrlList1.TrueForAll(e => e.IsStealth || (long)e.Hp == 0L || e.IsSpyOrEtherialization(this));
+                if (unitCtrl.battleManager.GameState == eBattleGameState.NEXT_WAVE_PROCESS)
                 {
-                    case ActionState.UNION_BURST:
-                    case ActionState.DAMAGE:
-                    case ActionState.DIE:
-                        unitCtrl.isRunForCatchUp = false;
-                        yield break;
-                    default: // judgeWalkEnd
-                        if (!unitCtrl.IsConfusionOrConvert())
-                        {
-                            if (unitCtrl.TargetEnemyList.Count > 0 || unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
-                            {
-                                unitCtrl.changeStateIdleFromWalk();
-                                yield break;
-                            }
-                        }
-                        else
-                        {
-                            int num = 0;
-                            List<UnitCtrl> unitCtrlList = unitCtrl.IsOther ? unitCtrl.battleManager.EnemyList : unitCtrl.battleManager.UnitList;
-                            for (int index = 0; index < unitCtrlList.Count; ++index)
-                            {
-                                if (!unitCtrlList[index].IsDead && !unitCtrlList[index].IsStealth && !unitCtrlList[index].isRevivaling && !unitCtrlList[index].IsSpyOrEtherialization(this))
-                                    ++num;
-                            }
-                            if (num == 1)
-                            {
-                                unitCtrl.changeStateIdleFromWalk();
-                                yield break;
-                            }
-
-                            if (unitCtrl.targetPlayerList.Count > 1 || unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
-                            {
-                                unitCtrl.SetState(ActionState.IDLE);
-                                yield break;
-                            }
-                        }
-                        List<UnitCtrl> unitCtrlList1 = unitCtrl.IsOther ? unitCtrl.battleManager.UnitList : unitCtrl.battleManager.EnemyList;
-                        bool flag1 = unitCtrlList1.FindIndex(e => (long)e.Hp > 0L) == -1;
-                        bool flag2 = unitCtrlList1.TrueForAll(e => e.IsStealth || (long)e.Hp <= 0L || e.IsSpyOrEtherialization(this));
-                        if (unitCtrl.battleManager.GameState == eBattleGameState.NEXT_WAVE_PROCESS)
-                        {
-                            flag1 = false;
-                            flag2 = false;
-                        }
-                        BattleSpineController currentSpineCtrl = unitCtrl.GetCurrentSpineCtrl();
-                        Vector3 localPosition = unitCtrl.transform.localPosition;
-                        localPosition.x += (float)(unitCtrl.moveRate * (double)unitCtrl.DeltaTimeForPause * (unitCtrl.isRunForCatchUp ? 1.0 : 1.60000002384186));
-                        if (!(flag1 | flag2))
-                        {
-                            if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix) && unitCtrl.moveRate != 0.0)
-                                unitCtrl.PlayAnime(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix);
-                            unitCtrl.transform.localPosition = localPosition;
-                        }
-                        else if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix))
-                            unitCtrl.PlayAnime(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix);
-                        unitCtrl.SetDirectionAuto();
-                        yield return null;
-                        continue;
+                    flag1 = false;
+                    flag2 = false;
                 }
+                BattleSpineController currentSpineCtrl = unitCtrl.GetCurrentSpineCtrl();
+                Vector3 localPosition = unitCtrl.transform.localPosition;
+                localPosition.x += unitCtrl.moveRate * unitCtrl.DeltaTimeForPause * (unitCtrl.isRunForCatchUp ? 1f : 1.6f);
+                if (!(flag1 | flag2))
+                {
+                    if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix) && unitCtrl.moveRate != 0.0)
+                        unitCtrl.PlayAnime(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix);
+                    unitCtrl.transform.localPosition = localPosition;
+                }
+                else if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix))
+                    unitCtrl.PlayAnime(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix);
+                unitCtrl.SetDirectionAuto();
+                yield return null;
             }
+        }
+
+        private bool judgeWalkEnd(int _coroutineId)
+        {
+            if (_coroutineId != walkCoroutineId || CurrentState == ActionState.UNION_BURST ||
+                CurrentState == ActionState.DAMAGE || CurrentState == ActionState.DIE)
+                return true;
+
+            if (!IsConfusionOrConvert())
+            {
+                bool inRange = IsTauntState() ? IsTauntSourceInSearchArea : TargetEnemyList.Count > 0;
+                if (!inRange && !IdleOnly && !WaveStartIdle)
+                    return false;
+                changeStateIdleFromWalk();
+                return true;
+            }
+
+            int count = 0;
+            var allies = IsOther ? battleManager.EnemyList : battleManager.UnitList;
+            for (int i = 0; i < allies.Count; ++i)
+            {
+                var ally = allies[i];
+                if (ally == this || (!ally.IsDead && !ally.IsStealth && !ally.isRevivaling && !ally.IsSpyOrEtherialization(this)))
+                    ++count;
+            }
+            if (count == 1)
+            {
+                changeStateIdleFromWalk();
+                return true;
+            }
+            if (targetPlayerList.Count <= 1 && !IdleOnly && !WaveStartIdle)
+                return false;
+            SetState(ActionState.IDLE);
+            return true;
         }
 
         private void setStateIdle()
@@ -14188,10 +14188,12 @@ this.updateCurColor();
                 List<UnitCtrl> unitCtrlList = IsOther ? battleManager.EnemyList : battleManager.UnitList;
                 for (int index = 0; index < unitCtrlList.Count; ++index)
                 {
-                    if (!unitCtrlList[index].IsDead)
+                    var ally = unitCtrlList[index];
+                    if (ally == this || (!ally.IsDead && !ally.IsStealth && !ally.isRevivaling &&
+                        !ally.IsAbnormalState(eAbnormalState.SPY)))
                         ++num;
                 }
-                if (num == 1)
+                if (unitCtrlList.Count > 0 && num == 1)
                     flag = false;
                 if (flag)
                 {
