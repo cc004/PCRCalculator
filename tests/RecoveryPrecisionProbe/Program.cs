@@ -45,6 +45,19 @@ void CheckInvertedHeal()
                 $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
         }
 
+        var force = new DamageData
+        {
+            Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.FORCE_HP_CHANGE,
+            DamageType = DamageData.eDamageType.NONE, Damage = 1, IgnoreDef = true,
+            CriticalRate = -1, LimitDamageFunc = _ => 1e-17
+        };
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 10000, "a near-zero forced HP change must not apply minimum damage");
+        force.LimitDamageFunc = _ => 1e-12;
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 9999, "a positive forced HP change outside the tolerance applies one damage");
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
         // Separate the attack snapshot for HP from the one used for damage TP.
         typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
         var snapshot = new DamageData

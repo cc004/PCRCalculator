@@ -10859,7 +10859,7 @@ this.updateCurColor();
                     ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, SkillStackValDmg), _damageData.IsSlipDamage, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
             }
 
-            if (num5 <= 0.0 && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
+            if (BattleUtil.LessThanOrApproximately((double)num5, 0d) && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
             {
                 if (!battleManager.skipping)
                     createDamageEffectFromSetDamageImpl(_damageData, _hasEffect, _skill, _critical, BattleUtil.DoubleToLong(num5));
