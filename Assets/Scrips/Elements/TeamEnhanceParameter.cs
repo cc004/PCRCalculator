@@ -46,6 +46,31 @@ namespace Elements
         ENERGY_CHARGE = 14,
     }
 
+    public class ExtraEnhanceParameterContainer
+    {
+        public TeamEnhanceParameter TeamEnhanceParameter { get; private set; }
+        public LabyrinthEnhanceParameter LabyrinthEnhanceParameter { get; private set; }
+
+        public ExtraEnhanceParameterContainer(TeamEnhanceParameter _teamEnhanceParameter,
+            LabyrinthEnhanceParameter _labyrinthEnhanceParameter)
+        {
+            TeamEnhanceParameter = _teamEnhanceParameter;
+            LabyrinthEnhanceParameter = _labyrinthEnhanceParameter;
+        }
+    }
+
+    public class LabyrinthEnhanceParameter
+    {
+        public Dictionary<eParamType, int> LabyrinthBuffParameterDictionary { get; }
+        public Dictionary<eParamType, int> LabyrinthRelicPassiveParameter { get; }
+
+        public LabyrinthEnhanceParameter(Dictionary<eParamType, int> nodes, Dictionary<eParamType, int> relics)
+        {
+            LabyrinthBuffParameterDictionary = nodes;
+            LabyrinthRelicPassiveParameter = relics;
+        }
+    }
+
     public class TeamEnhanceParameter
     {
         public Dictionary<int, int> talentLevelParameter = new Dictionary<int, int>();

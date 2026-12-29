@@ -431,13 +431,14 @@ namespace Elements
                         playerGroup.labyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                         playerGroup.labyrinthRelicIds);
-                    tempData.LabyrinthEnhanceParameter = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
-                        playerGroup.labyrinthEnhancedNodeIds);
-                    tempData.LabyrinthRelicPassiveParameter = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
-                        playerGroup.labyrinthRelicIds,
-                        LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
-                            playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
-                        playerGroup.labyrinthAlphaRupee);
+                    tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                        LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
+                            playerGroup.labyrinthEnhancedNodeIds),
+                        LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
+                            playerGroup.labyrinthRelicIds,
+                            LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
+                                playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
+                            playerGroup.labyrinthAlphaRupee));
                 }
                 AppendExtraEffectEnemies(tempData);
 
@@ -514,13 +515,14 @@ namespace Elements
                             playerGroup.labyrinthRelicIds);
                         tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                             playerGroup.labyrinthRelicIds);
-                        tempData.LabyrinthEnhanceParameter = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
-                            playerGroup.labyrinthEnhancedNodeIds);
-                        tempData.LabyrinthRelicPassiveParameter = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
-                            playerGroup.labyrinthRelicIds,
-                            LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
-                                playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
-                            playerGroup.labyrinthAlphaRupee);
+                        tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                            LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
+                                playerGroup.labyrinthEnhancedNodeIds),
+                            LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
+                                playerGroup.labyrinthRelicIds,
+                                LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
+                                    playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
+                                playerGroup.labyrinthAlphaRupee));
                     }
                     AppendExtraEffectEnemies(tempData);
 
@@ -661,12 +663,13 @@ namespace Elements
                 ConfigureLabyrinthContext(tempData, req.LabyrinthQuestId, req.LabyrinthDifficulty);
                 if (tempData.IsLabyrinthBattle)
                 {
-                    tempData.LabyrinthEnhanceParameter = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
-                        req.LabyrinthEnhancedNodeIds);
-                    tempData.LabyrinthRelicPassiveParameter = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
-                        req.LabyrinthRelicIds,
-                        req.GetLabyrinthOwnedUnits(tempData.playerList),
-                        req.LabyrinthAlphaRupee);
+                    tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                        LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
+                            req.LabyrinthEnhancedNodeIds),
+                        LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
+                            req.LabyrinthRelicIds,
+                            req.GetLabyrinthOwnedUnits(tempData.playerList),
+                            req.LabyrinthAlphaRupee));
                     tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                         req.LabyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
@@ -963,7 +966,6 @@ namespace Elements
             unitCtrl.IsShadow = !isplayer &&
                 ((UnitUtility.IsPersonUnit(unitParameter.MasterData.UnitId) && !staticBattleManager.IsDefenceReplayMode) ||
                  unitParameter.MasterData.VisualChangeFlag == 1);
-            //unitCtrl.IsOther = !isplayer;
             unitCtrl.unitData = data;
             battleSpineController.gameObject.transform.SetParent(unitCtrl.transform.TargetTransform, false);
             //battleSpineController.gameObject.name = "rotate_center";
@@ -984,14 +986,10 @@ namespace Elements
             //battleProcessor.AddUnitSkillUseCount(ref unitCtrl.SkillUseCount, pPararm.MasterData.PrefabId);
             PCRCaculator.UnitData unitData = isplayer ? tempData.playerList[idx] : tempData.enemyList[idx];
 
-            unitCtrl.Initialize(
-                unitParameter,
-                unitData,
+            var extra = new ExtraEnhanceParameterContainer(
                 isplayer ? PlayerTeamEnhanceForCurrentBattle : EnemyTeamEnhanceForCurrentBattle,
-                false,
-                true,
-                labyrinthEnhanceParameter: isplayer ? tempData.LabyrinthEnhanceParameter : null,
-                labyrinthRelicPassiveParameter: isplayer ? tempData.LabyrinthRelicPassiveParameter : null); // TODO hush add _teamEnhanceParameter
+                isplayer ? tempData.LabyrinthEnhanceParameter : null);
+            unitCtrl.Initialize(unitParameter, !isplayer, true, false, extra, unitData);
             unitCtrl.BattleStartProcess(respawnPos);
             //callBack.Call<UnitCtrl>(unitCtrl);
             //if (!IsAutoMode && isplayer)
@@ -1437,8 +1435,7 @@ namespace Elements
         public int LabyrinthQuestId;
         public int LabyrinthDifficulty;
         public int LabyrinthExtraEffectContentType;
-        public IReadOnlyDictionary<eParamType, long> LabyrinthEnhanceParameter;
-        public IReadOnlyDictionary<eParamType, long> LabyrinthRelicPassiveParameter;
+        public LabyrinthEnhanceParameter LabyrinthEnhanceParameter;
         public IReadOnlyList<LabyrinthRelicBattleSkillSpec> LabyrinthRelicBattleSkillSpecs = Array.Empty<LabyrinthRelicBattleSkillSpec>();
         public IReadOnlyDictionary<int, int> LabyrinthRelicMarkCounts = new Dictionary<int, int>();
         public int LabyrinthRelicSkillEnemyId;

@@ -6323,7 +6323,9 @@ namespace Elements.Battle
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
-                unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
+                var extra = new ExtraEnhanceParameterContainer(teamEnhance,
+                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     _summonData.ConsiderEquipmentAndBonus ? (
                         MainManager.Instance.PlayerSetting.exDivisionFixed ?
@@ -6331,8 +6333,6 @@ namespace Elements.Battle
                         new BaseData()
                         // MainManager.Instance.UnitRarityDic[_summonData.Owner.UnitId].GetEXSkillValueNoEv(unitData_my)
                     ) : null,
-                    labyrinthEnhanceParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null,
-                    labyrinthRelicPassiveParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthRelicPassiveParameter : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
                 if (!flag)

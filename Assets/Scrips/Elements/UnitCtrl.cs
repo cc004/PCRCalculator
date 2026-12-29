@@ -2482,15 +2482,13 @@ this.updateCurColor();
         public float lossyx;
         public void Initialize(
           UnitParameter _data,
-          PCRCaculator.UnitData unitData_my,
-          TeamEnhanceParameter _teamEnhanceParameter,
           bool _isOther,
           bool _isFirstWave,
-          bool _isGaugeAlwaysVisible = false,
+          bool _isGaugeAlwaysVisible,
+          ExtraEnhanceParameterContainer _extraEnhanceParameterContainer,
+          PCRCaculator.UnitData unitData_my,
           BaseData additional = null,
           BaseData exOverride = null,
-          IReadOnlyDictionary<eParamType, long> labyrinthEnhanceParameter = null,
-          IReadOnlyDictionary<eParamType, long> labyrinthRelicPassiveParameter = null,
           SummonAction.eSummonType summonType = SummonAction.eSummonType.NONE)
         {
             SummonType = summonType;
@@ -3064,15 +3062,19 @@ this.updateCurColor();
                 OnDamage2 += GuildCalculator.Instance.RefreshTotalDamage;
             }
 
-            // TODO where is position?
-            var teamEnhanceParameter = _teamEnhanceParameter;
-            teamEnhanceParameter?.UpdateCombinedData();
-            setAdditiveAtkForTalentLevel(teamEnhanceParameter);
-            SetTalentEnhance(teamEnhanceParameter);
-            setRoleEnhance(teamEnhanceParameter);
-            SetConnectRankStatus(_data, 0); // TODO systemId in 讨魔战线, connect rank bonus diff
-            SetLabyrinthEnhance(labyrinthEnhanceParameter);
-            SetLabyrinthRelicPassiveEnhance(labyrinthRelicPassiveParameter);
+            SetEnhanceData(_extraEnhanceParameterContainer.TeamEnhanceParameter);
+            var labyrinth = _extraEnhanceParameterContainer.LabyrinthEnhanceParameter;
+            SetContentsEnhanceData(labyrinth);
+            SetTeamEnhanceData(labyrinth);
+            SetConnectRankStatus(_data, 0);
+        }
+
+        private void SetEnhanceData(TeamEnhanceParameter _enhanceParameter)
+        {
+            _enhanceParameter?.UpdateCombinedData();
+            setAdditiveAtkForTalentLevel(_enhanceParameter);
+            setKnightEnhance(_enhanceParameter);
+            setRoleEnhance(_enhanceParameter);
         }
 
         public int UnitIdForActionPattern
@@ -3157,19 +3159,10 @@ this.updateCurColor();
         private Dictionary<eParamType, long> roleBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> connectRankBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> labyrinthBuffParameter = new Dictionary<eParamType, long>();
-        private Dictionary<eParamType, long> labyrinthRelicPassiveParameter = new Dictionary<eParamType, long>();
-
-        private enum PassiveEnhanceType
-        {
-            Knight = 0,
-            Role = 1,
-            Labyrinth = 2,
-            LabyrinthRelic = 3,
-        }
-
+        private LabyrinthEnhanceParameter relicEnhanceParameter;
 
         // RVA: 0x2851D88 Offset: 0x2851D88 VA: 0x2851D88
-        public void SetTalentEnhance(TeamEnhanceParameter _teamEnhanceParameter)
+        private void setKnightEnhance(TeamEnhanceParameter _teamEnhanceParameter)
         {
             if (_teamEnhanceParameter == null || this?.TalentIds == null || this.TalentIds.Count < 1)
                 return;
@@ -3252,28 +3245,27 @@ this.updateCurColor();
             }
         }
 
-        public void SetLabyrinthEnhance(IReadOnlyDictionary<eParamType, long> enhanceParameter)
+        private void SetContentsEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
         {
-            labyrinthBuffParameter.Clear();
-            if (enhanceParameter == null)
+            setLabyrinthEnhance(_enhanceParameter);
+        }
+
+        private void setLabyrinthEnhance(LabyrinthEnhanceParameter _enhanceParameter)
+        {
+            if (_enhanceParameter == null)
                 return;
 
-            foreach (var pair in enhanceParameter)
+            foreach (var pair in _enhanceParameter.LabyrinthBuffParameterDictionary)
             {
-                labyrinthBuffParameter[pair.Key] = pair.Value;
+                labyrinthBuffParameter.TryGetValue(pair.Key, out long current);
+                labyrinthBuffParameter[pair.Key] = unchecked(current + (long)pair.Value);
             }
         }
 
-        public void SetLabyrinthRelicPassiveEnhance(IReadOnlyDictionary<eParamType, long> passiveParameter)
+        private void SetTeamEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
         {
-            labyrinthRelicPassiveParameter.Clear();
-            if (passiveParameter == null)
-                return;
-
-            foreach (var pair in passiveParameter)
-            {
-                labyrinthRelicPassiveParameter[pair.Key] = pair.Value;
-            }
+            // Relics keep the source until passive application, unlike the copied node values.
+            relicEnhanceParameter = _enhanceParameter;
         }
 
         /// <summary>
@@ -3299,9 +3291,9 @@ this.updateCurColor();
 
             applyConnectRankEnhance(_isFirst);
 
-            applyLabyrinthEnhance(_isFirst);
+            applyLabyrinthEnchnce(_isFirst);
 
-            applyLabyrinthRelicPassiveEnhance(_isFirst);
+            ApplyRelicPassiveSkill(_isFirst, _considerEquipmentAndBonus);
 
             MaxHpAfterPassive = MaxHp;
 
@@ -3343,7 +3335,7 @@ this.updateCurColor();
                     pair.Value,  // int 类型，会自动转换为 long
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    PassiveEnhanceType.Knight
+                    UnitDefine.eParameterEnhanceType.KNIGHT_ENHANCE
                 );
             }
 
@@ -3371,7 +3363,7 @@ this.updateCurColor();
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    PassiveEnhanceType.Role
+                    UnitDefine.eParameterEnhanceType.ROLE
                 );
             }
 
@@ -3390,12 +3382,12 @@ this.updateCurColor();
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    PassiveEnhanceType.Role
+                    UnitDefine.eParameterEnhanceType.ROLE
                 );
             }
         }
 
-        private void applyLabyrinthEnhance(bool _first)
+        private void applyLabyrinthEnchnce(bool _first)
         {
             if (labyrinthBuffParameter == null)
                 return;
@@ -3408,41 +3400,41 @@ this.updateCurColor();
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    PassiveEnhanceType.Labyrinth
+                    UnitDefine.eParameterEnhanceType.LABYRINTH
                 );
             }
         }
 
-        private void applyLabyrinthRelicPassiveEnhance(bool _first)
+        private void ApplyRelicPassiveSkill(bool _isFirst, bool _considerEquipmentAndBonus)
         {
-            if (labyrinthRelicPassiveParameter == null)
+            if (relicEnhanceParameter == null)
                 return;
 
             bool isClanBattleOrSekaiEnemy = IsClanBattleOrSekaiEnemy;
-            foreach (KeyValuePair<eParamType, long> pair in labyrinthRelicPassiveParameter)
+            foreach (var pair in relicEnhanceParameter.LabyrinthRelicPassiveParameter)
             {
                 ApplyEnhanceValue(
                     pair.Key,
                     pair.Value,
-                    _first,
+                    _isFirst,
                     isClanBattleOrSekaiEnemy,
-                    PassiveEnhanceType.LabyrinthRelic
+                    UnitDefine.eParameterEnhanceType.RELIC
                 );
             }
         }
 
-        private static bool UsesFixedEnhanceValue(PassiveEnhanceType enhanceType)
+        private static bool UsesFixedEnhanceValue(UnitDefine.eParameterEnhanceType enhanceType)
         {
             return (((int)enhanceType) & ~1) == 2;
         }
 
-        private static bool UsesPermyriadEnhanceField(PassiveEnhanceType enhanceType)
+        private static bool UsesPermyriadEnhanceField(UnitDefine.eParameterEnhanceType enhanceType)
         {
             return (((int)enhanceType) | 2) == 3;
         }
 
         // RVA: 0x284D25C Offset: 0x284D25C VA: 0x284D25C
-        private void ApplyEnhanceValue(eParamType _buffType, long _value, bool _first, bool _isImmutableMaxHp, PassiveEnhanceType _enhanceType)
+        private void ApplyEnhanceValue(eParamType _buffType, long _value, bool _first, bool _isImmutableMaxHp, UnitDefine.eParameterEnhanceType _enhanceType)
         {
             switch (_buffType)
             {
@@ -3452,7 +3444,7 @@ this.updateCurColor();
                         long currentMaxHp = MaxHp;
                         long startMaxHp = StartMaxHP;
                         // 计算新的最大生命值
-                        MaxHp = currentMaxHp + (long)Math.Ceiling((startMaxHp * _value) / 10000.0);
+                        MaxHp = currentMaxHp + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMaxHp * _value) / 10000d));
 
                         // 按比例调整当前生命值
                         long startHpWithoutPassive = StartHpWithoutPassive;
@@ -3463,37 +3455,37 @@ this.updateCurColor();
                 case eParamType.ATK:  // 2
                     LongWithEx currentAtk = Atk;
                     long startAtk = StartAtk;
-                    Atk = currentAtk + (long)Math.Ceiling((startAtk * _value) / 10000.0);
+                    Atk = currentAtk + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startAtk * _value) / 10000d));
                     break;
 
                 case eParamType.DEF:  // 3
                     LongWithEx currentDef = Def;
                     long startDef = StartDef;
-                    Def = currentDef + (long)Math.Ceiling((startDef * _value) / 10000.0);
+                    Def = currentDef + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startDef * _value) / 10000d));
                     break;
 
                 case eParamType.MAGIC_ATK:  // 4
                     LongWithEx currentMagicStr = MagicStr;
                     long startMagicStr = StartMagicStr;
-                    MagicStr = currentMagicStr + (long)Math.Ceiling((startMagicStr * _value) / 10000.0);
+                    MagicStr = currentMagicStr + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMagicStr * _value) / 10000d));
                     break;
 
                 case eParamType.MAGIC_DEF:  // 5
                     LongWithEx currentMagicDef = MagicDef;
                     long startMagicDef = StartMagicDef;
-                    MagicDef = currentMagicDef + (long)Math.Ceiling((startMagicDef * _value) / 10000.0);
+                    MagicDef = currentMagicDef + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMagicDef * _value) / 10000d));
                     break;
 
                 case eParamType.PHYSICAL_CRITICAL:  // 6
                     long currentPhysicalCritical = PhysicalCritical;
                     long startPhysicalCritical = StartPhysicalCritical;
-                    PhysicalCritical = currentPhysicalCritical + (long)Math.Ceiling((startPhysicalCritical * _value) / 10000.0);
+                    PhysicalCritical = currentPhysicalCritical + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startPhysicalCritical * _value) / 10000d));
                     break;
 
                 case eParamType.MAGIC_CRITICAL:  // 7
                     long currentMagicCritical = MagicCritical;
                     long startMagicCritical = StartMagicCritical;
-                    MagicCritical = currentMagicCritical + (long)Math.Ceiling((startMagicCritical * _value) / 10000.0);
+                    MagicCritical = currentMagicCritical + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMagicCritical * _value) / 10000d));
                     break;
 
                 case eParamType.DODGE:  // 8
@@ -3507,13 +3499,13 @@ this.updateCurColor();
                 case eParamType.WAVE_HP_RECOVERY:  // 10
                     long currentWaveHpRecovery = WaveHpRecovery;
                     long startWaveHpRecovery = StartWaveHpRecovery;
-                    WaveHpRecovery = currentWaveHpRecovery + (long)Math.Ceiling((startWaveHpRecovery * _value) / 10000.0);
+                    WaveHpRecovery = currentWaveHpRecovery + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startWaveHpRecovery * _value) / 10000d));
                     break;
 
                 case eParamType.WAVE_ENERGY_RECOVERY:  // 11
                     long currentWaveEnergyRecovery = WaveEnergyRecovery;
                     long startWaveEnergyRecovery = StartWaveEnergyRecovery;
-                    WaveEnergyRecovery = currentWaveEnergyRecovery + (long)Math.Ceiling((startWaveEnergyRecovery * _value) / 10000.0);
+                    WaveEnergyRecovery = currentWaveEnergyRecovery + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startWaveEnergyRecovery * _value) / 10000d));
                     break;
 
                 case eParamType.PHYSICAL_PENETRATE:  // 12
@@ -3525,7 +3517,7 @@ this.updateCurColor();
                     {
                         long currentPhysicalPenetrate = PhysicalPenetrate;
                         long startPhysicalPenetrate = StartPhysicalPenetrate;
-                        PhysicalPenetrate = currentPhysicalPenetrate + (long)Math.Ceiling((startPhysicalPenetrate * _value) / 10000.0);
+                        PhysicalPenetrate = currentPhysicalPenetrate + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startPhysicalPenetrate * _value) / 10000d));
                     }
                     break;
 
@@ -3538,7 +3530,7 @@ this.updateCurColor();
                     {
                         long currentMagicPenetrate = MagicPenetrate;
                         long startMagicPenetrate = StartMagicPenetrate;
-                        MagicPenetrate = currentMagicPenetrate + (long)Math.Ceiling((startMagicPenetrate * _value) / 10000.0);
+                        MagicPenetrate = currentMagicPenetrate + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMagicPenetrate * _value) / 10000d));
                     }
                     break;
 
