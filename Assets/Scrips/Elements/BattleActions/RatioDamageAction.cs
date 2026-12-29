@@ -87,7 +87,8 @@ namespace Elements
                 LifeSteal = _source.IsPartsBoss ? parts.GetLifeStealZero() : (int)_source.LifeStealZero,
                 ActionType = eActionType.RATIO_DAMAGE,
                 IsAlwaysChargeEnegry = IsAlwaysChargeEnegry,
-                OverrideDamageLimit = override_damage
+                OverrideDamageLimit = override_damage,
+                IgnoreStrikeBackAndAllUnitDamageCutTrigger = IgnoreTriggerCausedByTrigger
             };
             UnitCtrl owner = _target.Owner;
             DamageData _damageData = damageData;

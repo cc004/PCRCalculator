@@ -43,9 +43,18 @@ namespace PCRCaculator.Battle
         PHYSICAL_CRITICAL_DAMAGE_RATE = 11,
         [Description("魔法暴击伤害")]
         MAGIC_CRITICAL_DAMAGE_RATE = 12,
-        
+        ACCURACY = 13,
+        RECEIVE_CRITICAL_DAMAGE_RATE = 14,
+        RECEIVE_PHYSICAL_AND_MAGIC_DAMAGE_PERCENT = 15,
+        RECEIVE_PHYSICAL_DAMAGE_PERCENT = 16,
+        RECEIVE_MAGIC_DAMAGE_PERCENT = 17,
+        PHYSICAL_DAMAGE_UP_PERCENT = 18,
+        MAGIC_DAMAGE_UP_PERCENT = 19,
+        MAX_HP = 100,
+        BUFF_ENHANCE = 200,
+        NUM = 201,
         [Description("NONE")]
-        NONE = 13
+        NONE = 201,
     }
     public enum DirectionType 
     {
@@ -76,13 +85,13 @@ namespace PCRCaculator.Battle
         [Description("抵挡物理伤害")]
         GUARD_ATK = 1,
         [Description("抵挡魔法伤害")]
-        GUARG_MGC = 2,
+        GUARD_MGC = 2,
         [Description("吸收物理伤害")]
         DRAIN_ATK = 3,
         [Description("吸收魔法伤害")]
         DRAIN_MGC = 4,
         [Description("抵挡伤害")]
-        GUANG_BOTH = 5,
+        GUARD_BOTH = 5,
         [Description("吸收伤害")]
         DRAIN_BOTH = 6,
         [Description("加速")]
@@ -102,7 +111,7 @@ namespace PCRCaculator.Battle
         [Description("侵占")]
         CONVERT = 14,
         [Description("黑暗")]
-        DARK = 15,
+        PHYSICS_DARK = 15,
         [Description("沉默")]
         SILENCE = 16,
         [Description("束缚")]
@@ -120,153 +129,174 @@ namespace PCRCaculator.Battle
         [Description("无异常状态")]
         NO_ABNORMAL = 23,
         [Description("无DEBUFF")]
-        NO_DEBUFF = 24,
-        [Description("连续攻击附近")]
-        CONTINUOUS_ATTACK_NEARBY = 25,
+        NO_DEBUF = 24,
         [Description("受伤增加")]
-        ACCUMULATIVE_DAMAGE = 26,
+        ACCUMULATIVE_DAMAGE = 25,
         [Description("嘲讽")]
-        DECOY = 27,
+        DECOY = 26,
         [Description("MIFUYU")]
-        MIFUYU = 28,
+        MIFUYU = 27,
         [Description("石化")]
-        STONE = 29,
+        STONE = 28,
         [Description("再生")]
-        REGENERATION = 30,
+        REGENERATION = 29,
         [Description("物理闪避")]
-        PHYSICS_DODGE = 31,
+        PHYSICS_DODGE = 30,
         [Description("混乱")]
-        CONFUSION = 32,
+        CONFUSION = 31,
         [Description("毒液")]
-        VENOM = 33,
+        VENOM = 32,
         [Description("次数黑暗")]
-        COUNT_BLIND = 34,
+        COUNT_BLIND = 33,
         [Description("减疗")]
-        INHIBIT_HEAL = 35,
+        INHIBIT_HEAL = 34,
         [Description("恐惧")]
-        FEAR = 36,
+        FEAR = 35,
         [Description("TP回复")]
-        TP_REGENERATION = 37,
+        TP_REGENERATION = 36,
         [Description("妖法")]
-        HEX = 38,
+        HEX = 37,
         [Description("虚弱")]
-        FAINT = 39,
+        FAINT = 38,
         [Description("伤害无效")]
-        PARTS_NO_DAMAGE = 40,
+        PARTS_NO_DAMAGE = 39,
         [Description("补偿")]
-        COMPENSATION = 41,
+        COMPENSATION = 40,
         [Description("减少物理伤害")]
-        CUT_ATK_DAMAGE = 42,
+        CUT_ATK_DAMAGE = 41,
         [Description("减少魔法伤害")]
-        CUT_MGC_DAMAGE = 43,
+        CUT_MGC_DAMAGE = 42,
         [Description("减少伤害")]
-        CUT_ALL_DAMAGE = 44,
+        CUT_ALL_DAMAGE = 43,
         [Description("物理对数盾")]
-        LOG_ATK_BARRIR = 45,
+        LOG_ATK_BARRIER = 44,
         [Description("魔法对数盾")]
-        LOG_MGC_BARRIR = 46,
+        LOG_MGC_BARRIER = 45,
         [Description("对数盾")]
-        LOG_ALL_BARRIR = 47,
-        //NUM = 48,
-        //TOP = 1,
-        //END = 47
+        LOG_ALL_BARRIER = 46,
+        PAUSE_ACTION = 47,
+        UB_SILENCE = 48,
+        MAGIC_DARK = 49,
+        HEAL_DOWN = 50,
+        NPC_STUN = 51,
+        DECREASE_HEAL = 52,
+        POISON_BY_BEHAVIOUR = 53,
+        CRYSTALIZE = 54,
+        DAMAGE_LIMIT_ATK = 55,
+        DAMAGE_LIMIT_MGC = 56,
+        DAMAGE_LIMIT_ALL = 57,
+        STUN2 = 58,
+        POISON2 = 59,
+        CURSE2 = 60,
+        CONFUSION2 = 61,
+        NO_DAMAGE_MOTION2 = 62,
+        REGENERATION2 = 63,
+        TP_REGENERATION2 = 64,
+        SLOW_OVERLAP = 65,
+        HASTE_OVERLAP = 66,
+        SPY = 67,
+        ENERGY_DAMAGE_REDUCE = 68,
+        BLACK_FRAME = 69,
+        UNABLE_STATE_GUARD = 70,
+        FLIGHT = 71,
+        ACCUMULATIVE_DAMAGE_FOR_ALL_ENEMY = 72,
+        WORLD_LIGHTNING = 73,
+        MAGIC_DODGE = 74,
+        TAUNT = 75,
+        HP_LOWER_LIMIT = 76,
+        CHAINED_ACN = 77,
+        PUPPET = 78,
+        DISABLE_HEAL = 79,
+        RATIO_SLIP = 80,
+        ALL_FEAR = 82,
+        REDUCTION_ATK_DAMAGE = 83,
+        REDUCTION_MGC_DAMAGE = 84,
+        REDUCTION_ALL_DAMAGE = 85,
     }
     public enum eAbnormalStateCategory
     {
-
         NONE = 0,
-
         DAMAGE_RESISTANCE_MGK = 1,
-
         DAMAGE_RESISTANCE_ATK = 2,
-
         DAMAGE_RESISTANCE_BOTH = 3,
-
         POISON = 4,
-
         BURN = 5,
-
         CURSE = 6,
-
         SPEED = 7,
-
         FREEZE = 8,
-
         PARALYSIS = 9,
-
         STUN = 10,
-
         DETAIN = 11,
-
         CONVERT = 12,
-
         SILENCE = 13,
-
-        DARK = 14,
-
-        MIFUYU = 15,
-
-        DECOY = 16,
-
-        NO_DAMAGE = 17,
-
-        NO_ABNORMAL = 18,
-
-        NO_DEBUF = 19,
-
-        SLEEP = 20,
-
-        CHAINED = 21,
-
-        CONTINUOUS_ATTACK_NEARBY = 22,
-
+        PHYSICAL_DARK = 14,
+        MAGIC_DARK = 15,
+        MIFUYU = 16,
+        DECOY = 17,
+        NO_DAMAGE = 18,
+        NO_ABNORMAL = 19,
+        NO_DEBUF = 20,
+        SLEEP = 21,
+        CHAINED = 22,
         ACCUMULATIVE_DAMAGE = 23,
-
         NO_EFFECT_SLIP_DAMAGE = 24,
-
         STONE = 25,
-
         REGENERATION = 26,
-
         PHYSICS_DODGE = 27,
-
         CONFUSION = 28,
-
         VENOM = 29,
-
         COUNT_BLIND = 30,
-
         INHIBIT_HEAL = 31,
-
         FEAR = 32,
-
         TP_REGENERATION = 33,
-
         HEX = 34,
-
         FAINT = 35,
-
         PARTS_NO_DAMAGE = 36,
-
         COMPENSATION = 37,
-
         CUT_ATK_DAMAGE = 38,
-
         CUT_MGC_DAMAGE = 39,
-
         CUT_ALL_DAMAGE = 40,
-
         LOG_ATK_BARRIR = 41,
-
         LOG_MGC_BARRIR = 42,
-
         LOG_ALL_BARRIR = 43,
-
-        NUM = 44,
-
+        PAUSE_ACTION = 44,
+        UB_SILENCE = 45,
+        HEAL_DOWN = 46,
+        NPC_STUN = 47,
+        DECREASE_HEAL = 48,
+        POISON_BY_BEHAVIOUR = 49,
+        CRYSTALIZE = 50,
+        DAMAGE_LIMIT_ALL = 51,
+        DAMAGE_LIMIT_MGC = 52,
+        DAMAGE_LIMIT_ATK = 53,
+        STUN2 = 54,
+        POISON2 = 55,
+        CURSE2 = 56,
+        CONFUSION2 = 57,
+        NO_DAMAGE2 = 58,
+        REGENERATION2 = 59,
+        TP_REGENERATION2 = 60,
+        SPEED_OVERLAP = 61,
+        SPY = 62,
+        ENERGY_DAMAGE_REDUCE = 63,
+        BLACK_FRAME = 64,
+        FLIGHT = 65,
+        ACCUMULATIVE_DAMAGE_FOR_ALL_ENEMY = 66,
+        TAUNT = 67,
+        WORLD_LIGHTNING = 68,
+        MAGIC_DODGE = 69,
+        HP_LOWER_LIMIT = 70,
+        CHAINED_ACN = 71,
+        PUPPET = 72,
+        DISABLE_HEAL = 73,
+        RATIO_SLIP = 74,
+        ALL_FEAR = 75,
+        REDUCTION_ATK_DAMAGE = 76,
+        REDUCTION_MGC_DAMAGE = 77,
+        REDUCTION_ALL_DAMAGE = 78,
+        NUM = 79,
         TOP = 0,
-
-        END = 43
+        END = 78,
     }
     public enum eAccumulativeDamageType { FIXED = 1, PERCENTAGE = 2 }
     public enum eActionState
@@ -959,10 +989,54 @@ namespace PCRCaculator.Battle
         ALL = 3 }
     public enum eWeaponSeType
     {
-        DEAULT = 0, KNUCKLE = 1, SHORTSWORD = 2, AX = 3, SWORD = 4, LONGSWORD = 5, SPEAR = 6, WAND = 7, ARROW = 8, DAGGER = 9,
-        LONGSWORD_2 = 10, SCRATCH_1 = 11, SCRATCH_2 = 12, HAMMER = 13, BITE = 14, COMMON_SMALL = 15,
-        COMMON_LARGE = 16, EXPLOSION = 17, WAND_KIMONO = 18, SWORD_KIMONO = 19, NO_WAND_WITCH = 20,
-        WAND_2 = 21, NO_WANO_WITCH_2 = 22
+        DEFAULT = (int)Elements.SystemIdDefine.eWeaponSeType.DEFAULT,
+        KNUCKLE = (int)Elements.SystemIdDefine.eWeaponSeType.KNUCKLE,
+        SHORTSWORD = (int)Elements.SystemIdDefine.eWeaponSeType.SHORTSWORD,
+        AX = (int)Elements.SystemIdDefine.eWeaponSeType.AX,
+        SWORD = (int)Elements.SystemIdDefine.eWeaponSeType.SWORD,
+        LONGSWORD = (int)Elements.SystemIdDefine.eWeaponSeType.LONGSWORD,
+        SPEAR = (int)Elements.SystemIdDefine.eWeaponSeType.SPEAR,
+        WAND = (int)Elements.SystemIdDefine.eWeaponSeType.WAND,
+        ARROW = (int)Elements.SystemIdDefine.eWeaponSeType.ARROW,
+        DAGGER = (int)Elements.SystemIdDefine.eWeaponSeType.DAGGER,
+        LONGSWORD_2 = (int)Elements.SystemIdDefine.eWeaponSeType.LONGSWORD_2,
+        SCRATCH_1 = (int)Elements.SystemIdDefine.eWeaponSeType.SCRATCH_1,
+        SCRATCH_2 = (int)Elements.SystemIdDefine.eWeaponSeType.SCRATCH_2,
+        HAMMER = (int)Elements.SystemIdDefine.eWeaponSeType.HAMMER,
+        BITE = (int)Elements.SystemIdDefine.eWeaponSeType.BITE,
+        COMMON_SMALL = (int)Elements.SystemIdDefine.eWeaponSeType.COMMON_SMALL,
+        COMMON_LARGE = (int)Elements.SystemIdDefine.eWeaponSeType.COMMON_LARGE,
+        EXPLOSION = (int)Elements.SystemIdDefine.eWeaponSeType.EXPLOSION,
+        WAND_KIMONO = (int)Elements.SystemIdDefine.eWeaponSeType.WAND_KIMONO,
+        SWORD_KIMONO = (int)Elements.SystemIdDefine.eWeaponSeType.SWORD_KIMONO,
+        NO_WAND_WITCH = (int)Elements.SystemIdDefine.eWeaponSeType.NO_WAND_WITCH,
+        WAND_2 = (int)Elements.SystemIdDefine.eWeaponSeType.WAND_2,
+        NO_WAND_WITCH_2 = (int)Elements.SystemIdDefine.eWeaponSeType.NO_WAND_WITCH_2,
+        DUALSWORD = (int)Elements.SystemIdDefine.eWeaponSeType.DUALSWORD,
+        FLAIL = (int)Elements.SystemIdDefine.eWeaponSeType.FLAIL,
+        WAND_3 = (int)Elements.SystemIdDefine.eWeaponSeType.WAND_3,
+        AX_KIMONO = (int)Elements.SystemIdDefine.eWeaponSeType.AX_KIMONO,
+        DAGGER_2 = (int)Elements.SystemIdDefine.eWeaponSeType.DAGGER_2,
+        DUALKNUCKLE = (int)Elements.SystemIdDefine.eWeaponSeType.DUALKNUCKLE,
+        SLINGSHOT = (int)Elements.SystemIdDefine.eWeaponSeType.SLINGSHOT,
+        GLORY_SWORD = (int)Elements.SystemIdDefine.eWeaponSeType.GLORY_SWORD,
+        CROSSBOW = (int)Elements.SystemIdDefine.eWeaponSeType.CROSSBOW,
+        SHORTSWORD_2 = (int)Elements.SystemIdDefine.eWeaponSeType.SHORTSWORD_2,
+        KARIN = (int)Elements.SystemIdDefine.eWeaponSeType.KARIN,
+        AX_FURISODE = (int)Elements.SystemIdDefine.eWeaponSeType.AX_FURISODE,
+        FLAG = (int)Elements.SystemIdDefine.eWeaponSeType.FLAG,
+        SWORD_2 = (int)Elements.SystemIdDefine.eWeaponSeType.SWORD_2,
+        LONGSWORD_3 = (int)Elements.SystemIdDefine.eWeaponSeType.LONGSWORD_3,
+        WAND_4 = (int)Elements.SystemIdDefine.eWeaponSeType.WAND_4,
+        WING = (int)Elements.SystemIdDefine.eWeaponSeType.WING,
+        AMES = (int)Elements.SystemIdDefine.eWeaponSeType.AMES,
+        KAISER = (int)Elements.SystemIdDefine.eWeaponSeType.KAISER,
+        MITSUKI_NY = (int)Elements.SystemIdDefine.eWeaponSeType.MITSUKI_NY,
+        SPEAR_KIMONO = (int)Elements.SystemIdDefine.eWeaponSeType.SPEAR_KIMONO,
+        MISORA = (int)Elements.SystemIdDefine.eWeaponSeType.MISORA,
+        VIKALA = (int)Elements.SystemIdDefine.eWeaponSeType.VIKALA,
+        WATER_GUN = (int)Elements.SystemIdDefine.eWeaponSeType.WATER_GUN,
+        SWIM_WAND_1 = (int)Elements.SystemIdDefine.eWeaponSeType.SWIM_WAND_1,
     }
     public enum eWeaponMotionType
     {
