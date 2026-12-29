@@ -10850,13 +10850,19 @@ this.updateCurColor();
 
             if (_energyAdd)
             {
+                _energyChargeMultiple = Math.Max(_energyChargeMultiple, 0d);
+                // 国服按动作类型判断持续伤害，攻击领域同样不计入技能的受击回能累计。
+                bool isSlipAction = _damageData.ActionType == eActionType.SLIP_DAMAGE ||
+                    _damageData.ActionType == eActionType.ATTACK_FIELD ||
+                    _damageData.ActionType == eActionType.INHIBIT_HEAL ||
+                    _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
                 if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
                 {
                     var energy = BattleUtil.DamageEnergy(b, SkillStackValDmg);
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, _damageData.IsSlipDamage, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
                 }
                 else
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, SkillStackValDmg), _damageData.IsSlipDamage, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, SkillStackValDmg), isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
             }
 
             if (num5 <= 0.0 && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)

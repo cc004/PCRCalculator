@@ -57,6 +57,25 @@ void CheckInvertedHeal()
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
+        foreach (double multiplier in new[] { -.25d, 0d, .25d })
+        {
+            double before = unit.Energy;
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true },
+                false, 0, _skill: new Skill(), _energyChargeMultiple: multiplier);
+            Check((double)unit.Energy == before + (multiplier > 0 ? .25d : 0d), $"damage TP multiplier {multiplier}");
+        }
+
+        foreach (var (type, tracked) in new[] { (eActionType.RATIO_DAMAGE, true), (eActionType.ATTACK_FIELD, false),
+            (eActionType.SLIP_DAMAGE, false), (eActionType.INHIBIT_HEAL, false), (eActionType.DAMAGE_BY_ATTACK, false) })
+        {
+            var shared = new Skill();
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData, ActionType = type, Damage = 100,
+                IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: shared);
+            Check(shared.AccumulatedTpRecovery.ContainsKey(unit) == tracked, $"{type}: damage TP counted per skill is {tracked}");
+        }
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)9925L);
+
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = true;
         Hit(0, true, 0);
         Hit(1e-17, true, 0);
