@@ -133,30 +133,31 @@ namespace Elements
                             ? ExecTime[index] : ActionExecTimeList[index].Time);
                         rule = settings.AttackRule(_source, _target.Owner, _skill, frame, true, out ruleNumber);
                     }
-                    bool guaranteedCritical = BattleUtil.GuaranteedCriticalSegment(x, index);
-                    float criticalRate = guaranteedCritical ? 1f : damageData.CriticalRateForLogBarrier;
-                    var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
-                    float num2 = BattleManager.DrawRoll(ref data);
                     var criticalData = new CriticalData();
+                    float criticalRate = damageData.CriticalRateForLogBarrier;
+                    var data = new RandomData(_source, _target.Owner, ActionId, 1, criticalRate, damageData.CriticalDamageRate);
+                    float roll = BattleManager.DrawRoll(ref data);
                     criticalData.ExpectedDamageForEnergyCalc = criticalData.ExpectedDamage = BattleUtil.DoubleToLong(
                         damageData.TotalDamageForLogBarrier * ActionExecTimeList[index].Weight / ActionWeightSum);
                     criticalData.ExpectedDamageNotCritical = criticalData.ExpectedDamage;
+                    bool rolledCritical = BattleUtil.LessThanOrApproximately(roll, criticalRate)
+                        && !BattleUtil.Approximately(damageData.CriticalDamageRate, 0d)
+                        && !BattleUtil.Approximately(criticalRate, 0f);
+                    bool guaranteedCritical = BattleUtil.GuaranteedCriticalSegment(x, index);
+                    criticalData.IsCritical = rolledCritical || guaranteedCritical;
                     if (guaranteedCritical)
                     {
+                        data.targetResult = 1d;
                         criticalData.critVar = 1d;
-                        criticalData.IsCritical = true;
                     }
                     else if (BattleUtil.HasCriticalMultiplier(damageData.CriticalDamageRate))
                     {
-                        criticalData.IsCritical = rule?.ForcesCritical ?? global ?? BattleUtil.IsCritical(num2, criticalRate);
+                        criticalData.IsCritical = rule?.ForcesCritical ?? global ?? rolledCritical;
                         criticalData.critVar = BattleUtil.CriticalVariable(criticalRate, criticalData.IsCritical,
                             rule != null || global.HasValue, data.id);
                     }
                     else
-                    {
                         criticalData.critVar = 0d;
-                        criticalData.IsCritical = false;
-                    }
 
                     if (BattleManager.OnCallRandom != null)
                     {
