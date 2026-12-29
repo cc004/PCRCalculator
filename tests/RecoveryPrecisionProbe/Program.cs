@@ -73,6 +73,97 @@ void CheckInvertedHeal()
 CheckInvertedHeal();
 CheckUnableStateGuard();
 
+void CheckParameterFields()
+{
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var oldGame = MyGameCtrl.Instance;
+    var oldBattle = BattleManager.Instance;
+    var oldMain = MainManager.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+        MainManager.Instance = new MainManager();
+        typeof(MainManager).GetField("playerSetting", hidden)!.SetValue(MainManager.Instance, new PlayerSetting());
+        var unit = new UnitCtrl();
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        var battle = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(unit, battle);
+        typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 10000L);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+        unit.DummyPartsData = new BasePartsData { Owner = unit };
+        var turns = new CoroutineManager();
+        turns.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+        BattleManager.Instance = battle;
+        var marker = new UnitCtrl { IsOther = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+        unit.Atk = 1000;
+        var weaken = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.ATK, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        var resist = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(unit.DummyPartsData)!;
+        resist[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 0 };
+        weaken.OnEnter(unit.DummyPartsData);
+        Check((long)unit.Atk == 900, "enter the debuff field");
+        resist[0][UnitCtrl.BuffParamKind.ATK] = 30;
+        Check((long)BuffDebuffAction.CalculateBuffDebuffParam(unit.DummyPartsData, 100,
+            BuffDebuffAction.eChangeParameterType.FIXED, UnitCtrl.BuffParamKind.ATK, true) == -70, "the target gained resistance meanwhile");
+        weaken.OnExit(unit.DummyPartsData);
+        Check((long)unit.Atk == 1000, "leaving a field removes the amount applied on entry");
+
+        var stats = MyGameCtrl.Instance.BattleStats;
+        stats.LogLevel = BattleStatisticsLogLevel.BuffFlow | BattleStatisticsLogLevel.BossDef;
+        stats.Reset();
+        typeof(UnitCtrl).GetProperty("UnitId")!.SetValue(marker, 312345);
+        unit.IsOther = true;
+        unit.Def = 500;
+        var ordinary = unit.DummyPartsData;
+        var logged = new SourceLogPart { Owner = unit };
+        ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(logged)!)[0] = new();
+        unit.DummyPartsData = logged;
+        var corrode = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.DEF, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        marker.UnitName = "FieldCaster";
+#if ENABLE_THREADING && !REDUCE_ANALYSE
+        var descriptions = new List<string>();
+        unit.NoSkipOnBaseValueChanged = (id, kind, value, frame, text) => descriptions.Add(text);
+#endif
+        corrode.OnEnter(logged);
+        corrode.OnExit(logged);
+#if ENABLE_THREADING && !REDUCE_ANALYSE
+        Check(descriptions.Count == 2 && descriptions.All(text => text.StartsWith("FieldCaster")),
+            "both field events retain the caster in the defense graph");
+#endif
+        var bodyOnly = typeof(ChangeParameterFieldData).GetMethod("isEffectBossBodyOnly", hidden)!;
+        for (int i = 1; i <= 20; i++)
+        {
+            corrode.BuffParamKind = (UnitCtrl.BuffParamKind)i;
+            Check((bool)bodyOnly.Invoke(corrode, null)! == ((1039616 & (1 << i)) != 0), $"field part selection {i}");
+        }
+        Check(logged.Sources.Count == 2 && logged.Sources.All(from => from == null), "parameter fields log no source unit");
+        Check(stats.BossDefEvents.Count == 2 && stats.BossDefEvents.All(change => change.SourceUnitId == marker.UnitId) &&
+            stats.BuffDebuffEvents.Count > 0 && stats.BuffDebuffEvents.All(change => change.SourceUnitId == marker.UnitId),
+            "calculator statistics still name the field owner");
+    }
+    finally
+    {
+        BattleManager.Instance = oldBattle;
+        MainManager.Instance = oldMain;
+        MyGameCtrl.Instance = oldGame;
+    }
+}
+CheckParameterFields();
+
 void CheckUnableStateGuard()
 {
     var previous = BattleManager.Instance;
@@ -383,6 +474,17 @@ try
 finally { folder.Delete(true); }
 
 Console.WriteLine("PASS RecoveryPrecisionProbe");
+
+sealed class SourceLogPart : BasePartsData
+{
+    public readonly List<UnitCtrl> Sources = new();
+    public override void SetBuffDebuff(bool _enable, LongWithEx _value, UnitCtrl.BuffParamKind _kind,
+        UnitCtrl _source, BattleLogIntreface _battleLog, bool _additional, UnitCtrl _displaySource = null)
+    {
+        if (_kind != UnitCtrl.BuffParamKind.NUM) Sources.Add(_source);
+        base.SetBuffDebuff(_enable, _value, _kind, _source, _battleLog, _additional, _displaySource);
+    }
+}
 
 sealed class TestSource : IDataBaseManager
 {
