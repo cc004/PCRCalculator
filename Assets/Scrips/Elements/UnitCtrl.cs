@@ -6170,7 +6170,8 @@ this.updateCurColor();
             }
             GetCategoryDataSafe(abnormalStateCategory).enable = _enable;
             SetAbnormalStateSafe(_abnormalState, _enable);
-            if (_abnormalState == eAbnormalState.SPY)
+            if (_abnormalState == eAbnormalState.SPY || _abnormalState == eAbnormalState.NO_DAMAGE_MOTION ||
+                _abnormalState == eAbnormalState.NO_DAMAGE_MOTION2)
                 battleManager.QueueUpdateSkillTarget();
             string describe = $"{GetCategoryDataSafe(abnormalStateCategory).MainValue}";
             /*switch (_abnormalState)
@@ -8593,7 +8594,18 @@ this.updateCurColor();
         public int EtherealizationBothCount { get; set; }
 
         public AutoRevivalData AutoRevivalData { get; set; }
-        public bool IsUnbeatableForAutoRevival { get; set; }
+        private bool _isUnbeatableForAutoRevival;
+        public bool IsUnbeatableForAutoRevival
+        {
+            get => _isUnbeatableForAutoRevival;
+            set
+            {
+                if (_isUnbeatableForAutoRevival == value)
+                    return;
+                _isUnbeatableForAutoRevival = value;
+                battleManager?.QueueUpdateSkillTarget();
+            }
+        }
 
         private Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>> passiveSealDictionary { get; set; } = new Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>>();
 
@@ -14738,10 +14750,17 @@ this.updateCurColor();
         }
 
         //public void PlayDieEffect() => this.AppendCoroutine(this.CreatePrefabWithTime(this.dieEffects, _ignorePause: true), ePauseType.IGNORE_BLACK_OUT);
+        private bool _modeChangeUnableStateBarrier;
         public bool ModeChangeUnableStateBarrier
         {
-            get;
-            set;
+            get => _modeChangeUnableStateBarrier;
+            set
+            {
+                if (_modeChangeUnableStateBarrier == value)
+                    return;
+                _modeChangeUnableStateBarrier = value;
+                battleManager?.QueueUpdateSkillTarget();
+            }
         }
 
         public bool TriggerStealthUnableStateBarrier

@@ -16,7 +16,9 @@ internal static class WalkTargetCheck
         var battle = BattleManager.Instance = new BattleManager { skipping = true, UnitList = new(), EnemyList = new() };
         typeof(BattleManager).GetProperty("FieldDataDictionary", Hidden)!.SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>>());
         var turns = new CoroutineManager();
-        turns.Init(new());
+        var blackout = new List<UnitCtrl>();
+        turns.Init(blackout);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, blackout);
         typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
         var failures = new List<string>();
         void Check(bool condition, string reason) { if (!condition) failures.Add(reason); }
@@ -57,6 +59,49 @@ internal static class WalkTargetCheck
             actor.UpdateAttackTargetImpl(null);
             Check(actor.TargetEnemyList.SequenceEqual(new[] { near }), "a revealed target returns");
 
+            // The unit stays at the same X when its control immunity changes.
+            var fieldOwner = new UnitActionController { Owner = actor };
+            typeof(UnitActionController).GetField("staticBattleManager", Hidden)!.SetValue(fieldOwner, battle);
+            var poison = new DamageByBehaviourAction
+            {
+                ActionId = 116700103, ActionType = eActionType.DAMAGE_BY_ATTACK, ActionDetail1 = 1,
+                TargetAssignment = eTargetAssignment.OTHER_SIDE, ActionChildrenIndexes = new(), ActionEffectList = new(),
+                AbnormalStateFieldAction = new AbnormalStateFieldAction(),
+                Value = new() { [eValueNumber.VALUE_1] = 100, [eValueNumber.VALUE_3] = 18 }
+            };
+            poison.Initialize();
+            near.DummyPartsData.SetAbnormalResistId(0, true);
+            var field = new AbnormalStateFieldData
+            {
+                Source = actor, SourceActionController = fieldOwner, TargetAction = poison,
+                Skill = new Skill { SkillId = 1167001, ActionParameters = new() { poison } },
+                FieldTargetType = eFieldTargetType.ENEMY, TargetList = new(), Size = 250, StayTime = 18
+            };
+            battle.ExecField(field, 116700102);
+            turns._Update();
+            Check(field.TargetList.Count == 1 && near.IsAbnormalState(State.POISON_BY_BEHAVIOUR), "field applies action poison");
+            near.EnableAbnormalState(State.NO_DAMAGE_MOTION, true);
+            turns._Update();
+            Check(field.TargetList.Count == 0 && !field.TargetSet.Contains(near.DummyPartsData) &&
+                !near.IsAbnormalState(State.POISON_BY_BEHAVIOUR), "invulnerability releases a stationary target");
+            near.EnableAbnormalState(State.NO_DAMAGE_MOTION, false);
+            turns._Update();
+            Check(field.TargetList.Count == 1 && near.IsAbnormalState(State.POISON_BY_BEHAVIOUR), "poison returns after immunity");
+            near.ModeChangeUnableStateBarrier = true;
+            turns._Update();
+            Check(field.TargetList.Count == 0, "mode change removes the target without movement");
+            near.ModeChangeUnableStateBarrier = false;
+            turns._Update();
+            Check(field.TargetList.Count == 1, "the field resumes after the barrier");
+            near.IsUnbeatableForAutoRevival = true;
+            turns._Update();
+            Check(field.TargetList.Count == 0, "revival immunity releases the field target");
+            near.IsUnbeatableForAutoRevival = false;
+            turns._Update();
+            Check(field.TargetList.Count == 1, "a revived unit can reenter the field");
+            field.StopField(eTargetAssignment.ALL, false);
+            turns._Update();
+
             var veil = new EtherealizationAction
             {
                 ActionDetail1 = (int)EtherealizationAction.eTargetAttackType.BOTH,
@@ -84,12 +129,21 @@ internal static class WalkTargetCheck
             battle.QueueUpdateSkillTarget();
             actor.UpdateAttackTargetImpl(null);
             Check(actor.TargetEnemyList.Contains(near), "targetable boss part is in range");
+            var partsField = new AbnormalStateDataBase { AllTargetList = new() { near }, TargetList = new(), Size = 300, StayTime = 18 };
+            partsField.Cache();
+            partsField.StartField();
+            turns._Update();
+            Check(partsField.TargetSet.Contains(part), "a field can target the intact part");
             part.IsBreak = true;
+            turns._Update();
+            Check(!partsField.TargetSet.Contains(part), "a field must release an untargetable broken part");
             actor.UpdateAttackTargetImpl(null);
             Check(!actor.TargetEnemyList.Contains(near), "a broken part can leave the cached range without moving");
             battle.QueueUpdateSkillTarget();
             actor.UpdateAttackTargetImpl(null);
             part.IsBreak = false;
+            turns._Update();
+            Check(partsField.TargetSet.Contains(part), "a field can target the restored part");
             actor.UpdateAttackTargetImpl(null);
             Check(actor.TargetEnemyList.Contains(near), "restored part is targetable again");
             part.AttachmentNamePairList.Clear();
