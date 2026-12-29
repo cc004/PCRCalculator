@@ -1,5 +1,6 @@
 using System.Reflection;
 using Elements;
+using Elements.Utility;
 using Elements.Battle;
 
 
@@ -49,6 +50,20 @@ void CheckEnergyOnHit()
         advance(1.5f);
         advance(MathF.BitIncrement(1.5f + .45f));
         Check((int)combo.GetValue(recipient)! == 0, "energy effect resets strictly after the Single deadline");
+        var settings = PCRCaculator.MainManager.Instance.PlayerSetting;
+        settings.BattleSettingDamageNumSizeType = BattleDefine.eDamageNumSizeType.PERCENT_50;
+        settings.BattleSettingHealNumSizeType = BattleDefine.eDamageNumSizeType.PERCENT_75;
+        settings.BattleSettingDamageNumEnableTypeUb = BattleDefine.eDamageNumEnableType.HEAL_ONLY;
+        Check(BattleEffectUtility.GetDamageNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 50 &&
+              BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 75,
+            "TP loss and gain use independent percentages");
+        Check(BattleEffectUtility.GetDamageNumEffectSize(true, eBattleCategory.CLAN_BATTLE) == 0 &&
+              BattleEffectUtility.GetHealNumEffectSize(true, eBattleCategory.CLAN_BATTLE) == 75,
+            "UB can hide only damage numbers");
+        settings.BattleSettingDamageNumEnableTypeNormal = BattleDefine.eDamageNumEnableType.DAMAGE_ONLY;
+        Check(BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 0 &&
+              BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.STORY) == 100,
+            "story bypasses hidden healing numbers");
         battle.skipping = false;
         double energyAtDisplay = 0;
         recipient.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, 1.25d, _source: recipient,

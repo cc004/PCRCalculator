@@ -11902,8 +11902,17 @@ this.updateCurColor();
                 action?.Invoke("目标能量增加<color=#4C5FFF>" + num + $"</color>点");
 #if UNITY_5_3_OR_NEWER
                 UpdateEnergyHealCombo(Time.time);
-                var position = gameObject.transform.position + Vector3.up * COMBO_EFFECT_OFFSET_ADDITION * energyHealComboCount;
-                UIManager.SetEnergyNumber(position, (int)Math.Min(BattleUtil.DoubleToInt((double)num), BattleDefine.MAX_RECOVERY_VALUE));
+                bool isUb = battleManager.BlackOutUnitList.Count > 0;
+                int size = (double)_energy >= 0d
+                    ? Utility.BattleEffectUtility.GetHealNumEffectSize(isUb, battleManager.BattleCategory)
+                    : Utility.BattleEffectUtility.GetDamageNumEffectSize(isUb, battleManager.BattleCategory);
+                if (size < 1)
+                    return;
+                BasePartsData parts = GetFirstParts(true);
+                float scale = (float)size / 100f;
+                Vector3 offset = Vector3.up * (scale * COMBO_EFFECT_OFFSET_ADDITION) * (float)energyHealComboCount;
+                int value = Math.Min(BattleUtil.DoubleToInt((double)num), (int)BattleDefine.MAX_RECOVERY_VALUE);
+                UIManager.SetEnergyNumber(parts.GetPosition() + offset, value, scale);
 #endif
             }
             //if (!_hasEffect || _effectType != eEffectType.COMMON)
