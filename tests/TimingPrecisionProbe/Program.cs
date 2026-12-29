@@ -130,6 +130,11 @@ Check(moveOffset(new UnitCtrl(), movePart, null, moveValues).x == -16_777_216f,
 
 var moving = (MoveAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(MoveAction));
 typeof(MoveAction).GetProperty("initialState", hidden)!.SetValue(moving, UnitCtrl.ActionState.SKILL);
+var idleMover = new UnitCtrl();
+typeof(UnitCtrl).GetField("_idleOnly", hidden)!.SetValue(idleMover, true);
+var resetHeight = (System.Collections.IEnumerator)typeof(MoveAction).GetMethod("resetPositionY", hidden)!
+    .Invoke(moving, new object[] { new Skill(), idleMover })!;
+Check(!resetHeight.MoveNext(), "idle-only mover exits before reading animation or changing height");
 var controller = new UnitActionController();
 var interrupted = new Skill { SkillId = 42 };
 var nextSkill = new Skill { SkillId = 43 };
