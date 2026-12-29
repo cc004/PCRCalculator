@@ -1971,8 +1971,8 @@ namespace PCRCaculator.SQL
                 equipment.equipmentEnhancePoint = dd.equipment_enhance_point;
                 equipment.salePrice = dd.sale_price;
                 equipment.requireLevel = dd.require_level;
-                equipment.data = dd.GetBaseData();
-                equipment.data_rate = dic2.ContainsKey(dd.equipment_id) ? dic2[dd.equipment_id].GetBaseData() : new BaseData();
+                equipment.data = dd;
+                equipment.data_rate = dic2.TryGetValue(dd.equipment_id, out var rate) ? rate : new DbBaseData();
                 dic.Add(dd.equipment_id, equipment);
             }
             return dic;

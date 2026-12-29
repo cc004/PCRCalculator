@@ -7,17 +7,15 @@ using System.Linq;
 public static class Extensions
 {
     public static BaseData CalcUniqueValue(this unique_equip_enhance_rate[] rates, int level)
-        => CalcEquipParameter(new BaseData(), rates, level, null, 0);
+        => CalcEquipParameter(new double[17], rates, level, null, 0);
 
-    internal static BaseData CalcEquipParameter(this BaseData equipment, unique_equip_enhance_rate[] first, int firstLevel,
+    internal static BaseData CalcEquipParameter(this double[] totals, unique_equip_enhance_rate[] first, int firstLevel,
         unique_equip_enhance_rate[] second, int secondLevel)
     {
-        var totals = new double[equipment.dataint.Length];
-        for (int i = 0; i < totals.Length; i++)
-            totals[i] = equipment.dataint[i] / 100d;
         if (first != null) AddUniqueValues(totals, first, firstLevel);
         if (second != null) AddUniqueValues(totals, second, secondLevel);
 
+        var equipment = new BaseData();
         // 两件专武的基础值和成长都计入后，才对整套装备的属性取整。
         for (int i = 0; i < totals.Length; i++)
             equipment.SetWholeParameter((eParamType)(i + 1), UnitUtility.round(totals[i]));
@@ -63,7 +61,7 @@ public static class Extensions
 
     private static double ConvertFloatToDouble(float value) => (double)(decimal)value;
 
-    private static float GetFloatValue(this DbBaseData row, eParamType type) => (float)(type switch
+    internal static float GetFloatValue(this DbBaseData row, eParamType type) => (float)(type switch
     {
         eParamType.HP => row.hp,
         eParamType.ATK => row.atk,
