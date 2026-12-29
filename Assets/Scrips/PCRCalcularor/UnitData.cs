@@ -511,8 +511,16 @@ namespace PCRCaculator
                 --rank;
 
             BaseData result = CalcBaseParameters(a.rarity, a.level, rank, null);
+            BaseData d1;
             if (unitId < 200000 && (!MainManager.Instance.Rbs.ContainsKey(unitId) || !MainManager.Instance.Rbs[unitId].ContainsKey(rank)))
-                result += CalcNormalEquipParameter(a, rank).CalcEquipParameter(null, 0, null, 0);
+            {
+                d1 = CalcNormalEquipParameter(a, rank).CalcEquipParameter(null, 0, null, 0);
+                result += d1;
+            }
+
+            d1 = new BaseData();
+
+            result += BaseData.Round(d1);
 
             return result;
         }
