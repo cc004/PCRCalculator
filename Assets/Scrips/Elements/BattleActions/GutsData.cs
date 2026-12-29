@@ -47,7 +47,7 @@ namespace Elements
             this.target = target;
             this.source = source;
 
-            int addCount = remainCount <= 1 ? 1 : remainCount;
+            int addCount = IsInfinityCount ? 1 : remainCount;
             sealData = new SealData
             {
                 Effect = effect,
@@ -102,11 +102,8 @@ namespace Elements
 
         private void ExecByRemovedSeal(int sealId, bool oneToZero)
         {
-            if (healValue.TryGetValue(sealId, out GutsHeal value))
-            {
-                target.SetRecovery(value, 0, InhibitHealType, target, _isRevival: true);
-                healValue.Remove(sealId);
-            }
+            target.SetRecovery(healValue[sealId], 0, InhibitHealType, target, _isRevival: true);
+            healValue.Remove(sealId);
         }
 
         private void removeHealData(int sealId, bool oneToZero)

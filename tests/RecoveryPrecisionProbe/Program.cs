@@ -310,6 +310,20 @@ try
             .GetField("healValue", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(guts)!;
         Check(stored.Values.Cast<object>().Select(x => x is long l ? l : (long)(LongWithEx)x).Order()
             .SequenceEqual(new long[] { 5_000_000_000L, 5_000_000_001L }), "guts seals preserve Int64 heals");
+        var remove = typeof(GutsData).GetMethod("ExecByRemovedSeal", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            remove.Invoke(guts, new object[] { -1, false });
+            throw new InvalidOperationException("missing seal accepted");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is KeyNotFoundException) { }
+        Check(stored.Count == 2, "a missing seal must not consume another heal");
+        var negative = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, -1, 2, null, null, null, owner, owner);
+        Check(!negative.IsInfinityCount && !negative.IsEnable, "only zero creates a permanent seal");
+        var permanent = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, 0, 2, null, null, null, owner, owner);
+        Check(permanent.IsInfinityCount && permanent.IsEnable, "zero count adds one permanent seal");
     }
 
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
