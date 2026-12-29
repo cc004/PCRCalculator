@@ -78,6 +78,7 @@ namespace Elements
     // RVA: 0x2807B68 Offset: 0x2807B68 VA: 0x2807B68 Slot: 9
     public override void SetLevel(int _level)
     {
+      base.SetLevel(_level);
       Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;
       Value[eValueNumber.VALUE_3] = MasterData.action_value_3 + MasterData.action_value_4 * _level;
     }
