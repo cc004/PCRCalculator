@@ -381,13 +381,17 @@ try
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     var skillField = typeof(ExSkillData).GetField("skill", hidden)!;
     var action = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
-    Check(ReferenceEquals(action.KnockAnimationCurve, asset.KnockAnimationCurve) &&
+    Check(action.IsExEquipSkillAction && ReferenceEquals(action.KnockAnimationCurve, asset.KnockAnimationCurve) &&
           ReferenceEquals(action.KnockDownAnimationCurve, asset.KnockDownAnimationCurve) &&
           action.EffectType == eEffectType.NONE, "EX action uses both curves and the effect from its skill asset");
     registry.Remove("a/" + bundle);
-    ex.Initialize(1, unit, exController, BattleManager.Instance);
-    Check(((Skill)skillField.GetValue(ex)!).ActionParameters.Single().KnockAnimationCurve == null,
-        "headless EX action does not reuse a previous asset");
+    try
+    {
+        ex.Initialize(1, unit, exController, BattleManager.Instance);
+        throw new InvalidOperationException("missing EX skill asset accepted");
+    }
+    catch (NullReferenceException) { }
+    registry.Add("a/" + bundle, new PCRApi.Content());
 
     var stage = new TempData { IsLabyrinthBattle = true };
     typeof(BattleManager).GetField("tempData", hidden)!.SetValue(BattleManager.Instance, stage);

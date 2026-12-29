@@ -14,6 +14,7 @@ namespace Elements
         private ActionParameter createExEquipActionParameter(MasterSkillAction.SkillAction _action, ExSkillScriptable _exSkillScriptable, ExSkillData _exSkillData)
         {
             ActionParameter actionParameter = Activator.CreateInstance(SkillDefine.SkillActionTypeDictionary[(eActionType)(ushort)_action.action_type]) as ActionParameter;
+            actionParameter.IsExEquipSkillAction = true;
             actionParameter.TargetSort = (PriorityPattern)(int)_action.target_type;
             actionParameter.TargetNth = _action.target_number;
             actionParameter.TargetNum = _action.target_count;
@@ -42,12 +43,9 @@ namespace Elements
             };
             actionParameter.ActionWeightSum = 1f;
             actionParameter.ExecTime = new float[1];
-            if (_exSkillScriptable != null)
-            {
-                actionParameter.KnockAnimationCurve = _exSkillScriptable.KnockAnimationCurve;
-                actionParameter.KnockDownAnimationCurve = _exSkillScriptable.KnockDownAnimationCurve;
-                actionParameter.EffectType = _exSkillScriptable.EffectType;
-            }
+            actionParameter.KnockAnimationCurve = _exSkillScriptable.KnockAnimationCurve;
+            actionParameter.KnockDownAnimationCurve = _exSkillScriptable.KnockDownAnimationCurve;
+            actionParameter.EffectType = _exSkillScriptable.EffectType;
 
             actionParameter.DepenedActionId = _action.DependActionId;
             actionParameter.ActionId = _action.action_id;
@@ -108,7 +106,6 @@ namespace Elements
                     replacements.TryGetValue(original.action_id, out var replacement))
                     action = new MasterSkillAction.SkillAction(replacement);
                 skill.ActionParameters.Add(createExEquipActionParameter(action, _exSkillScriptable, _exSkillData));
-                skill.ActionParameters[skill.ActionParameters.Count - 1].IsExEquipSkillAction = true; // temporary fix
             }
 
             foreach (KeyValuePair<eExSkillCondition, ExConditionPassiveData> kv in _exSkillData.ExSkillConditionData)
