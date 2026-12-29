@@ -17,22 +17,22 @@ namespace Elements
     public override void Initialize(UnitCtrl _ownerUnitCtrl)
     {
       Initialize();
-      Action<int, double, eUnitRespawnPos> action = (_id, _position, _respawnPos) =>
+      void AddDivision(int id, float position, eUnitRespawnPos respawnPos)
       {
-          if (_id == 0)
+          if (id == 0)
               return;
-          //Singleton<BattleUnitLoader>.Instance.AddLoadResource(UnitUtility.GetSummonResourceId(UnitUtility.GetUnitResourceId(_id)), (Action<GameObject>) (_loadedObject => this.divisionDataList.Add(new DivisionAction.DivisionData()
-          //{
-          //  Prefab = _loadedObject,
-          //  DivisionId = _id,
-          //  PositionX = _position,
-          //  RespawnPos = _respawnPos
-          //})));
-      };
-      action(ActionDetail1, Value[eValueNumber.VALUE_3] / 10f, (eUnitRespawnPos) (Math.Abs(Value[eValueNumber.VALUE_3]) % 10.0));
-      action(ActionDetail1, Value[eValueNumber.VALUE_4] / 10f, (eUnitRespawnPos) (Math.Abs(Value[eValueNumber.VALUE_4]) % 10.0));
-      action(ActionDetail1, Value[eValueNumber.VALUE_5] / 10f, (eUnitRespawnPos) (Math.Abs(Value[eValueNumber.VALUE_5]) % 10.0));
-     // ManagerSingleton<ResourceManager>.Instance.StartLoad();
+          int prefabId = UnitUtility.GetSummonResourceId(UnitUtility.GetUnitResourceId(id));
+          divisionDataList.Add(new DivisionData
+          {
+              DivisionId = id,
+              Prefab = PCRCaculator.ABExTool.LoadUnitPrefab(prefabId),
+              PositionX = position,
+              RespawnPos = respawnPos
+          });
+      }
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_3] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_3]) % 10d));
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_4] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_4]) % 10d));
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_5] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_5]) % 10d));
     }
 
     public override void ExecAction(
