@@ -7343,7 +7343,7 @@ this.updateCurColor();
         {
             for (eAbnormalState eAbnormalState = eAbnormalState.GUARD_ATK; eAbnormalState < eAbnormalState.NUM; ++eAbnormalState)
             {
-                if (IsAbnormalState(eAbnormalState))
+                if (IsAbnormalState(eAbnormalState) && !CanOverlapAbnormalState(eAbnormalState))
                     EnableAbnormalState(eAbnormalState, false);
             }
             overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Clear();

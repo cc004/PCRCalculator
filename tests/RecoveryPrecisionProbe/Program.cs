@@ -176,7 +176,13 @@ var healed = Target();
         .GetField("overlapAbnormalStateIndexList", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cleared)!;
     var speeds = new[] { UnitCtrl.eAbnormalState.HASTE, UnitCtrl.eAbnormalState.SLOW,
         UnitCtrl.eAbnormalState.HASTE_OVERLAP, UnitCtrl.eAbnormalState.SLOW_OVERLAP };
-    foreach (var speed in speeds) overlaps[speed].Add(1);
+    var currentStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(cleared)!;
+    foreach (var speed in speeds)
+    {
+        overlaps[speed].Add(1);
+        currentStates[(int)speed] = true;
+    }
     cleared.OnSetBuffForEnchantTrigger = cleared.OnGiveCriticalDamage = () => { };
     typeof(BattleManager).GetProperty("FieldDataDictionary", BindingFlags.NonPublic | BindingFlags.Instance)!
         .SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>>());
@@ -186,6 +192,7 @@ var healed = Target();
     tauntedStates[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
     cleared.TauntTargetList.Add(taunted);
     cleared.CureAllAbnormalState();
+    Check(speeds.All(speed => currentStates[(int)speed]), "overlap routines own the final state transition");
     Check(speeds.All(speed => overlaps[speed].Count == 0), "clear every haste and slow entry");
     Check(cleared.OnSetBuffForEnchantTrigger == null && cleared.OnGiveCriticalDamage == null, "drop enchant triggers");
     Check(!taunted.IsAbnormalState(UnitCtrl.eAbnormalState.TAUNT) && cleared.TauntTargetList.Count == 0,
