@@ -19,6 +19,11 @@ using static UnityEngine.UI.GridLayoutGroup;
 using Attachment = Spine.Attachment;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
+#if DONT_USE_EX
+using GutsHeal = System.Int64;
+#else
+using GutsHeal = Elements.LongWithEx;
+#endif
 //using Cute.Cri.Movie;
 //using Elements.Data;
 
@@ -8292,18 +8297,10 @@ this.updateCurColor();
             }
 
             SemanOnEventCallback?.Invoke(UnitId, _isBuff ? eSemanEvent.BUFF : eSemanEvent.DEBUFF);
-#if REDUCE_ANALYSE
-            if (_showsIcon && _kind != BuffParamKind.NUM)
-#else
-            eStateIconType eStateIconType2 = eStateIconType.NONE;
-			if (_showsIcon)
-			{
-				eStateIconType2 = findBuffDebuffIcon(_kind, _isBuff, _additional);
-			}
-
+            var icon = _showsIcon ? findBuffDebuffIcon(_kind, _isBuff, _additional) : eStateIconType.NONE;
+            OnChangeState.Call(this, icon, _enable);
+#if !REDUCE_ANALYSE
             extraKey = extraKey ?? _value;
-            eStateIconType IDAFJHFJKOL = eStateIconType2;
-            OnChangeState.Call(this, IDAFJHFJKOL, _enable);
             string des = "";
             DoubleWithEx MainValue = 0;
             foreach(var value in _value.Values)
@@ -8330,10 +8327,9 @@ this.updateCurColor();
             stateChangeData.BUFF_Type = _kind;
             NoSkipOnAbnormalStateChange?.Invoke(UnitId, stateChangeData, BattleHeaderController.CurrentFrameCount);
             // lanly: both enable or disable will invoke, to separate ?
-            button?.SetAbnormalIcons(this, IDAFJHFJKOL, _enable,buffTime,des, extraKey);
-            ///finish add
-            if (IDAFJHFJKOL != eStateIconType.NONE)
+            button?.SetAbnormalIcons(this, icon, _enable, buffTime, des, extraKey);
 #endif
+            if (icon != eStateIconType.NONE)
             {
                 if (_enable)
                 {
@@ -8397,16 +8393,10 @@ this.updateCurColor();
 
         private eStateIconType findBuffDebuffIcon(BuffParamKind _kind, bool _isBuff, bool _additional)
         {
-            if (_additional && ADDITIONAL_BUFF_ICON_DIC.TryGetValue(_kind, out var additionalIcon))
-            {
-                return additionalIcon;
-            }
-            if (BUFF_DEBUFF_ICON_DIC.TryGetValue(_kind, out var buffDebuffIcons))
-            {
-                return _isBuff ? buffDebuffIcons.BuffIcon : buffDebuffIcons.DebuffIcon;
-            }
-            Debug.LogError("角色技能图标" + _kind.GetDescription() + "丢失！");
-            return eStateIconType.NONE;
+            if (_additional)
+                return ADDITIONAL_BUFF_ICON_DIC[_kind];
+            var icons = BUFF_DEBUFF_ICON_DIC[_kind];
+            return _isBuff ? icons.BuffIcon : icons.DebuffIcon;
         }
 
         private Color curColor { get; set; }
@@ -10291,7 +10281,7 @@ this.updateCurColor();
         public void AddGuts(
             eStateIconType iconType,
             eInhibitHealType inhibitHealType,
-            LongWithEx healValue,
+            GutsHeal healValue,
             float limitTime,
             int remainCount,
             int remainMaxCount,
