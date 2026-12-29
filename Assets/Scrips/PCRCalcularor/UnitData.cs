@@ -289,7 +289,7 @@ namespace PCRCaculator
                 result += BaseData.Round(d1);
 
 
-                var exParam = new BaseData();
+                var exBonus = new int[17];
                 for (int slot = 0; slot < 3; ++slot)
                 {
                     if (a.exEquip[slot] == 0) continue;
@@ -297,19 +297,19 @@ namespace PCRCaculator
                     var def = equip.GetDefaultBaseData();
                     bool isFiveStar = equip.rarity == 5;
                     var max = isFiveStar ? null : equip.GetMaxBaseData();
-                    var levelRatio = equip.levelMax > 0 ? (double)a.exEquipLevel[slot] / equip.levelMax : 0.0;
+                    double levelRatio = isFiveStar ? 0d : equip.GetEnhanceRatio(a.exEquipLevel[slot]);
                     int[] subs = null;
                     if (isFiveStar) a.exEquipSubs?.TryGetValue(slot, out subs);
                     var types = subs == null ? null : equip.status.Keys.ToArray();
 
-                    for (int j = 0; j < exParam.dataint.Length; ++j)
+                    for (int j = 0; j < exBonus.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
                         int value = (int)def.GetTruncatedParameter(type);
                         if (!isFiveStar)
                         {
                             int maxValue = (int)max.GetTruncatedParameter(type);
-                            value = (int)Math.Ceiling(value + (maxValue - value) * levelRatio);
+                            value = Elements.BattleUtil.TruncateToInt32(Math.Ceiling(levelRatio * unchecked(maxValue - value) + value));
                         }
                         for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
@@ -318,18 +318,33 @@ namespace PCRCaculator
                             if (statusIndex >= 0 && statusIndex < types.Length && types[statusIndex] == type &&
                                 statusLevel >= 0 && statusLevel < equip.status[type].Length)
                             {
-                                value += equip.status[type][statusLevel];
+                                value = unchecked(value + equip.status[type][statusLevel]);
                             }
                         }
 
                         // Combine this slot's rates before rounding its contribution.
-                        int bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? (int)Math.Ceiling(result.GetTruncatedParameter(type) * value / 10000.0)
-                            : value;
-                        exParam.dataint[j] += bonus * 100L;
+                        int bonus = value;
+                        if (ExtraEquipDefine.IsRateParam(type))
+                        {
+                            long status = result.GetTruncatedParameter(type);
+                            if (type != eParamType.HP) status = unchecked((int)status);
+                            long product = unchecked(status * value);
+                            bonus = Elements.BattleUtil.TruncateToInt32(Math.Ceiling((double)product / 10000.0));
+                        }
+                        // 国服用 Int32 累加三个槽位。
+                        exBonus[j] = unchecked(exBonus[j] + bonus);
                     }
                 }
-                return result + exParam;
+                for (int j = 0; j < exBonus.Length; ++j)
+                {
+                    var type = (eParamType)(j + 1);
+                    long current = result.GetTruncatedParameter(type);
+                    long total = type == eParamType.HP
+                        ? Math.Max(unchecked(current + exBonus[j]), 0L)
+                        : Math.Max(unchecked((int)current + exBonus[j]), 0);
+                    result.SetWholeParameter(type, total);
+                }
+                return result;
             }
 #if UNITY_EDITOR
             catch(NotImplementedException e)
