@@ -915,6 +915,60 @@ try
         Check(permanent.IsInfinityCount && permanent.IsEnable, "zero count adds one permanent seal");
     }
 
+    {
+        const int key = 11;
+        var unit = Target();
+        unit.Atk = 1000;
+        var seal = new SealData { Max = 6, Count = 2 };
+        SealBuffDebuffData Put(double duration)
+        {
+            var data = new SealBuffDebuffData
+            {
+                Source = unit, Target = unit, TargetParameter = UnitCtrl.BuffParamKind.ATK,
+                ValuePerSealDictionary = new() { [unit.DummyPartsData] = -12L },
+                ParentSealData = seal, Duration = duration
+            };
+            seal.SealBuffDebuffDataDictionary[key] = data;
+            data.UpdateValue(seal.GetCurrentCount());
+            data.StartTimer();
+            return data;
+        }
+
+        Put(2d * BattleManager.DeltaTime_60fps);
+        Check((long)unit.Atk == 976, "two stacks initially applied");
+        battle.IsPausingEffectSkippedInThisFrame = true;
+        turns._Update();
+        battle.IsPausingEffectSkippedInThisFrame = false;
+        turns._Update();
+        turns._Update();
+        Check((long)unit.Atk == 976, "last tick still applies");
+        turns._Update();
+        Check((long)unit.Atk == 1000 && !seal.SealBuffDebuffDataDictionary.ContainsKey(key),
+            "seal parameter duration removes the stat and the parent entry");
+
+        Put(Math.BitIncrement(2d * BattleManager.DeltaTime_60fps));
+        turns._Update();
+        turns._Update();
+        turns._Update();
+        Check((long)unit.Atk == 976, "keep the double duration just above two ticks");
+        turns._Update();
+        Check((long)unit.Atk == 1000, "release on the tick after crossing the duration");
+
+        var old = Put(180d);
+        turns._Update();
+        old.DeleteValue();
+        var next = Put(180d);
+        turns._Update();
+        Check((long)unit.Atk == 976 && ReferenceEquals(seal.SealBuffDebuffDataDictionary[key], next), "old timer cannot remove replacement");
+        unit.IdleOnly = true;
+        turns._Update();
+        Check((long)unit.Atk == 1000 && !seal.SealBuffDebuffDataDictionary.ContainsKey(key), "idle removes active seal parameter");
+        unit.IdleOnly = false;
+        Put(180d);
+        unit.IsDead = true;
+        turns._Update();
+        Check((long)unit.Atk == 1000 && !seal.SealBuffDebuffDataDictionary.ContainsKey(key), "death before first tick removes active seal parameter");
+    }
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var target = Target();
     target.IsBoss = true;
