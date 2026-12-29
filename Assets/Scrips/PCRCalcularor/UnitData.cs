@@ -367,7 +367,7 @@ namespace PCRCaculator
 #if UNITY_EDITOR
             catch(NotImplementedException e)
 #else
-            catch (Exception e)
+            catch (Exception e) when (!(e is SQL.ExEquipmentLevelOutOfRangeException))
 #endif
             {
                 Debug.LogError("加载角色" + a.unitId + "时发生错误：" + e);

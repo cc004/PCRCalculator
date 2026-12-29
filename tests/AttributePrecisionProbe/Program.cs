@@ -532,7 +532,20 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
             throw new InvalidOperationException("extrapolated outside the low-rarity enhancement cache");
         }
         catch (ArgumentOutOfRangeException) { }
+
+        owner.exEquipLevel[0] = level;
+        try
+        {
+            stats.GetBaseData(owner);
+            throw new InvalidOperationException($"returned a panel for invalid EX level {level}");
+        }
+        catch (ArgumentOutOfRangeException error)
+        {
+            Check(Equals(error.ActualValue, level), "the panel reports the invalid EX level");
+        }
     }
+    owner.exEquipLevel[0] = 0;
+    Check(stats.GetBaseData(owner).Atk == 1012, "level zero still uses the default EX bonus");
     var steal = new PCRCaculator.SQL.ex_equipment_data { rarity = 5, default_life_steal = int.MaxValue };
     manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
         new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
