@@ -45,7 +45,8 @@ namespace PCRCaculator.Guild
 
         public List<Color> buffColors;
         public List<Color> abnormalStateColors;
-        public static string[] stateNames = new string[8] { "等待", "普攻", "UB", "技能", "走路", "无法行动", "死亡", "开局" };
+        // 下标是 UnitCtrl.ActionState，stateColors 和 ExcelHelper.stateColors 顺序相同。
+        public static string[] stateNames = new string[10] { "等待", "普攻", "UB", "技能", "走路", "无法行动", "召唤", "死亡", "开局", "败北" };
         public float scaleValue;
         public int minLength;
         public float prefabTransformY;
