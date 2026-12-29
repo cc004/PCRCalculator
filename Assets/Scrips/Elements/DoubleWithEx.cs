@@ -231,6 +231,9 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
+        internal DoubleWithEx Above(double threshold) =>
+            Select(x => x > threshold ? 1d : 0d, $"above:{threshold:R}");
+
         // Only a live critical roll branches during replay. Arithmetic for the
         // two alternatives (including any rounding) belongs to the caller.
         internal DoubleWithEx SelectCritical(DoubleWithEx critical, DoubleWithEx normal)

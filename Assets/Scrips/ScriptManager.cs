@@ -797,6 +797,7 @@ namespace Assets.Scrips
                             bool preciseExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
                                 || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
                                 || arg[0].Contains("|ReverseLong:") || arg[0].Contains(":TruncateLong")
+                                || arg[0].Contains("above:")
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
                             for (var i = 0; i < n; ++i)
@@ -862,6 +863,9 @@ namespace Assets.Scrips
                                         value[i] = preciseExpression ? Math.Min(a, b) : Mathf.Min((float)a, (float)b);
                                         break;
                                     }
+                                    case "above":
+                                        value[i] = value[int.Parse(exp[2])] > double.Parse(exp[1]) ? 1d : 0d;
+                                        break;
                                     case "barrier":
                                     {
                                         if (preciseExpression)

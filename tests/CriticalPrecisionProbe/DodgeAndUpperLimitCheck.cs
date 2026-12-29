@@ -33,6 +33,7 @@ static class DodgeAndUpperLimitCheck
             CheckDodgeEnergyDefense();
             CheckRatioAndReference();
             CheckTriggeredCounter();
+            CheckFieldReplay();
         }
         finally
         {
@@ -388,6 +389,39 @@ static class DodgeAndUpperLimitCheck
             "upper-limit level values retain double precision through the real skill value reader");
     }
 
+    private static void CheckFieldReplay()
+    {
+        if (typeof(DoubleWithEx).IsValueType) return;
+        var battle = NewBattle(1d);
+        battle.allLogBarrierStartValue = 150;
+        battle.allLogBarrierEffectValue = 100;
+        var source = NewUnit(battle);
+        source.TalentIds = new() { 1 };
+        source.TranscendDamageListForSkillAction.Add(new() { TranscendRate = 1, TranscendLimit = 1000 });
+        var target = NewUnit(battle);
+        var part = new DodgePart(target, 0) { DodgeRate = 0f, talentWeaknessPercent = new() { [1] = 100 } };
+        target.DummyPartsData = part;
+        States(target)[(int)State.CUT_ATK_DAMAGE] = true;
+        target.SetCategoryDataSafe(Category.CUT_ATK_DAMAGE, new() { MainValue = 50, Source = source });
+        var roll = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+        var field = new AttackFieldData
+        {
+            Source = source, Value = 100d + 100d * roll, DamageType = DamageData.eDamageType.ATK,
+            TargetList = new() { part }, Skill = new Skill { ActionParameters = new(), AweValue = 1d }
+        };
+        field.OnRepeat();
+        var samples = new HashSet<long>();
+        for (int seed = 201; seed <= 232; ++seed)
+        {
+            DoubleWithEx.SetState(seed);
+            bool above = roll.Emulate(seed) != 0d;
+            long damage = InitialHp - target.Hp.Emulate(seed);
+            samples.Add(damage);
+            Check(damage == (above ? 190L : 50L), "field transcend eligibility follows the pre-cut roll");
+            Check(Math.Abs(target.Energy.Emulate(seed) - (above ? 19.054d : 5d)) < 1e-9, "field damage TP follows the roll");
+        }
+        Check(samples.Count == 2, "field replay exercised both sides of the log barrier");
+    }
     private static BattleManager NewBattle(double dodgeTpRatio)
     {
         var battle = new BattleManager { skipping = true, allLogBarrierStartValue = long.MaxValue };

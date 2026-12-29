@@ -9818,6 +9818,16 @@ this.updateCurColor();
         public Action<float> OnLifeAmmountChange { get; set; }
         public Action<float> OnMaxLifeAmmountChange { get; set; }
 
+        private static DoubleWithEx LogBarrierRatio(DoubleWithEx total, double start, double effect)
+        {
+            double Ratio(double x) => x > start ? (Math.Log((x - start) / effect + 1d) * effect + start) / x : 1d;
+#if DONT_USE_EX
+            return Ratio(total);
+#else
+            return total.Select(Ratio, $"barrier:{effect:R}:{start:R}");
+#endif
+        }
+
         public void RecoverDodgeTP(
             DamageData.eDamageType _damageType, long _damage, eActionType _actionType,
             bool _targetIncludeMyTeam, long _logBarrierExpectedDamageForEnergyCalc, long _totalDamageForLogBarrier,
@@ -10685,7 +10695,11 @@ this.updateCurColor();
             if (battleManager.isReleaseSlipDamageLogBarrier ? logTarget && !_damageData.IgnoreLogBarrier : usesSegmentSnapshot)
             {
                 DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
+#if DONT_USE_EX
                 bool transcend = false;
+#else
+                DoubleWithEx transcend = 0d;
+#endif
 
                 void ApplyLogBarrier(eAbnormalStateCategory? category = null, bool grantsTranscend = true)
                 {
@@ -10697,13 +10711,13 @@ this.updateCurColor();
                     if (!active && total.IsConstant) return;
 #endif
                     double effect = category.HasValue ? GetAbnormalStateMainValue(category.Value) : battleManager.allLogBarrierEffectValue;
-                    double Ratio(double value) => (Math.Log((value - start) / effect + 1d) * effect + start) / value;
+                    var ratio = LogBarrierRatio(total, start, effect);
 #if DONT_USE_EX
-                    double ratio = Ratio(total);
-#else
-                    var ratio = total.Select(x => x > start ? Ratio(x) : 1d, $"barrier:{effect}:{start}");
-#endif
                     transcend |= grantsTranscend && active;
+#else
+                    if (grantsTranscend)
+                        transcend = total.Above(start).SelectCritical(1d, transcend);
+#endif
                     total *= ratio;
                     a *= ratio;
                     b *= ratio;
@@ -10721,9 +10735,16 @@ this.updateCurColor();
                     ApplyLogBarrier();
 
                 var transcendSource = _damageData.Source ?? _damageData.StrikeBackSource;
+#if DONT_USE_EX
                 if (transcend && transcendSource != null)
+#else
+                if (!transcend.StrictlyEquals(0d) && transcendSource != null)
+#endif
                 {
                     DoubleWithEx transcendDamage = transcendSource.CalcTranscendDamageForSkillAction(a, total);
+#if !DONT_USE_EX
+                    transcendDamage = transcend.SelectCritical(transcendDamage, 0d);
+#endif
                     a += transcendDamage;
                     b += transcendDamage;
                 }
