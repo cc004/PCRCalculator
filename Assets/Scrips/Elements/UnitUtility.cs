@@ -6,6 +6,21 @@ namespace Elements
   public static class UnitUtility
   {
     private const int DEFAULT_RARITY_MAX = 5;
+
+    internal static int round(double value)
+    {
+        int whole = BattleUtil.TruncateToInt32(value);
+        if (value - whole >= 0.5d || isDoubleApproximately(whole + 0.5d, value))
+            return unchecked(whole + 1);
+        return whole;
+    }
+
+    private static bool isDoubleApproximately(double a, double b)
+    {
+        double max = System.Math.Max(System.Math.Abs(a), System.Math.Abs(b));
+        return System.Math.Max(max * 1e-14d, 2.220446049250313e-16d) > System.Math.Abs(b - a);
+    }
+
         /*private static MasterEquipmentData.EquipmentData unknownEquipmentData = (MasterEquipmentData.EquipmentData) null;
         private static readonly SoundManager.eVoiceType[] charaDetailVoiceTypes = new SoundManager.eVoiceType[3]
         {
