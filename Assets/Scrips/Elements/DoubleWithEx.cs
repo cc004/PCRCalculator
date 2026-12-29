@@ -72,17 +72,7 @@ namespace Elements
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public LongWithEx ToLongWithEx()
-        {
-            double _num = value;
-            if (_num >= 0.0)
-            {
-                long num = (long)Math.Ceiling(_num);
-                return Approximately(_num, num) ? (LongWithEx)this.Ceil() : (LongWithEx)this.Floor();
-            }
-            long num1 = (long)Math.Floor(_num);
-            return Approximately(_num, num1) ? (LongWithEx)this.Floor() : (LongWithEx)this.Ceil();
-        }
+        public LongWithEx ToLongWithEx() => BattleUtil.DoubleToLong(value);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DoubleWithEx Max(double f)
@@ -398,10 +388,14 @@ namespace Elements
 			return Math.Abs(_b - _a) < Math.Max(1E-14 * Math.Max(Math.Abs(_a), Math.Abs(_b)), 2.220446049250313E-16);
 		}
 
-        public LongWithEx ToLongWithEx()
+        public LongWithEx ToLongWithEx() => SelectLong(BattleUtil.DoubleToLong, "TruncateLong");
+
+        internal LongWithEx SelectLong(Func<double, long> convert, string operation)
         {
-            // Each simulated outcome has its own rounding boundary.
-            return (LongWithEx)Select(x => BattleUtil.DoubleToLong(x), "TruncateLong");
+            if (pure) return convert(value);
+            long a = convert(min), b = convert(max);
+            return new LongWithEx(convert(value), convert(avg), Math.Min(a, b), Math.Max(a, b),
+                hash => convert(Emulate(hash))) { select = operation, op1 = this };
         }
 
         public DoubleWithEx Max(double f)
