@@ -1,5 +1,10 @@
 using System;
 using System.Collections.Generic;
+#if DONT_USE_EX
+using GutsHeal = System.Int64;
+#else
+using GutsHeal = Elements.LongWithEx;
+#endif
 
 namespace Elements
 {
@@ -35,7 +40,7 @@ namespace Elements
 
             LongWithEx attackBase = GetActionBaseParameter(_source);
             int valueType = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]);
-            LongWithEx healValue = 0;
+            GutsHeal healValue = 0;
             if (valueType == (int)eValueType.NORMAL)
             {
                 healValue = BattleUtil.DoubleToLong(_valueDictionary[eValueNumber.VALUE_2] + _valueDictionary[eValueNumber.VALUE_4] * (DoubleWithEx)attackBase);
