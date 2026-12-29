@@ -826,14 +826,14 @@ namespace PCRCaculator.Battle
             }
             SetPrefabNumber(pos + numberPosFix, numbers, null, scale);
         }
-        public void SetEnergyNumber(Vector3 pos, int value, float scale = 1)
+        public void SetEnergyNumber(Vector3 pos, double value, float scale = 1)
         {
             List<Sprite> numbers = new List<Sprite>();
             List<Sprite> sprites = number_energy_large;
             if (value < 0)
             {
                 numbers.Add(sprites[10]);
-                value = Mathf.Abs(value);
+                value = -value;
             }
             string valuestr = value.ToString();
             for (int i = 0; i < valuestr.Length; i++)

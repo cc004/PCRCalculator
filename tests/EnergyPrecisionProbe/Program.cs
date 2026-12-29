@@ -1,5 +1,6 @@
 using System.Reflection;
 using Elements;
+using Elements.Utility;
 using Elements.Battle;
 
 
@@ -37,6 +38,37 @@ void CheckEnergyOnHit()
         var onDamage = recipient.ChargeEnergyByReceiveDamageDictionary.Values.Single();
         for (int i = 0; i < 4; ++i) onDamage();
         Check((double)recipient.Energy == 9.375d, "exactly three charge-on-hit stacks");
+        var visibility = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var advance = typeof(UnitCtrl).GetMethod("UpdateEnergyHealCombo", visibility)!.CreateDelegate<Action<float>>(recipient);
+        var combo = typeof(UnitCtrl).GetField("energyHealComboCount", visibility)!;
+        advance(1f);
+        for (int i = 1; i <= 7; i++)
+        {
+            advance(1f + .45f);
+            Check((int)combo.GetValue(recipient)! == i % 7, "energy effect combo wraps at seven");
+        }
+        advance(1.5f);
+        advance(MathF.BitIncrement(1.5f + .45f));
+        Check((int)combo.GetValue(recipient)! == 0, "energy effect resets strictly after the Single deadline");
+        var settings = PCRCaculator.MainManager.Instance.PlayerSetting;
+        settings.BattleSettingDamageNumSizeType = BattleDefine.eDamageNumSizeType.PERCENT_50;
+        settings.BattleSettingHealNumSizeType = BattleDefine.eDamageNumSizeType.PERCENT_75;
+        settings.BattleSettingDamageNumEnableTypeUb = BattleDefine.eDamageNumEnableType.HEAL_ONLY;
+        Check(BattleEffectUtility.GetDamageNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 50 &&
+              BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 75,
+            "TP loss and gain use independent percentages");
+        Check(BattleEffectUtility.GetDamageNumEffectSize(true, eBattleCategory.CLAN_BATTLE) == 0 &&
+              BattleEffectUtility.GetHealNumEffectSize(true, eBattleCategory.CLAN_BATTLE) == 75,
+            "UB can hide only damage numbers");
+        settings.BattleSettingDamageNumEnableTypeNormal = BattleDefine.eDamageNumEnableType.DAMAGE_ONLY;
+        Check(BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.CLAN_BATTLE) == 0 &&
+              BattleEffectUtility.GetHealNumEffectSize(false, eBattleCategory.STORY) == 100,
+            "story bypasses hidden healing numbers");
+        battle.skipping = false;
+        double energyAtDisplay = 0;
+        recipient.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, 1.25d, _source: recipient,
+            _useRecoveryRate: false, action: _ => energyAtDisplay = (double)recipient.Energy);
+        Check(energyAtDisplay == 10.625d, "TP is committed before the number effect");
     }
     finally
     {
