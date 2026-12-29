@@ -165,6 +165,7 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
 ProtectionCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
+IdleOnlyUnionBurstCheck.Run();
 
 lists[UnitCtrl.eAbnormalState.SLOW].Add(2);
 lists[UnitCtrl.eAbnormalState.HASTE].Add(3);
