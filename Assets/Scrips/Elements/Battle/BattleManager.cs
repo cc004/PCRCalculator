@@ -296,7 +296,11 @@ namespace Elements.Battle
 
         //private SaveDataManager.eBattleMaxSpeed ELFKGBFMOIE { get; set; } = SaveDataManager.eBattleMaxSpeed.QUADRUPLE;
 
-        public bool IsReleasedKnightEnhance { get; set; }
+        public bool IsReleasedKnightEnhance
+        {
+            get => _IsReleasedKnightEnhance;
+            set => _IsReleasedKnightEnhance = value;
+        }
 
         private EnvironmentData unitEnvironment { get; set; }
 
