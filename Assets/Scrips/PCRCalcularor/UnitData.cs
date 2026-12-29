@@ -76,7 +76,7 @@ namespace PCRCaculator
         public int unitId;
         public string unitName;
         public PositionType unitPositionType;
-        public List<BaseData> raritydatas = new List<BaseData>();
+        public List<double[]> raritydatas = new List<double[]>();
         public List<double[]> ratitydatas_rate = new List<double[]>();
         public int unit_material_id { get => (unitId - 100001) / 100 + 31000; }//这个材质id暂时没用
         public UnitRankData rankData;
@@ -154,7 +154,7 @@ namespace PCRCaculator
         }
 
         public UnitRarityData() { }
-        public UnitRarityData(int id, List<BaseData> d1, List<double[]> d2, UnitRankData unitRankData, UnitDetailData detailData, UnitSkillData skillData)
+        public UnitRarityData(int id, List<double[]> d1, List<double[]> d2, UnitRankData unitRankData, UnitDetailData detailData, UnitSkillData skillData)
         {
             unitId = id;
             raritydatas = d1;
@@ -217,7 +217,7 @@ namespace PCRCaculator
         /// <param name="a">玩家可更改的数据</param>
         /// <param name="usedic_save">使用的数据集，默认用当前数据集，选是用最近的存档数据</param>
         /// <returns>全部详细数据</returns>
-        private BaseData CalcBaseParameters(int rarity, int level, int rank, BaseData bonus)
+        private BaseData CalcBaseParameters(int rarity, int level, int rank, double[] bonus)
         {
             var initial = raritydatas[rarity - 1];
             var growth = ratitydatas_rate[rarity - 1];
@@ -226,16 +226,31 @@ namespace PCRCaculator
             for (int i = 0; i < result.dataint.Length; i++)
             {
                 var type = (eParamType)(i + 1);
-                double value = initial.dataint[i] / 100d + level * growth[i]
-                    + (promotion?.dataint[i] ?? 0) / 100d;
+                double value = initial[i] + level * growth[i];
+                if (promotion != null)
+                    value += (float)promotion[i];
                 if (type >= eParamType.HP && type <= eParamType.PHYSICAL_CRITICAL)
                     value += rank * growth[i];
-                value += (bonus?.dataint[i] ?? 0) / 100d;
-                long whole = (long)value;
-                if (Elements.BattleUtil.LessThanOrApproximately(whole + 0.5, value)) whole++;
-                result.SetWholeParameter(type, whole);
+                if (bonus != null)
+                    value += (double)(decimal)(float)bonus[i];
+                result.SetWholeParameter(type, RoundBaseParameter(value));
             }
             return result;
+        }
+
+        // UnitUtility.round converts to Int32 before checking the fractional part.
+        private static int RoundBaseParameter(double value)
+        {
+            int whole = (int)value;
+            if (value - whole >= 0.5d || IsDoubleApproximately(whole + 0.5d, value))
+                return unchecked(whole + 1);
+            return whole;
+        }
+
+        private static bool IsDoubleApproximately(double a, double b)
+        {
+            double max = Math.Max(Math.Abs(a), Math.Abs(b));
+            return Math.Max(max * 1e-14d, 2.220446049250313e-16d) > Math.Abs(b - a);
         }
 
         public BaseData GetBaseData(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
@@ -258,7 +273,7 @@ namespace PCRCaculator
                 }
 
                 MainManager.Instance.Rbs.TryGetValue(a.unitId, out var bonuses);
-                var rankBonus = bonuses != null && bonuses.TryGetValue(a.rank, out var row) ? row.GetBaseData() : null;
+                var rankBonus = bonuses != null && bonuses.TryGetValue(a.rank, out var row) ? row.GetRawValues() : null;
                 BaseData result = CalcBaseParameters(a.rarity, a.level, a.rank, rankBonus);
                 BaseData d1 = new BaseData();
                 if (unitId < 200000)
@@ -490,7 +505,7 @@ namespace PCRCaculator
             skillData = other.skillData;
             while (rankData.datas.Count < other.rankData.datas.Count)
             {
-                rankData.datas.Add(new BaseData());
+                rankData.datas.Add(new double[17]);
                 Debug.LogWarning($"rankData.datas length increased to {rankData.datas.Count}.");
             }
             for (int i = 0; i < other.rankData.datas.Count; ++i)
@@ -515,9 +530,9 @@ namespace PCRCaculator
         public override string ToString()
         {
             List<string> s1 = new List<string>();
-            foreach (BaseData a in raritydatas)
+            foreach (var initial in raritydatas)
             {
-                s1.Add(a.ToString());
+                s1.Add(JsonConvert.SerializeObject(initial));
             }
             List<string> s2 = new List<string>();
             foreach (var growth in ratitydatas_rate)
@@ -1302,10 +1317,10 @@ namespace PCRCaculator
     public class UnitRankData
     {
         public List<int[]> rankEquipments = new List<int[]>();
-        public List<BaseData> datas = new List<BaseData>();
+        public List<double[]> datas = new List<double[]>();
 
         public UnitRankData() { }
-        public UnitRankData(List<int[]> eq, List<BaseData> datas)
+        public UnitRankData(List<int[]> eq, List<double[]> datas)
         {
             rankEquipments = eq;
             this.datas = datas;
@@ -1315,18 +1330,18 @@ namespace PCRCaculator
             string[] data0 = data.Split('%');
             rankEquipments = JsonConvert.DeserializeObject<List<int[]>>(data0[0]);
             List<string> datastr = JsonConvert.DeserializeObject<List<string>>(data0[1]);
-            datas = new List<BaseData>();
+            datas = new List<double[]>();
             foreach (string s in datastr)
             {
-                datas.Add(new BaseData(s));
+                datas.Add(JsonConvert.DeserializeObject<double[]>(s));
             }
         }
         public override string ToString()
         {
             List<string> de = new List<string>();
-            foreach (BaseData b in datas)
+            foreach (var promotion in datas)
             {
-                de.Add(b.ToString());
+                de.Add(JsonConvert.SerializeObject(promotion));
             }
             return JsonConvert.SerializeObject(rankEquipments) + "%" + JsonConvert.SerializeObject(de);
         }
