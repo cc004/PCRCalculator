@@ -6322,10 +6322,14 @@ namespace Elements.Battle
                 else
                 {
                     PCRCaculator.UnitData ownerData = _summonData.Owner.unitData;
-                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,ownerData.rarity,ownerData.rank);
+                    var summonSkill = UnitUtility.searchSummonSkill(_summonData.Owner.UnitParameter, ownerData)
+                        .Find(skill => skill.SummonTargetUnitId == _summonData.SummonId);
+                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,
+                        ownerData.rarity, summonSkill?.PromotionLevel ?? ownerData.rank);
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
-                    parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus);
+                    parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
+                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 

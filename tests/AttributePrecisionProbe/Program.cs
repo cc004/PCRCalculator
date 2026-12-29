@@ -671,7 +671,7 @@ RequestEnhancementCheck.Run();
         settings.exDivisionFixed = useEx;
         var scenario = $"{summonType} rank={rank} stars={stars} inherit={inherit} useEx={useEx}";
         var input = new PCRCaculator.UnitData(425801, 150, stars, rank);
-        var summonData = TempData.CreateSummonUnitParameter(input, inherit).UniqueData;
+        var summonData = TempData.CreateSummonUnitParameter(input, inherit, false).UniqueData;
         bool hasEx = inherit && rank == 7;
         Check(summonData.ExSkill.Count == (hasEx ? 1 : 0), $"EX slots: {scenario}");
         if (hasEx)
@@ -703,8 +703,57 @@ RequestEnhancementCheck.Run();
     }
 
     manager.UnitRarityDic[425801].skillData.EXskill_ev = 0;
-    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true)
+    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, false)
         .UniqueData.ExSkill.Count == 0, "no placeholder for a missing summon EX");
+
+    var summonSkills = manager.UnitRarityDic[425801].skillData;
+    summonSkills.skill_1_ev = 14;
+    manager.SkillDataDic[14] = new PCRCaculator.SkillData { skillactions = new[] { 1010 } };
+    Action(1010, 1, 20, 1);
+    manager.SkillActionDic[1010].details[0] = (int)eParamType.DEF;
+    foreach (bool evolved in new[] { false, true })
+    {
+        // An equipped item alone does not determine the owner's active skill.
+        var input = new PCRCaculator.UnitData(425801, 150, 5, 7) { uniqueEqLv = evolved ? 0 : 1 };
+        var skills = TempData.CreateSummonUnitParameter(input, true, evolved).UniqueData;
+        Check(skills.MainSkill.Single().SkillId == (evolved ? 14 : 13) && skills.MainSkill[0].SkillLevel == 150,
+            "summons keep only the selected first skill");
+        var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON };
+        typeof(UnitCtrl).GetProperty("OwnerPassiveAction")!.SetValue(summon, new Dictionary<eParamType, PassiveActionValue>());
+        UnitCtrl.InitializeExAndFreeSkill(skills, ePassiveInitType.OWNER, 0, summon);
+        Check(summon.OwnerPassiveAction[eParamType.DEF].Value == (evolved ? 20 : 10),
+            "base and evolved passives must not stack");
+        Check(TempData.CreateUnitParameter(input).UniqueData.MainSkill.Count == 6, "ordinary skill slots unchanged");
+    }
+
+    summonSkills.skill_1 = 0;
+    summonSkills.skill_2 = 15;
+    summonSkills.skill_2_ev = 16;
+    var lowRank = new PCRCaculator.UnitData(425801, 150, 5, 3) { uniqueEq2Lv = 1 };
+    var selected = TempData.CreateSummonUnitParameter(lowRank, false, true).UniqueData.MainSkill;
+    Check(selected.Select(skill => (skill.SkillId, skill.SkillLevel)).SequenceEqual(new[] { (14, 150), (15, 0) }),
+        "substitute the first skill before filtering empty slots, keep the second base skill locked");
+    var second = TempData.CreateSummonUnitParameter(lowRank, false, false).UniqueData.MainSkill.Single();
+    Check(second.SkillId == 15 && second.SkillLevel == 0, "empty first slot does not move the second unlock rank");
+
+    manager.databaseCache.unlockSkillRanks[202] = 3;
+    Check(TempData.CreateSummonUnitParameter(lowRank, true, false).UniqueData.MainSkill.Single().SkillLevel == 150,
+        "use the unlock rank of the original slot from the master table");
+    manager.databaseCache.unlockSkillRanks[202] = 4;
+
+    var source = TempData.CreateUnitParameter(lowRank);
+    manager.SkillDataDic[15] = new PCRCaculator.SkillData { skillactions = new[] { 1011, 1012 } };
+    foreach (int id in new[] { 1011, 1012 })
+        manager.SkillActionDic[id] = new PCRCaculator.SkillAction
+        {
+            type = 15, details = new[] { 3, 425801, 1 },
+            values = new[] { 0d, 0d, 0d, id == 1011 ? Math.BitDecrement(407d) : 0d, 0d, 0d, 0d }
+        };
+    var summons = (List<UnitUtility.SummonSkillData>)typeof(UnitUtility)
+        .GetMethod("searchSummonSkill", BindingFlags.Static | BindingFlags.NonPublic)!
+        .Invoke(null, new object[] { source, lowRank })!;
+    Check(summons.Select(row => (row.Rarity, row.PromotionLevel)).SequenceEqual(new[] { (4, 7), (5, 3) }),
+        "read summon Value4 as Single before truncation, zero falls back to the owner");
 
     Action(1006, 1, 70, 1);
     manager.SkillActionDic[1006].target_assigment = 2;
