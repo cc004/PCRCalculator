@@ -104,7 +104,7 @@ namespace Elements
                 _target.Owner.TauntSource = p_part;
                 _source.TauntTargetList.Add(_target.Owner);
                 _target.Owner.SetDirectionAuto();
-                _target.Owner.UpdateAttackTargetImpl(_target.Owner.TauntSource);
+                _target.Owner.UpdateAttackTargetImpl(_target.Owner.GetTauntSource());
                 battleManager.QueueUpdateSkillTarget();
             }
         }

@@ -586,6 +586,14 @@ void CheckStatusApplication()
 
     unit.IsBoss = false;
     var savedRoll = BattleManager.OnCallRandom;
+    // A successful roll may still be blocked by immunity.
+    var tauntFlags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", instance)!.GetValue(unit)!;
+    unit.TauntSource = part;
+    Check(unit.GetTauntSource() == null, "a stored source cannot target an immune unit");
+    tauntFlags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    Check(unit.GetTauntSource() == part, "an active taunt supplies the source for targeting");
+    tauntFlags[(int)UnitCtrl.eAbnormalState.TAUNT] = false;
+    unit.TauntSource = null;
     double tauntChance = 1;
     BattleManager.OnCallRandom = r => tauntChance = r.targetResult;
     try
