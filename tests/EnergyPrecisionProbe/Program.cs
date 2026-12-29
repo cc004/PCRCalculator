@@ -177,13 +177,24 @@ void CheckAbsorber()
         var prefab = new UnityEngine.GameObject();
         var shield = prefab.AddComponent<SpBattleShieldEffect>();
         typeof(SpBattleShieldEffect).GetField("shieldEffectList", hidden)!.SetValue(shield, data.ShieldEffectList);
+        var right = new UnityEngine.GameObject();
+        var rightShield = right.AddComponent<SpBattleShieldEffect>();
+        typeof(SpBattleShieldEffect).GetField("shieldEffectList", hidden)!.SetValue(rightShield,
+            new List<SpBattleShieldEffect.ShieldEffectData> { new() { StartValue = 100f, AbsorberValue = 17 } });
         boss.IsLeftDir = true;
         typeof(UnitCtrl).GetField("gameStartEffects", hidden)!.SetValue(boss,
-            new List<PrefabWithTime> { new() { PrefabLeft = prefab, Time = boss.DeltaTimeForPause } });
+            new List<PrefabWithTime>
+            {
+                new() { Prefab = prefab, PrefabLeft = prefab, EffectDifficlty = PrefabWithTime.eEffectDifficulty.HARD },
+                new() { Prefab = new UnityEngine.GameObject(), PrefabLeft = prefab },
+                new() { Prefab = prefab, PrefabLeft = prefab, Time = float.NaN },
+                new() { Prefab = right, PrefabLeft = prefab, Time = boss.DeltaTimeForPause }
+            });
         var start = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("CreateGameStartShield", hidden)!.Invoke(boss, null)!;
-        Check(start.MoveNext() && battle.AbsorberValue == 0, "start time equality waits for the next frame");
+        Check(start.MoveNext() && battle.AbsorberValue == 0, "filter difficulty and default shield before checking facing and strict Single time");
         Check(start.MoveNext() && battle.AbsorberValue == 50 && battle.SpBattleShieldEffect != shield,
             "game start uses the facing prefab and a per-battle shield without request data");
+        Check(!start.MoveNext(), "stop once the last shield has been created");
         battle.UnitList = new() { caster };
         battle.EnemyList = new() { boss };
         const long wide = 4_294_967_297L;

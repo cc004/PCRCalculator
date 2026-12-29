@@ -227,7 +227,7 @@ namespace Elements
         //private IAutoLogic[] mainUnionBurstAutoLogics;
 
         //private IAutoLogic[] subUnionBurstAutoLogics;
-        //private PrefabWithTime.eEffectDifficulty effectDifficulty;
+        public PrefabWithTime.eEffectDifficulty EffectDifficulty { get; private set; }
         //private static Yggdrasil<UnitCtrl> staticSingletonTree = (Yggdrasil<UnitCtrl>)null;
         private static BattleLogIntreface staticBattleLog;
         //private static INADFELJLMH staticBattleCameraEffect = (INADFELJLMH)null;
@@ -12746,19 +12746,26 @@ this.updateCurColor();
         private IEnumerator CreateGameStartShield()
         {
             float time = 0f;
-            var created = new bool[gameStartEffects.Count];
-            int pending = gameStartEffects.Count;
-            while (pending > 0)
+            var effects = gameStartEffects.FindAll(item =>
+                item.EffectDifficlty == PrefabWithTime.eEffectDifficulty.ALL || EffectDifficulty == item.EffectDifficlty);
+            effects = effects.FindAll(item => item.Prefab?.GetComponent<SpBattleShieldEffect>() != null);
+            var created = new bool[effects.Count];
+            while (effects.Count > 0)
             {
                 time += DeltaTimeForPause;
-                for (int i = 0; i < gameStartEffects.Count; i++)
+                for (int i = 0; i < effects.Count; i++)
                 {
-                    var item = gameStartEffects[i];
-                    if (created[i] || time <= item.Time)
+                    if (created[i])
+                    {
+                        if (i == effects.Count - 1)
+                            yield break;
+                        continue;
+                    }
+                    var item = effects[i];
+                    var prefab = IsLeftDir ? item.PrefabLeft : item.Prefab;
+                    if (!(time > item.Time))
                         continue;
                     created[i] = true;
-                    pending--;
-                    var prefab = IsLeftDir ? item.PrefabLeft : item.Prefab;
                     var shield = prefab?.GetComponent<SpBattleShieldEffect>();
                     if (shield != null)
                         battleManager.AttachShield(this, shield.Stages);
