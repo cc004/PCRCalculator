@@ -136,8 +136,11 @@ namespace Elements
 		// RVA: 0x2817FEC Offset: 0x2817FEC VA: 0x2817FEC
 		private IEnumerator updateTimer()
 		{
-			while (timer < Duration && !Target.IdleOnly && !Target.IsDead && isEnable)
+			while (timer < Duration && !Target.IdleOnly && !Target.IsDead)
 			{
+				if (!isEnable)
+					yield break;
+
 				timer += Target.DeltaTimeForPause;
 				yield return null;
 			}
@@ -179,11 +182,10 @@ namespace Elements
 		public Action<int, bool> OnAddAction { get; set; }
 		public Action<int, bool> OnRemoveAction { get; set; }
 
-
-		internal void RemoveSealBuffDebuff(SealBuffDebuffData data)
+		public void RemoveSealBuffDebuff(SealBuffDebuffData _data)
 		{
-			var entry = SealBuffDebuffDataDictionary.First(pair => pair.Value == data);
-			SealBuffDebuffDataDictionary.Remove(entry.Key);
+			int key = SealBuffDebuffDataDictionary.First(pair => pair.Value == _data).Key;
+			SealBuffDebuffDataDictionary.Remove(key);
 		}
 
 		public void RemoveSeal(int _count, bool _isPassiveSeal)

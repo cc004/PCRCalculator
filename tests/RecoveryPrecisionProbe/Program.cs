@@ -954,6 +954,13 @@ try
         turns._Update();
         Check((long)unit.Atk == 1000, "release on the tick after crossing the duration");
 
+        var stopped = Put(180d);
+        stopped.DeleteValue();
+        seal.RemoveSealBuffDebuff(_data: stopped);
+        turns._Update();
+        Check((long)unit.Atk == 1000 && seal.SealBuffDebuffDataDictionary.Count == 0,
+            "a timer disabled before its first tick must not remove the entry twice");
+
         var old = Put(180d);
         turns._Update();
         old.DeleteValue();
