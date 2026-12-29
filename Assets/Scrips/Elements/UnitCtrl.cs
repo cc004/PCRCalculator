@@ -7917,7 +7917,8 @@ this.updateCurColor();
           bool _triggerCall = true,
           Action<string> action = null,
           int _actionId = 0,
-          string _describe = null)
+          string _describe = null,
+          UnitCtrl _statsSource = null) // 只供计算器统计和界面使用，缺省同 _source
         {
             if (!_isBuff && IsAbnormalState(eAbnormalState.NO_DEBUF))
             {
@@ -7989,7 +7990,8 @@ this.updateCurColor();
                 _actionId,
                 describe,
                 _triggerCall,
-                _cr);
+                _cr,
+                _statsSource ?? _source);
 
             buffDebuffCoroutineList.Add(_cr);
 
@@ -8121,7 +8123,8 @@ this.updateCurColor();
           int _actionId,
           string _describe,
           bool _triggerCall,
-          BuffDebuffCoroutineDataSet _coroutineDataSet)
+          BuffDebuffCoroutineDataSet _coroutineDataSet,
+          UnitCtrl _statsSource)
         {
             long eventToken = CreateBuffDebuffEventToken(_buffDebuffId);
             if (_kind == BuffParamKind.MAX_HP)
@@ -8145,8 +8148,8 @@ this.updateCurColor();
                 }*/
                 maxHpDebufCounter++;
             }
-            EnableBuffParam(_kind, _value, true, _source, _isBuff, _additional, _isShowIcon, _maxTime, _triggerCall: _triggerCall, _skillId: _skillId, _actionId: _actionId, _describe: _describe);
-            MyGameCtrl.Instance.BattleStats.RecordBuffDebuffStart(eventToken, this, _source, _kind, _isBuff, (long)_value.Values.Sum(v => v), _skillId, _actionId, _describe);
+            EnableBuffParam(_kind, _value, true, _source, _isBuff, _additional, _isShowIcon, _maxTime, _triggerCall: _triggerCall, _skillId: _skillId, _actionId: _actionId, _describe: _describe, _statsSource: _statsSource);
+            MyGameCtrl.Instance.BattleStats.RecordBuffDebuffStart(eventToken, this, _statsSource, _kind, _isBuff, (long)_value.Values.Sum(v => v), _skillId, _actionId, _describe);
             float time = 0.0f;
             var buffId = getBuffDebuffParamValue(_kind, _isBuff, _additional);
             while (true)
@@ -8185,7 +8188,7 @@ this.updateCurColor();
             if (_kind != BuffParamKind.MAX_HP || !((long)Hp <= 0))
             // if (time >= _maxTime || flag2 || IdleOnly || _kind != BuffParamKind.MAX_HP)
             {
-                EnableBuffParam(_kind, _value, _enable: false, _source, _isBuff, _additional, _isShowIcon, _maxTime, _skillId: _skillId, _actionId: _actionId, _describe: _describe + ",结束");
+                EnableBuffParam(_kind, _value, _enable: false, _source, _isBuff, _additional, _isShowIcon, _maxTime, _skillId: _skillId, _actionId: _actionId, _describe: _describe + ",结束", _statsSource: _statsSource);
             }
             else
             {
@@ -8279,8 +8282,10 @@ this.updateCurColor();
           object extraKey = null,
           int _skillId = 0,
           int _actionId = 0,
-          string _describe = null)
+          string _describe = null,
+          UnitCtrl _statsSource = null)
         {
+            _statsSource = _statsSource ?? _source;
             if (_value.Values.All((LongWithEx _val) => _val == 0))
             {
                 return;
@@ -8320,7 +8325,7 @@ this.updateCurColor();
             stateChangeData.MainValue = MainValue;
             //stateChangeData.SubValue = data.SubValue;
             //stateChangeData.SkillName = data.Skill.SkillName;
-            stateChangeData.SourceName = _source.UnitName;
+            stateChangeData.SourceName = _statsSource.UnitName;
             stateChangeData.isBuff = true;
             stateChangeData.BUFF_Type = _kind;
             NoSkipOnAbnormalStateChange?.Invoke(UnitId, stateChangeData, BattleHeaderController.CurrentFrameCount);
@@ -8363,10 +8368,10 @@ this.updateCurColor();
             }
             Dictionary<BasePartsData, LongWithEx>.Enumerator enumerator = _value.GetEnumerator();
             while (enumerator.MoveNext())
-                enumerator.Current.Key.SetBuffDebuff(_enable, enumerator.Current.Value, _kind, _source, battleLog, _additional);
+                enumerator.Current.Key.SetBuffDebuff(_enable, enumerator.Current.Value, _kind, _source, battleLog, _additional, _statsSource);
             if (_kind == BuffParamKind.DEF || _kind == BuffParamKind.MAGIC_DEF)
             {
-                MyGameCtrl.Instance.BattleStats.RecordBossDefEvent(this, _source, _kind, _skillId, _actionId, _describe ?? _kind.GetDescription());
+                MyGameCtrl.Instance.BattleStats.RecordBossDefEvent(this, _statsSource, _kind, _skillId, _actionId, _describe ?? _kind.GetDescription());
             }
         }
 
