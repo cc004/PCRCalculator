@@ -36,6 +36,7 @@ static class DodgeAndUpperLimitCheck
             CheckLimitDamageReread();
             CheckLifeStealSplit();
             CheckDamageReplay();
+            CheckConvertedTicks();
             CheckFieldReplay();
         }
         finally
@@ -488,6 +489,50 @@ static class DodgeAndUpperLimitCheck
                 "replay damage TP through recovery rate and a capped percentage change");
         }
         Check(samples.SetEquals(new long[] { 50, 150, 250 }), "replay both critical rolls");
+    }
+
+    private static void CheckConvertedTicks()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        var target = NewUnit(battle);
+        target.DummyPartsData = new DodgePart(target, 0) { DodgeRate = 0f, talentWeaknessPercent = new() { [1] = 100 } };
+        source.DummyPartsData = new BasePartsData { Owner = source };
+        source.TalentIds = new() { 1 };
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { source, target });
+        var dot = new ConvertDamageOverTimeData
+        {
+            Target = target, Source = source, NumberOfDamage = 1, OwnerAction = new ConvertDamageOverTimeAction(),
+            DamageCutValue = .5d, Enable = true
+        };
+        target.ConvertDamageOverTimeData = dot;
+        foreach (int existing in new[] { 0, 7 })
+        foreach (bool actual in new[] { false, true })
+        {
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(target, (LongWithEx)InitialHp);
+            if (existing != 0) dot.AddDamage(existing);
+            DoubleWithEx roll = typeof(DoubleWithEx).IsValueType ? (actual ? 1d : 0d) :
+                DoubleWithEx.Binomial(.5d, actual, "rnd:0:499", 0);
+            var field = new AttackFieldData
+            {
+                Source = source, Value = 1d + roll, DamageType = DamageData.eDamageType.ATK,
+                TargetList = new() { target.DummyPartsData }, Skill = new Skill { ActionParameters = new(), AweValue = 1d }
+            };
+            field.OnRepeat();
+            if (dot.DamageList.Count > 0)
+            {
+                var ticks = (System.Collections.IEnumerator)typeof(ConvertDamageOverTimeData)
+                    .GetMethod("updateDamage", Private)!.Invoke(dot, null)!;
+                ticks.MoveNext();
+            }
+            for (int seed = 201; seed <= 232; seed++)
+            {
+                DoubleWithEx.SetState(seed);
+                long expected = existing + 1 + (long)roll.Emulate(seed);
+                Check(InitialHp - target.Hp.Emulate(seed) == expected, "skip only the missing damage tick");
+            }
+        }
     }
 
     private static void CheckFieldReplay()

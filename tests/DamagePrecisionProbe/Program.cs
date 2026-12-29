@@ -207,6 +207,22 @@ try
     Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
     Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");
     Check(Eval("pure:-16777217:WideInt|pure:16777216|add:0:1") == -1, "wide intermediate");
+    if (!typeof(LongWithEx).IsValueType)
+    {
+        var draw = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+        var split = BattleUtil.DoubleToLong(6999999d + 2d * draw) * (LongWithEx)1399999999L / (LongWithEx)1400000199L;
+        var text = new System.Text.StringBuilder();
+        typeof(LongWithEx).GetMethod("ToExpression", flags)!.Invoke(split, new object[] { text, 123456, 0 });
+        string expression = text.ToString().TrimEnd('|');
+        Check(expression.Contains("mulLong:") && expression.Contains("divLong:"), "export integer split");
+        for (int seed = 201; seed <= 232; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            vars["seed"] = seed;
+            long expected = (6999999L + 2L * (long)draw.Emulate(seed)) * 1399999999L / 1400000199L;
+            Check(split.Emulate(seed) == expected && Eval(expression) == expected, "script and memory split identically");
+        }
+    }
     Check(Eval("pure:7000001|pure:1399999999:WideInt|mulLong:0:1|pure:1400000199:WideInt|divLong:2:3") == 6999999,
         "keep the exact product beyond Double precision until integer division");
     Check(Eval("pureLong:9007199254740993|pure:9007199254740992:WideInt|subLong:0:1") == 1,

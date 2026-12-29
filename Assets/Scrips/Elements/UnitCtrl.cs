@@ -10948,6 +10948,10 @@ this.updateCurColor();
             var _fDamage = resisted ? num5 : num5.Max(1d);
 #else
             var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
+            // AddDamage omits a zero tick. The shared replay queue may still
+            // contain this slot for another sample or a previous conversion.
+            if (_damageData.ActionType == eActionType.CONVERT_DAMAGE_OVER_TIME)
+                _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
             /*if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && this.battleManager.KIHOGJBONDH != 0 && this.IsBoss)
             {
