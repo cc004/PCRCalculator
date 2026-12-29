@@ -2740,7 +2740,8 @@ namespace PCRCaculator
                 || TryGetEnemyPrefabId(main.MirageEnemyParameterDic, unitid, out prefabId)
                 || TryGetEnemyPrefabId(main.AbyssEnemyParameterDic, unitid, out prefabId)
                 || TryGetEnemyPrefabId(main.TalentQuestEnemyParameterDic, unitid, out prefabId)
-                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId);
+                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.databaseCache.summonEnemyParameters, unitid, out prefabId);
         }
 
         private static bool TryGetEnemyPrefabId(

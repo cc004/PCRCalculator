@@ -62,15 +62,20 @@ Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time
     const int mappedEnemy = 610019401;
     main.EnemyDataDic[mappedEnemy] = new() { unit_id = 307804, detailData = new() { prefab_id = 307801 } };
     main.EnemyDataDic[610019101] = new() { unit_id = 307801, detailData = new() { prefab_id = 307800 } };
+    const int questSummon = 800100112;
+    main.databaseCache.summonEnemyParameters[questSummon] = new() { unit_id = 207501, detailData = new() { prefab_id = 207500 } };
+    Check(UnitUtility.GetUnitResourceId(questSummon) == 207501 &&
+        UnitUtility.GetSummonResourceId(questSummon) == 207500 && UnitUtility.GetSummonResourceId(207501) == 207500,
+        "quest summon resolves the same prefab from the enemy and unit IDs");
     var cache = typeof(PCRCaculator.ABExTool).GetField("GetAssetBundleByNameCache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-    foreach (int resolved in new[] { 207000, 307801 })
+    foreach (int resolved in new[] { 207000, 307801, 207500 })
     {
         PCRCaculator.ABExTool.AssetBundleDic[$"all_battleunit_{resolved}.unity3d"] = null;
         PCRCaculator.ABExTool.AssetBundleDic[$"all_battleunit_{resolved / 100 * 100 + 99}.unity3d"] = null;
         cache.GetType().GetMethod("Add")!.Invoke(cache, new object[] {
             (typeof(GameObject), $"all_battleunitprefab_{resolved}.unity3d", "prefab", true), prefab });
     }
-    foreach (int id in new[] { 0, enemyId, mappedEnemy })
+    foreach (int id in new[] { 0, enemyId, mappedEnemy, questSummon })
         {
             var division = new DivisionAction
             {
