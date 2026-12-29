@@ -237,6 +237,21 @@ finally
     typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
     double ReadAmount(object value) => scalar ? (double)value : (double)(DoubleWithEx)value;
     Check(ReadAmount(inputs[1]) == 70d && ReadAmount(inputs[2]) == 70d, "no target required without reduction ledgers");
+    foreach (var attackType in new[] { eActionType.ATTACK, eActionType.RATIO_DAMAGE, eActionType.UPPER_LIMIT_ATTACK, eActionType.ATTACK_FIELD })
+    {
+        var hpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[4].ParameterType)!;
+        var tpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[5].ParameterType)!;
+        inputs[0] = new DamageData { ActionType = attackType, Target = wide };
+        inputs[4] = hpLedger;
+        inputs[5] = tpLedger;
+        for (int segment = 0; segment < 2; ++segment)
+        {
+            inputs[1] = inputs[2] = input;
+            typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+            double expected = segment == 0 || attackType == eActionType.ATTACK_FIELD ? 70d : 100d;
+            Check(ReadAmount(inputs[1]) == expected && ReadAmount(inputs[2]) == expected, $"reduction budget {attackType} {segment}");
+        }
+    }
     Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
 }
 
