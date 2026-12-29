@@ -363,6 +363,75 @@ Check(!shot.Test(10, 1, Move.PARABORIC), "arc overlap only");
 Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
 {
+    var saved = BattleManager.Instance;
+    try
+    {
+        var routines = new CoroutineManager();
+        routines.Init(new());
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+        var source = new UnitCtrl { FirearmCtrlsOnMe = new() };
+        var victim = new UnitCtrl { FirearmCtrlsOnMe = new(), ActionsTargetOnMe = new() };
+        var target = new Target { Owner = victim };
+        var pending = victim.FirearmCtrlsOnMe;
+        FirearmCtrl2 Launch(float x, bool absolute = false, Move mode = Move.LINEAR)
+        {
+            var fire = new FirearmCtrl2("probe")
+            {
+                position = new Vector3(x, 0, 0),
+                data = new FirearmCtrlData { MoveType = mode, MoveRate = 60f, HitDelay = .05f }
+            };
+            fire.Initialize(target, new(), new Skill(), new(), source, 0, false, absolute,
+                Vector3.zero, new(), eTargetBone.BOTTOM);
+            return fire;
+        }
+
+        void Tick(params FirearmCtrl2[] active)
+        {
+            foreach (var fire in active) fire._Update();
+            routines._Update();
+        }
+
+        var near = Launch(-2f);
+        var far = Launch(-6f);
+        Check(pending.Count == 2 && source.FirearmCtrlsOnMe.Count == 0 && victim.ActionsTargetOnMe.Count == 0,
+            "in-flight projectiles belong to the target independently of queued actions");
+        bool hit = false;
+        near.OnHitAction = _ =>
+        {
+            hit = true;
+            Check(pending.Count == 1 && ReferenceEquals(pending[0], far),
+                "remove only the landed projectile before invoking its hit action");
+        };
+        for (int i = 0; i < 8; ++i) Tick(near, far);
+        Check(hit && pending.Count == 0, "stopping without a hit callback releases the other projectile");
+
+        // A horizontal shot moving away from its target expires without hitting.
+        var missed = Launch(1f, false, Move.HORIZONTAL);
+        missed.OnHitAction = _ => throw new InvalidOperationException("a missed shot must not hit");
+        for (int i = 0; i < 4; ++i) Tick(missed);
+        Check(pending.Count == 0, "range expiry releases the target");
+
+        // One unit per tick. Crossing the destination sets the hit flag, not reaching it exactly.
+        var center = Launch(-3f, true);
+        int hits = 0;
+        center.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(center);
+        Check(hits == 0 && pending.Count == 1, "absolute shot waits for crossing and hit delay");
+        Tick(center);
+        Check(hits == 1 && pending.Count == 0, "absolute shot fires after crossing the destination");
+
+        var delayed = Launch(-1f, true, Move.HORIZONTAL);
+        delayed.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(delayed);
+        Check(pending.Count == 0 && hits == 1, "range expiry releases the target during hit delay");
+        Tick(delayed);
+        Check(hits == 2, "range expiry keeps the pending absolute hit");
+    }
+    finally { BattleManager.Instance = saved; }
+}
+
+{
     var routines = new CoroutineManager();
     routines.Init(new());
     var battle = new BattleManager();
@@ -646,6 +715,7 @@ Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData
 {
+    public override Vector3 GetBottomTransformPosition() => Vector3.zero;
     public override Vector3 GetPosition() => Vector3.zero;
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);

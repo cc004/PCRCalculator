@@ -939,7 +939,7 @@ namespace Elements
                 }
             }
             FireTarget = _target;
-            //_target.Owner.FirearmCtrlsOnMe.Add(this);
+            _target.Owner.FirearmCtrlsOnMe.Add(this);
             EndActions = _actions;
             SkillHitEffects = _skillEffect;
             owner = _owner;
@@ -1026,7 +1026,7 @@ namespace Elements
                         stopFlag = true;
                         if (OnHitAction != null)
                         {
-                            //FireTarget.Owner.FirearmCtrlsOnMe.Remove(data);
+                            FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                             OnHitAction(this);
                         }
                         //onCowHit.Call();
@@ -1037,7 +1037,7 @@ namespace Elements
                 if (getStopFlag())
                 {
                     activeSelf = false;
-                    //data.FireTarget.Owner.FirearmCtrlsOnMe.Remove(data);
+                    FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                     timeToDie = true;
                 }
                 else
@@ -1064,12 +1064,19 @@ namespace Elements
                             break;
                     }
                     position = b;
-                    var moveType = (eMoveTypes) data.MoveType;
-                    if ((moveType == eMoveTypes.LINEAR || moveType == eMoveTypes.HORIZONTAL) && Vector3.Distance(this.initialPosistion, b) > _lifeDistance)
+                    var moveType = (eMoveTypes)data.MoveType;
+                    if (moveType == eMoveTypes.LINEAR || moveType == eMoveTypes.HORIZONTAL)
                     {
-                        // this.FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
-                        // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm hit set to die due to out of distance {name}@{GetHashCode():x}.");
-                        this.timeToDie = true;
+                        float distance = Vector3.Distance(initialPosistion, b);
+                        // Initialize adds one unit past the destination. The hit delay can outlast that range.
+                        if (IsAbsolute && distance > _lifeDistance - 1f)
+                            hitFlag = true;
+                        if (distance > _lifeDistance)
+                        {
+                            FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
+                            if (!IsAbsolute)
+                                timeToDie = true;
+                        }
                     }
                 }
                 if (!IsAbsolute)

@@ -1653,7 +1653,8 @@ namespace Elements
 
         public List<long> ActionsTargetOnMe { get; set; }
 
-        public List<FirearmCtrl> FirearmCtrlsOnMe { get; set; }
+        // FirearmCtrl and the pooled FirearmCtrl2 share this death check.
+        public List<IUpdate> FirearmCtrlsOnMe { get; set; }
 
         private int motionPrefix { get; set; }
 
@@ -2315,7 +2316,7 @@ this.updateCurColor();
             OnAwake();
             TimeToDie = false;
             ActionsTargetOnMe = new List<long>();
-            FirearmCtrlsOnMe = new List<FirearmCtrl>();
+            FirearmCtrlsOnMe = new List<IUpdate>();
             SummonUnitDictionary = new Dictionary<int, UnitCtrl>();
             skillTargetList = new List<UnitCtrl>();
             TargetEnemyList = new List<UnitCtrl>();
@@ -2366,7 +2367,7 @@ this.updateCurColor();
             this.TargetEnemyList = (List<UnitCtrl>)null;
             this.UnitParameter = (UnitParameter)null;
             this.ActionsTargetOnMe = (List<long>)null;
-            this.FirearmCtrlsOnMe = (List<FirearmCtrl>)null;
+            this.FirearmCtrlsOnMe = (List<IUpdate>)null;
             this.SummonUnitDictionary = (Dictionary<int, UnitCtrl>)null;
             this.CutInFrameSet = (CutInFrameData)null;
             this.SkillUseCount = (Dictionary<int, int>)null;
