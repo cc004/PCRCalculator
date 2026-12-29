@@ -10790,19 +10790,18 @@ this.updateCurColor();
                 }
             }
 
-            double limit = _damageData.OverrideDamageLimit;
-            if (limit == -1) limit = BattleDefine.MAX_DAMAGE;
+            long limit = _damageData.OverrideDamageLimit;
 #if DONT_USE_EX
-            var num5 = Math.Min(a, limit);
-            b = Math.Min(b, limit);
+            var num5 = Math.Min(a, limit == -1L ? BattleDefine.MAX_DAMAGE : (double)limit);
+            b = Math.Min(b, limit == -1L ? BattleDefine.MAX_DAMAGE : (double)_damageData.OverrideDamageLimit);
             if (_damageData.LimitDamageFunc != null)
             {
                 num5 = _damageData.LimitDamageFunc(num5);
                 b = _damageData.LimitDamageFunc(b);
             }
 #else
-            var num5 = a.Min(limit);
-            b = b.Min(limit);
+            var num5 = a.Min(limit == -1L ? BattleDefine.MAX_DAMAGE : (double)limit);
+            b = b.Min(limit == -1L ? BattleDefine.MAX_DAMAGE : (double)_damageData.OverrideDamageLimit);
             if (_damageData.LimitDamageWithEx != null)
             {
                 num5 = _damageData.LimitDamageWithEx(num5);
