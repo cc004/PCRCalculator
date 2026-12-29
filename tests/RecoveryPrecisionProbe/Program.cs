@@ -61,6 +61,7 @@ void CheckInvertedHeal()
             turns.Init(new());
             typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
             BattleManager.Instance = battle;
+            EnvironmentSlipCheck.Run(battle);
             var marker = new UnitCtrl { IsOther = true };
             typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
             marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
