@@ -17,21 +17,22 @@ namespace Elements
     public override void Initialize(UnitCtrl _ownerUnitCtrl)
     {
       Initialize();
-      // Summon loads the prefab by SummonId when the division is executed.
-      Action<int, float, eUnitRespawnPos> action = (_id, _position, _respawnPos) =>
+      void AddDivision(int id, float position, eUnitRespawnPos respawnPos)
       {
-          if (_id == 0)
+          if (id == 0)
               return;
+          int prefabId = UnitUtility.GetSummonResourceId(UnitUtility.GetUnitResourceId(id));
           divisionDataList.Add(new DivisionData
           {
-              DivisionId = _id,
-              PositionX = _position,
-              RespawnPos = _respawnPos
+              DivisionId = id,
+              Prefab = PCRCaculator.ABExTool.LoadUnitPrefab(prefabId),
+              PositionX = position,
+              RespawnPos = respawnPos
           });
-      };
-      action(ActionDetail1, (float)Value[eValueNumber.VALUE_3] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_3]) % 10d));
-      action(ActionDetail1, (float)Value[eValueNumber.VALUE_4] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_4]) % 10d));
-      action(ActionDetail1, (float)Value[eValueNumber.VALUE_5] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_5]) % 10d));
+      }
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_3] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_3]) % 10d));
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_4] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_4]) % 10d));
+      AddDivision(ActionDetail1, (float)Value[eValueNumber.VALUE_5] / 10f, (eUnitRespawnPos)BattleUtil.DoubleToInt(Math.Abs((double)Value[eValueNumber.VALUE_5]) % 10d));
     }
 
     public override void ExecAction(

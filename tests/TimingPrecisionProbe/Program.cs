@@ -31,12 +31,26 @@ Check(resultSeconds(eBattleResult.WIN, MathF.BitDecrement(70f), false) == 70, "l
 Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time");
 
 {
+    var previousMain = PCRCaculator.MainManager.Instance;
     var previous = BattleManager.Instance;
     try
     {
         BattleManager.Instance = new BattleManager();
         var slots = typeof(DivisionAction).GetField("divisionDataList", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        foreach (int id in new[] { 0, 1234 })
+        var main = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        const int enemyId = 1000123;
+        main.EnemyDataDic[enemyId] = new() { unit_id = 207001, skillData = new() { UB = 71 } };
+        main.SkillDataDic[71] = new() { skillactions = new[] { 81, 82, 83 } };
+        main.SkillActionDic[81] = new() { type = 51, details = new[] { enemyId, 999 } };
+        main.SkillActionDic[82] = new() { type = 52, details = new[] { 456, 789 } };
+        main.SkillActionDic[83] = new() { type = 15, details = new[] { 123, 4567 } };
+        var collect = typeof(PCRCaculator.ABExTool).GetMethod("CollectSummonUnitIdsForPrepare", BindingFlags.NonPublic | BindingFlags.Static)!;
+        Check(((IEnumerable<int>)collect.Invoke(null, new object[] { enemyId })!).SequenceEqual(new[] { enemyId, 4567 }),
+            "prepare division and summon resources, not body width");
+        var prefab = new GameObject();
+        var cache = typeof(PCRCaculator.ABExTool).GetField("prefabCache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        cache.GetType().GetMethod("Add")!.Invoke(cache, new object[] { 207000, prefab });
+        foreach (int id in new[] { 0, enemyId })
         {
             var division = new DivisionAction
             {
@@ -49,14 +63,19 @@ Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time
             Check(list.Count == (id == 0 ? 0 : 3), "division uses detail 1 for all slots");
             if (id == 0) continue;
             object Read(int i, string key) => list[i]!.GetType().GetProperty(key)!.GetValue(list[i])!;
-            Check(Enumerable.Range(0, 3).All(i => (int)Read(i, "DivisionId") == id), "division resource id");
+            Check(Enumerable.Range(0, 3).All(i => (int)Read(i, "DivisionId") == id &&
+                ReferenceEquals(Read(i, "Prefab"), prefab)), "resolve the enemy prefab without changing the division ID");
             Check((float)Read(0, "PositionX") == (float)100.2d / 10f && (float)Read(1, "PositionX") == -30.1f,
                 "division position converts to Single before division");
             Check(Convert.ToInt32(Read(1, "RespawnPos")) == 1 && Convert.ToInt32(Read(2, "RespawnPos")) == 2,
                 "division respawn position uses the absolute remainder and DoubleToInt");
         }
     }
-    finally { BattleManager.Instance = previous; }
+    finally
+    {
+        BattleManager.Instance = previous;
+        PCRCaculator.MainManager.Instance = previousMain;
+    }
 }
 
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");

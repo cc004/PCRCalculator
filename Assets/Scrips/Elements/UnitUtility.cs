@@ -99,14 +99,13 @@ namespace Elements
     */
     public static int GetUnitResourceId(int _unitId)
     {
-      /*if (_unitId >= 1000000)
-      {
-        MasterEnemyParameter.EnemyParameter fromAllKind = ManagerSingleton<MasterDataManager>.Instance.masterEnemyParameter.GetFromAllKind(_unitId);
-        if (fromAllKind != null)
-          return (int) fromAllKind.unit_id;
-      }*/
+      if (_unitId >= 1000000 && PCRCaculator.MainManager.Instance.TryGetEnemyParameter(_unitId, out var enemy))
+        return enemy.unit_id;
       return _unitId;
     }
+
+    public static int GetSummonResourceId(int _unitId) =>
+        PCRCaculator.ABExTool.GetPrefabId(GetUnitResourceId(_unitId));
 /*
     public static int GetShadowUnitId(int _unitId)
     {

@@ -1122,7 +1122,7 @@ namespace Elements
             {
                 unitid = summonEnemyData.unit_id;
             }
-            var a = ABExTool.LoadUnitPrefab(prefab);
+            var a = summonData.Prefab != null ? summonData.Prefab : ABExTool.LoadUnitPrefab(prefab);
             if (a == null)
             {
                 throw new InvalidOperationException(
