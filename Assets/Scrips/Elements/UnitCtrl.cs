@@ -13649,7 +13649,7 @@ this.updateCurColor();
                         {
                             GetCurrentSpineCtrl().Pause();
                         }
-                        while (IsUnableActionState() && (long)Hp > 0L)
+                        while (IsUnableActionState() && (long)Hp != 0L)
                         {
                             BattleSpineController currentSpineCtrl3 = GetCurrentSpineCtrl();
                             if (stopUpdateDamageFlag || _thisId != damageCoroutineId)
@@ -13678,7 +13678,7 @@ this.updateCurColor();
                         resumeIsStopState = true;
                     }
                     GetCurrentSpineCtrl().Resume();
-                    if ((long)Hp <= 0L)
+                    if ((long)Hp == 0L)
                     {
                         CurrentState = ActionState.IDLE;
                         SetState(ActionState.DIE);
