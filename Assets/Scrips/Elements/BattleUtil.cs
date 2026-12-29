@@ -1,5 +1,6 @@
 ﻿//using Elements.Data;
 
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,21 +10,33 @@ namespace Elements
   {
     internal const long MaxBattleParameter = BattleDefine.MAX_PARAMETER_VALUE;
 
-    // ARM64 FCVTZS saturates finite overflow. IL2CPP handles positive infinity separately.
+    // IL2CPP uses CVTTSD2SI on x86 and FCVTZS on ARM64. Managed casts
+    // alone change overflow and NaN results between runtimes.
+    private static readonly Architecture Cpu = RuntimeInformation.ProcessArchitecture;
+
     internal static int TruncateToInt32(double value)
     {
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86)
+            return value >= int.MinValue && value < 2147483648d ? (int)value : int.MinValue;
         if (double.IsNaN(value)) return 0;
         if (double.IsPositiveInfinity(value) || value <= int.MinValue) return int.MinValue;
-        if (value >= int.MaxValue) return int.MaxValue;
-        return (int)value;
+        return value >= int.MaxValue ? int.MaxValue : (int)value;
     }
 
     private static long TruncateToInt64(double value)
     {
-      if (double.IsNaN(value)) return 0;
-      if (double.IsPositiveInfinity(value) || value <= long.MinValue) return long.MinValue;
-      if (value >= 9223372036854775808d) return long.MaxValue;
-      return (long)value;
+        if (value >= long.MinValue && value < 9223372036854775808d) return (long)value;
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86 || double.IsPositiveInfinity(value))
+            return long.MinValue;
+        if (double.IsNaN(value)) return 0;
+        if (Cpu == Architecture.Arm)
+        {
+            // ARMv7 converts the magnitude to two unsigned words before negation.
+            double magnitude = System.Math.Abs(value);
+            long bits = unchecked((long)(magnitude >= 18446744073709551616d ? ulong.MaxValue : (ulong)magnitude));
+            return value < 0d ? unchecked(-bits) : bits;
+        }
+        return value < 0d ? long.MinValue : long.MaxValue;
     }
 
     // The segment selector is truncated, while any negative value guarantees all hits.

@@ -1,5 +1,6 @@
 using System.Reflection;
 using Assets.Scrips;
+using System.Runtime.InteropServices;
 using Elements;
 using Elements.Battle;
 
@@ -30,12 +31,17 @@ Check(BattleUtil.DoubleToIntReverseTruncate(-2.125d) == -3, "int reverse uses fl
 Check(BattleUtil.DoubleToLongReverseTruncate(4_294_967_296.25d) == 4_294_967_297L &&
       BattleUtil.DoubleToLongReverseTruncate(Math.BitDecrement(-4_294_967_296d)) == -4_294_967_296L,
       "keep the whole part and rounded result in Int64");
-Check(BattleUtil.DoubleToIntReverseTruncate(2147483647.25d) == int.MaxValue &&
-      BattleUtil.DoubleToIntReverseTruncate(-2147483648.25d) == int.MinValue, "finite ARM64 Int32 overflow");
+var cpu = RuntimeInformation.ProcessArchitecture;
+bool x86 = cpu == Architecture.X64 || cpu == Architecture.X86;
+bool arm32 = cpu == Architecture.Arm;
+Check(BattleUtil.DoubleToIntReverseTruncate(2147483647.25d) == (x86 ? int.MinValue : int.MaxValue) &&
+      BattleUtil.DoubleToIntReverseTruncate(-2147483648.25d) == int.MinValue, "native Int32 overflow");
 foreach (var (input, expected) in new (double, long)[]
 {
-    (double.NaN, 0), (double.PositiveInfinity, long.MinValue), (double.NegativeInfinity, long.MinValue),
-    (double.MaxValue, long.MaxValue), (9223372036854775808d, long.MaxValue),
+    (double.NaN, x86 ? long.MinValue : 0L), (double.PositiveInfinity, long.MinValue),
+    (double.NegativeInfinity, arm32 ? 1L : long.MinValue),
+    (double.MaxValue, x86 ? long.MinValue : arm32 ? -1L : long.MaxValue),
+    (9223372036854775808d, x86 || arm32 ? long.MinValue : long.MaxValue),
     (Math.BitDecrement(9223372036854775808d), 9223372036854774784L)
 })
 {
