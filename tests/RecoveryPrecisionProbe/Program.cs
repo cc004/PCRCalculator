@@ -2,6 +2,7 @@ using PCRCaculator.SQL;
 using PCRCaculator;
 using PCRApi.CN;
 using SQLite4Unity3d;
+using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -313,6 +314,13 @@ Check(BattleUtil.CalcAttenuationForLifeSteal(80L, 20L) == 20L &&
       BattleUtil.CalcAttenuationForLifeSteal(80L, 120L) == 70L, "drain reaches the band limit exactly");
 Check(BattleUtil.CalcAttenuationForLifeSteal(150L, long.MaxValue - 149L) == 1L << 62,
     "drain compares the signed Int64 sum before subtracting the limit");
+
+// The signed endpoint wraps into the first band. Converting long.MaxValue to double gives 2^63.
+var drainCpu = RuntimeInformation.ProcessArchitecture;
+long nativeOverflow = drainCpu is Architecture.X64 or Architecture.X86 or Architecture.Arm
+    ? long.MinValue : long.MaxValue;
+Check(BattleUtil.CalcAttenuationForLifeSteal(20L, long.MaxValue) == nativeOverflow,
+    "drain uses the native conversion after multiplication at the Int64 boundary");
 
 tiers[0].limit_value = 0;
 Check(BattleUtil.CalcAttenuationForLifeSteal(200L, 40L) == 10L &&
