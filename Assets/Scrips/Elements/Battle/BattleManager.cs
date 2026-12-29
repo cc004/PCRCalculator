@@ -34,7 +34,7 @@ namespace Elements.Battle
         {
             ++skillTargetCacheKey;
         }
-        public int ChangeSpeedOverwriteFieldCounter { get; set; }
+        public int ChangeSpeedOverwriteFieldCounter { get; private set; }
         public void AddChangeSpeedOverwriteFieldCounter()
         {
             ChangeSpeedOverwriteFieldCounter++;
@@ -2364,12 +2364,15 @@ namespace Elements.Battle
             ? enemyEnvironment 
             : unitEnvironment;
 
-            if (currentEnv != null && currentEnv.EnvironmentType == env.EnvironmentType)
+            if (currentEnv != null && currentEnv.Enable)
             {
-                currentEnv.ResetTimer();
-                return;
+                if (currentEnv.EnvironmentType == env.EnvironmentType)
+                {
+                    currentEnv.ResetTimer();
+                    return;
+                }
+                currentEnv.StopEnvironmentImmediately();
             }
-            currentEnv?.StopEnvironmentImmediately();
 
             if (isEnemySide) enemyEnvironment = env;
             else             unitEnvironment  = env;
