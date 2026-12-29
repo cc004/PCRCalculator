@@ -82,6 +82,20 @@ void CheckInvertedHeal()
             unit.SetRecovery(60, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
             Check((long)drained.GetValue(unit)! == total, $"union burst drain stops at 99,999,999, expected {total}");
         }
+        var coroutines = new CoroutineManager();
+        coroutines.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, coroutines);
+        battle.UnitList = new();
+        battle.EnemyList = new();
+        unit.CutInFrameSet = new CutInFrameData();
+        long hpBeforeDisplay = (long)unit.Hp;
+        battle.OnBlackOutEnd(unit);
+        Check((long)drained.GetValue(unit)! == 0 && (long)unit.Hp == hpBeforeDisplay, "UB end drains only the displayed total");
+        battle.BlackOutUnitList.Add(unit);
+        unit.SetRecovery(17, 0, UnitCtrl.eInhibitHealType.NO_EFFECT, unit, _isUnionBurstLifeSteal: true);
+        Check((long)drained.GetValue(unit)! == 17, "next UB starts a new drain total");
+        battle.OnBlackOutEnd(unit);
+    Check((long)drained.GetValue(unit)! == 0, "second UB also clears its total");
     }
     finally
     {

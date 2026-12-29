@@ -2553,7 +2553,8 @@ namespace Elements.Battle
                 HBDACBKGHIK = null;
             }
             ChargeSkillTurn = eChargeSkillTurn.NONE;
-            //this.showTotalDamage();
+            for (int i = 0; i < BlackOutUnitList.Count; ++i)
+                BlackOutUnitList[i].ShowLifeStealNum();
             Action<IEnumerable<UnitCtrl>> action = list =>
             {
                 foreach (var unitCtrl in list)
@@ -2833,8 +2834,6 @@ namespace Elements.Battle
         /*private void showTotalDamage()
         {
             int num = 0;
-            for (int index = 0; index < this.BlackOutUnitList.Count; ++index)
-                this.BlackOutUnitList[index].ShowLifeStealNum();
             for (int index1 = 0; index1 < this.BlackoutUnitTargetList.Count; ++index1)
             {
                 UnitCtrl unitCtrl = this.BlackoutUnitTargetList[index1];
