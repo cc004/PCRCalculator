@@ -84,7 +84,7 @@ namespace Elements
             attackFieldData.UniqueEffectPrefab = gameObject1;
             attackFieldData.UniqueEffectPrefabLeft = gameObject2;
             attackFieldData.EnergyChargeMultiple = EnergyChargeMultiple;
-            attackFieldData.AbsorberValue = battleManager.KIHOGJBONDH;
+            attackFieldData.AbsorberValue = battleManager.AbsorberValue;
             attackFieldData.IsWeakTypeDamage = ActionDetail1 == 5;
             attackFieldData.IsEnvironmentAbnormalState = IsEnvironmentAbnormalState;
             attackFieldData.onExec = action;

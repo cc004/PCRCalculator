@@ -85,6 +85,13 @@ namespace PCRCaculator.SQL
         public int child_enemy_parameter_4 { get; set; }
         public int child_enemy_parameter_5 { get; set; }
     }
+    public class hatsune_special_battle
+    {
+        public int wave_group_id { get; set; }
+        public int purpose_type { get; set; }
+        public int purpose_count { get; set; }
+    }
+
     public class wave_group_data
     {
         public int id { get; set; }
@@ -566,6 +573,8 @@ namespace PCRCaculator.SQL
             return ids;
         }
     }
+    public class labyrinth_skill_action_replace : skill_action { }
+
     public class skill_action
     {
         [PrimaryKey]
@@ -647,6 +656,52 @@ namespace PCRCaculator.SQL
         public int unit_id { get; set; }
         public int promotion_level { get; set; }
     }
+    public class unlock_rarity_6
+    {
+        public int unit_id { get; set; }
+        public byte slot_id { get; set; }
+        public byte unlock_level { get; set; }
+        public int hp { get; set; }
+        public int atk { get; set; }
+        public int def { get; set; }
+        public int magic_str { get; set; }
+        public int magic_def { get; set; }
+        public int physical_critical { get; set; }
+        public int magic_critical { get; set; }
+        public int dodge { get; set; }
+        public int life_steal { get; set; }
+        public int wave_hp_recovery { get; set; }
+        public int wave_energy_recovery { get; set; }
+        public int physical_penetrate { get; set; }
+        public int magic_penetrate { get; set; }
+        public int energy_recovery_rate { get; set; }
+        public int hp_recovery_rate { get; set; }
+        public int energy_reduce_rate { get; set; }
+        public int accuracy { get; set; }
+
+        public int GetParam(eParamType type) => type switch
+        {
+            eParamType.HP => hp,
+            eParamType.ATK => atk,
+            eParamType.DEF => def,
+            eParamType.MAGIC_ATK => magic_str,
+            eParamType.MAGIC_DEF => magic_def,
+            eParamType.PHYSICAL_CRITICAL => physical_critical,
+            eParamType.MAGIC_CRITICAL => magic_critical,
+            eParamType.DODGE => dodge,
+            eParamType.LIFE_STEAL => life_steal,
+            eParamType.WAVE_HP_RECOVERY => wave_hp_recovery,
+            eParamType.WAVE_ENERGY_RECOVERY => wave_energy_recovery,
+            eParamType.PHYSICAL_PENETRATE => physical_penetrate,
+            eParamType.MAGIC_PENETRATE => magic_penetrate,
+            eParamType.ENERGY_RECOVERY_RATE => energy_recovery_rate,
+            eParamType.HP_RECOVERY_RATE => hp_recovery_rate,
+            eParamType.ENERGY_REDUCE_RATE => energy_reduce_rate,
+            eParamType.ACCURACY => accuracy,
+            _ => 0
+        };
+    }
+
     public class unit_rarity : DbBaseData
     {
         [PrimaryKey]
@@ -815,8 +870,16 @@ namespace PCRCaculator.SQL
         return ids;*/
         }
     }
+    public class unique_equipment_bonus : DbBaseData
+    {
+        public int equipment_id { get; set; }
+        public int min_lv { get; set; }
+    }
     public class unique_equipment_data : DbBaseData
     {
+        public equipment_enhance_rate normalRate;
+        public unique_equipment_bonus[] bonuses;
+
         [PrimaryKey]
         public int equipment_id { get; set; }
         public string equipment_name { get; set; }
@@ -837,6 +900,7 @@ namespace PCRCaculator.SQL
 
     public class unique_equipment_enhance_rate : unique_equip_enhance_rate
     {
+        public unique_equipment_enhance_rate() { isLegacy = true; }
         public override int max_lv { get => -1; }
         public override int min_lv { get => 2; }
     }
@@ -852,11 +916,10 @@ namespace PCRCaculator.SQL
 
     public class unique_equip_enhance_rate : DbBaseData
     {
+        // JSON 以基类反序列化，不能只依靠运行时类型区分两张成长表。
+        public bool isBaseOnly;
+        public bool isLegacy;
         public unique_equipment_data baseData;
-        /// <summary>同一专武在旧强化表里的成长值，等级低于所有分段时使用。</summary>
-        public double[] legacyGrowth;
-        // 缓存按基类数组反序列化，不能靠运行时子类辨认旧表行。
-        public bool isLegacyRate;
         public virtual int min_lv { get; set; }
         public virtual int max_lv { get; set; }
         public int equipment_id { get; set; }

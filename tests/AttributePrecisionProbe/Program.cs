@@ -1,7 +1,9 @@
 using PCRCaculator;
+using PCRCaculator.SQL;
 using PCRCaculator.Guild;
 using System.Security.Cryptography;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -16,6 +18,22 @@ var actionLevel = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelper
 actionLevel.SetLevel(16_777_217);
 Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(actionLevel)!
     == 16_777_217, "SetLevel preserves the integer across virtual dispatch");
+
+foreach (var type in new[] { typeof(CopyAtkParamAction), typeof(LimitEnergyRecoveryRateAction) })
+{
+    var action = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+    action.MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+    {
+        details = new int[3], values = new[] { 0d, .25d, 0d, .125d, 0d, 0d, 0d }
+    });
+    action.Value = new ValueDictionary();
+    action.SetLevel(16_777_217);
+    Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(action)!
+        == 16_777_217, $"{type.Name} forwards the integer level");
+    if (action is LimitEnergyRecoveryRateAction)
+        Check((double)action.Value[eValueNumber.VALUE_1] == 4194304.25d &&
+            (double)action.Value[eValueNumber.VALUE_3] == 2097152.125d, "limit recovery keeps double growth");
+}
 
 var baseData = new BaseData(99_999_999, 10000.49, 10000.50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 Check(baseData.RealHp == 99_999_999 && baseData.dataint[0] == 9_999_999_900L, "initial HP");
@@ -39,75 +57,29 @@ long cap(long value, long buff)
 Check(cap(1_900_000_000, 300_000_000) == 2_000_000_000, "upper bound");
 Check(cap(2_100_000_000, -200_000_000) == 1_900_000_000, "clamp after adjustments");
 Check(cap(-10, 30) == 30, "nonnegative base");
+var sword = new EquipmentData(103012, "龙纹剑", 3, new DbBaseData { hp = 115 }, new DbBaseData { hp = 38.4f });
+var armor = new EquipmentData(103311, "armor", 3, new DbBaseData { hp = 245 }, new DbBaseData { hp = 81.7f });
+Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
+Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
+Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
+var piece = new EquipmentData(1, "sum", 3, new DbBaseData { hp = .12 }, new DbBaseData { hp = 1 });
+var addPiece = typeof(EquipmentData).GetMethod("AddEquipmentValues", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Action<double[], int>>(piece);
+var itemSum = new[] { .01d };
+addPiece(itemSum, 1);
+Check(itemSum[0] == 1.1300000000000001d, "add the complete item to the running Double total");
+itemSum[0] = 0d;
+addPiece(itemSum, 4);
+Check(itemSum[0] == 4.12d, "use the actual slot level independently of preview bounds");
+var fractional = new EquipmentData(0, "fixture", 3, new DbBaseData { atk = 1.25f, def = 10.499d }, new DbBaseData { atk = 0.2f, def = .334d });
+Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
+
 double[] Raw(params (eParamType type, double value)[] entries)
 {
     var values = new double[17];
     foreach (var (type, value) in entries) values[(int)type - 1] = value;
     return values;
 }
-var sword = new EquipmentData(103012, "龙纹剑", 3, new BaseData { Hp = 115 }, Raw((eParamType.HP, 38.4)));
-var armor = new EquipmentData(103311, "armor", 3, new BaseData { Hp = 245 }, Raw((eParamType.HP, 81.7)));
-Check(sword.GetEquipmentData(1).RealHp == 154, "round HP growth up before adding equipment");
-Check((sword.GetEquipmentData(3) + armor.GetEquipmentData(3)).RealHp == 722, "round each item separately");
-Check(sword.GetEquipmentData(4).RealHp == 231 && sword.GetEquipmentData(0).RealHp == 115, "level bounds");
-var fractional = new EquipmentData(0, "fixture", 3, new BaseData { Atk = 1.25f },
-    Raw((eParamType.ATK, 0.2), (eParamType.DEF, 0.334)));
-Check(fractional.GetEquipmentData(3).Atk == 2.25f, "only round the enhancement");
-Check(fractional.GetEquipmentData(3).Def == 2f, "enhancement growth keeps the master value beyond hundredths");
-
-{
-    var rates = new PCRCaculator.SQL.unique_equip_enhance_rate[]
-    {
-        new()
-        {
-            min_lv = 5, max_lv = -1, hp = 1, legacyGrowth = Raw((eParamType.HP, 2.3)),
-            baseData = new PCRCaculator.SQL.unique_equipment_data { hp = 100 }
-        }
-    };
-    rates = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SQL.unique_equip_enhance_rate[]>(
-        Newtonsoft.Json.JsonConvert.SerializeObject(rates))!;
-    Check(rates.CalcUniqueValue(3).RealHp == 105 && rates.CalcUniqueValue(0).RealHp == 98,
-        "below every segment, use the legacy table offset by one level");
-    Check(rates.CalcUniqueValue(4).RealHp == 100 && rates.CalcUniqueValue(6).RealHp == 102,
-        "a segment already applies one level before its first level");
-}
-
-{
-    var legacy = new PCRCaculator.SQL.unique_equipment_enhance_rate { equipment_id = 1, def = 0.334 };
-    var combine = typeof(PCRCaculator.SQL.SQLData).GetMethod("Combine", BindingFlags.NonPublic | BindingFlags.Instance)!;
-    var rates = ((IEnumerable<PCRCaculator.SQL.unique_equip_enhance_rate>)combine.Invoke(
-        PCRCaculator.SQL.SQLData.OpenDB(null), new object[] { Array.Empty<PCRCaculator.SQL.unique_equip_enhance_rate>(), new[] { legacy } })!).ToArray();
-    rates[0].baseData = new PCRCaculator.SQL.unique_equipment_data { def = 100 };
-    Check(rates.CalcUniqueValue(4).Def == 102, "legacy-only rate uses level minus one and its raw value");
-    rates = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SQL.unique_equip_enhance_rate[]>(
-        Newtonsoft.Json.JsonConvert.SerializeObject(rates))!;
-    Check(rates.CalcUniqueValue(4).Def == 102, "legacy-only rate survives cache round trip");
-}
-
-{
-    var oldManager = MainManager.Instance;
-    var manager = MainManager.Instance = new MainManager();
-    var unit = new PCRCaculator.UnitData { unitId = 102801 };
-    var stats = new UnitRarityData { unitId = unit.unitId, rankData = new UnitRankData() };
-    manager.UnitStoryEffectDic[unit.unitId] = new();
-    stats.rankData.rankEquipments.Add(new[] { 1, 2, 0, 0, 0, 0 });
-    stats.raritydatas.Add(new double[17]);
-    stats.ratitydatas_rate.Add(new double[17]);
-    var row = new PCRCaculator.SQL.equipment_data { def = 10.499 };
-    var item = new EquipmentData(1, "base", 3, row.GetBaseData(), new double[17]) { rawBase = row.GetRawValues() };
-    manager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
-        Newtonsoft.Json.JsonConvert.SerializeObject(item))!;
-    unit.equipLevel[0] = 0;
-    Check(stats.GetBaseData(unit).Def == 10 && stats.GetBaseDataForEnergyCalc(unit).Def == 10 &&
-        stats.GetBonusData(unit).Def == 10, "ordinary base stats keep precision in all three equipment paths");
-    manager.EquipmentDic[2] = new EquipmentData(2, "second", 3, new BaseData(), new double[17])
-        { rawBase = Raw((eParamType.DEF, 0.002)) };
-    unit.equipLevel[1] = 0;
-    Check(stats.GetBaseData(unit).Def == 11 && stats.GetBaseDataForEnergyCalc(unit).Def == 11,
-        "round ordinary base stats only after summing slots");
-    MainManager.Instance = oldManager;
-}
-
 var rarity = new UnitRarityData { rankData = new UnitRankData { datas = new() { Raw((eParamType.DEF, 0.25)) } } };
 rarity.raritydatas.Add(Raw((eParamType.HP, 10.25), (eParamType.DEF, 10.246), (eParamType.MAGIC_DEF, 10.246)));
 var bonus = Raw((eParamType.HP, 0.25), (eParamType.MAGIC_DEF, 0.25));
@@ -119,9 +91,143 @@ var calc = typeof(UnitRarityData).GetMethod("CalcBaseParameters", BindingFlags.N
     .CreateDelegate<Func<int, int, int, double[], BaseData>>(rarity);
 var panel = calc(1, 198, 2, bonus);
 Check(panel.RealHp == 11 && calc(1, 198, 2, null).RealHp == 10, "promotion bonus before rounding");
+Check(panel.Def == 10 && panel.Magic_def == 10, "initial, promotion and bonus values are summed before any rounding");
 Check(panel.Atk == 201 && panel.Physical_critical == 200 && panel.Magic_critical == 198 && panel.Dodge == 198,
     "unrounded growth and rank parameter range");
-Check(panel.Def == 10 && panel.Magic_def == 10, "initial, promotion and bonus values are summed before any rounding");
+
+var unique = new PCRCaculator.SQL.unique_equipment_data { hp = 25, magic_str = 96, physical_critical = 12 };
+var rates = new[]
+{
+    new PCRCaculator.SQL.unique_equip_enhance_rate
+    {
+        baseData = unique, hp = 1.25, magic_str = 4.8, physical_critical = 0.6, min_lv = 2, max_lv = 260
+    },
+    new PCRCaculator.SQL.unique_equip_enhance_rate { baseData = unique, hp = 1.25, min_lv = 261, max_lv = -1 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 25 && rates.CalcUniqueValue(2).RealHp == 27, "unique HP growth");
+var single = rates.CalcUniqueValue(166);
+Check(single.Magic_str == 889 && single.Physical_critical == 112, "convert after Single multiplication");
+Check(rates.CalcUniqueValue(261).RealHp == 350, "ceil after combining both growth segments");
+unique.bonuses = new[] { new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 290, hp = 1.5 } };
+Check(rates.CalcUniqueValue(289).RealHp == 385 && rates.CalcUniqueValue(290).RealHp == 388, "bonus before ceil");
+unique.bonuses = new[]
+{
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 1, hp = 5 },
+    new PCRCaculator.SQL.unique_equipment_bonus { min_lv = 260, hp = 10 }
+};
+Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
+Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
+var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+var uniqueSum = new[] { .01d };
+addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
+var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
+{
+    baseData = new() { hp = 100.499, atk = 100.5, def = 12_345_678 }, min_lv = 2, max_lv = -1
+} };
+var boundary = fractionalUnique.CalcUniqueValue(1);
+Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)eParamType.DEF - 1] == 1_234_568_000L,
+    $"unique base conversion: {boundary.RealHp}, {boundary.Atk}, {boundary.dataint[(int)eParamType.DEF - 1]}");
+{
+    var saved = MainManager.Instance;
+    var equipmentManager = MainManager.Instance = new MainManager();
+    var wearer = new PCRCaculator.UnitData { unitId = 200000, uniqueEqLv = 1, uniqueEq2Lv = 1 };
+    equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
+    equipmentManager.UniqueEquipmentDataDic[wearer.unitId] = fractionalUnique;
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new() { baseData = new() { hp = 0.002 }, min_lv = 2, max_lv = -1 }
+    };
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
+        "combine both unique slots before rounding");
+    wearer = new PCRCaculator.UnitData { unitId = 100101, rank = 1, equipLevel = new[] { 0, -1, -1, -1, -1, -1 } };
+    equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
+    equipmentManager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
+        Newtonsoft.Json.JsonConvert.SerializeObject(fractional))!;
+    var stats = new UnitRarityData { unitId = wearer.unitId, rankData = new UnitRankData() };
+    stats.rankData.rankEquipments.Add(new[] { 1, 2, 3, 4, 5, 6 });
+    Check(stats.GetBonusData(wearer).Def == 10, "base defense 10.499 does not round to 10.50 when loaded");
+    wearer.equipLevel[0] = 3;
+    Check(stats.GetBonusData(wearer).Def == 12, "ceil 0.334 times three before adding it to raw equipment defense");
+    equipmentManager.EquipmentDic[2] = new EquipmentData(2, "second", 3, new DbBaseData { def = .002d }, new DbBaseData());
+    wearer.equipLevel[1] = 0;
+    Check(stats.GetBonusData(wearer).Def == 13, "combine base values before rounding the full set");
+    stats.raritydatas.Add(rarity.raritydatas[0]);
+    stats.ratitydatas_rate.Add(new double[17]);
+    stats.rankData.datas.AddRange(Enumerable.Repeat(rarity.rankData.datas[0], 2));
+    stats.rankData.rankEquipments.Add(new[] { 2, 1, 3, 4, 5, 6 });
+    stats.rankData.rankEquipments.Add(new[] { 1, 2, 3, 4, 5, 6 });
+    wearer.rank = 3;
+    wearer.equipLevel[0] = wearer.equipLevel[1] = -1;
+    equipmentManager.Rbs[wearer.unitId] = new() { [2] = new promotion_bonus() };
+    var unarmed = stats.GetBaseDataForEnergyCalc(wearer).Def;
+    wearer.equipLevel[0] = 0;
+    Check(stats.GetBaseDataForEnergyCalc(wearer).Def == unarmed + 10, "TP equipment uses the original rank across a bonus gap");
+    equipmentManager.Rbs[wearer.unitId][3] = new promotion_bonus();
+    Check(stats.GetBaseDataForEnergyCalc(wearer).Def == unarmed, "a bonus at the original rank excludes equipment");
+    MainManager.Instance = saved;
+}
+var legacyRate = new PCRCaculator.SQL.unique_equipment_enhance_rate { baseData = unique, hp = 1.25 };
+Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use the level offset without segment bonuses");
+{
+    var db = SQLData.OpenDB(new UniqueEquipmentSource());
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var normalRates = new Dictionary<int, equipment_enhance_rate>();
+    typeof(SQLData).GetField("dic2", hidden)!.SetValue(db, normalRates);
+    var getSlot = typeof(SQLData).GetMethod("GetUEQData", hidden)!
+        .CreateDelegate<Func<int, Dictionary<int, unique_equip_enhance_rate[]>>>(db);
+    var path = Path.GetTempFileName();
+    typeof(SQLiteTool).GetField("path", hidden)!.SetValue(db, path);
+    try
+    {
+        void Execute(params string[] sql)
+        {
+            using var conn = new SQLite4Unity3d.SQLiteConnection(path);
+            foreach (var statement in sql) conn.Execute(statement);
+        }
+        Execute("CREATE TABLE unit_unique_equipment (equip_id INTEGER, unit_id INTEGER, equip_slot INTEGER)",
+            "INSERT INTO unit_unique_equipment VALUES (1, 100101, 1)",
+            "CREATE TABLE unique_equipment_data (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_data VALUES (1, 100)",
+            "CREATE TABLE unique_equipment_bonus (equipment_id INTEGER, min_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_bonus VALUES (1, 1, 7)",
+            "CREATE TABLE unique_equipment_enhance_rate (equipment_id INTEGER, def REAL)",
+            "INSERT INTO unique_equipment_enhance_rate VALUES (1, .334)");
+        void CheckSlot(int before, int atBoundary)
+        {
+            var rows = getSlot(1)[100101];
+            db.CloseDB();
+            var cached = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+                Newtonsoft.Json.JsonConvert.SerializeObject(rows))!;
+            foreach (var data in new[] { rows, cached })
+            {
+                Check(data.CalcUniqueValue(4).Def == before, "fallback before the first segment excludes its bonus");
+                Check(data.CalcUniqueValue(5).Def == atBoundary, "the first segment applies at min_lv minus one");
+            }
+        }
+        CheckSlot(102, 102);
+        Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
+            "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
+        CheckSlot(102, 107);
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
+        Execute("DROP TABLE unique_equipment_enhance_rate", "ALTER TABLE unit_unique_equipment RENAME TO unit_unique_equip");
+        CheckSlot(100, 107);
+        Execute("DROP TABLE unique_equip_enhance_rate");
+        normalRates[1] = new() { equipment_id = 1, def = 1 };
+        CheckSlot(104, 105);
+        normalRates.Clear();
+        CheckSlot(100, 100);
+    }
+    finally
+    {
+        db.CloseDB();
+        File.Delete(path);
+    }
+}
 
 var statOwner = new UnitCtrl();
 var rateBattle = new BattleManager();
@@ -257,7 +363,26 @@ var enhanced = new UnitCtrl();
 const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
-var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
+{
+    var key = eParamType.PHYSICAL_PENETRATE;
+    var content = new LabyrinthEnhanceParameter(new() { [key] = int.MinValue }, new() { [key] = 7 });
+    var extra = new ExtraEnhanceParameterContainer(null, content);
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    content.LabyrinthBuffParameterDictionary[key] = 11;
+    content.LabyrinthRelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
+    Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+    var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    load.Invoke(enhanced, new object[] { next });
+    load.Invoke(enhanced, new object[] { null! });
+    Check(loadedNodes[key] == (long)int.MinValue - 3, "node loads accumulate signed Int32 values in the Int64 bucket");
+}
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
 typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);
@@ -266,6 +391,9 @@ Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just ab
 enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
 Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
 
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1L << 62);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 4L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013, "HP enhancement multiplies in Int64 before converting to Double");
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;
@@ -302,6 +430,64 @@ Check(opening(group, enemy) == 49_999_998L, "violent boss uses maximum");
 enemy.unit_id = 209000;
 Check(opening(group, enemy) == 99_999_999L, "non-boss uses maximum");
 
+{
+    var oldManager = MainManager.Instance;
+    var manager = MainManager.Instance = new MainManager();
+    var unit = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.UnitData>(
+        @"{""unitId"":100701,""rarity"":5,""unlock_rarity_6_item"":{""slot_1"":1,""slot_3"":2}}")!;
+    manager.UnitStoryEffectDic[unit.unitId] = new();
+    var stats = new UnitRarityData
+    {
+        unitId = unit.unitId, rankData = new UnitRankData(),
+        unlockRarity6 = new PCRCaculator.SQL.unlock_rarity_6[]
+        {
+            new() { slot_id = 1, unlock_level = 1, hp = 1500, def = 10, dodge = 4 },
+            new() { slot_id = 3, unlock_level = 1, hp = 50 },
+            new() { slot_id = 3, unlock_level = 2, hp = 100 }
+        }
+    };
+    for (int i = 0; i < 6; i++)
+    {
+        stats.raritydatas.Add(Raw((eParamType.HP, 37685), (eParamType.DEF, 741)));
+        stats.ratitydatas_rate.Add(new double[17]);
+    }
+    var copy = unit.Clone();
+    copy.unlock_rarity_6_item.slot_3 = 0;
+    Check(unit.GetHashCode() != copy.GetHashCode() && stats.GetBaseData(unit).RealHp == 39285, "current slot level only");
+    var equipped = stats.GetBaseData(copy);
+    var tp = stats.GetBaseDataForEnergyCalc(copy);
+    Check(equipped.RealHp == 39185 && equipped.Dodge == 4 && tp.RealHp == 39185 && tp.Def == 751, "five-star slots");
+    copy.unlock_rarity_6_item.slot_1 = 257;
+    Check(stats.GetBaseData(copy).RealHp == 39185 && stats.GetBaseDataForEnergyCalc(copy).RealHp == 39185,
+        "look up the byte unlock level after testing the original TP slot level");
+    stats.unlockRarity6[0].hp = int.MaxValue;
+    stats.unlockRarity6[2].hp = 1;
+    long wrapped = 37685L + int.MinValue;
+    var addSlots = typeof(UnitRarityData).GetMethod("AddHighRarityParameters", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Func<BaseData, PCRCaculator.UnitData, bool, BaseData>>(stats);
+    Check(addSlots(new BaseData { Hp = 37685 }, unit, false).RealHp == wrapped
+        && stats.GetBaseDataForEnergyCalc(unit).RealHp == wrapped, "slot sum wraps before widening for HP");
+    stats.unlockRarity6[0].atk = int.MaxValue;
+    int atkIndex = (int)eParamType.ATK - 1;
+    Check(addSlots(new BaseData { Atk = 1 }, unit, false).dataint[atkIndex] == int.MinValue * 100L,
+        "panel ATK wraps before EX equipment");
+    Check(addSlots(new BaseData { Atk = 1 }, unit, true).dataint[atkIndex] == 2147483648L * 100,
+        "damaged energy adds the slot total in Int64");
+    copy.unlock_rarity_6_item.slot_1 = 2;
+    Check(stats.GetBaseData(copy).RealHp == 37685, "a missing panel row contributes zero");
+    try
+    {
+        stats.GetBaseDataForEnergyCalc(copy);
+        throw new InvalidOperationException("missing positive TP unlock level was accepted");
+    }
+    catch (KeyNotFoundException) { }
+    copy.rarity = 6;
+    Check(stats.GetBaseData(copy).RealHp == 37685 && stats.GetBaseDataForEnergyCalc(copy).Def == 741, "six-star base");
+    unit.unlock_rarity_6_item = null;
+    Check(stats.GetBaseData(unit).RealHp == 37685, "omitted slots");
+    MainManager.Instance = oldManager;
+}
+
 var parse = typeof(GuildBossDataEditdr).GetMethod("TryParseCurrentHp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<ParseHp>();
 const long limit = long.MaxValue / 100;
@@ -335,12 +521,41 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     equip.levelMax = 6;
     owner.exEquipLevel[0] = 3;
     Check(stats.GetBaseData(owner).Atk == 1036, "interpolate over the enhancement record count");
+    var ratio = equip.GetType().GetMethod("GetEnhanceRatio", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Func<int, double>>(equip);
+    Check(ratio(0) == 0d && ratio(5) == 1d, "both ends of the low-rarity enhancement cache are valid");
+    foreach (int level in new[] { -1, 6 })
+    {
+        try
+        {
+            ratio(level);
+            throw new InvalidOperationException("extrapolated outside the low-rarity enhancement cache");
+        }
+        catch (ArgumentOutOfRangeException) { }
+    }
     var steal = new PCRCaculator.SQL.ex_equipment_data { rarity = 5, default_life_steal = int.MaxValue };
     manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
         new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
     owner.exEquip[1] = 1;
-    Check(stats.GetBaseData(owner).dataint[(int)eParamType.LIFE_STEAL - 1] == -200, "sum EX slots in Int32");
+    int stealIndex = (int)eParamType.LIFE_STEAL - 1;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == 0, "sum EX slots in Int32 before the nonnegative clamp");
     owner.exEquip[1] = 0;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == int.MaxValue * 100L, "one slot without base stats");
+    owner.level = 1;
+    stats.ratitydatas_rate[0][stealIndex] = 1;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == 0, "wrap base plus EX as Int32 before the clamp");
+    // Both bases reach 2^31 after equipping. ATK wraps before the rate multiplication, HP stays positive.
+    stats.ratitydatas_rate[0][(int)eParamType.HP - 1] = int.MaxValue / 2d;
+    stats.ratitydatas_rate[0][(int)eParamType.ATK - 1] = (int.MaxValue - 1001d) / 2d;
+    owner.uniqueEqLv = 1;
+    manager.UniqueEquipmentDataDic[owner.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+    {
+        new() { baseData = new() { hp = 1, atk = 1 }, min_lv = 2, max_lv = -1 }
+    };
+    steal.default_hp = steal.default_atk = 100;
+    var rated = stats.GetBaseData(owner);
+    Check(rated.RealHp == 2_168_958_485L && rated.dataint[(int)eParamType.ATK - 1] == 2_126_008_812L * 100,
+        $"sign-extend ATK before multiplying the EX rate: HP {rated.RealHp}, ATK {rated.dataint[(int)eParamType.ATK - 1] / 100}");
     MainManager.Instance = oldManager;
 }
 
@@ -437,6 +652,7 @@ RequestEnhancementCheck.Run();
     typeof(MainManager).GetField("playerSetting", flags)!.SetValue(manager, settings);
     battle.PassiveDic_1[0][eParamType.HP] = new PassiveActionValue { Value = 100 };
     battle.PassiveDic_3[0][eParamType.ATK] = new PassiveActionValue { Value = -25 };
+    Check(typeof(BattleManager).GetProperty("ChangeSpeedOverwriteFieldCounter")!.GetSetMethod(true)!.IsPrivate, "private field counter setter");
     foreach (var summonType in new[] { SummonAction.eSummonType.SUMMON, SummonAction.eSummonType.PHANTOM })
     foreach (bool useEx in new[] { true, false })
     {
@@ -463,6 +679,21 @@ RequestEnhancementCheck.Run();
     manager.SkillActionDic[1007].target_assigment = 2;
     manager.SkillActionDic[1007].details = new[] { (int)eParamType.HP, 0, 0 };
     manager.SkillDataDic[12].skillactions = new[] { 1001, 1005, 1006, 1007 };
+    void CheckMissingPassive(int skillId)
+    {
+        var info = new SkillLevelInfo();
+        info.SetSkillId(skillId);
+        try
+        {
+            typeof(UnitCtrl).GetMethod("initializePassiveSkill", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, new object[] { info, ePassiveInitType.OWNER, 0, owner });
+        }
+        catch (TargetInvocationException e) when (e.InnerException is KeyNotFoundException) { return; }
+        throw new InvalidOperationException("a nonzero missing skill or action must not be skipped");
+    }
+    CheckMissingPassive(123456);
+    manager.SkillDataDic[123456] = new PCRCaculator.SkillData { skillactions = new[] { 0, 123457 } };
+    CheckMissingPassive(123456);
     var previousBattle = BattleManager.Instance;
     BattleManager.Instance = battle;
     foreach (bool enemySide in new[] { false, true })
@@ -498,6 +729,24 @@ Check(combined[eParamType.ATK].Value == 16_777_217 && initialPassive[eParamType.
 Check(calculatePassive(10, combined.Single()) == 16_777_228, "passive rounds up after both bonuses");
 Check(calculatePassive(0, new(eParamType.ATK, new() { Value = -1.2 })) == -1, "negative passive ceiling");
 
+var roundBase = typeof(UnitUtility).GetMethod("round", BindingFlags.NonPublic | BindingFlags.Static)!
+    .CreateDelegate<Func<double, int>>();
+Check(roundBase(1.49d) == 1 && roundBase(Math.BitDecrement(1.5d)) == 2 && roundBase(-1.75d) == -1,
+    "base stat half threshold after truncating to Int32");
+Check(roundBase(int.MaxValue + .5d) == int.MinValue, "increment the Int32 part before widening");
+
+bool x86 = RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.X86;
+Check(roundBase(2147483648d) == (x86 ? int.MinValue + 1 : int.MinValue) && roundBase(-2147483649d) == int.MinValue,
+    "native Int32 conversion precedes the fractional test and unchecked increment");
+Check(roundBase(double.NaN) == (x86 ? int.MinValue : 0) && roundBase(double.PositiveInfinity) == int.MinValue + 1
+    && roundBase(double.NegativeInfinity) == int.MinValue, "IL2CPP non-finite conversions");
+
 Console.WriteLine("PASS AttributePrecisionProbe");
 
 delegate bool ParseHp(string text, out long hp);
+
+sealed class UniqueEquipmentSource : PCRApi.CN.IDataBaseManager
+{
+    public string DataVer => "unique-equipment-probe";
+    public byte[] ResolveDatabase() => throw new NotSupportedException();
+}

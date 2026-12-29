@@ -743,6 +743,7 @@ namespace PCRCaculator.SQL
         private Dictionary<int, unit_data> unitDic;
         private Dictionary<int, unit_enemy_data> dic1;
         private Dictionary<int, equipment_enhance_rate> dic2;
+        public Dictionary<int, hatsune_special_battle> HatsuneSpecialBattleDic { get; private set; }
         private Dictionary<int, wave_group_data> waveDic;
         public (Dictionary<int, UnitStoryData>, Dictionary<int, List<int>>, Dictionary<int, int>) Pair { get; private set; }
         public Dictionary<int, UnitRarityData> Dic1 { get; private set; }
@@ -814,6 +815,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, connect_rank_limit_common> ConnectRankLimitCommonDic { get; private set; }
         public Dictionary<int, List<connect_rank_limit_item>> ConnectRankLimitItemDic { get; private set; }
         public Dictionary<int, List<connect_rank_enhance>> ConnectRankEnhanceDic { get; private set; }
+        public Dictionary<int, SkillAction> LabyrinthSkillActionReplaceDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic { get; private set; }
@@ -945,6 +947,8 @@ namespace PCRCaculator.SQL
             });
             var waveDicTask = Task.Run(() =>
             {
+                HatsuneSpecialBattleDic = GetOptionalDatasDic<hatsune_special_battle>(
+                    a => a.wave_group_id, a => a.purpose_type == (int)eSpecialBattlePurpose.ABSORBER);
                 waveDic = GetDatasDic<wave_group_data>(a => a.wave_group_id);
             });
             var enemyTalentWeaknessTask = Task.Run(() =>
@@ -1101,7 +1105,7 @@ namespace PCRCaculator.SQL
             tasks.Add(
                 Task.Run(() => Dic3 = GetSkillDataDic()));
             tasks.Add(
-                Task.Run(() => Dic4 = GetSkillActionDic()));
+                Task.Run(() => Dic4 = GetSkillActionDic(GetDatas<skill_action>())));
             tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
                 unitAttackPatternDicTask,
                 () => Dic5 = GetUnitAttackPatternDic()));
@@ -1113,10 +1117,12 @@ namespace PCRCaculator.SQL
             tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
                 dic2Task,
                 () => Dic8 = GetEquipmentData()));
-            tasks.Add(
-                Task.Run(() => Dic9 = GetUEQData()));
-            tasks.Add(
-                Task.Run(() => Dic92 = GetUEQ2Data()));
+            tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
+                dic2Task,
+                () => Dic9 = GetUEQData(1)));
+            tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
+                dic2Task,
+                () => Dic92 = GetUEQData(2)));
             tasks.Add(
                 Task.Run(() => Pair = GetUnitStoryData()));
             tasks.Add(
@@ -1194,6 +1200,8 @@ namespace PCRCaculator.SQL
             }));
             tasks.Add(
                 Task.Run(() => LabyrinthEnhanceNodeDic = GetOptionalDatasDic<labyrinth_enhance_node>(a => a.node_id)));
+            tasks.Add(Task.Run(() => LabyrinthSkillActionReplaceDic =
+                GetSkillActionDic(GetOptionalDatas<labyrinth_skill_action_replace>())));
             tasks.Add(
                 Task.Run(() => LabyrinthEnhanceDataDic = GetOptionalDatasDic<labyrinth_enhance_data>(a => a.effect_id)));
             tasks.Add(
@@ -1299,6 +1307,7 @@ namespace PCRCaculator.SQL
         private Dictionary<int, UnitRarityData> GetUnitRarityData()
         {
             var dic = new Dictionary<int, UnitRarityData>();
+            var unlocks = GetOptionalDatas<unlock_rarity_6>().ToLookup(row => row.unit_id);
             foreach (var pair in rarityDic)
             {
                 List<int[]> eq = new List<int[]>();
@@ -1400,6 +1409,7 @@ namespace PCRCaculator.SQL
                     d2.Add(t6.GetBaseDataGrowth());
                 }
                 UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
+                rarityData.unlockRarity6 = unlocks[pair.Key].ToArray();
                 dic.Add(pair.Key, rarityData);
             }
 
@@ -1420,10 +1430,9 @@ namespace PCRCaculator.SQL
             }
             return dic;
         }
-        private Dictionary<int, SkillAction> GetSkillActionDic()
+        private static Dictionary<int, SkillAction> GetSkillActionDic(IEnumerable<skill_action> list)
         {
             Dictionary<int, SkillAction> dic = new Dictionary<int, SkillAction>();
-            var list = GetDatas<skill_action>();
             foreach (var dd in list)
             {
                 SkillAction action = new SkillAction(dd.action_id, dd.class_id,
@@ -1967,85 +1976,40 @@ namespace PCRCaculator.SQL
                 equipment.equipmentEnhancePoint = dd.equipment_enhance_point;
                 equipment.salePrice = dd.sale_price;
                 equipment.requireLevel = dd.require_level;
-                equipment.data = dd.GetBaseData();
-                equipment.rawBase = dd.GetRawValues();
-                equipment.data_rate = dic2.ContainsKey(dd.equipment_id) ? dic2[dd.equipment_id].GetRawValues() : new double[17];
+                equipment.data = dd;
+                equipment.data_rate = dic2.TryGetValue(dd.equipment_id, out var rate) ? rate : new DbBaseData();
                 dic.Add(dd.equipment_id, equipment);
             }
             return dic;
         }
 
-        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQData()
+        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQData(int slot)
         {
-            var dic = GetDatasDic<unit_unique_equipment>(
-                x => x.equip_id)?.ToDictionary(p => p.Key, p => p.Value as unit_unique_equip);
-
-            dic = dic ?? GetDatasDic<unit_unique_equip>(x => x.equip_id);
+            var slots = GetOptionalDatas<unit_unique_equipment>();
+            var dic = slots.Length > 0
+                ? slots.ToDictionary(x => x.equip_id, x => (unit_unique_equip)x)
+                : GetDatasDic<unit_unique_equip>(x => x.equip_id);
 
             var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
 
-            return Combine(GetDatas<unique_equip_enhance_rate>(), GetDatas<unique_equipment_enhance_rate>())
-                .GroupBy(x => x.equipment_id)
-                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == 1)
-                .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
+            foreach (var group in GetOptionalDatas<unique_equipment_bonus>().GroupBy(b => b.equipment_id))
+                if (basearr.TryGetValue(group.Key, out var item))
+                    item.bonuses = group.ToArray();
+
+            var rates = GetOptionalDatas<unique_equip_enhance_rate>()
+                .Concat(GetOptionalDatas<unique_equipment_enhance_rate>())
+                .ToLookup(x => x.equipment_id);
+            return basearr.Values
+                .Where(item => dic.TryGetValue(item.equipment_id, out var val) && val.equip_slot == slot)
+                .ToDictionary(item => dic[item.equipment_id].unit_id, item =>
                 {
-                    x.baseData = basearr[x.equipment_id];
-                    return x;
-                }).ToArray());
-        }
-
-        private Dictionary<int, unique_equip_enhance_rate[]> GetUEQ2Data()
-        {
-            var dic = GetDatasDic<unit_unique_equipment>(
-                x => x.equip_id)?.ToDictionary(p => p.Key, p => p.Value as unit_unique_equip);
-
-            dic = dic ?? GetDatasDic<unit_unique_equip>(x => x.equip_id);
-
-            var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
-
-            return Combine(GetDatas<unique_equip_enhance_rate>(), GetDatas<unique_equipment_enhance_rate>())
-                .GroupBy(x => x.equipment_id)
-                .Where(x => dic.TryGetValue(x.Key, out var val) && val.equip_slot == 2)
-                .ToDictionary(x => dic[x.Key].unit_id, x => x.OrderBy(x => x.min_lv).Select(x =>
-                {
-                    x.baseData = basearr[x.equipment_id];
-                    return x;
-                }).ToArray());
-        }
-
-        private IEnumerable<unique_equip_enhance_rate> Combine(unique_equip_enhance_rate[] a, unique_equipment_enhance_rate[] b)
-        {
-            var legacy = new Dictionary<int, double[]>();
-            foreach (var x in b)
-            {
-                x.isLegacyRate = true;
-                legacy[x.equipment_id] = x.legacyGrowth = x.GetRawValues();
-            }
-            foreach (var x in a ?? Array.Empty<unique_equip_enhance_rate>())
-                if (legacy.TryGetValue(x.equipment_id, out var growth))
-                    x.legacyGrowth = growth;
-
-            if (a == null)
-            {
-                foreach (var x in b)
-                {
-                    yield return x;
-                }
-                yield break;
-            }
-
-            var set = new HashSet<int>();
-
-            foreach (var x in a)
-            {
-                yield return x;
-                set.Add(x.equipment_id);
-            }
-
-            foreach (var x in b)
-            {
-                if (!set.Contains(x.equipment_id)) yield return x;
-            }
+                    int id = item.equipment_id;
+                    dic2.TryGetValue(id, out item.normalRate);
+                    // 只有普通成长或无成长的专武也需要保留基础属性。
+                    var rows = rates[id].DefaultIfEmpty(new unique_equip_enhance_rate { equipment_id = id, isBaseOnly = true }).ToArray();
+                    foreach (var row in rows) row.baseData = item;
+                    return rows;
+                });
         }
 
         private Dictionary<int, string> GetExEquipmentName_cn()

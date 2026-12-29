@@ -1,5 +1,6 @@
 using System.Reflection;
 using Assets.Scrips;
+using System.Runtime.InteropServices;
 using Elements;
 using Elements.Battle;
 
@@ -26,6 +27,32 @@ Check(BattleUtil.DoubleToLong(2_147_483_648.9999995) == 2_147_483_649L, "64-bit 
 Check(BattleUtil.DoubleToIntReverseTruncate(1000.00001) == 1001, "positive reverse");
 Check(BattleUtil.DoubleToLongReverseTruncate(-1000.00001) == -1001L, "negative reverse");
 Check(BattleUtil.DoubleToLongReverseTruncate(Math.BitIncrement(1000d)) == 1000L, "near integer");
+Check(BattleUtil.DoubleToIntReverseTruncate(-2.125d) == -3, "int reverse uses floor below zero");
+Check(BattleUtil.DoubleToLongReverseTruncate(4_294_967_296.25d) == 4_294_967_297L &&
+      BattleUtil.DoubleToLongReverseTruncate(Math.BitDecrement(-4_294_967_296d)) == -4_294_967_296L,
+      "keep the whole part and rounded result in Int64");
+var cpu = RuntimeInformation.ProcessArchitecture;
+bool x86 = cpu == Architecture.X64 || cpu == Architecture.X86;
+bool arm32 = cpu == Architecture.Arm;
+Check(BattleUtil.DoubleToIntReverseTruncate(double.NaN) == (x86 ? int.MinValue : 0),
+    "native Int32 unordered conversion");
+Check(BattleUtil.DoubleToIntReverseTruncate(2147483647.25d) == (x86 ? int.MinValue : int.MaxValue) &&
+      BattleUtil.DoubleToIntReverseTruncate(-2147483648.25d) == int.MinValue, "native Int32 overflow");
+foreach (var (input, expected) in new (double, long)[]
+{
+    (double.NaN, x86 ? long.MinValue : 0L), (double.PositiveInfinity, long.MinValue),
+    (double.NegativeInfinity, arm32 ? 1L : long.MinValue),
+    (double.MaxValue, x86 ? long.MinValue : arm32 ? -1L : long.MaxValue),
+    (9223372036854775808d, x86 || arm32 ? long.MinValue : long.MaxValue),
+    (Math.BitDecrement(9223372036854775808d), 9223372036854774784L)
+})
+{
+    Check(BattleUtil.DoubleToLong(input) == expected && BattleUtil.DoubleToLongReverseTruncate(input) == expected,
+        "scalar Int64 boundary");
+    Check((long)BattleUtil.DoubleToLong((DoubleWithEx)input) == expected &&
+          (long)BattleUtil.DoubleToLongReverseTruncate((DoubleWithEx)input) == expected,
+        "keep Int64 through the expression result");
+}
 Check(BattleUtil.DoubleToPerMile(3_123_456.7891) == 3_123_456.789, "uncapped per mille");
 Check((double)BattleUtil.ReverseTruncateParameter(-1000.00001) == -1001, "shield parameter");
 
@@ -196,6 +223,21 @@ try
         code[0](0);
         return vars["result"];
     }
+    var previousMain = PCRCaculator.MainManager.Instance;
+    try
+    {
+        var main = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        main.databaseCache.tpRecoveryAttenuation = main.databaseCache.lifeStealAttenuation =
+            new PCRCaculator.SQL.RecoveryAttenuation[] {
+                new() { limit_value = -1, correction_value = .25 },
+                new() { limit_value = 100, correction_value = 1 },
+                new() { limit_value = 200, correction_value = .5 }
+            };
+        Check(Eval("pure:80|pure:0.002|attenuateTp:0:1|SetEnergy:2") == .002d, "script preserves sub-tier TP");
+        Check(Eval("pure:150|pureLong:9223372036854775658|attenuateDrainLong:0:1") == (double)(1L << 62),
+            "script compares the signed drain sum before converting to Double");
+    }
+    finally { PCRCaculator.MainManager.Instance = previousMain; }
     Check(Eval("pure:11000000|barrier:100000:10000000:0|pure:11023|mul:1:2|pure:0.005|mul:3:4|min:1000:5|max:0:6:SetEnergy") == 51.305,
         "a marked shield expression keeps double precision until TP is quantized");
     Check(Eval("pure:23.999999999999996|floor:0:TruncateLong") == 24 &&
@@ -207,6 +249,51 @@ try
     Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
     Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");
     Check(Eval("pure:-16777217:WideInt|pure:16777216|add:0:1") == -1, "wide intermediate");
+    if (!typeof(LongWithEx).IsValueType)
+    {
+        var draw = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+        var split = BattleUtil.DoubleToLong(6999999d + 2d * draw) * (LongWithEx)1399999999L / (LongWithEx)1400000199L;
+        var text = new System.Text.StringBuilder();
+        typeof(LongWithEx).GetMethod("ToExpression", flags)!.Invoke(split, new object[] { text, 123456, 0 });
+        string expression = text.ToString().TrimEnd('|');
+        Check(expression.Contains("mulLong:") && expression.Contains("divLong:"), "export integer split");
+        for (int seed = 201; seed <= 232; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            vars["seed"] = seed;
+            long expected = (6999999L + 2L * (long)draw.Emulate(seed)) * 1399999999L / 1400000199L;
+            Check(split.Emulate(seed) == expected && Eval(expression) == expected, "script and memory split identically");
+        }
+
+        const long floor = 1L << 53;
+        var above = typeof(LongWithEx).GetMethod("Above", flags)!.CreateDelegate<Func<LongWithEx, long, DoubleWithEx>>();
+        var choose = typeof(LongWithEx).GetMethod("SelectCritical", BindingFlags.Static | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<DoubleWithEx, LongWithEx, LongWithEx, LongWithEx>>();
+        var before = (LongWithEx)(floor + 2L) - BattleUtil.DoubleToLong(2d * draw);
+        var after = choose(above(before, floor), (before - (LongWithEx)1L).Max(floor), before);
+        var loss = (before - after).Max(0L);
+        text.Clear();
+        typeof(LongWithEx).GetMethod("ToExpression", flags)!.Invoke(loss, new object[] { text, 123457, 0 });
+        expression = text.ToString().TrimEnd('|');
+        var losses = new HashSet<long>();
+        for (int seed = 201; seed <= 232; ++seed)
+        {
+            DoubleWithEx.SetState(seed);
+            vars["seed"] = seed;
+            long expected = draw.Emulate(seed) == 0d ? 1L : 0L;
+            Check(loss.Emulate(seed) == expected && Eval(expression) == expected, "keep HP floor selection in Int64");
+            losses.Add(expected);
+        }
+        Check(losses.Count == 2, "exercise both HP floor branches");
+    }
+    Check(Eval("pure:7000001|pure:1399999999:WideInt|mulLong:0:1|pure:1400000199:WideInt|divLong:2:3") == 6999999,
+        "keep the exact product beyond Double precision until integer division");
+    Check(Eval("pureLong:9007199254740993|pure:9007199254740992:WideInt|subLong:0:1") == 1,
+        "integer literals retain the low bit beyond 2^53");
+    Check(Eval("pureLong:9007199254740993|aboveLong:9007199254740992:0") == 1,
+        "compare Int64 HP before converting to Double");
+    Check(Eval("pure:1|pure:0|div:0:1|selectDouble:0:0:2") == 1,
+        "an unselected infinite result does not poison the selected branch");
     Check(Eval("pure:2147483649:WideInt|ceil:0:ReverseLong") == 2147483649, "wide reverse");
 }
 finally
@@ -257,6 +344,47 @@ finally
     blackout[0] = owner;
     turns._Update();
     Check(data.LimitTime == 15f - BattleManager.DeltaTime_60fps, "the target's clock advances even when the caster is idle");
+}
+
+{
+    const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+    bool scalar = typeof(DoubleWithEx).IsValueType;
+    var amount = scalar ? typeof(double) : typeof(DoubleWithEx);
+    var result = scalar ? typeof(long) : typeof(LongWithEx);
+    var barrier = typeof(UnitCtrl).GetMethod("execBarrier", instance)!.GetParameters();
+    var recover = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", instance)!;
+    Check(barrier[1].ParameterType == amount.MakeByRefType() && barrier[2].ParameterType == result.MakeByRefType() &&
+          recover.GetParameters()[0].ParameterType == result && recover.ReturnType == result,
+          "carry Double damage and Int64 excess through the barrier boundary");
+    var reduce = typeof(UnitCtrl).GetMethod("applyReductionDamage", instance)!.GetParameters();
+    var impl = typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.GetParameters();
+    Check(reduce[3].ParameterType == amount.MakeByRefType() && reduce[4].ParameterType == amount.MakeByRefType() &&
+          impl[1].ParameterType == amount.MakeByRefType() && impl[2].ParameterType == amount.MakeByRefType(),
+          "pass both damage channels by reference without changing the build's numeric type");
+    var category = UnitCtrl.eAbnormalStateCategory.REDUCTION_ALL_DAMAGE;
+    wide.Owner.SetCategoryDataSafe(category, new() { MainValue = 30d, Source = wide.Owner });
+    object input = scalar ? (object)100d : (DoubleWithEx)100d;
+    object[] inputs = { new DamageData { ActionType = eActionType.ATTACK }, input, input, category,
+        null!, null!, scalar ? (object)false : (DoubleWithEx)0d };
+    typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+    double ReadAmount(object value) => scalar ? (double)value : (double)(DoubleWithEx)value;
+    Check(ReadAmount(inputs[1]) == 70d && ReadAmount(inputs[2]) == 70d, "no target required without reduction ledgers");
+    foreach (var attackType in new[] { eActionType.ATTACK, eActionType.RATIO_DAMAGE, eActionType.UPPER_LIMIT_ATTACK, eActionType.ATTACK_FIELD })
+    {
+        var hpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[4].ParameterType)!;
+        var tpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[5].ParameterType)!;
+        inputs[0] = new DamageData { ActionType = attackType, Target = wide };
+        inputs[4] = hpLedger;
+        inputs[5] = tpLedger;
+        for (int segment = 0; segment < 2; ++segment)
+        {
+            inputs[1] = inputs[2] = input;
+            typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+            double expected = segment == 0 || attackType == eActionType.ATTACK_FIELD ? 70d : 100d;
+            Check(ReadAmount(inputs[1]) == expected && ReadAmount(inputs[2]) == expected, $"reduction budget {attackType} {segment}");
+        }
+    }
+    Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
 }
 
 Console.WriteLine("PASS DamagePrecisionProbe");

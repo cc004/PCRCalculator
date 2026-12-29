@@ -9,5 +9,9 @@ namespace Elements
     public GameObject LeftEffectPrefab { get; set; }
 
     public bool IsHead { get; set; }
+
+    public eTargetBone TargetBone { get; set; }
+
+    public eTrackType TrackType { get; set; }
   }
 }

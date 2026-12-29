@@ -5,6 +5,14 @@ using Elements.Battle;
 using PCRCaculator.Guild;
 using UnityEngine;
 
+#if DONT_USE_EX
+using LimitAmount = System.Int64;
+using ReductionAmount = System.Double;
+#else
+using LimitAmount = Elements.LongWithEx;
+using ReductionAmount = Elements.DoubleWithEx;
+#endif
+
 namespace Elements
 {
     public class ActionParameter : ISingletonField
@@ -137,30 +145,30 @@ namespace Elements
             new Dictionary<eStateIconType, List<UnitCtrl>>();
 
 
-        public Dictionary<BasePartsData, long> LimitDamageDictionaryAtk { get; set; } =
-            new Dictionary<BasePartsData, long>();
+        public Dictionary<BasePartsData, LimitAmount> LimitDamageDictionaryAtk { get; set; } =
+            new Dictionary<BasePartsData, LimitAmount>();
 
 
-        public Dictionary<BasePartsData, long> LimitDamageDictionaryMgc { get; set; } =
-            new Dictionary<BasePartsData, long>();
+        public Dictionary<BasePartsData, LimitAmount> LimitDamageDictionaryMgc { get; set; } =
+            new Dictionary<BasePartsData, LimitAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAtk { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAtk { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAtkForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAtkForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryMgc { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryMgc { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryMgcForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryMgcForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAll { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAll { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAllForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAllForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
         public Dictionary<BasePartsData, LongWithEx> TotalDamageDictionary { get; set; } =
             new Dictionary<BasePartsData, LongWithEx>();
@@ -204,12 +212,12 @@ namespace Elements
             AlreadyExecedData = new Dictionary<UnitCtrl, Dictionary<int, ActionExecedData>>();
             AlreadyExecedKeys = new Dictionary<UnitCtrl, List<int>>();
             AlreadyTriggeredActions = new HashSet<TriggerAction>();
-            ReductionDamageDictionaryAtk = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAtkForEnergy = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryMgc = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryMgcForEnergy = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAll = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAllForEnergy = new Dictionary<BasePartsData, double>();
+            ReductionDamageDictionaryAtk = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAtkForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryMgc = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryMgcForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAll = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAllForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
         }
 
         public virtual void Initialize(UnitCtrl _ownerUnitCtrl) => Initialize();

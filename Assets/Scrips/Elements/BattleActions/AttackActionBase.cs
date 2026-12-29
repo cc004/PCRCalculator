@@ -6,6 +6,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 
+#if DONT_USE_EX
+using LimitAmount = System.Int64;
+#else
+using LimitAmount = Elements.LongWithEx;
+#endif
+
 namespace Elements
 {
     public class AttackActionBase : ActionParameter
@@ -305,8 +311,9 @@ namespace Elements
         }
 
         private void setupLimitDamageData(DamageData _damageData,
-            Dictionary<BasePartsData, long> _limitDamageDictionary, BasePartsData _target)
+            Dictionary<BasePartsData, LimitAmount> _limitDamageDictionary, BasePartsData _target)
         {
+#if DONT_USE_EX
             _damageData.LimitDamageFunc = delegate (double _damage)
             {
                 long remaining = _limitDamageDictionary[_target];
@@ -320,6 +327,18 @@ namespace Elements
                 _limitDamageDictionary[_target] -= BattleUtil.DoubleToLong(_damage);
                 return _damage;
             };
+#else
+            // 只在实际命中时推进一次余额，回放使用命中前的表达式。
+            DoubleWithEx Limit(DoubleWithEx damage)
+            {
+                var remaining = _limitDamageDictionary[_target];
+                var reached = damage.HitsLimit((DoubleWithEx)remaining);
+                _limitDamageDictionary[_target] = LongWithEx.SelectCritical(reached, 0L,
+                    remaining - BattleUtil.DoubleToLong(damage));
+                return reached.SelectCritical((DoubleWithEx)remaining, damage);
+            }
+            _damageData.LimitDamageWithEx = Limit;
+#endif
         }
 
         private LongWithEx calcTotalDamage(UnitCtrl _source, BasePartsData _target, int _num, ValueDictionary _valueDictionary, LongWithEx _atk)

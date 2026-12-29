@@ -18,6 +18,16 @@ namespace Elements
     }
 
 
+        public enum eDamageNumEnableType { ALL, DAMAGE_ONLY, HEAL_ONLY, OFF }
+        public enum eDamageNumSizeType { PERCENT_100, PERCENT_75, PERCENT_50 }
+
+        public static readonly Dictionary<eDamageNumSizeType, int> DAMAGE_NUM_SIZE_DICTIONARY = new()
+        {
+            { eDamageNumSizeType.PERCENT_100, 100 },
+            { eDamageNumSizeType.PERCENT_75, 75 },
+            { eDamageNumSizeType.PERCENT_50, 50 },
+        };
+
     public const string BATTLE_LOGIC_VERSION = "4";
     public const int ARENA_BG_ID = 100001;
     public const int GRANDARENA_BG_ID = 100002;

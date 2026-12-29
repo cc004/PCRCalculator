@@ -72,17 +72,7 @@ namespace Elements
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public LongWithEx ToLongWithEx()
-        {
-            double _num = value;
-            if (_num >= 0.0)
-            {
-                long num = (long)Math.Ceiling(_num);
-                return Approximately(_num, num) ? (LongWithEx)this.Ceil() : (LongWithEx)this.Floor();
-            }
-            long num1 = (long)Math.Floor(_num);
-            return Approximately(_num, num1) ? (LongWithEx)this.Floor() : (LongWithEx)this.Ceil();
-        }
+        public LongWithEx ToLongWithEx() => BattleUtil.DoubleToLong(value);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DoubleWithEx Max(double f)
@@ -195,6 +185,8 @@ namespace Elements
         public string select, op;
         private string rnd;
         public DoubleWithEx op1, op2;
+        private DoubleWithEx condition;
+        internal LongWithEx IntegerSource;
 
         public DoubleWithEx(double value = 0.0, double avg = 0.0, double min = 0.0, double max = 0.0,
             Func<int, double> root = null)
@@ -231,17 +223,25 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
-        // Only a live critical roll branches during replay. Arithmetic for the
-        // two alternatives (including any rounding) belongs to the caller.
+        internal DoubleWithEx Above(double threshold) =>
+            Select(x => x > threshold ? 1d : 0d, $"above:{threshold:R}");
+
+        internal DoubleWithEx HitsLimit(DoubleWithEx remaining) =>
+            Op(this, remaining, (damage, limit) => limit == 0d || limit > 0d && limit < damage ? 1d : 0d, "hitsLimit");
+
+        internal DoubleWithEx MinWith(DoubleWithEx limit) =>
+            limit.IsConstant ? Min(limit.value) : Op(this, limit, Math.Min, "minOf");
+
         internal DoubleWithEx SelectCritical(DoubleWithEx critical, DoubleWithEx normal)
         {
+            if (pure) return value != 0d ? critical : normal;
             return new DoubleWithEx(value != 0d ? critical.value : normal.value,
                 avg * critical.avg + (1d - avg) * normal.avg,
                 Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
                 hash => Emulate(hash) != 0d ? critical.Emulate(hash) : normal.Emulate(hash))
             {
                 // The exported expression format only has arithmetic operators.
-                op = "add", op1 = this * critical, op2 = (1d - this) * normal
+                op = "selectDouble", condition = this, op1 = critical, op2 = normal
             };
         }
 
@@ -284,7 +284,7 @@ namespace Elements
 
         private static DoubleWithEx Default = new DoubleWithEx(0.0);
 
-        private static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
+        internal static DoubleWithEx Op(DoubleWithEx a, DoubleWithEx b,
             Func<double, double, double> op, string ops)
         {
             a ??= Default;
@@ -395,10 +395,14 @@ namespace Elements
 			return Math.Abs(_b - _a) < Math.Max(1E-14 * Math.Max(Math.Abs(_a), Math.Abs(_b)), 2.220446049250313E-16);
 		}
 
-        public LongWithEx ToLongWithEx()
+        public LongWithEx ToLongWithEx() => SelectLong(BattleUtil.DoubleToLong, "TruncateLong");
+
+        internal LongWithEx SelectLong(Func<double, long> convert, string operation)
         {
-            // Each simulated outcome has its own rounding boundary.
-            return (LongWithEx)Select(x => BattleUtil.DoubleToLong(x), "TruncateLong");
+            if (pure) return convert(value);
+            long a = convert(min), b = convert(max);
+            return new LongWithEx(convert(value), convert(avg), Math.Min(a, b), Math.Max(a, b),
+                hash => convert(Emulate(hash))) { select = operation, op1 = this };
         }
 
         public DoubleWithEx Max(double f)
@@ -479,7 +483,7 @@ namespace Elements
         {
             return new DoubleWithEx(value >= 0.0 ? value : 0.0, avg, min, max, root)
             {
-                op = op, op1 = op1, op2 = op2, rnd = rnd, select = select, id = id
+                op = op, op1 = op1, op2 = op2, condition = condition, rnd = rnd, select = select, id = id
             };
         }
         
@@ -498,8 +502,24 @@ namespace Elements
             return string.Empty;
         }
 
+        internal static int AppendOperation(StringBuilder sb, int hash, int num, string op,
+            DoubleWithEx left, DoubleWithEx right, DoubleWithEx condition)
+        {
+            if (condition is not null)
+                num = condition.ToExpression(sb, hash, num);
+            num = left.ToExpression(sb, hash, num);
+            num = right.ToExpression(sb, hash, num);
+            if (condition is not null)
+                sb.AppendFormat("{0}:{1}:{2}:{3}|", op, condition.id, left.id, right.id);
+            else
+                sb.AppendFormat("{0}:{1}:{2}|", op, left.id, right.id);
+            return num;
+        }
+
         internal static int AppendSelection(StringBuilder sb, string select, int operand, int num)
         {
+            if (select == "limitDamage")
+                throw new NotSupportedException("Custom LimitDamageFunc delegates cannot be exported to a battle script.");
             // Keep a readable unary operation for older script evaluators.
             if (select == "ReverseInt" || select == "ReverseLong")
                 sb.AppendFormat("ceil:{0}:{1}|", operand, select);
@@ -521,6 +541,12 @@ namespace Elements
         {
             if (this.hash == hash) return num;
             this.hash = hash;
+            if (IntegerSource is LongWithEx integer)
+            {
+                num = integer.ToExpression(sb, hash, num);
+                id = integer.id;
+                return num;
+            }
             if (pure)
             {
                 // Integer leaves can also occur inside a mixed damage expression.
@@ -534,9 +560,7 @@ namespace Elements
             }
             else if (op != null)
             {
-                num = op1.ToExpression(sb, hash, num);
-                num = op2.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}:{2}|", op, op1.id, op2.id);
+                num = AppendOperation(sb, hash, num, op, op1, op2, condition);
             }
             else if (rnd != null)
                 sb.AppendFormat("{0}|", rnd);

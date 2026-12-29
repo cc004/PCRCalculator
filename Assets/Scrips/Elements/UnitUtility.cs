@@ -6,6 +6,21 @@ namespace Elements
   public static class UnitUtility
   {
     private const int DEFAULT_RARITY_MAX = 5;
+
+    internal static int round(double value)
+    {
+        int whole = BattleUtil.TruncateToInt32(value);
+        if (value - whole >= 0.5d || isDoubleApproximately(whole + 0.5d, value))
+            return unchecked(whole + 1);
+        return whole;
+    }
+
+    private static bool isDoubleApproximately(double a, double b)
+    {
+        double max = System.Math.Max(System.Math.Abs(a), System.Math.Abs(b));
+        return System.Math.Max(max * 1e-14d, 2.220446049250313e-16d) > System.Math.Abs(b - a);
+    }
+
         /*private static MasterEquipmentData.EquipmentData unknownEquipmentData = (MasterEquipmentData.EquipmentData) null;
         private static readonly SoundManager.eVoiceType[] charaDetailVoiceTypes = new SoundManager.eVoiceType[3]
         {
@@ -99,14 +114,13 @@ namespace Elements
     */
     public static int GetUnitResourceId(int _unitId)
     {
-      /*if (_unitId >= 1000000)
-      {
-        MasterEnemyParameter.EnemyParameter fromAllKind = ManagerSingleton<MasterDataManager>.Instance.masterEnemyParameter.GetFromAllKind(_unitId);
-        if (fromAllKind != null)
-          return (int) fromAllKind.unit_id;
-      }*/
+      if (_unitId >= 1000000 && PCRCaculator.MainManager.Instance.TryGetEnemyParameter(_unitId, out var enemy))
+        return enemy.unit_id;
       return _unitId;
     }
+
+    public static int GetSummonResourceId(int _unitId) =>
+        PCRCaculator.ABExTool.GetPrefabId(GetUnitResourceId(_unitId));
 /*
     public static int GetShadowUnitId(int _unitId)
     {

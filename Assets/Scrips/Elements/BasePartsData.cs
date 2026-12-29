@@ -208,11 +208,6 @@ namespace Elements
             UbAttackHitCount = 0;
         }
 
-        protected static string DescribeDefenseChange(UnitCtrl source, bool enabled, LongWithEx value)
-        {
-            return (source?.UnitName ?? "???") + "的技能" + (enabled ? "开始" : "结束") + "变更" + value;
-        }
-
         public virtual void SetBuffDebuff(
           bool _enable,
           LongWithEx _value,
@@ -253,8 +248,8 @@ namespace Elements
                         owner3.Def = (owner3.Def) + _value;
                         owner3.DefForDamagedEnergy = (owner3.DefForDamagedEnergy + _value);
 #if !REDUCE_ANALYSE
-                        Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 1, owner3.Def, BattleHeaderController.CurrentFrameCount,
-                            DescribeDefenseChange(_displaySource ?? _source, _enable, _value));
+                        string des = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable?"开始":"结束") + "变更" + _value;
+                        Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 1, owner3.Def, BattleHeaderController.CurrentFrameCount,des);
 #endif
                         break;
                     case UnitCtrl.BuffParamKind.MAGIC_STR:
@@ -266,8 +261,8 @@ namespace Elements
                         owner5.MagicDef = (owner5.MagicDef + _value);
                         owner5.MagicDefForDamagedEnergy = (owner5.MagicDefForDamagedEnergy + _value);
 #if !REDUCE_ANALYSE
-                        Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 2, owner5.MagicDef, BattleHeaderController.CurrentFrameCount,
-                            DescribeDefenseChange(_displaySource ?? _source, _enable, _value));
+                        string des2 = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
+                        Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 2, owner5.MagicDef, BattleHeaderController.CurrentFrameCount, des2);
 #endif
                         break;
                     case UnitCtrl.BuffParamKind.DODGE:

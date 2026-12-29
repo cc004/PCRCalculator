@@ -82,37 +82,23 @@ namespace Elements
             AlreadyExecedTargetCount[_parts.Owner]--;
             if (AlreadyExecedTargetCount[_parts.Owner] != 0)
                 return;
-            // 移除进入时加上的数值。停留期间属性或抗性变化时，重新计算会留下差额。
-            var values = GetFieldValues(_parts, entering: false);
-            _parts.Owner.EnableBuffParam(BuffParamKind, values, _enable: false, null, IsBuff, _additional: false,
+            UnitCtrl owner = _parts.Owner;
+            var dictionary = new Dictionary<BasePartsData, LongWithEx>();
+            if (owner.IsPartsBoss && !AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[BuffParamKind])
+            {
+                foreach (var part in owner.BossPartsListForBattle)
+                    dictionary.Add(part, appliedValues[part]);
+            }
+            else
+                dictionary.Add(owner.DummyPartsData, appliedValues[owner.DummyPartsData]);
+            owner.EnableBuffParam(BuffParamKind, dictionary, _enable: false, null, IsBuff, _additional: false,
                 ShowsIcon, _triggerCall: TriggerCall, extraKey: this, _statsSource: Source);
             _parts.Owner.DisableBuffDebuffField(node[_parts.Owner]);
         }
 
         private Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>> node = new Dictionary<UnitCtrl, LinkedListNode<ChangeParameterFieldData>>();
+
         private readonly Dictionary<BasePartsData, LongWithEx> appliedValues = new Dictionary<BasePartsData, LongWithEx>();
-
-        private Dictionary<BasePartsData, LongWithEx> GetFieldValues(BasePartsData target, bool entering)
-        {
-            var values = new Dictionary<BasePartsData, LongWithEx>();
-            void AddPart(BasePartsData key, BasePartsData basis)
-            {
-                if (entering)
-                    appliedValues[key] = BuffDebuffAction.CalculateBuffDebuffParam(basis, Value, ValueType, BuffParamKind, !IsBuff);
-                values.Add(key, appliedValues[key]);
-            }
-
-            // 退出时按当前的部位列表查找进入时保存的数值。本体效果用触碰领域的部位计算。
-            UnitCtrl owner = target.Owner;
-            if (owner.IsPartsBoss && !AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[BuffParamKind])
-            {
-                foreach (var part in owner.BossPartsListForBattle)
-                    AddPart(part, part);
-            }
-            else
-                AddPart(owner.DummyPartsData, target);
-            return values;
-        }
 
         public override void OnEnter(BasePartsData _parts)
         {
@@ -126,12 +112,28 @@ namespace Elements
             }
             else
                 AlreadyExecedTargetCount.Add(_parts.Owner, 1);
-            var dictionary = GetFieldValues(_parts, entering: true);
+            var dictionary = new Dictionary<BasePartsData, LongWithEx>();
+            if (owner.IsPartsBoss && !AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[BuffParamKind])
+            {
+                foreach (var part in owner.BossPartsListForBattle)
+                {
+                    var value = BuffDebuffAction.CalculateBuffDebuffParam(part, Value, ValueType, BuffParamKind, !IsBuff);
+                    appliedValues[part] = value;
+                    dictionary.Add(part, value);
+                }
+            }
+            else
+            {
+                var value = BuffDebuffAction.CalculateBuffDebuffParam(_parts, Value, ValueType, BuffParamKind, !IsBuff);
+                appliedValues[owner.DummyPartsData] = value;
+                dictionary.Add(owner.DummyPartsData, value);
+            }
+
             owner.fieldTime = remaining;
             owner.SetBuffParam(UnitCtrl.BuffParamKind.NUM, BuffParamKind, dictionary, 0f, 0, null, _despelable: true, Elements.eEffectType.COMMON, IsBuff, _additional: false, _isShowIcon: false, _statsSource: Source);
             owner.EnableBuffParam(BuffParamKind, dictionary, _enable: true, null, IsBuff, _additional: false, ShowsIcon, _triggerCall: TriggerCall, extraKey: this, _statsSource: Source);
             node[owner] = owner.EnableBuffDebuffField(this);
-        }
+    }
 
         public enum eValueType
         {

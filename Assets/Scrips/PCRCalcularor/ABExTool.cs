@@ -781,7 +781,7 @@ namespace PCRCaculator
                     // 不预取就会在放技能那一帧卡主线程。这里顺着技能表把召唤物 id 找出来。
                     foreach (var summonId in CollectSummonUnitIdsForPrepare(prefabId))
                     {
-                        var summonPrefabId = GetPrefabId(summonId);
+                        var summonPrefabId = Elements.UnitUtility.GetSummonResourceId(summonId);
                         if (summonPrefabId <= 0)
                             continue;
 
@@ -1067,16 +1067,9 @@ namespace PCRCaculator
             }
         }
 
-        /// <summary>
-        /// 顺着技能表找出该单位会召唤出来的 unitId（SUMMON 动作的 ActionDetail2）。
-        /// 召唤物不在 tempData 的 prefab 列表里，所以以前只能在战斗中临时下载。
-        /// </summary>
-        private const int SummonActionTypeId = 15; // Elements.eActionType.SUMMON
-        private const int DivisionActionTypeId = 52; // Elements.eActionType.DIVISION（分身也是召出来的单位）
-
+        // 召唤读 ActionDetail2，分身读 ActionDetail1。
         private static IEnumerable<int> CollectSummonUnitIdsForPrepare(int prefabId)
         {
-#if UNITY_5_3_OR_NEWER
             var main = MainManager.Instance;
             if (main == null || prefabId <= 0)
                 yield break;
@@ -1118,25 +1111,20 @@ namespace PCRCaculator
                         continue;
                     if (main.SkillActionDic == null || !main.SkillActionDic.TryGetValue(actionId, out var action) || action?.details == null)
                         continue;
-                    if (action.type != SummonActionTypeId && action.type != DivisionActionTypeId)
+                    int index;
+                    if (action.type == (int)Elements.eActionType.SUMMON)
+                        index = 1;
+                    else if (action.type == (int)Elements.eActionType.DIVISION)
+                        index = 0;
+                    else
                         continue;
-                    if (action.details.Length < 2)
+                    if (action.details.Length <= index)
                         continue;
-
-                    var summonId = action.type == SummonActionTypeId
-                        ? action.details[1]                                   // SummonAction: SummonId = ActionDetail2
-                        : action.type == DivisionActionTypeId
-                            ? action.details[0]                               // DivisionAction: DivisionId = ActionDetail1（分身）
-                            : 0;
+                    var summonId = action.details[index];
                     if (summonId > 0 && seen.Add(summonId))
                         yield return summonId;
                 }
             }
-#else
-            // server 工程不定义 UNITY_5_3_OR_NEWER，也没有 MainManager：这里给一个空序列，
-            // 让迭代器方法在两条编译路径下都有合法实现。
-            yield break;
-#endif
         }
 
         private static string GetBattleunitBundleName(int prefabId)
@@ -2665,20 +2653,28 @@ namespace PCRCaculator
         }
 #endif
 
-        private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
-        public static GameObject LoadUnitPrefab(int unitid)
+        public static Elements.ExSkillScriptable LoadExSkillScriptable(int skillId)
         {
-#if ENABLE_THREADING
-            if (prefabCache.TryGetValue(unitid, out var cached)) return cached;
-            lock (loadBundleLock)
-#endif
-                return LoadUnitPrefabCore(unitid);
+            string name = $"equipment_skill_{skillId:D7}";
+            string bundle = $"all_{name}.unity3d";
+            if (!TryGetManifestContent(bundle, mgrCharacter, out _))
+                return null;
+            return GetAssetBundleByName<Elements.ExSkillScriptable>(bundle, name);
         }
 
-        private static GameObject LoadUnitPrefabCore(int unitid)
+        private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
+        public static GameObject LoadUnitPrefab(int prefabId)
         {
-            if (prefabCache.TryGetValue(unitid, out var val)) return val;
-            var prefabId = GetPrefabId(unitid);
+#if ENABLE_THREADING
+            if (prefabCache.TryGetValue(prefabId, out var cached)) return cached;
+            lock (loadBundleLock)
+#endif
+                return LoadUnitPrefabCore(prefabId);
+        }
+
+        private static GameObject LoadUnitPrefabCore(int prefabId)
+        {
+            if (prefabCache.TryGetValue(prefabId, out var val)) return val;
             var battleunitBundleName = GetBattleunitBundleName(prefabId);
             var fallbackBattleunitBundleName = GetFallbackBattleunitBundleName(prefabId);
             var loadedBattleunitBundleName = battleunitBundleName;
@@ -2698,7 +2694,7 @@ namespace PCRCaculator
                 }
             }
             var prefabBundleName = "all_battleunitprefab_" + prefabId + ".unity3d";
-            var prefab = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", unitid > 200000);
+            var prefab = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", prefabId > 200000);
 #if DONT_USE_EX
             // Only fully materialized prefabs are safe to keep without the backing battleunit files.
             if (prefab != null && battleunitBundle != null &&
@@ -2710,7 +2706,7 @@ namespace PCRCaculator
                     AssetBundleDic.Remove(loadedBattleunitBundleName);
             }
 #endif
-            prefabCache[unitid] = prefab;
+            prefabCache[prefabId] = prefab;
             return prefab;
         }
 
@@ -2753,7 +2749,8 @@ namespace PCRCaculator
                 || TryGetEnemyPrefabId(main.MirageEnemyParameterDic, unitid, out prefabId)
                 || TryGetEnemyPrefabId(main.AbyssEnemyParameterDic, unitid, out prefabId)
                 || TryGetEnemyPrefabId(main.TalentQuestEnemyParameterDic, unitid, out prefabId)
-                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId);
+                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.databaseCache.summonEnemyParameters, unitid, out prefabId);
         }
 
         private static bool TryGetEnemyPrefabId(

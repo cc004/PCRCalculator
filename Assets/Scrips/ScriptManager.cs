@@ -794,16 +794,76 @@ namespace Assets.Scrips
                             var n = splits.Length;
                             // Keep double intermediates for expressions with battle rounding markers.
                             // Other scripts retain their original single-precision steps.
-                            bool preciseExpression = arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
+                            bool preciseExpression = arg[0].Contains("attenuateTp:") || arg[0].Contains("Long:") || arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
                                 || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
                                 || arg[0].Contains("|ReverseLong:") || arg[0].Contains(":TruncateLong")
+                                || arg[0].Contains("selectDouble:") || arg[0].Contains("above:") || arg[0].Contains("minOf:") || arg[0].Contains("hitsLimit:")
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
+                            // Keep exact integer results alongside the Double view used by mixed operators.
+                            long?[] integers = null;
+                            void StoreLong(int index, long result)
+                            {
+                                (integers ??= new long?[n])[index] = result;
+                                value[index] = result;
+                            }
+
+                            long ReadLong(int index) => integers?[index] ?? (long)value[index];
+
                             for (var i = 0; i < n; ++i)
                             {
                                 var exp = splits[i].Split(':');
                                 switch (exp[0])
                                 {
+                                    case "attenuateTp":
+                                        value[i] = Elements.BattleUtil.CalcAttenuationForEnergy(
+                                            value[int.Parse(exp[1])], value[int.Parse(exp[2])]);
+                                        break;
+                                    case "attenuateDrainLong":
+                                        StoreLong(i, Elements.BattleUtil.CalcAttenuationForLifeSteal(
+                                            ReadLong(int.Parse(exp[1])), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "selectLong":
+                                    case "selectDouble":
+                                    {
+                                        int selected = int.Parse(exp[value[int.Parse(exp[1])] != 0d ? 2 : 3]);
+                                        if (exp[0] == "selectLong") StoreLong(i, ReadLong(selected));
+                                        else value[i] = value[selected];
+                                        break;
+                                    }
+                                    case "aboveLong":
+                                        value[i] = ReadLong(int.Parse(exp[2])) > long.Parse(exp[1]) ? 1d : 0d;
+                                        break;
+                                    case "maxLong":
+                                        StoreLong(i, Math.Max(long.Parse(exp[1]), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "minLong":
+                                        StoreLong(i, Math.Min(long.Parse(exp[1]), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "absLong":
+                                        StoreLong(i, Math.Abs(ReadLong(int.Parse(exp[1]))));
+                                        break;
+                                    case "pureLong":
+                                        StoreLong(i, long.Parse(exp[1]));
+                                        break;
+                                    case "addLong":
+                                    case "subLong":
+                                    case "minOfLong":
+                                    case "mulLong":
+                                    case "divLong":
+                                    {
+                                        long lhs = ReadLong(int.Parse(exp[1]));
+                                        long rhs = ReadLong(int.Parse(exp[2]));
+                                        StoreLong(i, exp[0] switch
+                                        {
+                                            "addLong" => unchecked(lhs + rhs),
+                                            "subLong" => unchecked(lhs - rhs),
+                                            "minOfLong" => Math.Min(lhs, rhs),
+                                            "mulLong" => unchecked(lhs * rhs),
+                                            _ => lhs / rhs
+                                        });
+                                        break;
+                                    }
                                     case "pure":
                                         value[i] = preciseExpression ? double.Parse(exp[1]) : float.Parse(exp[1]);
                                         break;
@@ -826,18 +886,19 @@ namespace Assets.Scrips
                                         value[i] = Math.Abs(value[int.Parse(exp[1])]);
                                         break;
                                     case "floor":
-                                        value[i] = exp.Length == 3 && exp[2] == "TruncateLong"
-                                            ? Elements.BattleUtil.DoubleToLong(value[int.Parse(exp[1])])
-                                            : preciseExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
+                                        if (exp.Length == 3 && exp[2] == "TruncateLong")
+                                            StoreLong(i, Elements.BattleUtil.DoubleToLong(value[int.Parse(exp[1])]));
+                                        else
+                                            value[i] = preciseExpression ? Math.Floor(value[int.Parse(exp[1])]) : Mathf.FloorToInt((float)value[int.Parse(exp[1])]);
                                         break;
                                     case "ReverseLong": // Earlier LongWithEx root exports.
-                                        value[i] = Elements.BattleUtil.DoubleToLongReverseTruncate(value[int.Parse(exp[1])]);
+                                        StoreLong(i, Elements.BattleUtil.DoubleToLongReverseTruncate(value[int.Parse(exp[1])]));
                                         break;
                                     case "ceil":
                                     {
                                         var input = value[int.Parse(exp[1])];
                                         if (exp.Length == 3 && exp[2] == "ReverseInt") value[i] = Elements.BattleUtil.DoubleToIntReverseTruncate(input);
-                                        else if (exp.Length == 3 && exp[2] == "ReverseLong") value[i] = Elements.BattleUtil.DoubleToLongReverseTruncate(input);
+                                        else if (exp.Length == 3 && exp[2] == "ReverseLong") StoreLong(i, Elements.BattleUtil.DoubleToLongReverseTruncate(input));
                                         else value[i] = preciseExpression ? Math.Ceiling(input) : Mathf.CeilToInt((float)input);
                                         break;
                                     }
@@ -862,6 +923,19 @@ namespace Assets.Scrips
                                         value[i] = preciseExpression ? Math.Min(a, b) : Mathf.Min((float)a, (float)b);
                                         break;
                                     }
+                                    case "above":
+                                        value[i] = value[int.Parse(exp[2])] > double.Parse(exp[1]) ? 1d : 0d;
+                                        break;
+                                    case "hitsLimit":
+                                    {
+                                        var damage = value[int.Parse(exp[1])];
+                                        var limit = value[int.Parse(exp[2])];
+                                        value[i] = limit == 0d || limit > 0d && limit < damage ? 1d : 0d;
+                                        break;
+                                    }
+                                    case "minOf":
+                                        value[i] = Math.Min(value[int.Parse(exp[1])], value[int.Parse(exp[2])]);
+                                        break;
                                     case "barrier":
                                     {
                                         if (preciseExpression)

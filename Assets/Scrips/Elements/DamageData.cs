@@ -100,11 +100,23 @@ namespace Elements
     public bool IsDivisionDamage { get; set; }
 
     public long LifeSteal { get; set; }
+#if DONT_USE_EX
+    public Func<double, double> LimitDamageFunc { get; set; }
+#else
+    internal Func<DoubleWithEx, DoubleWithEx> LimitDamageWithEx;
+
+    // Built-in limits keep their remaining budget in the expression. An external
+    // scalar callback must be pure and can only be replayed in memory.
     public Func<double, double> LimitDamageFunc
     {
-        get;
-        set;
+        get
+        {
+            var limit = LimitDamageWithEx;
+            return limit == null ? null : damage => limit(damage);
+        }
+        set => LimitDamageWithEx = value == null ? null : damage => damage.Select(value, "limitDamage");
     }
+#endif
     public bool IsSlipDamage { get; set; }
 
     public double CriticalDamageRate { get; set; }

@@ -25,9 +25,8 @@ namespace PCRCaculator
     public static class DatabaseCacheContract
     {
         // v20 and v21 predate the combined growth and battle-mode layout.
-        // v22 rounded initial, promotion and equipment growth values to hundredths, and had no
-        // fallback growth for unique equipment.
-        // v23 lacked raw equipment bases and the legacy-only rate marker.
+        // v22 rounded initial and promotion values to hundredths before calculating stats.
+        // v23 did not cache labyrinth skill action replacements.
         public const int CurrentSchemaVersion = 24;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
@@ -66,6 +65,8 @@ namespace PCRCaculator
             if (!string.Equals(cache.databaseSourceFingerprint, expectedSourceFingerprint, StringComparison.Ordinal))
                 return Reject("数据库来源指纹不匹配", out reason);
 
+            if (cache.HatsuneSpecialBattleDic == null)
+                return Reject("缺少活动特殊战斗目标表", out reason);
             if (cache.resistVariationData == null)
                 return Reject("缓存缺少减益抗性表", out reason);
 
@@ -133,6 +134,7 @@ namespace PCRCaculator
                     pair.Value.skillData.loopStart < 1 ||
                     pair.Value.skillData.loopEnd < pair.Value.skillData.loopStart ||
                     pair.Value.skillData.loopEnd > pair.Value.skillData.atkPatterns.Length ||
+                    pair.Value.unlockRarity6 == null ||
                     pair.Value.raritydatas == null ||
                     pair.Value.raritydatas.Count == 0 ||
                     pair.Value.raritydatas.Any(data => data?.Length != 17) ||
@@ -209,7 +211,8 @@ namespace PCRCaculator
 
                 // Cached BaseData contains converted hundredths. Identical source files
                 // previously produced different integers through a float intermediate.
-                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\n");
+                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\nUniqueEquipmentBonus:v1\nUniqueEquipmentLegacy:v1\nEquipmentRaw:v1\n");
+                identityBuilder.Append("UniqueEquipmentNormalRate:v1\n");
                 foreach (var source in orderedSources)
                 {
                     if (string.IsNullOrWhiteSpace(source.Path) || !File.Exists(source.Path))
@@ -226,6 +229,7 @@ namespace PCRCaculator
                         .Append('\n');
                 }
 
+                identityBuilder.Append("ExEquipmentCount:v1\n");
                 using var identitySha256 = SHA256.Create();
                 fingerprint = ToHex(identitySha256.ComputeHash(Encoding.UTF8.GetBytes(identityBuilder.ToString())));
                 reason = "数据库来源指纹计算完成";
