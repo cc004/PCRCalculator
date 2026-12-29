@@ -2841,7 +2841,7 @@ this.updateCurColor();
                 MagicDefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.MAGIC_DEF);
             }
 
-            // 普通角色的 EX 与其他被动在 WaveStartProcess 一起结算。召唤物保留显式覆盖值。
+            // 自身 EX 在被动阶段统一结算。这里只加调用方显式传入的覆盖值。
             if (exOverride != null) baseData += exOverride;
 
             Def = baseData.GetRoundedParameter(eParamType.DEF);
@@ -9444,7 +9444,9 @@ this.updateCurColor();
           int _waveNumber,
           UnitCtrl _unit)
         {
-            initializePassiveSkillList(_unitData.ExSkill, _passiveInitType, _waveNumber, _unit);
+            // 召唤物的 EX 开关只控制自身 EX，队伍被动由 ConsiderEquipmentAndBonus 控制。
+            if (_unit?.IsSummonOrPhantom != true || MainManager.Instance.PlayerSetting.exDivisionFixed)
+                initializePassiveSkillList(_unitData.ExSkill, _passiveInitType, _waveNumber, _unit);
             initializePassiveSkillList(_unitData.FreeSkill, _passiveInitType, _waveNumber, _unit);
             initializePassiveSkillList(_unitData.MainSkill, _passiveInitType, _waveNumber, _unit);
         }
@@ -9597,8 +9599,6 @@ this.updateCurColor();
 
         private void applyPassiveSkillValue(bool _first)
         {
-            if (IsSummonOrPhantom)
-                return;
             int pokeaebgpib = battleManager.CurrentWave;
             int index = 0;
             foreach (KeyValuePair<eParamType, PassiveActionValue> _passiveActionKV in addPassiveValue(
