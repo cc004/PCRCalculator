@@ -516,6 +516,9 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     owner.exEquipLevel[0] = 5;
     owner.exEquipSubs[0] = new[] { 0, 0, 0, 1 };
     Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
+    owner.exEquipLevel[0] = equip.enhanceRecordCount + 1;
+    Check(stats.GetBaseData(owner).Atk == 1027, "five-star EX ignores the low-rarity enhancement range");
+    owner.exEquipLevel[0] = equip.enhanceRecordCount;
     equip.rarity = 4;
     Check(stats.GetBaseData(owner).Atk == 1052, "ordinary EX growth ignores substats");
     equip.levelMax = 6;
