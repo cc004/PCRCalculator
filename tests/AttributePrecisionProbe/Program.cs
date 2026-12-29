@@ -280,8 +280,13 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
         new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
     owner.exEquip[1] = 1;
-    Check(stats.GetBaseData(owner).dataint[(int)eParamType.LIFE_STEAL - 1] == -200, "sum EX slots in Int32");
+    int stealIndex = (int)eParamType.LIFE_STEAL - 1;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == 0, "sum EX slots in Int32 before the nonnegative clamp");
     owner.exEquip[1] = 0;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == int.MaxValue * 100L, "one slot without base stats");
+    owner.level = 1;
+    stats.ratitydatas_rate[0][stealIndex] = 1;
+    Check(stats.GetBaseData(owner).dataint[stealIndex] == 0, "wrap base plus EX as Int32 before the clamp");
     MainManager.Instance = oldManager;
 }
 

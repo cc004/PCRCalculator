@@ -323,7 +323,7 @@ namespace PCRCaculator
                         if (!isFiveStar)
                         {
                             int maxValue = (int)max.GetTruncatedParameter(type);
-                            value = (int)Math.Ceiling(levelRatio * (maxValue - value) + value);
+                            value = Elements.BattleUtil.TruncateToInt32(Math.Ceiling(levelRatio * unchecked(maxValue - value) + value));
                         }
                         for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
@@ -332,22 +332,28 @@ namespace PCRCaculator
                             if (statusIndex >= 0 && statusIndex < types.Length && types[statusIndex] == type &&
                                 statusLevel >= 0 && statusLevel < equip.status[type].Length)
                             {
-                                value += equip.status[type][statusLevel];
+                                value = unchecked(value + equip.status[type][statusLevel]);
                             }
                         }
 
                         // Combine this slot's rates before rounding its contribution.
                         int bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? (int)Math.Ceiling(result.GetTruncatedParameter(type) * value / 10000.0)
+                            ? Elements.BattleUtil.TruncateToInt32(Math.Ceiling((double)unchecked(result.GetTruncatedParameter(type) * value) / 10000.0))
                             : value;
                         // 国服用 Int32 累加三个槽位。
                         exBonus[j] = unchecked(exBonus[j] + bonus);
                     }
                 }
-                var exParam = new BaseData();
                 for (int j = 0; j < exBonus.Length; ++j)
-                    exParam.dataint[j] = exBonus[j] * 100L;
-                return result + exParam;
+                {
+                    var type = (eParamType)(j + 1);
+                    long current = result.GetTruncatedParameter(type);
+                    long total = type == eParamType.HP
+                        ? Math.Max(unchecked(current + exBonus[j]), 0L)
+                        : Math.Max(unchecked((int)current + exBonus[j]), 0);
+                    result.SetWholeParameter(type, total);
+                }
+                return result;
             }
 #if UNITY_EDITOR
             catch(NotImplementedException e)
