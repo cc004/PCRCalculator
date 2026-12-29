@@ -1591,10 +1591,6 @@ namespace Elements
             {
                 battleManager.QueueUpdateSkillTarget();
                 _idleOnly = value;
-                if (value)
-                {
-                    clearHistoryBuffNoMatter();
-                }
             }
         }
 
@@ -2008,10 +2004,6 @@ namespace Elements
                 if ((long)value > 0 ^ (long)_hp > 0)
                 {
                     battleManager.QueueUpdateSkillTarget();
-                    if ((long)value <= 0)
-                    {
-                        clearHistoryBuffNoMatter();
-                    }
                 }
                 _hp = value;
                 if (!battleManager.skipping)
@@ -7980,8 +7972,6 @@ this.updateCurColor();
 
             BuffDebuffCoroutineDataSet _cr = new BuffDebuffCoroutineDataSet();
             var idx = ++buffDebuffIndex;
-            var dispelled = IdleOnly || (long)Hp < 0;
-            buffDebuffFlag.Add((short) ((_isBuff ? 2 : 0) | (_despelable ? 4 : 0) | (_additional ? 8 : 0) | (dispelled ? 1 : 0) | (int)_kind << 4));
             _cr.Enable = true;
             _cr.EnvironmentId = _environmentId;
             _cr.Coroutine = UpdateBuffParam(
@@ -8010,14 +8000,6 @@ this.updateCurColor();
 
         }
 
-        /// <summary>
-        /// bit0: dispelled bit1: isbuff bit2: dispelable bit3: additional bit4~16: kind
-        /// </summary>
-        private List<short> buffDebuffFlag = new List<short>(capacity: 4096)
-        {
-            -1 // note that buff debuff index starts at 1
-        };
-
         private bool isStopBuffDebuffEffectTimer;
 
         public List<BuffDebuffCoroutineDataSet> buffDebuffCoroutineList = new List<BuffDebuffCoroutineDataSet>();
@@ -8039,38 +8021,11 @@ this.updateCurColor();
             }
         }
 
-        private void clearHistoryBuff()
-        {
-            for (int i = 1; i <= buffDebuffIndex; ++i)
-            {
-                var flag = buffDebuffFlag[i];
-                if ((flag & 0b111) == 0b110) // buff && dispelable && !dispelled
-                    buffDebuffFlag[i] = (short)(flag | 1); // dispelled
-            }
-        }
-
-        private void clearHistoryDebuff()
-        {
-            for (int i = 1; i <= buffDebuffIndex; ++i)
-            {
-                var flag = buffDebuffFlag[i];
-                if ((flag & 0b111) == 0b100) // !buff && dispelable && !dispelled
-                    buffDebuffFlag[i] = (short)(flag | 1); // dispelled
-            }
-
-        }
-
-        private void clearHistoryBuffNoMatter()
-        {
-            for (int i = 1; i <= buffDebuffIndex; ++i)
-                buffDebuffFlag[i] |= 1; // dispelled
-        }
-
         public void CancelStatusUpBuff()
         {
-            clearHistoryBuff();
-			dispelBuffDebuffImmediately();
-		}
+            clearedBuffIndex = buffDebuffIndex;
+            dispelBuffDebuffImmediately();
+        }
 
         private int getBuffDebuffParamValue(BuffParamKind _kind, bool _isBuff, bool _additional)
         {
@@ -8082,22 +8037,9 @@ this.updateCurColor();
 
         public void CancelBuffDebuffType(int _buffDebuffCancelType)
         {
-            int _isBuff = (1 - (_buffDebuffCancelType & 1)) << 1; // 2 if buff, 0 if debuff
-            int _additional = _buffDebuffCancelType >= 1000 ? 8 : 0; // 8 if additonal
-            int _kind = (_buffDebuffCancelType / 10 % 100) << 4; // TODO MAX_HP=100 handle error, correct it when error occurs
-
-            int flag = (_kind | _additional | _isBuff | 4); // 4: dispelable, 0: !dispelled
-
-            for (int i = 1; i <= buffDebuffIndex; ++i)
-            {
-                var f = buffDebuffFlag[i];
-                if (f == flag)
-                    buffDebuffFlag[i] = (short)(f | 1);
-            }
-            // BuffDebuffTypeIndex[_buffDebuffCancelType] = buffDebuffIndex;
-			dispelBuffDebuffImmediately();
-		}
-
+            BuffDebuffTypeIndex[_buffDebuffCancelType] = buffDebuffIndex;
+            dispelBuffDebuffImmediately();
+        }
 
         private void dispelBuffDebuffImmediately()
         {
@@ -8160,50 +8102,30 @@ this.updateCurColor();
             EnableBuffParam(_kind, _value, true, _source, _isBuff, _additional, _isShowIcon, _maxTime, _triggerCall: _triggerCall, _skillId: _skillId, _actionId: _actionId, _describe: _describe, _statsSource: _statsSource);
             MyGameCtrl.Instance.BattleStats.RecordBuffDebuffStart(eventToken, this, _statsSource, _kind, _isBuff, (long)_value.Values.Sum(v => v), _skillId, _actionId, _describe);
             float time = 0.0f;
-            var buffId = getBuffDebuffParamValue(_kind, _isBuff, _additional);
+            bool dispelled;
             while (true)
             {
-                if (!_coroutineDataSet.Enable)
-                    break;
+                if (!isStopBuffDebuffEffectTimer)
+                    time += DeltaTimeForPause;
 
-                if (!isStopBuffDebuffEffectTimer && FlagDeltaTimeForPause)
-                {
-                    if ((time += BattleManager.DeltaTime_60fps) > _maxTime)
-                        break;
-                }
-                /*
-                if (time > 1f)
-                {
-                    buffDebuffSkilIds.Remove(_skillId);
-                }*/
-                /* bool flag = (_isBuff ? (_buffDebuffId <= clearedBuffIndex) : (_buffDebuffId <= clearedDebuffIndex));
-                flag2 = _despelable && flag;
-                if (time >= _maxTime || IdleOnly || (long)Hp <= 0 || flag2)*/
-                if ((buffDebuffFlag[_buffDebuffId] & 1) != 0)
+                int clearedIndex = _isBuff ? clearedBuffIndex : clearedDebuffIndex;
+                BuffDebuffTypeIndex.TryGetValue(getBuffDebuffParamValue(_kind, _isBuff, _additional), out int clearedTypeIndex);
+                dispelled = _despelable && ((_buffDebuffId <= clearedIndex) | (_buffDebuffId <= clearedTypeIndex));
+                // HP and IdleOnly can change again before this coroutine resumes.
+                if ((time >= _maxTime || IdleOnly || (long)Hp <= 0L) | dispelled)
+                    break;
+                if (!_coroutineDataSet.Enable)
                     break;
                 yield return null;
             }
-            /*
-            // buffDebuffSkilIds.Remove(_skillId);
-            if (_bonusId != 0 && (long)Hp > 0)
-            {
-                //battleManager.DeleteBonusIcon(_bonusId);
-            }*/
-            /*
-             * break 必然有 time >= _maxTime || IdleOnly || (long)Hp <= 0 || flag2
-             * 原来：time >= _maxTime || flag2 || IdleOnly || _kind != BuffParamKind.MAX_HP
-             * 更改为: _kind != BuffParamKind.MAX_HP || !((long)Hp <= 0)
-             */
-            if (_kind != BuffParamKind.MAX_HP || !((long)Hp <= 0))
-            // if (time >= _maxTime || flag2 || IdleOnly || _kind != BuffParamKind.MAX_HP)
+
+            if (((time >= _maxTime) | dispelled) || IdleOnly || _kind != BuffParamKind.MAX_HP)
             {
                 EnableBuffParam(_kind, _value, _enable: false, _source, _isBuff, _additional, _isShowIcon, _maxTime, _skillId: _skillId, _actionId: _actionId, _describe: _describe + ",结束", _statsSource: _statsSource);
             }
             else
             {
-#if !REDUCE_ANALYSE
                 OnChangeState.Call(this, eStateIconType.DEBUFF_MAX_HP, ADIFIOLCOPN: false);
-#endif
                 MaxHp = MaxHpAfterPassive;
             }
             if (_kind == BuffParamKind.MAX_HP)
@@ -8223,12 +8145,12 @@ this.updateCurColor();
             //this.createBuffDebuffClearEffect(_isBuff, _prefabData);
             if (_isBuff)
             {
-                clearHistoryBuff();
+                clearedBuffIndex = buffDebuffIndex;
                 ClearedBuffFieldIndex = battleManager.FieldIndex;
             }
             else
             {
-                clearHistoryDebuff();
+                clearedDebuffIndex = buffDebuffIndex;
                 ClearedDebuffFieldIndex = battleManager.FieldIndex;
             }
 
