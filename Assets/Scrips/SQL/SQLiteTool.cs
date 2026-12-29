@@ -743,6 +743,7 @@ namespace PCRCaculator.SQL
         private Dictionary<int, unit_data> unitDic;
         private Dictionary<int, unit_enemy_data> dic1;
         private Dictionary<int, equipment_enhance_rate> dic2;
+        public Dictionary<int, hatsune_special_battle> HatsuneSpecialBattleDic { get; private set; }
         private Dictionary<int, wave_group_data> waveDic;
         public (Dictionary<int, UnitStoryData>, Dictionary<int, List<int>>, Dictionary<int, int>) Pair { get; private set; }
         public Dictionary<int, UnitRarityData> Dic1 { get; private set; }
@@ -814,6 +815,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, connect_rank_limit_common> ConnectRankLimitCommonDic { get; private set; }
         public Dictionary<int, List<connect_rank_limit_item>> ConnectRankLimitItemDic { get; private set; }
         public Dictionary<int, List<connect_rank_enhance>> ConnectRankEnhanceDic { get; private set; }
+        public Dictionary<int, SkillAction> LabyrinthSkillActionReplaceDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_node> LabyrinthEnhanceNodeDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_data> LabyrinthEnhanceDataDic { get; private set; }
         public Dictionary<int, labyrinth_enhance_information> LabyrinthEnhanceInformationDic { get; private set; }
@@ -945,6 +947,8 @@ namespace PCRCaculator.SQL
             });
             var waveDicTask = Task.Run(() =>
             {
+                HatsuneSpecialBattleDic = GetOptionalDatasDic<hatsune_special_battle>(
+                    a => a.wave_group_id, a => a.purpose_type == (int)eSpecialBattlePurpose.ABSORBER);
                 waveDic = GetDatasDic<wave_group_data>(a => a.wave_group_id);
             });
             var enemyTalentWeaknessTask = Task.Run(() =>
@@ -1101,7 +1105,7 @@ namespace PCRCaculator.SQL
             tasks.Add(
                 Task.Run(() => Dic3 = GetSkillDataDic()));
             tasks.Add(
-                Task.Run(() => Dic4 = GetSkillActionDic()));
+                Task.Run(() => Dic4 = GetSkillActionDic(GetDatas<skill_action>())));
             tasks.Add(DatabaseCacheContract.RunAfterSuccessAsync(
                 unitAttackPatternDicTask,
                 () => Dic5 = GetUnitAttackPatternDic()));
@@ -1196,6 +1200,8 @@ namespace PCRCaculator.SQL
             }));
             tasks.Add(
                 Task.Run(() => LabyrinthEnhanceNodeDic = GetOptionalDatasDic<labyrinth_enhance_node>(a => a.node_id)));
+            tasks.Add(Task.Run(() => LabyrinthSkillActionReplaceDic =
+                GetSkillActionDic(GetOptionalDatas<labyrinth_skill_action_replace>())));
             tasks.Add(
                 Task.Run(() => LabyrinthEnhanceDataDic = GetOptionalDatasDic<labyrinth_enhance_data>(a => a.effect_id)));
             tasks.Add(
@@ -1424,10 +1430,9 @@ namespace PCRCaculator.SQL
             }
             return dic;
         }
-        private Dictionary<int, SkillAction> GetSkillActionDic()
+        private static Dictionary<int, SkillAction> GetSkillActionDic(IEnumerable<skill_action> list)
         {
             Dictionary<int, SkillAction> dic = new Dictionary<int, SkillAction>();
-            var list = GetDatas<skill_action>();
             foreach (var dd in list)
             {
                 SkillAction action = new SkillAction(dd.action_id, dd.class_id,

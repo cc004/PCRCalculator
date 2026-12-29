@@ -3,6 +3,7 @@ using PCRCaculator.SQL;
 using PCRCaculator.Guild;
 using System.Security.Cryptography;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
@@ -362,7 +363,26 @@ var enhanced = new UnitCtrl();
 const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
-var labyrinth = Enum.ToObject(enhance.GetParameters()[4].ParameterType, 2);
+var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
+{
+    var key = eParamType.PHYSICAL_PENETRATE;
+    var content = new LabyrinthEnhanceParameter(new() { [key] = int.MinValue }, new() { [key] = 7 });
+    var extra = new ExtraEnhanceParameterContainer(null, content);
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
+    content.LabyrinthBuffParameterDictionary[key] = 11;
+    content.LabyrinthRelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
+    Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+    var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    load.Invoke(enhanced, new object[] { next });
+    load.Invoke(enhanced, new object[] { null! });
+    Check(loadedNodes[key] == (long)int.MinValue - 3, "node loads accumulate signed Int32 values in the Int64 bucket");
+}
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
 typeof(UnitCtrl).GetProperty("MaxHp", members)!.SetValue(enhanced, 1001L);
@@ -371,6 +391,9 @@ Check(enhanced.MaxHp == 2002 && enhanced.Hp == 510, "recover the integer just ab
 enhance.Invoke(enhanced, new object[] { eParamType.HP, 100L, true, false, labyrinth });
 Check(enhanced.MaxHp == 2013 && enhanced.Hp == 512, "truncate genuinely fractional HP");
 
+typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1L << 62);
+enhance.Invoke(enhanced, new object[] { eParamType.HP, 4L, true, false, labyrinth });
+Check(enhanced.MaxHp == 2013, "HP enhancement multiplies in Int64 before converting to Double");
 var resolve = typeof(TempData).GetMethod("GetOpeningHp", BindingFlags.NonPublic | BindingFlags.Instance)!
     .CreateDelegate<Func<int, int, BaseData, (long, long, bool)>>(setup);
 setup.bossHpOverrides[1] = 0;
@@ -687,9 +710,10 @@ Check(roundBase(1.49d) == 1 && roundBase(Math.BitDecrement(1.5d)) == 2 && roundB
     "base stat half threshold after truncating to Int32");
 Check(roundBase(int.MaxValue + .5d) == int.MinValue, "increment the Int32 part before widening");
 
-Check(roundBase(2147483648d) == int.MinValue && roundBase(-2147483649d) == int.MinValue,
-    "ARM64 saturates before testing the fractional part and wrapping the increment");
-Check(roundBase(double.NaN) == 0 && roundBase(double.PositiveInfinity) == int.MinValue + 1
+bool x86 = RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.X86;
+Check(roundBase(2147483648d) == (x86 ? int.MinValue + 1 : int.MinValue) && roundBase(-2147483649d) == int.MinValue,
+    "native Int32 conversion precedes the fractional test and unchecked increment");
+Check(roundBase(double.NaN) == (x86 ? int.MinValue : 0) && roundBase(double.PositiveInfinity) == int.MinValue + 1
     && roundBase(double.NegativeInfinity) == int.MinValue, "IL2CPP non-finite conversions");
 
 Console.WriteLine("PASS AttributePrecisionProbe");

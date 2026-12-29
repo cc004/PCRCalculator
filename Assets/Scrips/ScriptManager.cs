@@ -794,10 +794,10 @@ namespace Assets.Scrips
                             var n = splits.Length;
                             // Keep double intermediates for expressions with battle rounding markers.
                             // Other scripts retain their original single-precision steps.
-                            bool preciseExpression = arg[0].Contains("Long:") || arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
+                            bool preciseExpression = arg[0].Contains("attenuateTp:") || arg[0].Contains("Long:") || arg[0].Contains(":SetEnergy") || arg[0].Contains("SetEnergy:")
                                 || arg[0].Contains(":WideInt|") || arg[0].EndsWith(":WideInt", StringComparison.Ordinal)
                                 || arg[0].Contains("|ReverseLong:") || arg[0].Contains(":TruncateLong")
-                                || arg[0].Contains("above:") || arg[0].Contains("minOf:") || arg[0].Contains("hitsLimit:")
+                                || arg[0].Contains("selectDouble:") || arg[0].Contains("above:") || arg[0].Contains("minOf:") || arg[0].Contains("hitsLimit:")
                                 || arg[0].Contains(":ReverseInt") || arg[0].Contains(":ReverseLong") || arg[0].Contains(":NonzeroTotal");
                             var value = new double[n];
                             // Keep exact integer results alongside the Double view used by mixed operators.
@@ -815,11 +815,40 @@ namespace Assets.Scrips
                                 var exp = splits[i].Split(':');
                                 switch (exp[0])
                                 {
+                                    case "attenuateTp":
+                                        value[i] = Elements.BattleUtil.CalcAttenuationForEnergy(
+                                            value[int.Parse(exp[1])], value[int.Parse(exp[2])]);
+                                        break;
+                                    case "attenuateDrainLong":
+                                        StoreLong(i, Elements.BattleUtil.CalcAttenuationForLifeSteal(
+                                            ReadLong(int.Parse(exp[1])), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "selectLong":
+                                    case "selectDouble":
+                                    {
+                                        int selected = int.Parse(exp[value[int.Parse(exp[1])] != 0d ? 2 : 3]);
+                                        if (exp[0] == "selectLong") StoreLong(i, ReadLong(selected));
+                                        else value[i] = value[selected];
+                                        break;
+                                    }
+                                    case "aboveLong":
+                                        value[i] = ReadLong(int.Parse(exp[2])) > long.Parse(exp[1]) ? 1d : 0d;
+                                        break;
+                                    case "maxLong":
+                                        StoreLong(i, Math.Max(long.Parse(exp[1]), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "minLong":
+                                        StoreLong(i, Math.Min(long.Parse(exp[1]), ReadLong(int.Parse(exp[2]))));
+                                        break;
+                                    case "absLong":
+                                        StoreLong(i, Math.Abs(ReadLong(int.Parse(exp[1]))));
+                                        break;
                                     case "pureLong":
                                         StoreLong(i, long.Parse(exp[1]));
                                         break;
                                     case "addLong":
                                     case "subLong":
+                                    case "minOfLong":
                                     case "mulLong":
                                     case "divLong":
                                     {
@@ -829,6 +858,7 @@ namespace Assets.Scrips
                                         {
                                             "addLong" => unchecked(lhs + rhs),
                                             "subLong" => unchecked(lhs - rhs),
+                                            "minOfLong" => Math.Min(lhs, rhs),
                                             "mulLong" => unchecked(lhs * rhs),
                                             _ => lhs / rhs
                                         });

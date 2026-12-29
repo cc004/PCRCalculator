@@ -1,5 +1,6 @@
 ﻿//using Elements.Data;
 
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,13 +10,33 @@ namespace Elements
   {
     internal const long MaxBattleParameter = BattleDefine.MAX_PARAMETER_VALUE;
 
-    // ARM64 FCVTZS saturates finite overflow. IL2CPP handles positive infinity separately.
+    // IL2CPP uses CVTTSD2SI on x86 and FCVTZS on ARM64. Managed casts
+    // alone change overflow and NaN results between runtimes.
+    private static readonly Architecture Cpu = RuntimeInformation.ProcessArchitecture;
+
     internal static int TruncateToInt32(double value)
     {
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86)
+            return value >= int.MinValue && value < 2147483648d ? (int)value : int.MinValue;
         if (double.IsNaN(value)) return 0;
         if (double.IsPositiveInfinity(value) || value <= int.MinValue) return int.MinValue;
-        if (value >= int.MaxValue) return int.MaxValue;
-        return (int)value;
+        return value >= int.MaxValue ? int.MaxValue : (int)value;
+    }
+
+    private static long TruncateToInt64(double value)
+    {
+        if (value >= long.MinValue && value < 9223372036854775808d) return (long)value;
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86 || double.IsPositiveInfinity(value))
+            return long.MinValue;
+        if (double.IsNaN(value)) return 0;
+        if (Cpu == Architecture.Arm)
+        {
+            // ARMv7 converts the magnitude to two unsigned words before negation.
+            double magnitude = System.Math.Abs(value);
+            long bits = unchecked((long)(magnitude >= 18446744073709551616d ? ulong.MaxValue : (ulong)magnitude));
+            return value < 0d ? unchecked(-bits) : bits;
+        }
+        return value < 0d ? long.MinValue : long.MaxValue;
     }
 
     // The segment selector is truncated, while any negative value guarantees all hits.
@@ -152,24 +173,16 @@ namespace Elements
 
     public static int DoubleToInt(double _num)
     {
-      if (_num >= 0.0)
-      {
-        int num = (int)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (int)_num;
-      }
-      int num1 = (int)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (int)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      int whole = TruncateToInt32(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt32(_num);
     }
 
     public static long DoubleToLong(double _num)
     {
-      if (_num >= 0.0)
-      {
-        long num = (long)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (long)_num;
-      }
-      long num1 = (long)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (long)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      long whole = TruncateToInt64(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt64(_num);
     }
 
     public static LongWithEx DoubleToLong(DoubleWithEx _num)
@@ -186,16 +199,16 @@ namespace Elements
     }
     public static int DoubleToIntReverseTruncate(double _num)
     {
-      int whole = (int)_num;
+      int whole = TruncateToInt32(_num);
       if (Approximately(whole, _num)) return whole;
-      return (int)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToInt(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static long DoubleToLongReverseTruncate(double _num)
     {
-      long whole = (long)_num;
+      long whole = TruncateToInt64(_num);
       if (Approximately(whole, _num)) return whole;
-      return (long)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToLong(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
@@ -205,7 +218,11 @@ namespace Elements
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
-      return (LongWithEx)_num.Select(x => DoubleToLongReverseTruncate(x), "ReverseLong");
+#if DONT_USE_EX
+      return DoubleToLongReverseTruncate((double)_num);
+#else
+      return _num.SelectLong(DoubleToLongReverseTruncate, "ReverseLong");
+#endif
     }
 
     public static float FloatToPerMille(float _value)
@@ -222,78 +239,66 @@ namespace Elements
       return damage * ratio;
     }
 
-    public static double CalcAttenuationForEnergy(double _start, double _additional)
+    public static double CalcAttenuationForEnergy(double _start, double _additional) =>
+        AttenuateEnergy(_start, _additional, PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation);
+
+    private static double AttenuateEnergy(double _start, double _additional, PCRCaculator.SQL.RecoveryAttenuation[] tiers)
     {
-      var tiers = PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation;
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
-      double used = _start, remaining = _additional, total = 0d;
+      if (tiers == null || tiers.Length == 0) return _additional;
+      double total = 0d;
       for (int i = 1; i < tiers.Length; i++)
       {
         var tier = tiers[i];
-        if (tier.limit_value <= used) continue;
-        if (used + remaining < tier.limit_value) return total + remaining * tier.correction_value;
-        double portion = tier.limit_value - used;
-        total += portion * tier.correction_value;
-        remaining -= portion;
-        used = tier.limit_value;
+        if (tier.limit_value > _start)
+        {
+          if (_start + _additional < tier.limit_value)
+            return total + _additional * tier.correction_value;
+          total += (tier.limit_value - _start) * tier.correction_value;
+          _additional -= tier.limit_value - _start;
+          _start = tier.limit_value;
+        }
       }
-      return total + remaining * tiers[0].correction_value;
+      return total + _additional * tiers[0].correction_value;
     }
 
-    public static long CalcAttenuationForLifeSteal(long _start, long _additional)
+    public static long CalcAttenuationForLifeSteal(long _start, long _additional) =>
+        AttenuateLifeSteal(_start, _additional, PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation);
+
+    private static long AttenuateLifeSteal(long _start, long _additional, PCRCaculator.SQL.RecoveryAttenuation[] tiers)
     {
-      var tiers = PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation;
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
+      if (tiers == null || tiers.Length == 0) return _additional;
       double total = 0d;
-      double rate = tiers[0].correction_value;
       for (int i = 1; i < tiers.Length; i++)
       {
         var tier = tiers[i];
         if (tier.limit_value <= _start) continue;
-        long available = tier.limit_value - _start;
-        if (_additional <= available)
-        {
-          rate = tier.correction_value;
-          break;
-        }
-        total += available * tier.correction_value;
-        _additional -= available;
+        long end = unchecked(_start + _additional);
+        if (end < tier.limit_value)
+          return DoubleToLongReverseTruncate(total + (double)_additional * tier.correction_value);
+        total += (double)unchecked(tier.limit_value - _start) * tier.correction_value;
+        _additional = unchecked(end - tier.limit_value);
         _start = tier.limit_value;
       }
-      return DoubleToLongReverseTruncate(total + _additional * rate);
+      return DoubleToLongReverseTruncate(total + (double)_additional * tiers[0].correction_value);
     }
 
 #if !DONT_USE_EX
-    // Preserve expressions when a random outcome has not been resolved yet.
-    internal static DoubleWithEx CalcAttenuationForEnergy(DoubleWithEx _start, DoubleWithEx _additional) =>
-        _start.IsConstant && _additional.IsConstant
-            ? CalcAttenuationForEnergy((double)_start, (double)_additional)
-            : AttenuateExpression(PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation, _start, _additional);
+    // Re-run the scalar branches for each pair of samples. Reconstructing the
+    // increment from (start + amount) - start can lose a milli-TP.
+    internal static DoubleWithEx CalcAttenuationForEnergy(DoubleWithEx _start, DoubleWithEx _additional)
+    {
+      var tiers = PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation;
+      if (_start.IsConstant && _additional.IsConstant)
+        return AttenuateEnergy((double)_start, (double)_additional, tiers);
+      return DoubleWithEx.Op(_start, _additional, (s, a) => AttenuateEnergy(s, a, tiers), "attenuateTp");
+    }
 
     internal static LongWithEx CalcAttenuationForLifeSteal(LongWithEx _start, LongWithEx _additional)
     {
-      var start = (DoubleWithEx)_start;
-      var additional = (DoubleWithEx)_additional;
-      if (start.IsConstant && additional.IsConstant)
-        return CalcAttenuationForLifeSteal((long)_start, (long)_additional);
-      return DoubleToLongReverseTruncate(AttenuateExpression(
-          PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation, start, additional));
-    }
-
-    private static DoubleWithEx AttenuateExpression(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
-        DoubleWithEx previous, DoubleWithEx amount)
-    {
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
-      DoubleWithEx result = 0d;
-      for (int i = 1; i < tiers.Length; i++)
-      {
-        double limit = tiers[i].limit_value;
-        var portion = (previous + amount).Min(limit) - previous.Min(limit);
-        result += portion * tiers[i].correction_value;
-        previous += portion;
-        amount -= portion;
-      }
-      return result + amount * tiers[0].correction_value;
+      var tiers = PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation;
+      if (_start.IsConstant && _additional.IsConstant)
+        return AttenuateLifeSteal((long)_start, (long)_additional, tiers);
+      return LongWithEx.Op(_start, _additional, (s, a) => AttenuateLifeSteal(s, a, tiers), "attenuateDrainLong");
     }
 #endif
 

@@ -26,7 +26,8 @@ namespace PCRCaculator
     {
         // v20 and v21 predate the combined growth and battle-mode layout.
         // v22 rounded initial and promotion values to hundredths before calculating stats.
-        public const int CurrentSchemaVersion = 23;
+        // v23 did not cache labyrinth skill action replacements.
+        public const int CurrentSchemaVersion = 24;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -64,6 +65,8 @@ namespace PCRCaculator
             if (!string.Equals(cache.databaseSourceFingerprint, expectedSourceFingerprint, StringComparison.Ordinal))
                 return Reject("数据库来源指纹不匹配", out reason);
 
+            if (cache.HatsuneSpecialBattleDic == null)
+                return Reject("缺少活动特殊战斗目标表", out reason);
             if (cache.resistVariationData == null)
                 return Reject("缓存缺少减益抗性表", out reason);
 
