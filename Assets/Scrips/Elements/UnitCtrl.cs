@@ -10897,6 +10897,7 @@ this.updateCurColor();
             var _fDamage = num5;
             if (!isNoDamageByResist)
                 _fDamage = num5.Max(1);
+
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
                 long amount = BattleUtil.DoubleToLong((double)_fDamage);
