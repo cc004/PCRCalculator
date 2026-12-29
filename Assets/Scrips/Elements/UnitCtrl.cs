@@ -5742,7 +5742,7 @@ this.updateCurColor();
 
                     if (_action != null)
                         stateCategoryData.EnergyChargeMultiple = _action.EnergyChargeMultiple;
-                    stateCategoryData.AbsorberValue = battleManager.KIHOGJBONDH;
+                    stateCategoryData.AbsorberValue = battleManager.AbsorberValue;
                     if (isAlreadyAbnormalState)
                         return;
                     stateCategoryData.CurrentAbnormalState = _abnormalState;
@@ -10862,43 +10862,44 @@ this.updateCurColor();
             var _fDamage = num5;
             if (!isNoDamageByResist)
                 _fDamage = num5.Max(1);
-            /*if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER && this.battleManager.KIHOGJBONDH != 0 && this.IsBoss)
+            if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
-                long PBAANIPPIGL = BattleUtil.DoubleToLong(_fDamage);
+                long amount = BattleUtil.DoubleToLong((double)_fDamage);
                 switch (_damageData.ActionType)
                 {
                     case eActionType.ATTACK:
                     case eActionType.CONTINUOUS_ATTACK:
                     case eActionType.RATIO_DAMAGE:
                     case eActionType.UPPER_LIMIT_ATTACK:
-                        if (PBAANIPPIGL < _skill.AbsorberValue)
+                        if (amount < _skill.AbsorberValue)
                         {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
-                            _skill.AbsorberValue -= PBAANIPPIGL;
+                            battleManager.SubstructEnemyPoint(amount);
+                            _fDamage = 0d;
+                            _skill.AbsorberValue = unchecked(_skill.AbsorberValue - amount);
                             break;
                         }
-                        this.battleManager.SubstructEnemyPoint(_skill.AbsorberValue);
-                        _fDamage -= (float)_skill.AbsorberValue;
-                        _skill.AbsorberValue = 0;
+                        battleManager.SubstructEnemyPoint(_skill.AbsorberValue);
+                        _fDamage -= (double)_skill.AbsorberValue;
+                        _skill.AbsorberValue = 0L;
                         break;
                     case eActionType.SLIP_DAMAGE:
                     case eActionType.CONTINUOUS_ATTACK_NEARBY:
                     case eActionType.ATTACK_FIELD:
-                        _fDamage = (float)_damageData.ExecAbsorber(PBAANIPPIGL);
+                    case eActionType.DAMAGE_BY_ATTACK:
+                        _fDamage = (double)_damageData.ExecAbsorber(amount);
                         break;
                     case eActionType.ENCHANT_STRIKE_BACK:
-                        if (PBAANIPPIGL < this.battleManager.KIHOGJBONDH)
+                        if (amount < battleManager.AbsorberValue)
                         {
-                            this.battleManager.SubstructEnemyPoint(PBAANIPPIGL);
-                            _fDamage = 0.0f;
+                            battleManager.SubstructEnemyPoint(amount);
+                            _fDamage = 0d;
                             break;
                         }
-                        this.battleManager.SubstructEnemyPoint(this.battleManager.KIHOGJBONDH);
-                        _fDamage -= (float)_skill.AbsorberValue;
+                        battleManager.SubstructEnemyPoint(battleManager.AbsorberValue);
+                        _fDamage -= (double)_skill.AbsorberValue;
                         break;
                 }
-            }*/
+            }
             LongWithEx _overRecoverValue = 0;
             if (_damageData.ActionType != eActionType.INHIBIT_HEAL && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
                 this.execBarrier(_damageData, ref _fDamage, ref _overRecoverValue);

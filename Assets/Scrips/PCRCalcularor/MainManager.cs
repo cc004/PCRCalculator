@@ -100,6 +100,7 @@ namespace PCRCaculator
             public Dictionary<int, TalentSkillNode> talentSkillNodeDic = new Dictionary<int, TalentSkillNode>();
             public Dictionary<int, unique_equip_enhance_rate[]> uniqueEquipment2DataDic = new Dictionary<int, unique_equip_enhance_rate[]>();//角色专武2字典
             public Dictionary<int, unique_equip_enhance_rate[]> uniqueEquipmentDataDic = new Dictionary<int, unique_equip_enhance_rate[]>();//角色专武字典
+            public Dictionary<int, hatsune_special_battle> HatsuneSpecialBattleDic;
             public Dictionary<int, WaveGroupDataBase> secretDungeonWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> talentQuestWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
             public Dictionary<int, WaveGroupDataBase> abyssWaveGroupDataDic = new Dictionary<int, WaveGroupDataBase>();
@@ -799,6 +800,7 @@ namespace PCRCaculator
                                 databaseCache.abyssEnemyParameterDic = dbTool.AbyssEnemyParameterDic ?? databaseCache.abyssEnemyParameterDic;
                                 databaseCache.labyrinthEnemyParameterDic = dbTool.LabyrinthEnemyParameterDic ?? databaseCache.labyrinthEnemyParameterDic;
                                 databaseCache.mirageEnemyParameterDic = dbTool.MirageEnemyParameterDic ?? databaseCache.mirageEnemyParameterDic;
+                                databaseCache.HatsuneSpecialBattleDic = dbTool.HatsuneSpecialBattleDic;
                                 databaseCache.secretDungeonWaveGroupDataDic = dbTool.SecretDungeonWaveGroupDataDic ?? databaseCache.secretDungeonWaveGroupDataDic;
                                 databaseCache.talentQuestWaveGroupDataDic = dbTool.TalentQuestWaveGroupDataDic ?? databaseCache.talentQuestWaveGroupDataDic;
                                 databaseCache.abyssWaveGroupDataDic = dbTool.AbyssWaveGroupDataDic ?? databaseCache.abyssWaveGroupDataDic;

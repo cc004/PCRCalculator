@@ -38,7 +38,7 @@ namespace Elements
         AttackEfficiency = _valueDictionary[eValueNumber.VALUE_4],
         Timer = actionDetail1 == eReleaseType.TIMER ? (float)_valueDictionary[eValueNumber.VALUE_6] : 0.0f,
         ReduceEnergy = actionDetail1 == eReleaseType.ENERGY ? (double)_valueDictionary[eValueNumber.VALUE_6] : 0d,
-        AbsorberValue = battleManager.KIHOGJBONDH,
+        AbsorberValue = battleManager.AbsorberValue,
         Skill = _skill,
         ActionId = ActionId
       };

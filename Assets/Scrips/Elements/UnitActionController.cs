@@ -671,7 +671,7 @@ namespace Elements
             ContinuousActionEndDone = false;
             _skill.OwnerReturnPosition = transform.localPosition;
             _skill.CountBlind = false;
-            _skill.AbsorberValue = battleManager.KIHOGJBONDH;
+            _skill.AbsorberValue = battleManager.AbsorberValue;
             if (_skill.HasAttack && _skill.IsLifeStealEnabled)
             {
                 for (int num = Owner.LifeStealQueueList.Count - 1; num >= 0; num--)

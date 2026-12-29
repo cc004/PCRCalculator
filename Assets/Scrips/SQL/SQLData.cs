@@ -77,6 +77,13 @@ namespace PCRCaculator.SQL
         public int child_enemy_parameter_4 { get; set; }
         public int child_enemy_parameter_5 { get; set; }
     }
+    public class hatsune_special_battle
+    {
+        public int wave_group_id { get; set; }
+        public int purpose_type { get; set; }
+        public int purpose_count { get; set; }
+    }
+
     public class wave_group_data
     {
         public int id { get; set; }
