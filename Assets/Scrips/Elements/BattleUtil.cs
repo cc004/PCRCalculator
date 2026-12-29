@@ -1,5 +1,6 @@
 ﻿//using Elements.Data;
 
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,13 +10,33 @@ namespace Elements
   {
     internal const long MaxBattleParameter = BattleDefine.MAX_PARAMETER_VALUE;
 
-    // ARM64 FCVTZS saturates finite overflow. IL2CPP handles positive infinity separately.
+    // IL2CPP uses CVTTSD2SI on x86 and FCVTZS on ARM64. Managed casts
+    // alone change overflow and NaN results between runtimes.
+    private static readonly Architecture Cpu = RuntimeInformation.ProcessArchitecture;
+
     internal static int TruncateToInt32(double value)
     {
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86)
+            return value >= int.MinValue && value < 2147483648d ? (int)value : int.MinValue;
         if (double.IsNaN(value)) return 0;
         if (double.IsPositiveInfinity(value) || value <= int.MinValue) return int.MinValue;
-        if (value >= int.MaxValue) return int.MaxValue;
-        return (int)value;
+        return value >= int.MaxValue ? int.MaxValue : (int)value;
+    }
+
+    private static long TruncateToInt64(double value)
+    {
+        if (value >= long.MinValue && value < 9223372036854775808d) return (long)value;
+        if (Cpu == Architecture.X64 || Cpu == Architecture.X86 || double.IsPositiveInfinity(value))
+            return long.MinValue;
+        if (double.IsNaN(value)) return 0;
+        if (Cpu == Architecture.Arm)
+        {
+            // ARMv7 converts the magnitude to two unsigned words before negation.
+            double magnitude = System.Math.Abs(value);
+            long bits = unchecked((long)(magnitude >= 18446744073709551616d ? ulong.MaxValue : (ulong)magnitude));
+            return value < 0d ? unchecked(-bits) : bits;
+        }
+        return value < 0d ? long.MinValue : long.MaxValue;
     }
 
     // The segment selector is truncated, while any negative value guarantees all hits.
@@ -152,24 +173,16 @@ namespace Elements
 
     public static int DoubleToInt(double _num)
     {
-      if (_num >= 0.0)
-      {
-        int num = (int)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (int)_num;
-      }
-      int num1 = (int)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (int)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      int whole = TruncateToInt32(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt32(_num);
     }
 
     public static long DoubleToLong(double _num)
     {
-      if (_num >= 0.0)
-      {
-        long num = (long)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (long)_num;
-      }
-      long num1 = (long)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (long)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      long whole = TruncateToInt64(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt64(_num);
     }
 
     public static LongWithEx DoubleToLong(DoubleWithEx _num)
@@ -186,16 +199,16 @@ namespace Elements
     }
     public static int DoubleToIntReverseTruncate(double _num)
     {
-      int whole = (int)_num;
+      int whole = TruncateToInt32(_num);
       if (Approximately(whole, _num)) return whole;
-      return (int)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToInt(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static long DoubleToLongReverseTruncate(double _num)
     {
-      long whole = (long)_num;
+      long whole = TruncateToInt64(_num);
       if (Approximately(whole, _num)) return whole;
-      return (long)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+      return DoubleToLong(_num > 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num));
     }
 
     public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
@@ -205,7 +218,11 @@ namespace Elements
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
-      return (LongWithEx)_num.Select(x => DoubleToLongReverseTruncate(x), "ReverseLong");
+#if DONT_USE_EX
+      return DoubleToLongReverseTruncate((double)_num);
+#else
+      return _num.SelectLong(DoubleToLongReverseTruncate, "ReverseLong");
+#endif
     }
 
     public static float FloatToPerMille(float _value)
