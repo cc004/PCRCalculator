@@ -30,6 +30,35 @@ Check(resultSeconds(eBattleResult.WIN, MathF.BitIncrement(70f), false) == 71, "f
 Check(resultSeconds(eBattleResult.WIN, MathF.BitDecrement(70f), false) == 70, "last float below a whole second");
 Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time");
 
+{
+    var previous = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        var slots = typeof(DivisionAction).GetField("divisionDataList", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        foreach (int id in new[] { 0, 1234 })
+        {
+            var division = new DivisionAction
+            {
+                ActionDetail1 = id, ActionDetail2 = 4567, ActionDetail3 = 8901,
+                Value = new ValueDictionary { [eValueNumber.VALUE_3] = 100.2d,
+                    [eValueNumber.VALUE_4] = -301d, [eValueNumber.VALUE_5] = Math.BitDecrement(2d) }
+            };
+            division.Initialize(new UnitCtrl());
+            var list = (System.Collections.IList)slots.GetValue(division)!;
+            Check(list.Count == (id == 0 ? 0 : 3), "division uses detail 1 for all slots");
+            if (id == 0) continue;
+            object Read(int i, string key) => list[i]!.GetType().GetProperty(key)!.GetValue(list[i])!;
+            Check(Enumerable.Range(0, 3).All(i => (int)Read(i, "DivisionId") == id), "division resource id");
+            Check((float)Read(0, "PositionX") == (float)100.2d / 10f && (float)Read(1, "PositionX") == -30.1f,
+                "division position converts to Single before division");
+            Check(Convert.ToInt32(Read(1, "RespawnPos")) == 1 && Convert.ToInt32(Read(2, "RespawnPos")) == 2,
+                "division respawn position uses the absolute remainder and DoubleToInt");
+        }
+    }
+    finally { BattleManager.Instance = previous; }
+}
+
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");
 
 const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
