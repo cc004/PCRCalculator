@@ -27,6 +27,18 @@ using GutsHeal = Elements.LongWithEx;
 //using Cute.Cri.Movie;
 //using Elements.Data;
 
+#if DONT_USE_EX
+using StatAmount = System.Int64;
+using ReductionAmount = System.Double;
+using Resistance = System.Boolean;
+using UpperLimitFunc = System.Func<long, double, long>;
+#else
+using StatAmount = Elements.LongWithEx;
+using ReductionAmount = Elements.DoubleWithEx;
+using Resistance = Elements.DoubleWithEx;
+using UpperLimitFunc = System.Func<Elements.LongWithEx, Elements.DoubleWithEx, Elements.LongWithEx>;
+#endif
+
 namespace Elements
 {
     public partial class UnitCtrl : FixedTransformMonoBehavior, ISingletonField
@@ -1905,7 +1917,8 @@ namespace Elements
             get;
             set;
         } = new List<int>();
-        public long StartHpWithoutPassive { get; private set; }
+        private LongWithEx openingHp = 0L;
+        public long StartHpWithoutPassive { get => openingHp; private set => openingHp = value; }
 
         public long StartMaxHP { get; private set; }
 
@@ -3277,7 +3290,7 @@ this.updateCurColor();
         public void ApplyPassiveSkill(bool _isFirst, bool _considerEquipmentAndBonus)
         {
             if (_isFirst)
-                StartHpWithoutPassive = (long)Hp;
+                openingHp = Hp;
             if (_considerEquipmentAndBonus)
             {
                 applyPassiveSkillValue(_isFirst);
@@ -3447,8 +3460,8 @@ this.updateCurColor();
                         MaxHp = currentMaxHp + BattleUtil.DoubleToLong(Math.Ceiling((double)unchecked(startMaxHp * _value) / 10000d));
 
                         // 按比例调整当前生命值
-                        long startHpWithoutPassive = StartHpWithoutPassive;
-                        Hp = BattleUtil.DoubleToLong((double)startHpWithoutPassive / startMaxHp * MaxHp);
+                        var startHpWithoutPassive = openingHp;
+                        Hp = BattleUtil.DoubleToLong((DoubleWithEx)startHpWithoutPassive / (double)startMaxHp * (double)MaxHp);
                     }
                     return;
 
@@ -4900,7 +4913,7 @@ this.updateCurColor();
 
         public void AppendCoroutine(IEnumerator _cr, ePauseType _pauseType, UnitCtrl _unit = null) => battleManager.AppendCoroutine(_cr, _pauseType, _unit);
 
-        public void SetCurrentHp(long _hp)
+        public void SetCurrentHp(StatAmount _hp)
         {
             Hp = _hp;
             if (_hp <= 0L)
@@ -4913,7 +4926,7 @@ this.updateCurColor();
             }
             if (StartHpPercent != 0.0)
                 return;
-            StartHpPercent = _hp / (float)(long)MaxHp;
+            StartHpPercent = (long)_hp / (float)(long)MaxHp;
         }
 
         public void SetCurrentHpZero() => Hp = 0L;
@@ -7860,10 +7873,9 @@ this.updateCurColor();
 
         public Dictionary<BuffParamKind, LongWithEx> AdditionalBuffDictionary { get; set; } = new Dictionary<BuffParamKind, LongWithEx>();
 
-        public long GetAdditionalBuffDictionary(BuffParamKind _kind)
+        public StatAmount GetAdditionalBuffDictionary(BuffParamKind _kind)
         {
-            LongWithEx num;
-            return (long)(!AdditionalBuffDictionary.TryGetValue(_kind, out num) ? 0 : num);
+            return AdditionalBuffDictionary.TryGetValue(_kind, out var num) ? num : 0L;
         }
 
         // RVA: 0x2835B94 Offset: 0x2835B94 VA: 0x2835B94
@@ -9603,7 +9615,7 @@ this.updateCurColor();
                         if (_first && !IsClanBattleOrSekaiEnemy)
                         {
                             MaxHp = calculatePassiveSkillValue((double)StartMaxHP, _passiveActionKV);
-                            SetCurrentHp(BattleUtil.DoubleToLong((double)StartHpWithoutPassive / StartMaxHP * MaxHp));
+                            SetCurrentHp(BattleUtil.DoubleToLong((DoubleWithEx)openingHp / (double)StartMaxHP * (double)MaxHp));
                         }
                         continue;
                     case eParamType.ATK:
@@ -9801,10 +9813,10 @@ this.updateCurColor();
         }
 
         public void RecoverDodgeTP(
-            DamageData.eDamageType _damageType, long _damage, eActionType _actionType,
-            bool _targetIncludeMyTeam, long _logBarrierExpectedDamageForEnergyCalc, long _totalDamageForLogBarrier,
+            DamageData.eDamageType _damageType, StatAmount _damage, eActionType _actionType,
+            bool _targetIncludeMyTeam, StatAmount _logBarrierExpectedDamageForEnergyCalc, StatAmount _totalDamageForLogBarrier,
             bool _logBarrierExpectedNoDamageByResist, UnitCtrl _source, bool _ignoreDef, BasePartsData _target,
-            long _defPenetrate, Func<long, double, long> _upperLimitFunc, Skill _skill, double _energyChargeMultiple,
+            long _defPenetrate, UpperLimitFunc _upperLimitFunc, Skill _skill, double _energyChargeMultiple,
             bool _ignoreStrikeBackAndAllUnitDamageCutTrigger, ActionParameter _sourceAction)
         {
             if (IdleOnly || IsDivisionSourceForDamage || IsNoDamageMotion() ||
@@ -9814,7 +9826,7 @@ this.updateCurColor();
                 return;
             }
 
-            double num = _damage;
+            DoubleWithEx num = (DoubleWithEx)_damage;
             if (debuffDamageUpDataList.Count > 0)
             {
                 num *= GetDebuffDamageUpValue();
@@ -9822,7 +9834,7 @@ this.updateCurColor();
             bool usesSegmentSnapshot = _actionType == eActionType.ATTACK;
             if (usesSegmentSnapshot)
             {
-                num = _logBarrierExpectedDamageForEnergyCalc;
+                num = (DoubleWithEx)_logBarrierExpectedDamageForEnergyCalc;
             }
             if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
@@ -9851,35 +9863,31 @@ this.updateCurColor();
 
             if (usesSegmentSnapshot)
             {
-                double total = _totalDamageForLogBarrier;
+                DoubleWithEx total = (DoubleWithEx)_totalDamageForLogBarrier;
                 if (!battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                    ApplyLogBarrier();
                 if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ATK_BARRIR);
                 else if (_damageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_MGC_BARRIR);
                 if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ALL_BARRIR);
                 if (battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                    ApplyLogBarrier();
 
-                void ApplyLogBarrier(double effect, double start)
+                void ApplyLogBarrier(eAbnormalStateCategory? category = null)
                 {
-                    if (total > start)
-                    {
-                        double ratio = (Math.Log((total - start) / effect + 1.0) * effect + start) / total;
-                        total *= ratio;
-                        num *= ratio;
-                    }
+                    double start = category.HasValue ? GetAbnormalStateSubValue(category.Value) : battleManager.allLogBarrierStartValue;
+#if DONT_USE_EX
+                    if (!((double)total > start)) return;
+#else
+                    // A replay can cross the threshold even if the sampled hit did not.
+                    if (total.IsConstant && !((double)total > start)) return;
+#endif
+                    double effect = category.HasValue ? GetAbnormalStateMainValue(category.Value) : battleManager.allLogBarrierEffectValue;
+                    var ratio = LogBarrierRatio(total, start, effect);
+                    total *= ratio;
+                    num *= ratio;
                 }
             }
 
@@ -9902,14 +9910,14 @@ this.updateCurColor();
                     out _logBarrierExpectedNoDamageByResist);
             }
 
-            num = Math.Min(num, 9999999.0);
+            num = num.Min(9999999.0);
             if (CurrentState == ActionState.DIE)
             {
                 return;
             }
             if (_upperLimitFunc != null)
             {
-                num = _upperLimitFunc(BattleUtil.DoubleToLong(num), 1.0);
+                num = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(num), 1.0);
             }
             if (tuple == null)
             {
@@ -10004,7 +10012,7 @@ this.updateCurColor();
           bool _noMotion = false,
           double _damageWeight = 1f,
           double _damageWeightSum = 1f,
-          Func<long, double, long> _upperLimitFunc = null,
+          UpperLimitFunc _upperLimitFunc = null,
           double _energyChargeMultiple = 1f,
           Dictionary<eStateIconType, List<UnitCtrl>> _usedChargeEnergyByReceiveDamage = null,
           Action<string> callBack = null)
@@ -10087,25 +10095,34 @@ this.updateCurColor();
             if (_damageData.Source != null && _damageData.ActionType != eActionType.DESTROY && _damageData.ActionType != eActionType.ATTACK_FIELD && (_skill == null || _skill.IsLifeStealEnabled))
             {
                 long lifeSteal = _damageData.LifeSteal;
-                long skillLifeSteal = 0;
-                bool flag3 = _skill != null && (_damageData.ActionType == eActionType.ATTACK || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
-                if (flag3)
-				{
-					skillLifeSteal = _skill.LifeSteal;
-					lifeSteal += skillLifeSteal;
-				}
+                int skillLifeSteal = 0;
+                bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                if (split)
+                {
+                    skillLifeSteal = _skill.LifeSteal;
+                    lifeSteal = unchecked(lifeSteal + skillLifeSteal);
+                }
                 if (lifeSteal > 0)
                 {
-                    var num2 = num1 * lifeSteal / (lifeSteal + Level + 100);
-                    long num3 = 0;
-                    if (num2 != 0)
-                    {   //_damageData.Source.SetRecovery(num2, _damageData.DamageType == DamageData.eDamageType.MGC ? UnitCtrl.eInhibitHealType.MAGIC : UnitCtrl.eInhibitHealType.PHYSICS, _damageData.Source, false, _isUnionBurstLifeSteal: this.battleManager.BlackOutUnitList.Contains(_damageData.Source));
-                        if (flag3)
-                        {
-                            num3 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)skillLifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
-                            num2 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)_damageData.LifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
-                        }
-                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, true, _skill, _damageData.Source.GetHealDownValue(), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
+                    StatAmount baseRecovery = unchecked((StatAmount)num1 * (StatAmount)lifeSteal)
+                        / (StatAmount)unchecked(lifeSteal + Level + 100L);
+                    StatAmount skillRecovery = 0;
+                    if (split)
+                    {
+                        ReductionAmount amount = (ReductionAmount)baseRecovery;
+                        skillRecovery = BattleUtil.DoubleToLongReverseTruncate(
+                            (double)skillLifeSteal * amount / (double)unchecked(_damageData.LifeSteal + skillLifeSteal));
+                        baseRecovery = BattleUtil.DoubleToLongReverseTruncate(
+                            (double)_damageData.LifeSteal * amount / (double)unchecked(_damageData.LifeSteal + skillLifeSteal));
+                    }
+#if DONT_USE_EX
+                    if ((skillRecovery | baseRecovery) != 0)
+#else
+                    if (!skillRecovery.StrictlyEquals(0) || !baseRecovery.StrictlyEquals(0))
+#endif
+                    {
+                        _damageData.Source.SetRecovery(baseRecovery, skillRecovery, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, true, _skill, _damageData.Source.GetHealDownValue(), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
                     }
                 }
             }
@@ -10343,10 +10360,7 @@ this.updateCurColor();
 
         private static bool ShouldRecordReductionDamage(eActionType actionType)
         {
-            int actionTypeValue = (int)actionType;
-            return actionTypeValue >= 0
-                && actionTypeValue <= 0x2F
-                && ((0x3FFFFFFFFFFDUL >> actionTypeValue) & 1UL) == 0UL;
+            return (uint)actionType < 48 && (0xC00000000002UL & (1UL << (int)actionType)) != 0;
         }
 
         private void applyReductionDamage(
@@ -10356,7 +10370,7 @@ this.updateCurColor();
             ref DoubleWithEx damage,
             ref DoubleWithEx damageForEnergy,
             bool isIgnoreDamageCutAction,
-            ref bool isNoDamageByResist)
+            ref Resistance isNoDamageByResist)
         {
             if (isIgnoreDamageCutAction)
                 return;
@@ -10403,36 +10417,38 @@ this.updateCurColor();
             ref DoubleWithEx damage,
             ref DoubleWithEx damageForEnergy,
             eAbnormalStateCategory abnormalStateCategory,
-            Dictionary<BasePartsData, double> reductionDamageDictionary,
-            Dictionary<BasePartsData, double> reductionDamageDictionaryForEnergy,
-            ref bool isNoDamageByResist)
+            Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionary,
+            Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionaryForEnergy,
+            ref Resistance isNoDamageByResist)
         {
-            if (damageData?.Target == null)
-                return;
-
+            bool shouldRecord = ShouldRecordReductionDamage(damageData.ActionType);
             double reductionValue = GetAbnormalStateMainValue(abnormalStateCategory);
-            double usedReduction = 0.0;
-            double usedReductionForEnergy = 0.0;
-            reductionDamageDictionary?.TryGetValue(damageData.Target, out usedReduction);
-            reductionDamageDictionaryForEnergy?.TryGetValue(damageData.Target, out usedReductionForEnergy);
+            ReductionAmount usedReduction = 0d;
+            ReductionAmount usedReductionForEnergy = 0d;
+            if (reductionDamageDictionary != null)
+            {
+                if (reductionDamageDictionary.TryGetValue(damageData.Target, out var used))
+                    usedReduction = used;
+                if (reductionDamageDictionaryForEnergy.TryGetValue(damageData.Target, out var usedForEnergy))
+                    usedReductionForEnergy = usedForEnergy;
+            }
 
+#if DONT_USE_EX
             double remainingReduction = Math.Max(0.0, reductionValue - usedReduction);
             double remainingReductionForEnergy = Math.Max(0.0, reductionValue - usedReductionForEnergy);
-            bool shouldRecord = ShouldRecordReductionDamage(damageData.ActionType);
-
             if (remainingReduction > 0.0)
             {
-                DoubleWithEx appliedReduction = damage.Min(remainingReduction);
+                double appliedReduction = Math.Min(damage, remainingReduction);
                 if (BattleUtil.DoubleToLong(damage) <= 0)
                 {
                     isNoDamageByResist = true;
                 }
-                if ((double)appliedReduction > 0.0)
+                if (appliedReduction > 0.0)
                 {
                     damage -= appliedReduction;
                     if (reductionDamageDictionary != null && shouldRecord)
                     {
-                        reductionDamageDictionary[damageData.Target] = usedReduction + (double)appliedReduction;
+                        reductionDamageDictionary[damageData.Target] = appliedReduction + usedReduction;
                     }
                     if (BattleUtil.DoubleToLong(damage) <= 0)
                     {
@@ -10443,16 +10459,34 @@ this.updateCurColor();
 
             if (remainingReductionForEnergy > 0.0)
             {
-                DoubleWithEx appliedReductionForEnergy = damageForEnergy.Min(remainingReductionForEnergy);
-                if ((double)appliedReductionForEnergy > 0.0)
+                double appliedReductionForEnergy = Math.Min(damageForEnergy, remainingReductionForEnergy);
+                if (appliedReductionForEnergy > 0.0)
                 {
                     damageForEnergy -= appliedReductionForEnergy;
                     if (reductionDamageDictionaryForEnergy != null && shouldRecord)
                     {
-                        reductionDamageDictionaryForEnergy[damageData.Target] = usedReductionForEnergy + (double)appliedReductionForEnergy;
+                        reductionDamageDictionaryForEnergy[damageData.Target] = appliedReductionForEnergy + usedReductionForEnergy;
                     }
                 }
             }
+#else
+            // HP 与受击 TP 分别消耗额度。上段未用完的部分也随同一组随机数重算。
+            DoubleWithEx Reduce(ref DoubleWithEx amount, DoubleWithEx used, Dictionary<BasePartsData, DoubleWithEx> usedByTarget)
+            {
+                var remaining = (reductionValue - used).Max(0d);
+                var applied = amount.MinWith(remaining).Max(0d);
+                amount -= applied;
+                if (shouldRecord && usedByTarget != null && !applied.StrictlyEquals(0d))
+                    usedByTarget[damageData.Target] = applied + used;
+                return remaining;
+            }
+
+            var budget = Reduce(ref damage, usedReduction, reductionDamageDictionary);
+            Reduce(ref damageForEnergy, usedReductionForEnergy, reductionDamageDictionaryForEnergy);
+            var positive = ((DoubleWithEx)BattleUtil.DoubleToLong(damage)).Above(0d);
+            isNoDamageByResist = budget.Above(0d).SelectCritical(
+                positive.SelectCritical(isNoDamageByResist, 1d), isNoDamageByResist);
+#endif
         }
 
         private static readonly WaitForSeconds LARGE_NUM_SHOW_TIME = new WaitForSeconds(0.2f);
@@ -10466,7 +10500,7 @@ this.updateCurColor();
           bool _critical,
           Action _onDefeat,
           bool _noMotion,
-          Func<long, double, long> _upperLimitFunc,
+          UpperLimitFunc _upperLimitFunc,
           double _energyChargeMultiple,
           int _actionId,
           Action<string> callBack,
@@ -10735,18 +10769,19 @@ this.updateCurColor();
                 b = b.Min(OverrideDamageLimit);
             }
 
+#if DONT_USE_EX
             if (_damageData.LimitDamageFunc != null)
-			{
-				num5 = _damageData.LimitDamageFunc(num5);
-			}
-			if (_damageData.LimitDamageFunc!= null)
-			{
-				b = _damageData.LimitDamageFunc(b);
-			}
-
-            // if (SkillDefine.IGNORE_RESET_DAMAGE_NUM_POS_ACTION.Contains(
-            //     _damageData.ActionType
-            // )) use in DIE createDamageEffectFromSetDamageImpl
+            {
+                num5 = _damageData.LimitDamageFunc(num5);
+                b = _damageData.LimitDamageFunc(b);
+            }
+#else
+            if (_damageData.LimitDamageWithEx != null)
+            {
+                num5 = _damageData.LimitDamageWithEx(num5);
+                b = _damageData.LimitDamageWithEx(b);
+            }
+#endif
 
             if (CurrentState == ActionState.DIE)
             {
@@ -10759,8 +10794,14 @@ this.updateCurColor();
 
             if (_upperLimitFunc != null)
             {
-                num5 = _upperLimitFunc(BattleUtil.DoubleToLong(num5), _critical ? num1 : 1.0);
-                b = _upperLimitFunc(BattleUtil.DoubleToLong(b), _critical ? num1 : 1.0);
+#if DONT_USE_EX
+                double multiplier = _critical ? num1 : 1.0;
+#else
+                DoubleWithEx multiplier = _damageData.critVar is { IsConstant: false }
+                    ? _damageData.critVar.SelectCritical(num1, 1d) : (_critical ? num1 : 1d);
+#endif
+                num5 = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(num5), multiplier);
+                b = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(b), multiplier);
             }
             /*if (_damageData.Source != null && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
             {
@@ -10834,14 +10875,19 @@ this.updateCurColor();
 
             if (ConvertDamageOverTimeData != null && ConvertDamageOverTimeData.Enable && !ignore_damage_cut_action && SkillDefine.CONVERT_DAMAGE_OVER_TIME_TARGET_ACTION.Contains(_damageData.ActionType))
             {
-                double cutValue = ConvertDamageOverTimeData.DamageCutValue * num5;
+                var cutValue = ConvertDamageOverTimeData.DamageCutValue * num5;
                 b *= 1 - ConvertDamageOverTimeData.DamageCutValue;
                 num5 -= cutValue;
-                long dot = BattleUtil.DoubleToLong(cutValue / ConvertDamageOverTimeData.NumberOfDamage);
+                var dot = BattleUtil.DoubleToLong(cutValue / (double)ConvertDamageOverTimeData.NumberOfDamage);
                 ConvertDamageOverTimeData.AddDamage(dot);
             }
 
-            applyReductionDamage(_damageData, _skill, _actionId, ref num5, ref b, ignore_damage_cut_action, ref isNoDamageByResist);
+#if DONT_USE_EX
+            bool resisted = isNoDamageByResist;
+#else
+            DoubleWithEx resisted = isNoDamageByResist ? 1d : 0d;
+#endif
+            applyReductionDamage(_damageData, _skill, _actionId, ref num5, ref b, ignore_damage_cut_action, ref resisted);
 
             if (_energyAdd)
             {
@@ -10870,9 +10916,15 @@ this.updateCurColor();
                 return 0;
             }
 
-            var _fDamage = num5;
-            if (!isNoDamageByResist)
-                _fDamage = num5.Max(1);
+#if DONT_USE_EX
+            var _fDamage = resisted ? num5 : num5.Max(1d);
+#else
+            var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
+            // AddDamage omits a zero tick. The shared replay queue may still
+            // contain this slot for another sample or a previous conversion.
+            if (_damageData.ActionType == eActionType.CONVERT_DAMAGE_OVER_TIME)
+                _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
+#endif
 
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
@@ -10918,29 +10970,30 @@ this.updateCurColor();
             var num6 = BattleUtil.DoubleToLong(_fDamage);
 
             bool flag2 = (long)Hp > 0L;
-            long num7 = (long)Hp > MaxHp * 0.200000002980232 ? 1 : 0;
-            long hp = (long)Hp;
+            bool wasAboveVoiceThreshold = (float)(long)Hp > (float)MaxHp * 0.2f;
+            var hp = Hp;
             if (!isDamageIgnore(_energyAdd))
             {
-                _hp = (Hp - (num6 - _overRecoverValue.Max(0)));
+                _hp = Hp - num6 + _overRecoverValue.Max(0L);
             }
             if (_onDamageHit != null & flag2)
                 _onDamageHit(num6);
             //if ((long)this.Hp == 0L && this.battleManager.BattleCategory == eBattleCategory.GLOBAL_RAID && (SekaiUtility.IsBossDead() && this.IsBoss))
             //    this.Hp = (long)1L;
-            _hp = Hp.Min(MaxHp);
+            _hp = Hp.Max(0L);
             var hp2 = Hp;
-            _hp = Hp.ZeroCapForHp();
 
             if (IsAbnormalState(eAbnormalState.HP_LOWER_LIMIT))
             {
                 long hpLowerLimit = BattleUtil.DoubleToLong(GetAbnormalStateMainValue(eAbnormalStateCategory.HP_LOWER_LIMIT));
-                if (hp <= hpLowerLimit)
-                    Hp = hp;
-                else
-                    Hp = Hp.Max(hpLowerLimit);
+#if DONT_USE_EX
+                Hp = hp <= hpLowerLimit ? hp : Hp.Max(hpLowerLimit);
+#else
+                var aboveFloor = hp.Above(hpLowerLimit);
+                Hp = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+#endif
                 hp2 = Hp;
-                num6 = Math.Max(0L, hp - (long)Hp);
+                num6 = (hp - Hp).Max(0L);
             }
 
             if (!IsBoss)
@@ -10969,38 +11022,22 @@ this.updateCurColor();
             else
                 GuildCalculator.Instance.bossValues.Add((BattleHeaderController.CurrentFrameCount, Hp));
 
-            if (Hp <= 0)
+            var remainingHp = Hp;
+            if ((long)Hp == 0L)
             {
-                if (IsTough)
+                bool survived = IsTough;
+                if (!survived)
                 {
-                    if (Hp <= 0)
-                        Hp = 1;
-                }
-                else
-                {
-                    bool trigger = ExecKnightGuard();
+                    survived = ExecKnightGuard();
                     if (_damageData.ActionType != eActionType.INHIBIT_HEAL)
-                        trigger |= ExecGuts();
-                    trigger |= AutoRevivalData?.TryExec() ?? false;
-                    if (trigger)
-                    {
-                        if (Hp <= 0)
-                            Hp = 1;
-                    }
-                    else
-                    {
-                        // Hp = _hp;
-                        // Hp = _hp.ZeroCapForHp();
-                        Hp = hp2;
-                    }
+                        survived |= ExecGuts();
+                    survived |= AutoRevivalData?.TryExec() ?? false;
                 }
+                remainingHp = survived && (long)Hp == 0L ? (LongWithEx)1L : Hp;
             }
-            else
-            {
-                Hp = Hp;
-            }
+            Hp = remainingHp.Min(MaxHp);
 
-            //if (num7 != 0 && (double)(long)this.Hp < (double)(long)this.MaxHp * 0.200000002980232)
+            //if (wasAboveVoiceThreshold && (float)(long)Hp < (float)MaxHp * 0.2f)
             //    this.playDamageVoice();
 
             if (this.IsBoss)
@@ -11876,7 +11913,23 @@ this.updateCurColor();
             {
                 return;
             }
-            var num = ((double)_energy > 0.0 & _useRecoveryRate ? ((EnergyRecoveryRateZeroWithLimit + 100.0) / 100.0) * _energy : _energy) * _multipleValue;
+            var num = _energy;
+            if (_useRecoveryRate)
+            {
+#if !DONT_USE_EX
+                // A fully resisted hit can still give TP on a different roll.
+                if (!_energy.IsConstant)
+                {
+                    double rate = (EnergyRecoveryRateZeroWithLimit + 100d) / 100d;
+                    if (rate != 1d)
+                        num = _energy.Above(0d).SelectCritical(rate * _energy, _energy);
+                }
+                else
+#endif
+                if ((double)_energy > 0d)
+                    num = ((EnergyRecoveryRateZeroWithLimit + 100d) / 100d) * _energy;
+            }
+            num *= _multipleValue;
             //GameObject MDOJNMEMHLN = (double)_energy >= 0.0 ? Singleton<LCEGKJFKOPD>.Instance.NMJAMHCPMDF : Singleton<LCEGKJFKOPD>.Instance.OJCMBLJEGHF;
             if (_setEnergyType == eSetEnergyType.BY_ATK)
             {

@@ -192,6 +192,7 @@ namespace Elements
         public string select, rnd;
         public string op;
         public DoubleWithEx op1, op2;
+        private DoubleWithEx condition;
 
         internal LongWithEx(long value = 0, long avg = 0, long min = 0, long max = 0,
             Func<int, long> root = null)
@@ -307,15 +308,22 @@ namespace Elements
             };
         }
 
-        // The barrier snapshot selects between two Int64 values after critical rounding.
+        internal DoubleWithEx Above(long threshold) =>
+            Select(x => x > threshold ? 1d : 0d, $"aboveLong:{threshold}");
+
+        internal LongWithEx MinWith(LongWithEx limit) =>
+            limit.pure ? Min(limit.value) : Op(this, limit, Math.Min, "minOfLong");
+
+        // Keep the selected Int64 value until the next explicit conversion.
         internal static LongWithEx SelectCritical(DoubleWithEx roll, LongWithEx critical, LongWithEx normal)
         {
+            if (roll.IsConstant) return roll.ToDouble() != 0d ? critical : normal;
             return new LongWithEx(roll.ToDouble() != 0d ? critical.value : normal.value,
                 BattleUtil.DoubleToLong(roll.Expect * critical.avg + (1d - roll.Expect) * normal.avg),
                 Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
                 hash => roll.Emulate(hash) != 0d ? critical.Emulate(hash) : normal.Emulate(hash))
             {
-                op = "add", op1 = roll * (DoubleWithEx)critical, op2 = (1d - roll) * (DoubleWithEx)normal
+                op = "selectLong", condition = roll, op1 = (DoubleWithEx)critical, op2 = (DoubleWithEx)normal
             };
         }
 
@@ -379,17 +387,17 @@ namespace Elements
         public LongWithEx Max(long f)
         {
             if (min > f) return this;
-            return Select(x => Math.Max(x, f), $"max:{f}");
+            return Select(x => Math.Max(x, f), $"maxLong:{f}");
         }
 
         public LongWithEx Min(long f)
         {
             if (max < f) return this;
-            return Select(x => Math.Min(x, f), $"min:{f}");
+            return Select(x => Math.Min(x, f), $"minLong:{f}");
         }
 
         public override string ToString() => pure ? ((long)this).ToString() : $"{(long)this}[{(long)Expect}]";
-        public LongWithEx Abs() => Select(Math.Abs, "abs");
+        public LongWithEx Abs() => Select(Math.Abs, "absLong");
 
         public int CompareTo(LongWithEx other) => ((long)this).CompareTo(other);
         public static LongWithEx operator +(LongWithEx a, LongWithEx b) => Op(a, b, (x, y) => x + y, "addLong");
@@ -461,7 +469,7 @@ namespace Elements
         {
             return new LongWithEx(value >= 0 ? value : 0, avg, min, max, root)
             {
-                op = op, op1 = op1, op2 = op2, rnd = rnd, select = select, id = id
+                op = op, op1 = op1, op2 = op2, condition = condition, rnd = rnd, select = select, id = id
             };
         }
         
@@ -499,9 +507,7 @@ namespace Elements
             }
             else if (op != null)
             {
-                num = op1.ToExpression(sb, hash, num);
-                num = op2.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}:{2}|", op, op1.id, op2.id);
+                num = DoubleWithEx.AppendOperation(sb, hash, num, op, op1, op2, condition);
             }
             else if (rnd != null)
                 sb.AppendFormat("{0}|", rnd);

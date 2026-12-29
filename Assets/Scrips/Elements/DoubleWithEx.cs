@@ -185,6 +185,7 @@ namespace Elements
         public string select, op;
         private string rnd;
         public DoubleWithEx op1, op2;
+        private DoubleWithEx condition;
         internal LongWithEx IntegerSource;
 
         public DoubleWithEx(double value = 0.0, double avg = 0.0, double min = 0.0, double max = 0.0,
@@ -225,17 +226,22 @@ namespace Elements
         internal DoubleWithEx Above(double threshold) =>
             Select(x => x > threshold ? 1d : 0d, $"above:{threshold:R}");
 
-        // Only a live critical roll branches during replay. Arithmetic for the
-        // two alternatives (including any rounding) belongs to the caller.
+        internal DoubleWithEx HitsLimit(DoubleWithEx remaining) =>
+            Op(this, remaining, (damage, limit) => limit == 0d || limit > 0d && limit < damage ? 1d : 0d, "hitsLimit");
+
+        internal DoubleWithEx MinWith(DoubleWithEx limit) =>
+            limit.IsConstant ? Min(limit.value) : Op(this, limit, Math.Min, "minOf");
+
         internal DoubleWithEx SelectCritical(DoubleWithEx critical, DoubleWithEx normal)
         {
+            if (pure) return value != 0d ? critical : normal;
             return new DoubleWithEx(value != 0d ? critical.value : normal.value,
                 avg * critical.avg + (1d - avg) * normal.avg,
                 Math.Min(critical.min, normal.min), Math.Max(critical.max, normal.max),
                 hash => Emulate(hash) != 0d ? critical.Emulate(hash) : normal.Emulate(hash))
             {
                 // The exported expression format only has arithmetic operators.
-                op = "add", op1 = this * critical, op2 = (1d - this) * normal
+                op = "selectDouble", condition = this, op1 = critical, op2 = normal
             };
         }
 
@@ -477,7 +483,7 @@ namespace Elements
         {
             return new DoubleWithEx(value >= 0.0 ? value : 0.0, avg, min, max, root)
             {
-                op = op, op1 = op1, op2 = op2, rnd = rnd, select = select, id = id
+                op = op, op1 = op1, op2 = op2, condition = condition, rnd = rnd, select = select, id = id
             };
         }
         
@@ -496,8 +502,24 @@ namespace Elements
             return string.Empty;
         }
 
+        internal static int AppendOperation(StringBuilder sb, int hash, int num, string op,
+            DoubleWithEx left, DoubleWithEx right, DoubleWithEx condition)
+        {
+            if (condition is not null)
+                num = condition.ToExpression(sb, hash, num);
+            num = left.ToExpression(sb, hash, num);
+            num = right.ToExpression(sb, hash, num);
+            if (condition is not null)
+                sb.AppendFormat("{0}:{1}:{2}:{3}|", op, condition.id, left.id, right.id);
+            else
+                sb.AppendFormat("{0}:{1}:{2}|", op, left.id, right.id);
+            return num;
+        }
+
         internal static int AppendSelection(StringBuilder sb, string select, int operand, int num)
         {
+            if (select == "limitDamage")
+                throw new NotSupportedException("Custom LimitDamageFunc delegates cannot be exported to a battle script.");
             // Keep a readable unary operation for older script evaluators.
             if (select == "ReverseInt" || select == "ReverseLong")
                 sb.AppendFormat("ceil:{0}:{1}|", operand, select);
@@ -538,9 +560,7 @@ namespace Elements
             }
             else if (op != null)
             {
-                num = op1.ToExpression(sb, hash, num);
-                num = op2.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}:{2}|", op, op1.id, op2.id);
+                num = AppendOperation(sb, hash, num, op, op1, op2, condition);
             }
             else if (rnd != null)
                 sb.AppendFormat("{0}|", rnd);

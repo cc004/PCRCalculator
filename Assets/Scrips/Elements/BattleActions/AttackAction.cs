@@ -254,9 +254,9 @@ namespace Elements
             damageData.TotalDamageForLogBarrier = total;
             if (flag)
             {
-                _target.Owner.RecoverDodgeTP(damageData.DamageType, (long)damageData.Damage,
-                    damageData.ActionType, damageData.TargetIncludeMyTeam, (long)hit.ExpectedDamageNotCritical,
-                    (long)damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
+                _target.Owner.RecoverDodgeTP(damageData.DamageType, damageData.Damage,
+                    damageData.ActionType, damageData.TargetIncludeMyTeam, hit.ExpectedDamageNotCritical,
+                    damageData.TotalDamageForLogBarrier, damageData.LogBarrierExpectedIsNoDamageByResist,
                     damageData.Source, damageData.IgnoreDef, damageData.Target, damageData.DefPenetrate, null, _skill, EnergyChargeMultiple,
                     IgnoreTriggerCausedByTrigger, this);
                 return;
