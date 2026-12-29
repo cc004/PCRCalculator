@@ -351,6 +351,11 @@ finally
     bool scalar = typeof(DoubleWithEx).IsValueType;
     var amount = scalar ? typeof(double) : typeof(DoubleWithEx);
     var result = scalar ? typeof(long) : typeof(LongWithEx);
+    var barrier = typeof(UnitCtrl).GetMethod("execBarrier", instance)!.GetParameters();
+    var recover = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", instance)!;
+    Check(barrier[1].ParameterType == amount.MakeByRefType() && barrier[2].ParameterType == result.MakeByRefType() &&
+          recover.GetParameters()[0].ParameterType == result && recover.ReturnType == result,
+          "carry Double damage and Int64 excess through the barrier boundary");
     var reduce = typeof(UnitCtrl).GetMethod("applyReductionDamage", instance)!.GetParameters();
     var impl = typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.GetParameters();
     Check(reduce[3].ParameterType == amount.MakeByRefType() && reduce[4].ParameterType == amount.MakeByRefType() &&
