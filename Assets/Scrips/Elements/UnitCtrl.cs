@@ -8248,7 +8248,7 @@ this.updateCurColor();
             stateChangeData.MainValue = MainValue;
             //stateChangeData.SubValue = data.SubValue;
             //stateChangeData.SkillName = data.Skill.SkillName;
-            stateChangeData.SourceName = _statsSource.UnitName;
+            stateChangeData.SourceName = _statsSource?.UnitName ?? "???";
             stateChangeData.isBuff = true;
             stateChangeData.BUFF_Type = _kind;
             NoSkipOnAbnormalStateChange?.Invoke(UnitId, stateChangeData, BattleHeaderController.CurrentFrameCount);
