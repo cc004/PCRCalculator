@@ -1301,6 +1301,7 @@ namespace PCRCaculator.SQL
         private Dictionary<int, UnitRarityData> GetUnitRarityData()
         {
             var dic = new Dictionary<int, UnitRarityData>();
+            var unlocks = GetOptionalDatas<unlock_rarity_6>().ToLookup(row => row.unit_id);
             foreach (var pair in rarityDic)
             {
                 List<int[]> eq = new List<int[]>();
@@ -1402,6 +1403,7 @@ namespace PCRCaculator.SQL
                     d2.Add(t6.GetBaseDataGrowth());
                 }
                 UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
+                rarityData.unlockRarity6 = unlocks[pair.Key].ToArray();
                 dic.Add(pair.Key, rarityData);
             }
 
