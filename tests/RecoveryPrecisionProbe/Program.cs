@@ -34,18 +34,6 @@ void CheckInvertedHeal()
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
         unit.DummyPartsData = new BasePartsData { Owner = unit };
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
-        void Hit(double rate, bool disabled, long expected)
-        {
-            flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
-            unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.INHIBIT_HEAL,
-                new() { MainValue = rate, Source = unit });
-            long before = unit.Hp;
-            int calls = 0;
-            unit.SetRecovery(100, 20, UnitCtrl.eInhibitHealType.MAGIC, unit, action: _ => calls++);
-            Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
-                $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
-        }
-
         {
             var turns = new CoroutineManager();
             turns.Init(new());
@@ -94,6 +82,18 @@ void CheckInvertedHeal()
             typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
             unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
+        }
+
+        void Hit(double rate, bool disabled, long expected)
+        {
+            flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
+            unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.INHIBIT_HEAL,
+                new() { MainValue = rate, Source = unit });
+            long before = unit.Hp;
+            int calls = 0;
+            unit.SetRecovery(100, 20, UnitCtrl.eInhibitHealType.MAGIC, unit, action: _ => calls++);
+            Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
+                $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
         }
 
         // Separate the attack snapshot for HP from the one used for damage TP.
