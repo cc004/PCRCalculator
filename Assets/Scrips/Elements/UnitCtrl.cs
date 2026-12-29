@@ -9305,35 +9305,25 @@ this.updateCurColor();
 
         public void EnchantProtection(ProtectionData data)
         {
-            if (ProtectionTargetData != null && ProtectionTargetData.Enable)
+            var old = ProtectionTargetData;
+            if (old != null && old.Enable)
             {
-                if (data == null)
-                    return;
-
-                if (ProtectionTargetData.IconType != data.IconType)
+                if (old.IconType != data.IconType)
                 {
-                    OnChangeState?.Invoke(this, ProtectionTargetData.IconType, false);
-                    OnChangeState?.Invoke(this, data.IconType, true);
+                    old.DisableIcon();
+                    data.EnableIcon();
                 }
-
-                if (data.HasCountLimit)
-                {
-                    OnChangeStateNum?.Invoke(this, data.IconType, data.Counter);
-                }
-
-                ProtectionTargetData.Enable = false;
-                ProtectionTargetData.Timer = 0f;
+                data.UpdateIconCount();
+                old.Enable = false;
+                old.Timer = 0f;
             }
             else
             {
-                if (data == null)
-                    return;
-                data.DisplayIcon();
+                data.EnableIcon();
+                data.UpdateIconCount();
             }
-
             ProtectionTargetData = data;
             data.StartTimer();
-
         }
 
         public bool GetIsProtected()
