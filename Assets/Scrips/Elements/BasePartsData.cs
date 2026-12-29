@@ -214,7 +214,8 @@ namespace Elements
           UnitCtrl.BuffParamKind _kind,
           UnitCtrl _source,
           BattleLogIntreface _battleLog,
-          bool _additional)
+          bool _additional,
+          UnitCtrl _displaySource = null)
         {
             if (!_enable)
                 _value = _value * -1;
@@ -247,7 +248,7 @@ namespace Elements
                         owner3.Def = (owner3.Def) + _value;
                         owner3.DefForDamagedEnergy = (owner3.DefForDamagedEnergy + _value);
 #if !REDUCE_ANALYSE
-                        string des = (_source==null?"???":_source.UnitName) + "的技能" + (_enable?"开始":"结束") + "变更" + _value;
+                        string des = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable?"开始":"结束") + "变更" + _value;
                         Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 1, owner3.Def, BattleHeaderController.CurrentFrameCount,des);
 #endif
                         break;
@@ -260,7 +261,7 @@ namespace Elements
                         owner5.MagicDef = (owner5.MagicDef + _value);
                         owner5.MagicDefForDamagedEnergy = (owner5.MagicDefForDamagedEnergy + _value);
 #if !REDUCE_ANALYSE
-                        string des2 = (_source == null ? "???" : _source.UnitName) + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
+                        string des2 = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
                         Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId, 2, owner5.MagicDef, BattleHeaderController.CurrentFrameCount, des2);
 #endif
                         break;

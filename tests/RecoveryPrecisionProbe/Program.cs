@@ -17,6 +17,7 @@ void CheckInvertedHeal()
     const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
     var oldGame = MyGameCtrl.Instance;
     var oldMain = MainManager.Instance;
+    var oldBattle = BattleManager.Instance;
     try
     {
         MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
@@ -32,7 +33,78 @@ void CheckInvertedHeal()
         typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 10000L);
         typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
         unit.DummyPartsData = new BasePartsData { Owner = unit };
+        typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
+        foreach (double multiplier in new[] { -.25d, 0d, .25d })
+        {
+            double before = unit.Energy;
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true },
+                false, 0, _skill: new Skill(), _energyChargeMultiple: multiplier);
+            Check((double)unit.Energy == before + (multiplier > 0 ? .25d : 0d), $"damage TP multiplier {multiplier}");
+        }
+
+        foreach (var (type, tracked) in new[] { (eActionType.RATIO_DAMAGE, true), (eActionType.ATTACK_FIELD, false),
+            (eActionType.SLIP_DAMAGE, false), (eActionType.INHIBIT_HEAL, false), (eActionType.DAMAGE_BY_ATTACK, false) })
+        {
+            var shared = new Skill();
+            unit.SetDamage(new DamageData { Source = unit, Target = unit.DummyPartsData, ActionType = type, Damage = 100,
+                IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: shared);
+            Check(shared.AccumulatedTpRecovery.ContainsKey(unit) == tracked, $"{type}: damage TP counted per skill is {tracked}");
+        }
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+        unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
+
         var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(unit)!;
+        {
+            var turns = new CoroutineManager();
+            turns.Init(new());
+            typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+            BattleManager.Instance = battle;
+            var marker = new UnitCtrl { IsOther = true };
+            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+            marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
+            void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+            Mark(null);
+            Check(!unit.SealDictionary.ContainsKey(eStateIconType.NONE), "damage without a skill adds no once-per-skill seal");
+            var marking = new Skill { AlreadyAddAttackSelfSeal = true };
+            Mark(marking);
+            Mark(marking);
+            Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 1 && marking.AlreadyAddAttackSealForAllEnemy,
+                "one seal per skill, independent of the caster's own seal");
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
+            long beforeCounter = unit.Hp;
+            new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
+            Check(beforeCounter - unit.Hp == 1, "a negative counter still lands and is floored at one damage");
+
+            var ratio = (RatioDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RatioDamageAction));
+            ratio.Initialize();
+            ratio.ActionDetail1 = 1;
+            ratio.ActionDetail2 = (int)DamageData.eDamageType.ATK;
+            ratio.ActionExecTimeList = new() { new() { Weight = 1d } };
+            ratio.ActionWeightSum = 1d;
+            ratio.SkipAppendIsAlreadyExeced = true;
+            ratio.HitOnceProbDic = new();
+            typeof(RatioDamageAction).GetField("targetCurrentHps", hidden)!.SetValue(ratio, new Dictionary<BasePartsData, LongWithEx>());
+            unit.unitActionController = new UnitActionController { Owner = unit };
+            foreach (bool ignore in new[] { true, false })
+            {
+                var guard = new StrikeBackData { StrikeBackType = StrikeBackData.eStrikeBackType.BOTH_GUARD, Source = unit };
+                unit.StrikeBackDictionary[default] = new() { DataList = new() { guard } };
+                ratio.IgnoreTriggerCausedByTrigger = ignore;
+                long before = unit.Hp;
+                ratio.ExecAction(unit, unit.DummyPartsData, 0, null, new Skill { ActionParameters = new() { ratio } }, 0, null,
+                    new ValueDictionary { [eValueNumber.VALUE_1] = 1, [eValueNumber.VALUE_3] = 0 }, _ => { });
+                Check(guard.Execed != ignore && (before - unit.Hp == 100) == ignore,
+                    "ratio damage triggered by another trigger skips counters");
+                unit.StrikeBackDictionary.Clear();
+            }
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
+            unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
+        }
+
         void Hit(double rate, bool disabled, long expected)
         {
             flags[(int)UnitCtrl.eAbnormalState.DISABLE_HEAL] = disabled;
@@ -44,6 +116,19 @@ void CheckInvertedHeal()
             Check(before - unit.Hp == expected && calls == (expected == 0 ? 0 : 1),
                 $"inverted heal {rate:R}, disabled {disabled}: HP {before - unit.Hp}, callbacks {calls}");
         }
+
+        var force = new DamageData
+        {
+            Source = unit, Target = unit.DummyPartsData, ActionType = eActionType.FORCE_HP_CHANGE,
+            DamageType = DamageData.eDamageType.NONE, Damage = 1, IgnoreDef = true,
+            CriticalRate = -1, LimitDamageFunc = _ => 1e-17
+        };
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 10000, "a near-zero forced HP change must not apply minimum damage");
+        force.LimitDamageFunc = _ => 1e-12;
+        unit.SetDamage(force, true, 0, _energyAdd: false);
+        Check((long)unit.Hp == 9999, "a positive forced HP change outside the tolerance applies one damage");
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
         // Separate the attack snapshot for HP from the one used for damage TP.
         typeof(UnitCtrl).GetProperty("SkillStackValDmg", hidden)!.SetValue(unit, .01d);
@@ -112,12 +197,117 @@ void CheckInvertedHeal()
     }
     finally
     {
+        BattleManager.Instance = oldBattle;
         MainManager.Instance = oldMain;
         MyGameCtrl.Instance = oldGame;
     }
 }
 CheckInvertedHeal();
 CheckUnableStateGuard();
+
+void CheckParameterFields()
+{
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var oldGame = MyGameCtrl.Instance;
+    var oldBattle = BattleManager.Instance;
+    var oldMain = MainManager.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+        MainManager.Instance = new MainManager();
+        typeof(MainManager).GetField("playerSetting", hidden)!.SetValue(MainManager.Instance, new PlayerSetting());
+        var unit = new UnitCtrl();
+        new UnityEngine.GameObject().AddComponent(unit);
+        unit.Awake();
+        var battle = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { unit });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(unit, battle);
+        typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 10000L);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+        unit.DummyPartsData = new BasePartsData { Owner = unit };
+        var turns = new CoroutineManager();
+        turns.Init(new());
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+        BattleManager.Instance = battle;
+        var marker = new UnitCtrl { IsOther = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+        unit.Atk = 1000;
+        var weaken = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.ATK, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        var resist = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(unit.DummyPartsData)!;
+        resist[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 0 };
+        weaken.OnEnter(unit.DummyPartsData);
+        Check((long)unit.Atk == 900, "enter the debuff field");
+        resist[0][UnitCtrl.BuffParamKind.ATK] = 30;
+        Check((long)BuffDebuffAction.CalculateBuffDebuffParam(unit.DummyPartsData, 100,
+            BuffDebuffAction.eChangeParameterType.FIXED, UnitCtrl.BuffParamKind.ATK, true) == -70, "the target gained resistance meanwhile");
+        weaken.OnExit(unit.DummyPartsData);
+        Check((long)unit.Atk == 1000, "leaving a field removes the amount applied on entry");
+
+        var stats = MyGameCtrl.Instance.BattleStats;
+        stats.LogLevel = BattleStatisticsLogLevel.BuffFlow | BattleStatisticsLogLevel.BossDef;
+        stats.Reset();
+        typeof(UnitCtrl).GetProperty("UnitId")!.SetValue(marker, 312345);
+        unit.IsOther = true;
+        unit.Def = 500;
+        var ordinary = unit.DummyPartsData;
+        var logged = new SourceLogPart { Owner = unit };
+        ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(logged)!)[0] = new();
+        unit.DummyPartsData = logged;
+        var corrode = new ChangeParameterFieldData
+        {
+            Source = marker, BuffParamKind = UnitCtrl.BuffParamKind.DEF, Value = 100,
+            ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+        };
+        marker.UnitName = "FieldCaster";
+#if ENABLE_THREADING && !REDUCE_ANALYSE
+        var descriptions = new List<string>();
+        unit.NoSkipOnBaseValueChanged = (id, kind, value, frame, text) => descriptions.Add(text);
+#endif
+        corrode.OnEnter(logged);
+        corrode.OnExit(logged);
+#if ENABLE_THREADING && !REDUCE_ANALYSE
+        Check(descriptions.Count == 2 && descriptions.All(text => text.StartsWith("FieldCaster")),
+            "both field events retain the caster in the defense graph");
+#endif
+        Check(logged.Sources.Count == 2 && logged.Sources.All(from => from == null), "parameter fields log no source unit");
+        var body = new PartsData { Owner = unit };
+        ((Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)typeof(BasePartsData)
+            .GetField("debuffResistIdDictionary", hidden)!.GetValue(body)!)[0] = new();
+        unit.BossPartsList.Add(body);
+        unit.BossPartsListForBattle = new() { body, new PartsData { Owner = unit } };
+        foreach (var kind in new[] { UnitCtrl.BuffParamKind.MAX_HP, UnitCtrl.BuffParamKind.BUFF_ENHANCE })
+        {
+            var field = new ChangeParameterFieldData
+            {
+                Source = marker, BuffParamKind = kind, Value = 1, IsBuff = true,
+                ValueType = BuffDebuffAction.eChangeParameterType.FIXED, TargetList = new(), AlreadyExecedTargetCount = new()
+            };
+            field.OnEnter(body);
+            var applied = (System.Collections.IDictionary)typeof(ChangeParameterFieldData)
+                .GetField("appliedValues", hidden)!.GetValue(field)!;
+            Check(applied.Count == 1 && applied.Contains(unit.DummyPartsData), $"boss body key for {kind}");
+            field.OnExit(body);
+        }
+        unit.BossPartsList.Clear();
+        Check(stats.BossDefEvents.Count == 2 && stats.BossDefEvents.All(change => change.SourceUnitId == marker.UnitId) &&
+            stats.BuffDebuffEvents.Count > 0 && stats.BuffDebuffEvents.All(change => change.SourceUnitId == marker.UnitId),
+            "calculator statistics still name the field owner");
+    }
+    finally
+    {
+        BattleManager.Instance = oldBattle;
+        MainManager.Instance = oldMain;
+        MyGameCtrl.Instance = oldGame;
+    }
+}
+CheckParameterFields();
 
 void CheckUnableStateGuard()
 {
@@ -170,6 +360,38 @@ var skill = new Skill();
 var battle = new BattleManager { skipping = true };
 
 {
+    var owner = Target();
+    var start = owner.MoveSpeed;
+    int triggers = 0;
+    var changes = new List<eStateIconType>();
+    owner.OnSetBuffForEnchantTrigger = () => ++triggers;
+    owner.OnChangeState = (_, icon, _) => changes.Add(icon);
+    var values = new Dictionary<BasePartsData, LongWithEx> { [owner.DummyPartsData] = 1L };
+    var kind = UnitCtrl.BuffParamKind.MOVE_SPEED;
+    owner.EnableBuffParam(kind, values, true, owner, true, false);
+    Check(owner.MoveSpeed == start + 1 && !owner.IsBuffDebuff(kind, true) && triggers == 0 &&
+          changes.Single() == eStateIconType.NONE, "an iconless buff changes the stat without counting or triggering");
+    owner.EnableBuffParam(kind, values, false, owner, true, false);
+    owner.EnableBuffParam(kind, values, true, owner, false, false);
+    Check(owner.IsBuffDebuff(kind, false) && changes.Last() == eStateIconType.DEBUFF_MOVE_SPEED,
+        "the debuff of the same stat has an icon and is counted");
+    owner.EnableBuffParam(kind, values, false, owner, false, false);
+    Check(!owner.IsBuffDebuff(kind, false) && owner.MoveSpeed == start, "removing the debuff restores the stat and count");
+    var icon = typeof(UnitCtrl).GetMethod("findBuffDebuffIcon", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    Check((eStateIconType)icon.Invoke(owner, new object[] { UnitCtrl.BuffParamKind.DEF, false, true })! ==
+        eStateIconType.ADDITIONAL_BUFF_PHYSICAL_DEF, "additional icon takes precedence");
+    foreach (var (missing, extra) in new[] { (UnitCtrl.BuffParamKind.ATK, true), ((UnitCtrl.BuffParamKind)999, false) })
+    {
+        try
+        {
+            icon.Invoke(owner, new object[] { missing, true, extra });
+            throw new InvalidOperationException("missing icon accepted");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is KeyNotFoundException) { }
+    }
+}
+
+{
     var target = Target();
     var seal = new SealData { Count = 0, Max = 1 };
     target.SealDictionary[eStateIconType.NONE] = seal;
@@ -193,6 +415,17 @@ UnitCtrl Target()
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1000L);
     return unit;
 }
+{
+    var statusTarget = Target();
+    var extension = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 79 && (int)UnitCtrl.eAbnormalStateCategory.END == 78,
+        "CN category count excludes extensions");
+    statusTarget.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM, new());
+    statusTarget.SetCategoryDataSafe(extension, new() { MainValue = 42 });
+    Check(statusTarget.GetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM) == null &&
+          statusTarget.GetCategoryDataSafe(extension).MainValue == 42, "JP category slot stays usable");
+}
+
 var shielded = Target();
 var caster = Target();
 Check(caster.GetHealDownValue() == 1d, "heal source default");
@@ -218,7 +451,43 @@ var healed = Target();
     cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
     var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
     cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
+    var overlaps = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
+        .GetField("overlapAbnormalStateIndexList", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cleared)!;
+    var speeds = new[] { UnitCtrl.eAbnormalState.HASTE, UnitCtrl.eAbnormalState.SLOW,
+        UnitCtrl.eAbnormalState.HASTE_OVERLAP, UnitCtrl.eAbnormalState.SLOW_OVERLAP };
+    var currentStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(cleared)!;
+    foreach (var speed in speeds)
+    {
+        overlaps[speed].Add(1);
+        currentStates[(int)speed] = true;
+    }
+    cleared.OnSetBuffForEnchantTrigger = cleared.OnGiveCriticalDamage = () => { };
+    typeof(BattleManager).GetProperty("FieldDataDictionary", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>>());
+    var taunted = Target();
+    var tauntedStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(taunted)!;
+    tauntedStates[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+    cleared.TauntTargetList.Add(taunted);
+    var exSkills = (Dictionary<eExSkillCondition, List<ExSkillData>>)typeof(UnitCtrl)
+        .GetField("conditionExSkillDictionary", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cleared)!;
+    var exSkill = new ExSkillData();
+    exSkill.ExSkillConditionData[eExSkillCondition.DAMAGED] = new() { IconType = eStateIconType.BUFF_ADD_LIFE_STEAL };
+    exSkills[eExSkillCondition.DAMAGED] = new() { exSkill };
+    int removed = 0;
+    cleared.OnChangeState = (_, icon, enabled) =>
+    {
+        if (icon == eStateIconType.BUFF_ADD_LIFE_STEAL && !enabled && taunted.IsAbnormalState(UnitCtrl.eAbnormalState.TAUNT))
+            ++removed;
+    };
     cleared.CureAllAbnormalState();
+    Check(removed == 1, "delete conditional EX icons before clearing taunt targets");
+    Check(speeds.All(speed => currentStates[(int)speed]), "overlap routines own the final state transition");
+    Check(speeds.All(speed => overlaps[speed].Count == 0), "clear every haste and slow entry");
+    Check(cleared.OnSetBuffForEnchantTrigger == null && cleared.OnGiveCriticalDamage == null, "drop enchant triggers");
+    Check(!taunted.IsAbnormalState(UnitCtrl.eAbnormalState.TAUNT) && cleared.TauntTargetList.Count == 0,
+        "release units taunted by the cured unit");
     Check(cleared.AccumulativeDamageDataDictionary.Count == 0 &&
         cleared.AccumulativeDamageSourceDataDictionary.Count == 0 &&
         cleared.AccumulativeDamageDataForAllEnemyDictionary.Count == 0, "clear all accumulated damage sources");
@@ -252,6 +521,7 @@ Check((long)forced.Hp == 5_000_000_000L, "wide force HP difference");
 ForceHp(8_000_000_000d);
 Check((long)forced.Hp == forced.MaxHp, "force HP cap");
 typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, new CoroutineManager());
+forced.Atk = 0;
 var guard = (KnightGuardAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(KnightGuardAction));
 guard.SkipAppendIsAlreadyExeced = true;
 forced.Atk = 0;
@@ -261,6 +531,27 @@ guard.ExecAction(forced, forced.DummyPartsData, 0, null, skill, 0, null,
 var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
     .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
 Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
+
+{
+    var recipient = Target();
+    var buffSource = Target();
+    var state = UnitCtrl.eAbnormalState.TP_REGENERATION;
+    var regenFlags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(recipient)!;
+    regenFlags[(int)state] = true;
+    recipient.SetCategoryDataSafe(UnitCtrl.GetAbnormalStateCategory(state), new() { MainValue = 150d, Source = buffSource });
+    UnitCtrl recordedSource = null;
+    recipient.NoSkipOnTPChanged = (_, _, _, _, source) => recordedSource = source;
+    var regen = (System.Collections.IEnumerator)typeof(UnitCtrl)
+        .GetMethod("UpdateTpRegeneration", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .Invoke(recipient, new object[] { state })!;
+    battle.skipping = false;
+    Check(regen.MoveNext(), "wait before the first regeneration tick");
+    for (int i = 1; i < 60; ++i) Check(regen.MoveNext() && recordedSource == null, "no early regeneration");
+    Check(regen.MoveNext() && (double)recipient.Energy == 150d && ReferenceEquals(recordedSource, recipient),
+        "TP regeneration is attributed to the recipient even when a teammate applied it");
+    battle.skipping = true;
+}
 
 var a = Target();
 var b = Target();
@@ -341,6 +632,39 @@ try
     var turns = new CoroutineManager();
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    {
+        var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
+        Check(typeof(UnitCtrl).GetMethod("AddGuts")!.GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetConstructors().Single().GetParameters()[2].ParameterType == healType &&
+              typeof(GutsData).GetMethod("AddRemainCount")!.GetParameters()[1].ParameterType == healType,
+              "guts passes the same heal type through creation and subsequent seals");
+        var owner = Target();
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_000L,
+            30f, 1, 2, null, null, null, owner);
+        owner.AddGuts(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT, 5_000_000_001L,
+            30f, 1, 2, null, null, null, owner);
+        var guts = ((Dictionary<eStateIconType, GutsData>)typeof(UnitCtrl)
+            .GetProperty("gutsDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!)[eStateIconType.NONE];
+        var stored = (System.Collections.IDictionary)typeof(GutsData)
+            .GetField("healValue", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(guts)!;
+        Check(stored.Values.Cast<object>().Select(x => x is long l ? l : (long)(LongWithEx)x).Order()
+            .SequenceEqual(new long[] { 5_000_000_000L, 5_000_000_001L }), "guts seals preserve Int64 heals");
+        var remove = typeof(GutsData).GetMethod("ExecByRemovedSeal", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        try
+        {
+            remove.Invoke(guts, new object[] { -1, false });
+            throw new InvalidOperationException("missing seal accepted");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is KeyNotFoundException) { }
+        Check(stored.Count == 2, "a missing seal must not consume another heal");
+        var negative = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, -1, 2, null, null, null, owner, owner);
+        Check(!negative.IsInfinityCount && !negative.IsEnable, "only zero creates a permanent seal");
+        var permanent = new GutsData(eStateIconType.NONE, UnitCtrl.eInhibitHealType.NO_EFFECT,
+            12L, 30f, 0, 2, null, null, null, owner, owner);
+        Check(permanent.IsInfinityCount && permanent.IsEnable, "zero count adds one permanent seal");
+    }
+
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var target = Target();
     target.IsBoss = true;
@@ -431,6 +755,17 @@ try
 finally { folder.Delete(true); }
 
 Console.WriteLine("PASS RecoveryPrecisionProbe");
+
+sealed class SourceLogPart : BasePartsData
+{
+    public readonly List<UnitCtrl> Sources = new();
+    public override void SetBuffDebuff(bool _enable, LongWithEx _value, UnitCtrl.BuffParamKind _kind,
+        UnitCtrl _source, BattleLogIntreface _battleLog, bool _additional, UnitCtrl _displaySource = null)
+    {
+        if (_kind != UnitCtrl.BuffParamKind.NUM) Sources.Add(_source);
+        base.SetBuffDebuff(_enable, _value, _kind, _source, _battleLog, _additional, _displaySource);
+    }
+}
 
 sealed class TestSource : IDataBaseManager
 {
