@@ -10007,8 +10007,9 @@ this.updateCurColor();
         {
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
             float random = BattleManager.DrawRoll(ref data);
-            bool hasMultiplier = BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate);
-            bool _critical = hasMultiplier && BattleUtil.IsCritical(random, _damageData.CriticalRate);
+            bool _critical = BattleUtil.LessThanOrApproximately(random, _damageData.CriticalRate)
+                && !BattleUtil.Approximately(_damageData.CriticalDamageRate, 0d)
+                && !BattleUtil.Approximately(_damageData.CriticalRate, 0f);
             if (_damageData.ActionType == eActionType.ATTACK)
             {
                 // Keep the damage RNG draw, but use only the original segment's
@@ -10016,7 +10017,7 @@ this.updateCurColor();
                 _critical = _damageData.IsLogBarrierCritical;
                 if (BattleManager.OnCallRandom != null) AttackRoll.Consume(_damageData, ref data);
             }
-            else if (hasMultiplier)
+            else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
             {
                 var battle = MyGameCtrl.Instance.tempData;
                 var settings = battle.isGuildBattle ? battle.randomData : null;
