@@ -379,6 +379,7 @@ namespace Elements
             {
                 eIfAbnormalState.FEAR => _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FEAR),
                 eIfAbnormalState.SPY => _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.SPY),
+                eIfAbnormalState.FLIGHT => _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT),
                 _ => false,
             };
         }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using State = Elements.UnitCtrl.eAbnormalState;
 using Move = PCRCaculator.Battle.eMoveTypes;
 using System.Reflection;
 using Elements;
@@ -160,6 +161,49 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
     Check(Choose(721) == 22, "protected seal owner is skipped");
     target.ProtectionTargetData.Enable = false;
     Check(Choose(721) == 11 && Choose(2000) == 11, "unprotected owner counts");
+
+    var child = (IfForChildlenAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(IfForChildlenAction));
+    child.ActionDetail2 = 101;
+    child.ActionDetail3 = 102;
+    child.Value = new ValueDictionary { [eValueNumber.VALUE_1] = 11, [eValueNumber.VALUE_2] = 22, [eValueNumber.VALUE_3] = 1 };
+    child.TargetList = new() { parts };
+    child.TargetNum = 1;
+    var failures = new List<string>();
+    void Child(int detail, bool expected, double suppliedThreshold = 1)
+    {
+        child.ActionDetail1 = detail;
+        var skill = new Skill();
+        var enabled = new Dictionary<int, bool>();
+        var values = new ValueDictionary { [eValueNumber.VALUE_3] = suppliedThreshold };
+        child.ExecAction(unit, parts, 0, branchController, skill, 0, enabled, values, _ => { });
+        if (enabled[101] != expected || enabled[102] == expected || skill.EffectBranchId != (expected ? 11 : 22))
+            failures.Add($"child {detail}, expected {expected}");
+    }
+    flags[(int)State.SLOW] = false;
+    foreach (var state in new[] { State.POISON, State.POISON2,
+        State.POISON_BY_BEHAVIOUR, State.CURSE, State.CURSE2,
+        State.HEX, State.VENOM, State.FLIGHT })
+    {
+        flags[(int)state] = true;
+        Child(502, state is State.POISON or State.POISON2 or State.POISON_BY_BEHAVIOUR);
+        Child(501, state is State.CURSE or State.CURSE2);
+        Child(1602, state == State.FLIGHT);
+        if (Choose(1602) != (state == State.FLIGHT ? 11 : 22)) failures.Add("all 1602");
+        flags[(int)state] = false;
+    }
+    // Only the first target is in range. Its protector is the second target.
+    child.TargetList.Add(target.ProtectionTargetData.ProtectionParts);
+    Child(2001, false);
+    Child(2000, true, 2);
+    target.ProtectionTargetData.Enable = true;
+    Child(2000, false);
+    Child(2001, true);
+    child.TargetNum = 2;
+    child.Value[eValueNumber.VALUE_3] = 2;
+    Child(2001, false, 2);
+    child.Value[eValueNumber.VALUE_3] = Math.BitDecrement(2d);
+    Child(2001, false, Math.BitDecrement(2d));
+    Check(failures.Count == 0, string.Join(", ", failures));
 }
 
 ProtectionCheck.Run();
