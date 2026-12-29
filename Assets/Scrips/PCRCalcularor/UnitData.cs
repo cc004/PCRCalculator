@@ -2455,6 +2455,10 @@ namespace PCRCaculator
     [Serializable]
     public class PlayerSetting
     {
+        public Elements.BattleDefine.eDamageNumEnableType BattleSettingDamageNumEnableTypeNormal;
+        public Elements.BattleDefine.eDamageNumEnableType BattleSettingDamageNumEnableTypeUb;
+        public Elements.BattleDefine.eDamageNumSizeType BattleSettingDamageNumSizeType;
+        public Elements.BattleDefine.eDamageNumSizeType BattleSettingHealNumSizeType;
         public const int MinimumPlayerProcess = 10;
         public bool tpCalculationChanged = true;
         public bool exDivisionFixed = true;
