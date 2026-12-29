@@ -6942,7 +6942,7 @@ this.updateCurColor();
                     DamageSoundType = DamageData.eDamageSoundType.SLIP,
                     IsSlipDamage = true,
                     ActionType = eActionType.SLIP_DAMAGE,
-                    TargetIncludeMyTeam = this.IsOther == categoryData.Source.IsOther,
+                    TargetIncludeMyTeam = this.IsOther == categoryData.Source.IsOther || categoryData.IsEnvironmentAbnormalState,
                     IgnoreTalentBonusForRatioSlip = (_abnormalState == eAbnormalState.RATIO_SLIP),
                     OverrideDamageLimit = maxLimitDamage,
                     ExecAbsorber = delegate (long _damage)
