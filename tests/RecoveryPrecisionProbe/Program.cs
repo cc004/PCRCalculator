@@ -711,6 +711,143 @@ revival.ExecAction(a, revived.DummyPartsData, 0, null, skill, 0, null,
 Check((long)revived.Hp == 3_000_001_000L && !revived.EnemyPointDone, "wide revive HP");
 Check(!revived.UbIsDisableByChangePattern && revived.RevivalFlagForEnvironment, "revival clears states and refreshes fields");
 
+void CheckBuffExpiration(CoroutineManager turns)
+{
+    var previousGame = MyGameCtrl.Instance;
+    var previousPause = battle.IsPausingEffectSkippedInThisFrame;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+        var blackout = new List<UnitCtrl>();
+        turns.Init(blackout);
+        const UnitCtrl.BuffParamKind def = UnitCtrl.BuffParamKind.DEF;
+        const UnitCtrl.BuffParamKind maxHp = UnitCtrl.BuffParamKind.MAX_HP;
+        const float tick = BattleManager.DeltaTime_60fps;
+        UnitCtrl Body()
+        {
+            var u = Target();
+            u.MaxHpAfterPassive = u.MaxHp;
+            u.Def = 500;
+            u.DummyPartsData.SetDebuffResistId(0, true);
+            return u;
+        }
+        void Apply(UnitCtrl u, UnitCtrl.BuffParamKind kind = def, float duration = 10f, bool clearable = true,
+            int environment = -1, bool positive = false, bool additional = false)
+        {
+            u.SetBuffParam(kind, kind, new() { [u.DummyPartsData] = positive ? 100L : -100L }, duration,
+                1, u, clearable, eEffectType.COMMON, positive, additional, true, _environmentId: environment);
+        }
+
+        var dead = Body();
+        Apply(dead, clearable: false);
+        blackout.Add(dead);
+        // Use the damage path, which writes the HP field before the setter.
+        dead.HasUnDeadTime = true; // Keep the state transition out of this coroutine test.
+        dead.SetDamage(new DamageData { Source = dead, Target = dead.DummyPartsData,
+            ActionType = eActionType.RATIO_DAMAGE, Damage = 1500, IgnoreDef = true, IgnoreLogBarrier = true },
+            false, 0, _skill: new Skill(), _energyAdd: false, _noMotion: true);
+        Check((long)dead.Hp == 0L, "lethal damage leaves the effect owner at zero HP");
+        turns._Update();
+        Check((long)dead.Def == 400, "blackout defers existing effects until the shared coroutine advances");
+        var effectStates = new List<bool>();
+        dead.OnChangeState = (_, _, active) => effectStates.Add(active);
+        Apply(dead);
+        Check((long)dead.Def == 400 && effectStates.SequenceEqual(new[] { true, false }),
+            "a new effect at zero HP is enabled and removed on the first advance");
+        blackout.Clear();
+        turns._Update();
+        Check((long)dead.Def == 500 && !dead.IsBuffDebuff(def, false), "death removes even non-dispellable effects on resume");
+
+        var live = Body();
+        Apply(live);
+        live.SetCurrentHpZero();
+        live.SetCurrentHp(1000L);
+        turns._Update();
+        Check((long)live.Def == 400, "HP recovery before resume is not a dispel");
+
+        var idle = Body();
+        Apply(idle);
+        idle.IdleOnly = true;
+        idle.IdleOnly = false;
+        turns._Update();
+        Check((long)idle.Def == 400, "temporary IdleOnly is not a dispel");
+        idle.IdleOnly = true;
+        turns._Update();
+        Check((long)idle.Def == 500, "IdleOnly at resume ends the effect");
+
+        var timed = Body();
+        Apply(timed, duration: 2 * tick);
+        timed.CancelStatusUpBuff();
+        Check((long)timed.Def == 400, "immediate dispel does not advance an unrelated timer");
+        turns._Update();
+        Check((long)timed.Def == 500, "expiry includes exact equality on resume");
+
+        var paused = Body();
+        battle.IsPausingEffectSkippedInThisFrame = true;
+        Apply(paused, duration: tick);
+        Check((long)paused.Def == 400, "a paused timer stays at zero");
+        Apply(paused, duration: 0);
+        Check((long)paused.Def == 400, "zero duration expires even while paused");
+        battle.IsPausingEffectSkippedInThisFrame = false;
+        turns._Update();
+        Check((long)paused.Def == 500, "one tick after unpausing reaches the deadline");
+
+        var filtered = Body();
+        Apply(filtered, positive: true);
+        Apply(filtered, additional: true);
+        Apply(filtered, clearable: false);
+        Apply(filtered);
+        filtered.CancelBuffDebuffType(21);
+        Check((long)filtered.Def == 500 && (long)filtered.GetAdditionalBuffDictionary(def) == -100,
+            "typed dispel distinguishes sign, additional and non-dispellable effects");
+        Apply(filtered);
+        filtered.CancelStatusUpBuff();
+        Check((long)filtered.Def == 300, "later debuffs survive an earlier typed dispel");
+        filtered.DespeleBuffDebuff(false, null);
+        turns._Update();
+        Check((long)filtered.Def == 400 && (long)filtered.GetAdditionalBuffDictionary(def) == 0,
+            "global dispel preserves non-dispellable effects and does not undo an effect twice");
+
+        var stacked = Body();
+        Apply(stacked, maxHp, clearable: false);
+        Apply(stacked, maxHp);
+        stacked.CancelBuffDebuffType(1001);
+        Check(stacked.MaxHp == 9900, "typed MAX_HP debuff uses its full key");
+
+        var maxDeath = Body();
+        Apply(maxDeath, maxHp, clearable: false);
+        maxDeath.SetCurrentHpZero();
+        turns._Update();
+        Check(maxDeath.MaxHp == maxDeath.MaxHpAfterPassive, "HP-only exit restores the post-passive maximum");
+
+        var stopped = Body();
+        Apply(stopped, maxHp, environment: 7);
+        Apply(stopped, maxHp);
+        stopped.DisableEnvironmentCoroutine(7);
+        turns._Update();
+        Check(stopped.MaxHp == stopped.MaxHpAfterPassive, "environment-only exit uses the MAX_HP special path");
+
+        var dispel = Body();
+        Apply(dispel, maxHp);
+        dispel.SetCurrentHpZero();
+        dispel.DespeleBuffDebuff(false, null);
+        Check(dispel.MaxHp == 10000 && !dispel.IsBuffDebuff(maxHp, false), "immediate dispel wins over simultaneous zero HP");
+
+        var joint = Body();
+        Apply(joint, maxHp, duration: 2 * tick);
+        joint.SetCurrentHpZero();
+        turns._Update();
+        Check(joint.MaxHp == 10000 && !joint.IsBuffDebuff(maxHp, false), "timeout wins over simultaneous zero HP");
+    }
+    finally
+    {
+        turns.ClearAll();
+        turns.Init(new());
+        battle.IsPausingEffectSkippedInThisFrame = previousPause;
+        MyGameCtrl.Instance = previousGame;
+    }
+}
+
 Check(DatabaseCacheContract.CurrentSchemaVersion > 15, "reject caches containing defaulted rates");
 var beforeAction = BattleManager.Instance;
 try
@@ -719,6 +856,7 @@ try
     var turns = new CoroutineManager();
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
+    CheckBuffExpiration(turns);
     {
         var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
         Check(typeof(UnitCtrl).GetMethod("AddGuts")!.GetParameters()[2].ParameterType == healType &&
