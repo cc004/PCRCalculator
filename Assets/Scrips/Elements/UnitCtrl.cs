@@ -7420,6 +7420,11 @@ this.updateCurColor();
                     OnChangeState.Call(this, data.IconType, false);
                 }
             }
+            foreach (var pair in conditionExSkillDictionary)
+            {
+                foreach (var skill in pair.Value)
+                    skill.DeleteIcon(this);
+            }
             foreach (UnitCtrl tauntTarget in TauntTargetList)
                 tauntTarget.EnableAbnormalState(eAbnormalState.TAUNT, false);
             TauntTargetList.Clear();

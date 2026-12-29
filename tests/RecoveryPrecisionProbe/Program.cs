@@ -191,7 +191,19 @@ var healed = Target();
         .GetValue(taunted)!;
     tauntedStates[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
     cleared.TauntTargetList.Add(taunted);
+    var exSkills = (Dictionary<eExSkillCondition, List<ExSkillData>>)typeof(UnitCtrl)
+        .GetField("conditionExSkillDictionary", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cleared)!;
+    var exSkill = new ExSkillData();
+    exSkill.ExSkillConditionData[eExSkillCondition.DAMAGED] = new() { IconType = eStateIconType.BUFF_ADD_LIFE_STEAL };
+    exSkills[eExSkillCondition.DAMAGED] = new() { exSkill };
+    int removed = 0;
+    cleared.OnChangeState = (_, icon, enabled) =>
+    {
+        if (icon == eStateIconType.BUFF_ADD_LIFE_STEAL && !enabled && taunted.IsAbnormalState(UnitCtrl.eAbnormalState.TAUNT))
+            ++removed;
+    };
     cleared.CureAllAbnormalState();
+    Check(removed == 1, "delete conditional EX icons before clearing taunt targets");
     Check(speeds.All(speed => currentStates[(int)speed]), "overlap routines own the final state transition");
     Check(speeds.All(speed => overlaps[speed].Count == 0), "clear every haste and slow entry");
     Check(cleared.OnSetBuffForEnchantTrigger == null && cleared.OnGiveCriticalDamage == null, "drop enchant triggers");
