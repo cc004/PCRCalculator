@@ -1478,9 +1478,9 @@ namespace Elements
         public static UnitParameter CreateUnitParameter(PCRCaculator.UnitData unitData)
         {
             var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
-            int id = rarityData.skillData.GetSkillList(unitData)[3];
+            UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
+            int id = skillData.GetSkillList(unitData)[3];
             int level = unitData.rank < ExSkillUnlockRank ? 0 : unitData.skillLevel[3];
-            UnitSkillData skillData = rarityData.skillData;
             int[] skillLvEv = unitData.GetEvlotionSkillLv();
             int[] skillLvEv2 = unitData.GetRevlotionSkillLv();
             return CreateCharacterParameter(unitData, rarityData,
@@ -1513,7 +1513,7 @@ namespace Elements
         private static UnitParameter CreateCharacterParameter(PCRCaculator.UnitData unitData, UnitRarityData rarityData,
             List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkills, List<SkillLevelInfo> exSkills)
         {
-            UnitSkillData skillData = rarityData.skillData;
+            UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
             UnitDetailData detailData = rarityData.detailData;
             var uniqueData = new UnitData(
                     unitData.unitId,

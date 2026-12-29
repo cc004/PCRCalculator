@@ -427,6 +427,12 @@ namespace PCRCaculator.SQL
         public int unlock_skill { get; set; }
         public int promotion_level { get; set; }
     }
+    public class unit_conversion
+    {
+        [PrimaryKey]
+        public int unit_id { get; set; }
+        public int original_unit_id { get; set; }
+    }
     public class unit_skill_data
     {
         [PrimaryKey]

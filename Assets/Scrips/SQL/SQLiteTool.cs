@@ -1316,6 +1316,7 @@ namespace PCRCaculator.SQL
         {
             var dic = new Dictionary<int, UnitRarityData>();
             var unlocks = GetOptionalDatas<unlock_rarity_6>().ToLookup(row => row.unit_id);
+            var conversions = GetOptionalDatasDic<unit_conversion>(row => row.original_unit_id);
             foreach (var pair in rarityDic)
             {
                 List<int[]> eq = new List<int[]>();
@@ -1363,12 +1364,27 @@ namespace PCRCaculator.SQL
                     detailData = new UnitDetailData();
                     continue;
                 }
-                UnitSkillData skillData = new UnitSkillData();
-                unit_skill_data sk = unitSkillDataDic[pair.Key];
-                if (pair.Key == 105701)
+                UnitSkillData skillData = GetUnitSkillData(pair.Key);
+                var d1 = new List<double[]>();
+                var d2 = new List<double[]>();
+                foreach (var t6 in pair.Value)
                 {
-                    sk = unitSkillDataDic.TryGetValue(170301, out var val) ? val : unitSkillDataDic[170101];
+                    d1.Add(t6.GetRawValues());
+                    d2.Add(t6.GetBaseDataGrowth());
                 }
+                UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
+                if (conversions.TryGetValue(pair.Key, out var conversion))
+                    rarityData.conversionSkillData = GetUnitSkillData(conversion.unit_id);
+                rarityData.unlockRarity6 = unlocks[pair.Key].ToArray();
+                dic.Add(pair.Key, rarityData);
+            }
+
+            return dic;
+
+            UnitSkillData GetUnitSkillData(int id)
+            {
+                var skillData = new UnitSkillData();
+                var sk = unitSkillDataDic[id];
                 skillData.UB = sk.union_burst;
                 skillData.UB_ev = sk.union_burst_evolution;
                 skillData.skill_1 = sk.main_skill_1;
@@ -1405,23 +1421,12 @@ namespace PCRCaculator.SQL
                 skillData.SPskill_4 = sk.sp_skill_4;
                 skillData.SPskill_5 = sk.sp_skill_5;
                 skillData.SPUB = sk.sp_union_burst;
-                unit_attack_pattern pattern = unitAttackPatternDic[pair.Key][0];
+                unit_attack_pattern pattern = unitAttackPatternDic[id][0];
                 skillData.loopStart = pattern.loop_start;
                 skillData.loopEnd = pattern.loop_end;
                 skillData.atkPatterns = pattern.GetAllPatterns().ToArray();
-                var d1 = new List<double[]>();
-                var d2 = new List<double[]>();
-                foreach (var t6 in pair.Value)
-                {
-                    d1.Add(t6.GetRawValues());
-                    d2.Add(t6.GetBaseDataGrowth());
-                }
-                UnitRarityData rarityData = new UnitRarityData(pair.Key, d1, d2, rankData, detailData, skillData);
-                rarityData.unlockRarity6 = unlocks[pair.Key].ToArray();
-                dic.Add(pair.Key, rarityData);
+                return skillData;
             }
-
-            return dic;
         }
         private Dictionary<int, SkillData> GetSkillDataDic()
         {
