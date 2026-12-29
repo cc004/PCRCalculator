@@ -33,20 +33,20 @@ namespace Elements
                 //     effectPrefabLeft = this.ActionEffectList[0]?.effectPrefabLeft;
                 // }
 
+                int counter = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_1, out var count)
+                    ? BattleUtil.DoubleToInt(count) : 0;
                 var protectionData = new ProtectionData
                 {
                     Target = _target.Owner,
                     Timer = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_3, out var timerVal) ? (float)timerVal : 0f,
-                    Counter = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_1, out var counterVal)
-                        ? (double.IsPositiveInfinity(counterVal) ? int.MinValue : (int)counterVal)
-                        : -1,
+                    Counter = counter == 0 ? -1 : counter,
                     IconType = (eStateIconType)this.ActionDetail1,
                     Enable = true,
                     ProtectionParts = _source.GetFirstParts(),
                     EffectPrefab = effectPrefab,
                     EffectPrefabLeft = effectPrefabLeft,
                     EffectMaxCount = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_5, out var maxCountVal)
-                        ? (double.IsPositiveInfinity(maxCountVal) ? int.MinValue : (int)maxCountVal)
+                        ? BattleUtil.DoubleToInt(maxCountVal)
                         : 0,
                     EffectDuration = _valueDictionary != null && _valueDictionary.TryGetValue(eValueNumber.VALUE_6, out var durationVal) ? (float)durationVal : 0f,
                     Source = _source,

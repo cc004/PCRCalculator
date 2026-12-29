@@ -100,6 +100,7 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
     Check(Choose(721) == 11 && Choose(2000) == 11, "unprotected owner counts");
 }
 
+ProtectionCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 

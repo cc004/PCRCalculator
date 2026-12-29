@@ -9312,14 +9312,11 @@ this.updateCurColor();
 
                 if (ProtectionTargetData.IconType != data.IconType)
                 {
-                    OnChangeState?.Invoke(this, ProtectionTargetData.IconType, false);
-                    OnChangeState?.Invoke(this, data.IconType, true);
+                    ProtectionTargetData.DisableIcon();
+                    data.EnableIcon();
                 }
 
-                if (data.HasCountLimit)
-                {
-                    OnChangeStateNum?.Invoke(this, data.IconType, data.Counter);
-                }
+                data.UpdateIconCount();
 
                 ProtectionTargetData.Enable = false;
                 ProtectionTargetData.Timer = 0f;

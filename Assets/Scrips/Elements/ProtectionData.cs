@@ -40,39 +40,54 @@ namespace Elements
             }
         }
 
-        public void DisplayIcon() 
-        { 
-            if (Target == null)
-                return;
+        private UnitCtrl IconOwner => IsEnchantProtect ? ProtectionParts?.Owner : Target;
 
-            Target.OnChangeState?.Invoke(Target, IconType, true);
-
-            if (HasCountLimit)
-            {
-                Target.OnChangeStateNum?.Invoke(Target, IconType, Counter);
-            }
+        internal void EnableIcon()
+        {
+            var owner = IconOwner;
+            owner?.OnChangeState?.Invoke(owner, IconType, true);
         }
 
-        private IEnumerator updateTimer() 
-        { 
-            Enable = true;
-            while (Enable && Timer > 0f)
+        internal void DisableIcon()
+        {
+            var owner = IconOwner;
+            owner?.OnChangeState?.Invoke(owner, IconType, false);
+        }
+
+        internal void UpdateIconCount()
+        {
+            if (!HasCountLimit) return;
+            var owner = IconOwner;
+            owner?.OnChangeStateNum?.Invoke(owner, IconType, Counter);
+        }
+
+        public void DisplayIcon()
+        {
+            EnableIcon();
+            UpdateIconCount();
+        }
+
+        private IEnumerator updateTimer()
+        {
+            // A replacement may have disabled this instance before its very first tick.
+            while (Enable)
             {
-                Timer -= BattleManager.DeltaTime_60fps;
+                var owner = ProtectionParts?.Owner;
+                if (Target.IdleOnly || Target.IsDead || Timer <= 0f || owner is null || owner.IdleOnly || owner.IsDead)
+                {
+                    Disable();
+                    yield break;
+                }
+                Timer -= Target.DeltaTimeForPause;
                 yield return null;
             }
-            Enable = false;
-            Disable();
         }
 
         public void Disable() 
         { 
             Timer = 0f;
             Enable = false;
-            if (Target != null)
-            {
-                Target.OnChangeState?.Invoke(Target, IconType, false);
-            }
+            DisableIcon();
         }
 
         public void DisableIfOwnerDead() 
@@ -123,10 +138,7 @@ namespace Elements
                 }
                 else
                 {
-                    if (Target != null)
-                    {
-                        Target.OnChangeStateNum?.Invoke(Target, IconType, Counter);
-                    }
+                    UpdateIconCount();
                 }
             }
             return true;
