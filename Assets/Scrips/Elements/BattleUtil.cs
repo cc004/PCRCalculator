@@ -205,7 +205,11 @@ namespace Elements
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
+#if DONT_USE_EX
+      return DoubleToLongReverseTruncate((double)_num);
+#else
       return _num.SelectLong(DoubleToLongReverseTruncate, "ReverseLong");
+#endif
     }
 
     public static float FloatToPerMille(float _value)

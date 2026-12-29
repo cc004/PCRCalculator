@@ -74,8 +74,6 @@ namespace Elements
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public LongWithEx ToLongWithEx() => BattleUtil.DoubleToLong(value);
 
-        internal LongWithEx SelectLong(Func<double, long> convert, string operation) => convert(value);
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DoubleWithEx Max(double f)
         {
