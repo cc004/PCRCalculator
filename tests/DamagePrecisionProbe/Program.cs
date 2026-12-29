@@ -30,6 +30,21 @@ Check(BattleUtil.DoubleToIntReverseTruncate(-2.125d) == -3, "int reverse uses fl
 Check(BattleUtil.DoubleToLongReverseTruncate(4_294_967_296.25d) == 4_294_967_297L &&
       BattleUtil.DoubleToLongReverseTruncate(Math.BitDecrement(-4_294_967_296d)) == -4_294_967_296L,
       "keep the whole part and rounded result in Int64");
+Check(BattleUtil.DoubleToIntReverseTruncate(2147483647.25d) == int.MaxValue &&
+      BattleUtil.DoubleToIntReverseTruncate(-2147483648.25d) == int.MinValue, "finite ARM64 Int32 overflow");
+foreach (var (input, expected) in new (double, long)[]
+{
+    (double.NaN, 0), (double.PositiveInfinity, long.MinValue), (double.NegativeInfinity, long.MinValue),
+    (double.MaxValue, long.MaxValue), (9223372036854775808d, long.MaxValue),
+    (Math.BitDecrement(9223372036854775808d), 9223372036854774784L)
+})
+{
+    Check(BattleUtil.DoubleToLong(input) == expected && BattleUtil.DoubleToLongReverseTruncate(input) == expected,
+        "scalar Int64 boundary");
+    Check((long)BattleUtil.DoubleToLong((DoubleWithEx)input) == expected &&
+          (long)BattleUtil.DoubleToLongReverseTruncate((DoubleWithEx)input) == expected,
+        "keep Int64 through the expression result");
+}
 Check(BattleUtil.DoubleToPerMile(3_123_456.7891) == 3_123_456.789, "uncapped per mille");
 Check((double)BattleUtil.ReverseTruncateParameter(-1000.00001) == -1001, "shield parameter");
 

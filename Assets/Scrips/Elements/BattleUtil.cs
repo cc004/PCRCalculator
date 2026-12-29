@@ -18,6 +18,14 @@ namespace Elements
         return (int)value;
     }
 
+    private static long TruncateToInt64(double value)
+    {
+      if (double.IsNaN(value)) return 0;
+      if (double.IsPositiveInfinity(value) || value <= long.MinValue) return long.MinValue;
+      if (value >= 9223372036854775808d) return long.MaxValue;
+      return (long)value;
+    }
+
     // The segment selector is truncated, while any negative value guarantees all hits.
     internal static bool GuaranteedCriticalSegment(double selector, int index) =>
         selector < 0d || (int)selector == index + 1;
@@ -152,24 +160,16 @@ namespace Elements
 
     public static int DoubleToInt(double _num)
     {
-      if (_num >= 0.0)
-      {
-        int num = (int)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (int)_num;
-      }
-      int num1 = (int)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (int)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      int whole = TruncateToInt32(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt32(_num);
     }
 
     public static long DoubleToLong(double _num)
     {
-      if (_num >= 0.0)
-      {
-        long num = (long)System.Math.Ceiling(_num);
-        return Approximately(_num, num) ? num : (long)_num;
-      }
-      long num1 = (long)System.Math.Floor(_num);
-      return Approximately(_num, num1) ? num1 : (long)_num;
+      double rounded = _num >= 0d ? System.Math.Ceiling(_num) : System.Math.Floor(_num);
+      long whole = TruncateToInt64(rounded);
+      return Approximately(_num, whole) ? whole : TruncateToInt64(_num);
     }
 
     public static LongWithEx DoubleToLong(DoubleWithEx _num)
@@ -186,14 +186,14 @@ namespace Elements
     }
     public static int DoubleToIntReverseTruncate(double _num)
     {
-      int whole = (int)_num;
+      int whole = TruncateToInt32(_num);
       if (Approximately(whole, _num)) return whole;
       return DoubleToInt(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
 
     public static long DoubleToLongReverseTruncate(double _num)
     {
-      long whole = (long)_num;
+      long whole = TruncateToInt64(_num);
       if (Approximately(whole, _num)) return whole;
       return DoubleToLong(_num <= 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
@@ -205,7 +205,7 @@ namespace Elements
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
-      return (LongWithEx)_num.Select(x => DoubleToLongReverseTruncate(x), "ReverseLong");
+      return _num.SelectLong(DoubleToLongReverseTruncate, "ReverseLong");
     }
 
     public static float FloatToPerMille(float _value)
