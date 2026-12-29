@@ -317,6 +317,7 @@ Check(BattleUtil.CalcAttenuationForLifeSteal(150L, long.MaxValue - 149L) == 1L <
 tiers[0].limit_value = 0;
 Check(BattleUtil.CalcAttenuationForLifeSteal(200L, 40L) == 10L &&
       BattleUtil.CalcAttenuationForLifeSteal(80L, 160L) == 80L, "row zero supplies the excess rate regardless of its limit");
+Check(BattleUtil.CalcAttenuationForEnergy(double.NaN, 40d) == 10d, "unordered TP start skips each bounded tier");
 Check(BattleUtil.CalcAttenuationForEnergy(200d, 40d) == 10d, "TP uses the same row convention");
 tiers[0].limit_value = -1;
 

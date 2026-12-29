@@ -226,18 +226,20 @@ namespace Elements
     {
       var tiers = PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation;
       if (tiers == null || tiers.Length == 0) return _additional;
-      double used = _start, remaining = _additional, total = 0d;
+      double total = 0d;
       for (int i = 1; i < tiers.Length; i++)
       {
         var tier = tiers[i];
-        if (tier.limit_value <= used) continue;
-        if (used + remaining < tier.limit_value) return total + remaining * tier.correction_value;
-        double portion = tier.limit_value - used;
-        total += portion * tier.correction_value;
-        remaining -= portion;
-        used = tier.limit_value;
+        if (tier.limit_value > _start)
+        {
+          if (_start + _additional < tier.limit_value)
+            return total + _additional * tier.correction_value;
+          total += (tier.limit_value - _start) * tier.correction_value;
+          _additional -= tier.limit_value - _start;
+          _start = tier.limit_value;
+        }
       }
-      return total + remaining * tiers[0].correction_value;
+      return total + _additional * tiers[0].correction_value;
     }
 
     public static long CalcAttenuationForLifeSteal(long _start, long _additional)
