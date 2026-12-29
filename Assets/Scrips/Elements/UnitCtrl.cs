@@ -9132,6 +9132,11 @@ this.updateCurColor();
             if (debuffDamageUpDataList.Count == 0)
                 return 1f;
             int num = GetNegativeEffectCount();
+            // 国服增伤额外计入 UB 封印和嘲讽，不改变 GiveValue 的取值。
+            if (IsAbnormalState(eAbnormalState.UB_SILENCE))
+                num++;
+            if (IsAbnormalState(eAbnormalState.TAUNT))
+                num++;
             double num2 = 1.0;
             foreach (DebuffDamageUpData debuffDamageUpData in debuffDamageUpDataList)
             {
