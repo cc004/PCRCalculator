@@ -205,6 +205,7 @@ namespace Elements.Battle
         private SoundManager soundManager = ManagerSingleton<SoundManager>.Instance;
         private DialogManager dialogManager = ManagerSingleton<DialogManager>.Instance;
         private LoadingManager loadingManager = ManagerSingleton<LoadingManager>.Instance;*/
+        public bool IsLabyrinth => tempData?.IsLabyrinthBattle == true;
         private TempData tempData;// = Singleton<EHPLBCOOOPK>.Instance;
         /*[SerializeField]
         private UIPanel skillExeScreen;*/

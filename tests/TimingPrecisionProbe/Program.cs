@@ -348,6 +348,96 @@ Check(indices[haste].Count == 0, "non-field removal still matches by action");
 var overwrite = new OverwriteAbnormalStateData(null, fieldTarget, null, null, default, 1.00000003d);
 Check(overwrite.EffectValue == 1.00000003d, "field speed stays double");
 
+var savedBattle = BattleManager.Instance;
+var savedMain = PCRCaculator.MainManager.Instance;
+try
+{
+    BattleManager.Instance = new BattleManager { skipping = true };
+    var main = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+    var data = new PCRCaculator.SkillData { skillid = 1 };
+    data.skillactions[0] = 7;
+    main.SkillDataDic.Add(1, data);
+    main.SkillActionDic.Add(7, new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.ATTACK, target_range = 1,
+        details = new int[3], values = new double[7]
+    });
+    var asset = ScriptableObject.CreateInstance<ExSkillScriptable>();
+    asset.KnockAnimationCurve = new AnimationCurve();
+    asset.KnockDownAnimationCurve = new AnimationCurve();
+    asset.EffectType = eEffectType.NONE;
+    // Use the normal manifest and typed bundle cache without downloading game data.
+    const string bundle = "all_equipment_skill_0000001.unity3d";
+    var registry = PCRCaculator.ABExTool.mgrCharacter.registries;
+    registry.Add("a/" + bundle, new PCRApi.Content());
+    var cache = typeof(PCRCaculator.ABExTool).GetField("GetAssetBundleByNameCache",
+        BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    cache.GetType().GetMethod("Add")!.Invoke(cache, new object[]
+    {
+        (typeof(ExSkillScriptable), bundle, "equipment_skill_0000001", false), asset
+    });
+    var exController = new UnitActionController { Owner = unit };
+    typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(exController, BattleManager.Instance);
+    var ex = new ExSkillData();
+    ex.Initialize(1, unit, exController, BattleManager.Instance);
+    var skillField = typeof(ExSkillData).GetField("skill", hidden)!;
+    var action = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
+    Check(action.IsExEquipSkillAction && ReferenceEquals(action.KnockAnimationCurve, asset.KnockAnimationCurve) &&
+          ReferenceEquals(action.KnockDownAnimationCurve, asset.KnockDownAnimationCurve) &&
+          action.EffectType == eEffectType.NONE, "EX action uses both curves and the effect from its skill asset");
+    registry.Remove("a/" + bundle);
+    try
+    {
+        ex.Initialize(1, unit, exController, BattleManager.Instance);
+        throw new InvalidOperationException("missing EX skill asset accepted");
+    }
+    catch (NullReferenceException) { }
+    registry.Add("a/" + bundle, new PCRApi.Content());
+
+    var stage = new TempData { IsLabyrinthBattle = true };
+    typeof(BattleManager).GetField("tempData", hidden)!.SetValue(BattleManager.Instance, stage);
+    main.LabyrinthSkillActionReplaceDic[7] = new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.ATTACK, target_range = 23,
+        details = new int[3], values = new[] { Math.BitIncrement(1d), 0d, 0d, 0d, 0d, 0d, 0d }
+    };
+    var wasEnemy = unit.IsOther;
+    foreach (bool enemy in new[] { false, true })
+    {
+        unit.IsOther = enemy;
+        ex.Initialize(1, unit, exController, BattleManager.Instance);
+        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
+        Check(selected.TargetWidth == (enemy ? 1f : 23f) &&
+              selected.MasterData.action_value_1 == (enemy ? 0d : Math.BitIncrement(1d)),
+              "only allied labyrinth actions use the replacement and retain Double values");
+    }
+    unit.IsOther = wasEnemy;
+    stage.IsLabyrinthBattle = false;
+    var clocks = new CoroutineManager();
+    clocks.Init(new List<UnitCtrl>());
+    typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(BattleManager.Instance, clocks);
+    typeof(UnitCtrl).GetProperty("Level")!.SetValue(unit, 350);
+    main.SkillActionDic[7] = new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.EX_CONDITION_PASSIVE, target_range = 1,
+        details = new[] { (int)eExSkillCondition.DODGE, 0, 1 },
+        values = new[] { .01d, .0001d, 0d, 2d, Math.BitDecrement(10d), 0d, 0d }
+    };
+    ex.Initialize(1, unit, exController, BattleManager.Instance);
+    var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
+    var clockGroups = (CoroutineData[])typeof(CoroutineManager).GetField("coroutineDataDictionary", hidden)!.GetValue(clocks)!;
+    Check(clockGroups[(int)ePauseType.SYSTEM].CoroutineDataDictionary.ContainsKey(unit),
+        "EX cooldown is scheduled on its owner");
+    Check(BitConverter.SingleToInt32Bits(passive.HitRate) == 0x3D3851EC && !(0.045f > passive.HitRate),
+        "EX passive keeps double precision until storing the rate");
+    Check((int)passive.IconType == 10, "EX passive icon corrects the double immediately below ten");
+}
+finally
+{
+    PCRCaculator.MainManager.Instance = savedMain;
+    BattleManager.Instance = savedBattle;
+}
+
 Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData
