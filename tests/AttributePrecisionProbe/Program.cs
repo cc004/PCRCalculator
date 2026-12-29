@@ -433,6 +433,30 @@ RequestEnhancementCheck.Run();
     owner.ApplyPassiveSkill(false, true);
     Check(owner.StartHpWithoutPassive == 400 && owner.Hp == 440, "later waves do not replace the opening snapshot");
 
+    var settings = new PlayerSetting();
+    typeof(MainManager).GetField("playerSetting", flags)!.SetValue(manager, settings);
+    battle.PassiveDic_1[0][eParamType.HP] = new PassiveActionValue { Value = 100 };
+    battle.PassiveDic_3[0][eParamType.ATK] = new PassiveActionValue { Value = -25 };
+    foreach (var summonType in new[] { SummonAction.eSummonType.SUMMON, SummonAction.eSummonType.PHANTOM })
+    foreach (bool useEx in new[] { true, false })
+    {
+        settings.exDivisionFixed = useEx;
+        var summon = new UnitCtrl { SummonType = summonType, unitActionController = new UnitActionController(), MagicStr = 0, Atk = 10131 };
+        typeof(UnitCtrl).GetField("staticBattleManager", flags)!.SetValue(summon, battle);
+        typeof(UnitCtrl).GetProperty("OwnerPassiveAction")!.SetValue(summon, new Dictionary<eParamType, PassiveActionValue>());
+        typeof(UnitCtrl).GetProperty("StartAtk")!.SetValue(summon, 10131L);
+        typeof(UnitCtrl).GetProperty("StartMaxHP")!.SetValue(summon, 1000L);
+        typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(summon, 1000L);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(summon, (LongWithEx)500L);
+        UnitCtrl.InitializeExAndFreeSkill(data, ePassiveInitType.OWNER, 0, summon);
+        summon.ApplyPassiveSkill(true, false);
+        Check(summon.MaxHp == 1000 && summon.Hp == 500 && summon.Atk == 10131, "summon without equipment and bonuses");
+        summon.ApplyPassiveSkill(true, true);
+        Check(summon.StartHpWithoutPassive == 500 && summon.MaxHp == 1100 && summon.Hp == 550,
+            "summons and phantoms apply team HP to the opening snapshots");
+        Check(summon.Atk == (useEx ? 13600 : 10106), "summon EX applies once alongside the opposing passive");
+    }
+
     Action(1006, 1, 70, 1);
     manager.SkillActionDic[1006].target_assigment = 2;
     Action(1007, 1, 90, 1);

@@ -6325,12 +6325,6 @@ namespace Elements.Battle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
-                    _summonData.ConsiderEquipmentAndBonus ? (
-                        MainManager.Instance.PlayerSetting.exDivisionFixed ?
-                        MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetEXSkillValue(unitData_my) :
-                        new BaseData()
-                        // MainManager.Instance.UnitRarityDic[_summonData.Owner.UnitId].GetEXSkillValueNoEv(unitData_my)
-                    ) : null,
                     labyrinthEnhanceParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null,
                     labyrinthRelicPassiveParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthRelicPassiveParameter : null,
                     summonType: _summonData.SummonType);
