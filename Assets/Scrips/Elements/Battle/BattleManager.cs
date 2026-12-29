@@ -5513,9 +5513,9 @@ namespace Elements.Battle
         new Dictionary<eParamType, PassiveActionValue>(new eParamType_DictComparer()),
         new Dictionary<eParamType, PassiveActionValue>(new eParamType_DictComparer())
             };
-            int num = 0;
-            for (int count = tempData.AllUnitParameters.Count; num < count; ++num)
-                InitializePassiveSkillUnitList(tempData.AllUnitParameters[num], ePassiveInitType.ALL_BY_ENEMY, num);
+            // 计算器只有一波敌人。
+            InitializePassiveSkillUnitList(tempData.EnemyParameters, ePassiveInitType.ALL_BY_ENEMY, 0);
+            InitializePassiveSkillUnitList(tempData.PlayerParameters, ePassiveInitType.ALL_BY_UNIT, 0);
         }
 
         public void InitializePassiveSkillUnitList(

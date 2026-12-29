@@ -70,6 +70,7 @@ jobs:
             artifacts.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
             let currentSize = totalSize;
+            const runStatus = new Map();
 
             // --- 删除直到占用 < 50% ---
             for (const art of artifacts) {
@@ -78,6 +79,15 @@ jobs:
                 console.log(`Current usage ${percentNow.toFixed(2)}% < 50%. Stop.`);
                 break;
               }
+
+              // 同一轮构建的其他平台可能尚未打包，发布步骤还要下载这些产物。
+              const runId = art.workflow_run?.id;
+              if (!runId) continue;
+              if (!runStatus.has(runId)) {
+                const { data } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId });
+                runStatus.set(runId, data.status);
+              }
+              if (runStatus.get(runId) !== "completed") continue;
 
               console.log(`Deleting ${art.name} (${(art.size_in_bytes/1024/1024).toFixed(2)} MB)`);
 
