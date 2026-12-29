@@ -5609,11 +5609,8 @@ this.updateCurColor();
                 _action.AbnormalStateFieldAction.TargetAbnormalState = _abnormalState;
             if (_action != null)
                 _action.EnvironmentTargetAbnormalState = _abnormalState;
-            // bool isAbnormalState = this.IsNoDamageMotion() || this.IsAbnormalState(eAbnormalState.NO_ABNORMAL);
-            // bool isEnvironmentAbnormalState = action != null && action.IsEnvironmentAbnormalState;
-            // if ((isAbnormalState) && (!ABNORMAL_CONST_DATA[_abnormalState].IsBuff || isEnvironmentAbnormalState))
-            // TODO environment abnormal staet
-            if (!_isIgnoreDebuffImmune && (IsNoDamageMotion() || IsAbnormalState(eAbnormalState.NO_ABNORMAL)) && !ABNORMAL_CONST_DATA[_abnormalState].IsBuff)
+            if (!_isIgnoreDebuffImmune && (IsNoDamageMotion() || IsAbnormalState(eAbnormalState.NO_ABNORMAL)) &&
+                _action?.IsEnvironmentAbnormalState != true && !ABNORMAL_CONST_DATA[_abnormalState].IsBuff)
             {
                 BattleLogIntreface battleLog = this.battleLog;
                 UnitCtrl unitCtrl1 = _source;
@@ -6933,16 +6930,17 @@ this.updateCurColor();
                     }
                 }
 
+                BasePartsData target = GetFirstParts();
                 DamageData damageData = new DamageData
                 {
-                    Target = GetFirstParts(),
+                    Target = target,
                     Damage = finalDamage,
                     DamageType = DamageData.eDamageType.NONE,
                     Source = categoryData.Source,
                     DamageSoundType = DamageData.eDamageSoundType.SLIP,
                     IsSlipDamage = true,
                     ActionType = eActionType.SLIP_DAMAGE,
-                    TargetIncludeMyTeam = this.IsOther == categoryData.Source.IsOther || categoryData.IsEnvironmentAbnormalState,
+                    TargetIncludeMyTeam = target.Owner.IsOther == categoryData.Source.IsOther || categoryData.IsEnvironmentAbnormalState,
                     IgnoreTalentBonusForRatioSlip = (_abnormalState == eAbnormalState.RATIO_SLIP),
                     OverrideDamageLimit = maxLimitDamage,
                     ExecAbsorber = delegate (long _damage)
