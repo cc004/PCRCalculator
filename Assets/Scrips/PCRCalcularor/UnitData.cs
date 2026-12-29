@@ -303,7 +303,7 @@ namespace PCRCaculator
                 result += BaseData.Round(d1);
 
 
-                var exParam = new BaseData();
+                var exBonus = new int[17];
                 for (int slot = 0; slot < 3; ++slot)
                 {
                     if (a.exEquip[slot] == 0) continue;
@@ -311,19 +311,19 @@ namespace PCRCaculator
                     var def = equip.GetDefaultBaseData();
                     bool isFiveStar = equip.rarity == 5;
                     var max = isFiveStar ? null : equip.GetMaxBaseData();
-                    var levelRatio = equip.levelMax > 0 ? (double)a.exEquipLevel[slot] / equip.levelMax : 0.0;
+                    var levelRatio = equip.enhanceRecordCount > 0 ? (double)a.exEquipLevel[slot] / equip.enhanceRecordCount : 0.0;
                     int[] subs = null;
                     if (isFiveStar) a.exEquipSubs?.TryGetValue(slot, out subs);
                     var types = subs == null ? null : equip.status.Keys.ToArray();
 
-                    for (int j = 0; j < exParam.dataint.Length; ++j)
+                    for (int j = 0; j < exBonus.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
                         int value = (int)def.GetTruncatedParameter(type);
                         if (!isFiveStar)
                         {
                             int maxValue = (int)max.GetTruncatedParameter(type);
-                            value = (int)Math.Ceiling(value + (maxValue - value) * levelRatio);
+                            value = (int)Math.Ceiling(levelRatio * (maxValue - value) + value);
                         }
                         for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
@@ -340,9 +340,13 @@ namespace PCRCaculator
                         int bonus = ExtraEquipDefine.IsRateParam(type)
                             ? (int)Math.Ceiling(result.GetTruncatedParameter(type) * value / 10000.0)
                             : value;
-                        exParam.dataint[j] += bonus * 100L;
+                        // 国服用 Int32 累加三个槽位。
+                        exBonus[j] = unchecked(exBonus[j] + bonus);
                     }
                 }
+                var exParam = new BaseData();
+                for (int j = 0; j < exBonus.Length; ++j)
+                    exParam.dataint[j] = exBonus[j] * 100L;
                 return result + exParam;
             }
 #if UNITY_EDITOR

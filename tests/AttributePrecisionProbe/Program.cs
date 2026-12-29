@@ -263,7 +263,7 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     manager.UnitStoryEffectDic[owner.unitId] = new();
     var equip = new PCRCaculator.SQL.ex_equipment_data
     {
-        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5,
+        rarity = 5, default_atk = 100, max_atk = 500, levelMax = 5, enhanceRecordCount = 5,
         status = { [eParamType.ATK] = new[] { 50, 100 } }
     };
     manager.UnitExEquips[owner.unitId] = new[] { new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = equip } };
@@ -273,6 +273,15 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
     equip.rarity = 4;
     Check(stats.GetBaseData(owner).Atk == 1052, "ordinary EX growth ignores substats");
+    equip.levelMax = 6;
+    owner.exEquipLevel[0] = 3;
+    Check(stats.GetBaseData(owner).Atk == 1036, "interpolate over the enhancement record count");
+    var steal = new PCRCaculator.SQL.ex_equipment_data { rarity = 5, default_life_steal = int.MaxValue };
+    manager.UnitExEquips[owner.unitId] = Enumerable.Repeat(
+        new Dictionary<int, PCRCaculator.SQL.ex_equipment_data> { [1] = steal }, 3).ToArray();
+    owner.exEquip[1] = 1;
+    Check(stats.GetBaseData(owner).dataint[(int)eParamType.LIFE_STEAL - 1] == -200, "sum EX slots in Int32");
+    owner.exEquip[1] = 0;
     MainManager.Instance = oldManager;
 }
 

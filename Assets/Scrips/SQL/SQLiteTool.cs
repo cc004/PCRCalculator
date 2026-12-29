@@ -1240,7 +1240,7 @@ namespace PCRCaculator.SQL
             {
                 var enhanceLevel = GetOptionalDatas<ex_equipment_enhance_data>()
                     .GroupBy(x => x.rarity)
-                    .ToDictionary(g => g.Key, g => g.Max(x => x.enhance_level));
+                    .ToDictionary(g => g.Key, g => (max: g.Max(x => x.enhance_level), count: g.Count()));
 
                 var subStatusGroupData = GetOptionalDatas<ex_equipment_sub_status_group>();
                 var subStatusGroups = subStatusGroupData != null ?
@@ -1272,7 +1272,7 @@ namespace PCRCaculator.SQL
                                 }
                             }
                         }
-                        return x.SetEnhanceLevelMax(enhanceLevel[x.rarity]);
+                        return x.SetEnhanceLevelMax(enhanceLevel[x.rarity].max, enhanceLevel[x.rarity].count);
                     })
                     .GroupBy(x => x.category)
                     .ToDictionary(g => g.Key,

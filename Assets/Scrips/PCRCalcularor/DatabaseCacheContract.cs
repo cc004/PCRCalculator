@@ -223,6 +223,7 @@ namespace PCRCaculator
                         .Append('\n');
                 }
 
+                identityBuilder.Append("ExEquipmentCount:v1\n");
                 using var identitySha256 = SHA256.Create();
                 fingerprint = ToHex(identitySha256.ComputeHash(Encoding.UTF8.GetBytes(identityBuilder.ToString())));
                 reason = "数据库来源指纹计算完成";
