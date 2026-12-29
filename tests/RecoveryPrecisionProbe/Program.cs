@@ -291,6 +291,14 @@ void CheckParameterFields()
         weaken.OnExit(unit.DummyPartsData);
         Check((long)unit.Atk == 1000, "leaving a field removes the amount applied on entry");
 
+#if ENABLE_THREADING && !REDUCE_ANALYSE
+        var sourceNames = new List<string>();
+        unit.NoSkipOnAbnormalStateChange += (_, change, _) =>
+        {
+            if (change.BUFF_Type is UnitCtrl.BuffParamKind.ATK or UnitCtrl.BuffParamKind.DEF)
+                sourceNames.Add(change.SourceName);
+        };
+#endif
         var anonymous = new Dictionary<BasePartsData, LongWithEx> { [unit.DummyPartsData] = 5 };
         unit.EnableBuffParam(UnitCtrl.BuffParamKind.ATK, anonymous, true, null, true, false, _showsIcon: false);
         Check((long)unit.Atk == 1005, "an omitted source does not prevent a stat change in analysis builds");
@@ -321,6 +329,8 @@ void CheckParameterFields()
         corrode.OnEnter(logged);
         corrode.OnExit(logged);
 #if ENABLE_THREADING && !REDUCE_ANALYSE
+        Check(sourceNames.SequenceEqual(new[] { "???", "???", "FieldCaster", "FieldCaster" }),
+            "stat changes and reversals use a placeholder only when the source is missing");
         Check(descriptions.Count == 2 && descriptions.All(text => text.StartsWith("FieldCaster")),
             "both field events retain the caster in the defense graph");
 #endif
