@@ -64,15 +64,15 @@ void CheckInvertedHeal()
         Hit(.001, true, 1);
         Hit(.5, false, 60);
         flags[(int)UnitCtrl.eAbnormalState.INHIBIT_HEAL] = false;
-        var marker = new UnitCtrl { IsOther = true };
-        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
-        void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
+        var ubSource = new UnitCtrl { IsOther = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(ubSource, battle);
+        void HitWithUb(Skill skill) => unit.SetDamage(new DamageData { Source = ubSource, Target = unit.DummyPartsData,
             ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
-        marker.UnionBurstSkillId = 7;
+        ubSource.UnionBurstSkillId = 7;
         unit.DummyPartsData.TotalDamage = 99_999_800;
         foreach (long total in new[] { 99_999_900L, 99_999_999L, 99_999_999L })
         {
-            Mark(new Skill { SkillId = 7 });
+            HitWithUb(new Skill { SkillId = 7 });
             Check((long)unit.DummyPartsData.TotalDamage == total, $"union burst damage per part stops at 99,999,999, expected {total}");
         }
         var drained = typeof(UnitCtrl).GetField("unionburstLifeStealNum", hidden)!;
