@@ -216,7 +216,7 @@ namespace Elements
     public static double CalcAttenuationForEnergy(double _start, double _additional)
     {
       var tiers = PCRCaculator.MainManager.Instance.databaseCache.tpRecoveryAttenuation;
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
+      if (tiers == null || tiers.Length == 0) return _additional;
       double used = _start, remaining = _additional, total = 0d;
       for (int i = 1; i < tiers.Length; i++)
       {
@@ -234,24 +234,20 @@ namespace Elements
     public static long CalcAttenuationForLifeSteal(long _start, long _additional)
     {
       var tiers = PCRCaculator.MainManager.Instance.databaseCache.lifeStealAttenuation;
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return _additional;
+      if (tiers == null || tiers.Length == 0) return _additional;
       double total = 0d;
-      double rate = tiers[0].correction_value;
       for (int i = 1; i < tiers.Length; i++)
       {
         var tier = tiers[i];
         if (tier.limit_value <= _start) continue;
         long end = unchecked(_start + _additional);
         if (end < tier.limit_value)
-        {
-          rate = tier.correction_value;
-          break;
-        }
-        total += (tier.limit_value - _start) * tier.correction_value;
-        _additional = end - tier.limit_value;
+          return DoubleToLongReverseTruncate(total + (double)_additional * tier.correction_value);
+        total += (double)unchecked(tier.limit_value - _start) * tier.correction_value;
+        _additional = unchecked(end - tier.limit_value);
         _start = tier.limit_value;
       }
-      return DoubleToLongReverseTruncate(total + _additional * rate);
+      return DoubleToLongReverseTruncate(total + (double)_additional * tiers[0].correction_value);
     }
 
 #if !DONT_USE_EX
@@ -274,7 +270,7 @@ namespace Elements
     private static DoubleWithEx AttenuateExpression(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
         DoubleWithEx previous, DoubleWithEx amount)
     {
-      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
+      if (tiers == null || tiers.Length == 0) return amount;
       DoubleWithEx result = 0d;
       for (int i = 1; i < tiers.Length; i++)
       {

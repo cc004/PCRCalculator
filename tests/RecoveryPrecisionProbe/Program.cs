@@ -124,6 +124,12 @@ Check(BattleUtil.CalcAttenuationForLifeSteal(80L, 20L) == 20L &&
 Check(BattleUtil.CalcAttenuationForLifeSteal(150L, long.MaxValue - 149L) == 1L << 62,
     "drain compares the signed Int64 sum before subtracting the limit");
 
+tiers[0].limit_value = 0;
+Check(BattleUtil.CalcAttenuationForLifeSteal(200L, 40L) == 10L &&
+      BattleUtil.CalcAttenuationForLifeSteal(80L, 160L) == 80L, "row zero supplies the excess rate regardless of its limit");
+Check(BattleUtil.CalcAttenuationForEnergy(200d, 40d) == 10d, "TP uses the same row convention");
+tiers[0].limit_value = -1;
+
 var skill = new Skill();
 var battle = new BattleManager { skipping = true };
 
