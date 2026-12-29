@@ -514,11 +514,16 @@ Check(caster.GetHealDownValue() == 1d, "heal source default");
 var casterStates = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(caster)!;
 casterStates[(int)UnitCtrl.eAbnormalState.HEAL_DOWN] = true;
 caster.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.HEAL_DOWN, new() { MainValue = .5d });
-var absorb = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", BindingFlags.NonPublic | BindingFlags.Instance)!
-    .CreateDelegate<Func<LongWithEx, UnitCtrl, BasePartsData, bool, UnitCtrl, LongWithEx>>(shielded);
-Check((long)absorb(200L, shielded, shielded.DummyPartsData, false, caster) == -8800L &&
+var absorbMethod = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", BindingFlags.NonPublic | BindingFlags.Instance)!;
+long Absorb(long value, bool magic)
+{
+    object input = typeof(LongWithEx).IsValueType ? (object)value : (LongWithEx)value;
+    var result = absorbMethod.Invoke(shielded, new[] { input, shielded, shielded.DummyPartsData, magic, caster });
+    return result is long amount ? amount : (long)(LongWithEx)result!;
+}
+Check(Absorb(200L, false) == -8800L &&
       (long)shielded.Hp == 1100L, "signed overflow before caster heal reduction");
-Check((long)absorb(5_000_000_000L, shielded, shielded.DummyPartsData, true, caster) == 4_999_991_100L,
+Check(Absorb(5_000_000_000L, true) == 4_999_991_100L,
       "barrier excess exceeds Int32");
 
 var healed = Target();

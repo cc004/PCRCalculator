@@ -346,6 +346,47 @@ finally
     Check(data.LimitTime == 15f - BattleManager.DeltaTime_60fps, "the target's clock advances even when the caster is idle");
 }
 
+{
+    const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+    bool scalar = typeof(DoubleWithEx).IsValueType;
+    var amount = scalar ? typeof(double) : typeof(DoubleWithEx);
+    var result = scalar ? typeof(long) : typeof(LongWithEx);
+    var barrier = typeof(UnitCtrl).GetMethod("execBarrier", instance)!.GetParameters();
+    var recover = typeof(UnitCtrl).GetMethod("setRecoveryAndGetOverRecovery", instance)!;
+    Check(barrier[1].ParameterType == amount.MakeByRefType() && barrier[2].ParameterType == result.MakeByRefType() &&
+          recover.GetParameters()[0].ParameterType == result && recover.ReturnType == result,
+          "carry Double damage and Int64 excess through the barrier boundary");
+    var reduce = typeof(UnitCtrl).GetMethod("applyReductionDamage", instance)!.GetParameters();
+    var impl = typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.GetParameters();
+    Check(reduce[3].ParameterType == amount.MakeByRefType() && reduce[4].ParameterType == amount.MakeByRefType() &&
+          impl[1].ParameterType == amount.MakeByRefType() && impl[2].ParameterType == amount.MakeByRefType(),
+          "pass both damage channels by reference without changing the build's numeric type");
+    var category = UnitCtrl.eAbnormalStateCategory.REDUCTION_ALL_DAMAGE;
+    wide.Owner.SetCategoryDataSafe(category, new() { MainValue = 30d, Source = wide.Owner });
+    object input = scalar ? (object)100d : (DoubleWithEx)100d;
+    object[] inputs = { new DamageData { ActionType = eActionType.ATTACK }, input, input, category,
+        null!, null!, scalar ? (object)false : (DoubleWithEx)0d };
+    typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+    double ReadAmount(object value) => scalar ? (double)value : (double)(DoubleWithEx)value;
+    Check(ReadAmount(inputs[1]) == 70d && ReadAmount(inputs[2]) == 70d, "no target required without reduction ledgers");
+    foreach (var attackType in new[] { eActionType.ATTACK, eActionType.RATIO_DAMAGE, eActionType.UPPER_LIMIT_ATTACK, eActionType.ATTACK_FIELD })
+    {
+        var hpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[4].ParameterType)!;
+        var tpLedger = (System.Collections.IDictionary)Activator.CreateInstance(impl[5].ParameterType)!;
+        inputs[0] = new DamageData { ActionType = attackType, Target = wide };
+        inputs[4] = hpLedger;
+        inputs[5] = tpLedger;
+        for (int segment = 0; segment < 2; ++segment)
+        {
+            inputs[1] = inputs[2] = input;
+            typeof(UnitCtrl).GetMethod("applyReductionDamageImpl", instance)!.Invoke(wide.Owner, inputs);
+            double expected = segment == 0 || attackType == eActionType.ATTACK_FIELD ? 70d : 100d;
+            Check(ReadAmount(inputs[1]) == expected && ReadAmount(inputs[2]) == expected, $"reduction budget {attackType} {segment}");
+        }
+    }
+    Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
+}
+
 Console.WriteLine("PASS DamagePrecisionProbe");
 
 sealed class WidePart : BasePartsData

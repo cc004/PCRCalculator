@@ -10071,7 +10071,11 @@ this.updateCurColor();
 
             BattleManager.RecordCritical(data, _critical, data.criticalSegment);
             var num1 = setDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
-                _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);
+                _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId,
+#if !REDUCE_ANALYSE
+                callBack,
+#endif
+                out bool isHit);
             if (_skill != null && isHit && _byAttack && OnDamageForExecToSource != null)
             {
                 var actionParameter = _skill.ActionParameters.Find(x => x.ActionId == _actionId);
@@ -10367,8 +10371,8 @@ this.updateCurColor();
             DamageData damageData,
             Skill skill,
             int actionId,
-            ref DoubleWithEx damage,
-            ref DoubleWithEx damageForEnergy,
+            ref ReductionAmount damage,
+            ref ReductionAmount damageForEnergy,
             bool isIgnoreDamageCutAction,
             ref Resistance isNoDamageByResist)
         {
@@ -10414,8 +10418,8 @@ this.updateCurColor();
 
         private void applyReductionDamageImpl(
             DamageData damageData,
-            ref DoubleWithEx damage,
-            ref DoubleWithEx damageForEnergy,
+            ref ReductionAmount damage,
+            ref ReductionAmount damageForEnergy,
             eAbnormalStateCategory abnormalStateCategory,
             Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionary,
             Dictionary<BasePartsData, ReductionAmount> reductionDamageDictionaryForEnergy,
@@ -10490,7 +10494,7 @@ this.updateCurColor();
         }
 
         private static readonly WaitForSeconds LARGE_NUM_SHOW_TIME = new WaitForSeconds(0.2f);
-        private LongWithEx setDamageImpl(
+        private StatAmount setDamageImpl(
           DamageData _damageData,
           bool _byAttack,
           ActionParameter.OnDamageHitDelegate _onDamageHit,
@@ -10503,7 +10507,9 @@ this.updateCurColor();
           UpperLimitFunc _upperLimitFunc,
           double _energyChargeMultiple,
           int _actionId,
+#if !REDUCE_ANALYSE
           Action<string> callBack,
+#endif
           out bool isHit)
         {
             isHit = true;
@@ -10547,7 +10553,7 @@ this.updateCurColor();
                 isHit = false;
                 return 0;
             }
-            DoubleWithEx a = (DoubleWithEx)_damageData.Damage;
+            ReductionAmount a = (ReductionAmount)_damageData.Damage;
             double num1 = _damageData.CriticalDamageRate + _damageData.CriticalDamageRate;
 #if !DONT_USE_EX
             if (_damageData.critVar is { IsConstant: false })
@@ -10569,12 +10575,12 @@ this.updateCurColor();
                 a *= t;
             }
             DoubleWithEx totalForBarrier = a;
-            DoubleWithEx b = a;
+            ReductionAmount b = a;
 
             if (_damageData.ActionType == eActionType.ATTACK)
             {
-                a = (DoubleWithEx)_damageData.LogBarrierExpectedDamage;
-                b = (DoubleWithEx)_damageData.LogBarrierExpectedDamageForEnergyCalc;
+                a = (ReductionAmount)_damageData.LogBarrierExpectedDamage;
+                b = (ReductionAmount)_damageData.LogBarrierExpectedDamageForEnergyCalc;
             }
             if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
@@ -10756,26 +10762,19 @@ this.updateCurColor();
                 }
             }
 
-            var num5 = a;
-            double OverrideDamageLimit = _damageData.OverrideDamageLimit;
-            if (OverrideDamageLimit == -1)
-            {
-                num5 = a.Min(BattleDefine.MAX_DAMAGE);
-                b = b.Min(BattleDefine.MAX_DAMAGE);
-            }
-            else
-            {
-                num5 = a.Min(OverrideDamageLimit);
-                b = b.Min(OverrideDamageLimit);
-            }
-
+            long limit = _damageData.OverrideDamageLimit;
+            bool defaultLimit = limit == -1L;
 #if DONT_USE_EX
+            var num5 = Math.Min(a, defaultLimit ? BattleDefine.MAX_DAMAGE : (double)limit);
+            b = Math.Min(b, defaultLimit ? BattleDefine.MAX_DAMAGE : (double)_damageData.OverrideDamageLimit);
             if (_damageData.LimitDamageFunc != null)
             {
                 num5 = _damageData.LimitDamageFunc(num5);
                 b = _damageData.LimitDamageFunc(b);
             }
 #else
+            var num5 = a.Min(defaultLimit ? BattleDefine.MAX_DAMAGE : (double)limit);
+            b = b.Min(defaultLimit ? BattleDefine.MAX_DAMAGE : (double)_damageData.OverrideDamageLimit);
             if (_damageData.LimitDamageWithEx != null)
             {
                 num5 = _damageData.LimitDamageWithEx(num5);
@@ -10800,8 +10799,8 @@ this.updateCurColor();
                 DoubleWithEx multiplier = _damageData.critVar is { IsConstant: false }
                     ? _damageData.critVar.SelectCritical(num1, 1d) : (_critical ? num1 : 1d);
 #endif
-                num5 = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(num5), multiplier);
-                b = (DoubleWithEx)_upperLimitFunc(BattleUtil.DoubleToLong(b), multiplier);
+                num5 = (ReductionAmount)_upperLimitFunc(BattleUtil.DoubleToLong(num5), multiplier);
+                b = (ReductionAmount)_upperLimitFunc(BattleUtil.DoubleToLong(b), multiplier);
             }
             /*if (_damageData.Source != null && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
             {
@@ -10917,7 +10916,7 @@ this.updateCurColor();
             }
 
 #if DONT_USE_EX
-            var _fDamage = resisted ? num5 : num5.Max(1d);
+            double _fDamage = resisted ? num5 : Math.Max(num5, 1d);
 #else
             var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
             // AddDamage omits a zero tick. The shared replay queue may still
@@ -10964,17 +10963,21 @@ this.updateCurColor();
                         break;
                 }
             }
-            LongWithEx _overRecoverValue = 0;
+            StatAmount _overRecoverValue = 0L;
             if (_damageData.ActionType != eActionType.INHIBIT_HEAL && _damageData.ActionType != eActionType.FORCE_HP_CHANGE)
                 this.execBarrier(_damageData, ref _fDamage, ref _overRecoverValue);
             var num6 = BattleUtil.DoubleToLong(_fDamage);
 
             bool flag2 = (long)Hp > 0L;
             bool wasAboveVoiceThreshold = (float)(long)Hp > (float)MaxHp * 0.2f;
-            var hp = Hp;
+            StatAmount hp = Hp;
             if (!isDamageIgnore(_energyAdd))
             {
+#if DONT_USE_EX
+                _hp = unchecked((long)Hp - num6 + Math.Max(0L, _overRecoverValue));
+#else
                 _hp = Hp - num6 + _overRecoverValue.Max(0L);
+#endif
             }
             if (_onDamageHit != null & flag2)
                 _onDamageHit(num6);
@@ -10987,13 +10990,14 @@ this.updateCurColor();
             {
                 long hpLowerLimit = BattleUtil.DoubleToLong(GetAbnormalStateMainValue(eAbnormalStateCategory.HP_LOWER_LIMIT));
 #if DONT_USE_EX
-                Hp = hp <= hpLowerLimit ? hp : Hp.Max(hpLowerLimit);
+                Hp = hp <= hpLowerLimit ? hp : Math.Max((long)Hp, hpLowerLimit);
+                num6 = Math.Max(0L, unchecked(hp - (long)Hp));
 #else
                 var aboveFloor = hp.Above(hpLowerLimit);
                 Hp = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+                num6 = (hp - Hp).Max(0L);
 #endif
                 hp2 = Hp;
-                num6 = (hp - Hp).Max(0L);
             }
 
             if (!IsBoss)
@@ -11285,12 +11289,12 @@ this.updateCurColor();
         }
 
         public ProbEvent lastBarrier;
-        private void execBarrier(DamageData _damageData, ref DoubleWithEx _fDamage, ref LongWithEx _overRecoverValue)
+        private void execBarrier(DamageData _damageData, ref ReductionAmount _fDamage, ref StatAmount _overRecoverValue)
         {
             //FloatWithEx _fDamage = __fDamage;
             if (IsAbnormalState(eAbnormalState.GUARD_ATK) && _damageData.DamageType == DamageData.eDamageType.ATK)
             {
-                var num = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
+                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
                 if ((double)num > 0.0)
                 {
                     EnableAbnormalState(eAbnormalState.GUARD_ATK, false);
@@ -11324,7 +11328,7 @@ this.updateCurColor();
             }
             if (IsAbnormalState(eAbnormalState.GUARD_MGC) && _damageData.DamageType == DamageData.eDamageType.MGC)
             {
-                var num = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
+                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
                 if ((double)num > 0.0)
                 {
                     EnableAbnormalState(eAbnormalState.GUARD_MGC, false);
@@ -11358,7 +11362,7 @@ this.updateCurColor();
             }
             if (IsAbnormalState(eAbnormalState.DRAIN_ATK) && _damageData.DamageType == DamageData.eDamageType.ATK)
             {
-                var num1 = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
+                var num1 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
                 if ((double)num1 > 0.0)
                 {
                     _overRecoverValue += setRecoveryAndGetOverRecovery(BattleUtil.DoubleToLong(GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue), this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).Source);
@@ -11395,7 +11399,7 @@ this.updateCurColor();
             }
             if (IsAbnormalState(eAbnormalState.DRAIN_MGC) && _damageData.DamageType == DamageData.eDamageType.MGC)
             {
-                var num1 = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
+                var num1 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
                 if ((double)num1 > 0.0)
                 {
                     _overRecoverValue += setRecoveryAndGetOverRecovery(BattleUtil.DoubleToLong(GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue), this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).Source);
@@ -11432,7 +11436,7 @@ this.updateCurColor();
             }
             if (IsAbnormalState(eAbnormalState.GUARD_BOTH) && _damageData.ActionType != eActionType.DESTROY)
             {
-                var num = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).MainValue;
+                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).MainValue;
                 if ((double)num > 0.0)
                 {
                     EnableAbnormalState(eAbnormalState.GUARD_BOTH, false);
@@ -11493,7 +11497,7 @@ this.updateCurColor();
             */
             if (IsAbnormalState(eAbnormalState.DRAIN_BOTH) && _damageData.ActionType != eActionType.DESTROY)
             {
-                var num3 = _fDamage - GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)
+                var num3 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)
                     .MainValue;
                 if ((double) num3 > 0.0)
                 {
@@ -11682,14 +11686,14 @@ this.updateCurColor();
             component.PlaySe(se, this.IsLeftDir);
         }*/
 
-        private LongWithEx setRecoveryAndGetOverRecovery(
-          LongWithEx _value,
+        private StatAmount setRecoveryAndGetOverRecovery(
+          StatAmount _value,
           UnitCtrl _source,
           BasePartsData _target,
           bool _isMagic,
           UnitCtrl _healSource)
         {
-            LongWithEx excess = Hp + _value - (LongWithEx)MaxHp;
+            StatAmount excess = unchecked((StatAmount)Hp + _value - (StatAmount)MaxHp);
             SetRecovery(_value, 0, _isMagic ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _source, _healDownValue: _healSource.GetHealDownValue(), _target: _target);
             return excess;
         }
