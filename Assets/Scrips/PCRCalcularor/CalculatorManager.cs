@@ -299,7 +299,10 @@ namespace PCRCaculator.Calc
             {
                 if (unitDataDicForCal_perverous.ContainsKey(unitS.id))
                 {
-                    unitDataDicForCal_perverous[unitS.id] = new UnitData(unitS.id, unitS.unit_level, unitS.unit_rarity, 8, unitS.promotion_level, unitS.GetEqLv(), unitS.GetSkillLevelInfo());
+                    unitDataDicForCal_perverous[unitS.id] = new UnitData(unitS.id, unitS.unit_level, unitS.unit_rarity, 8, unitS.promotion_level, unitS.GetEqLv(), unitS.GetSkillLevelInfo())
+                    {
+                        unlock_rarity_6_item = unitS.unlock_rarity_6_item
+                    };
                 }
             }
 

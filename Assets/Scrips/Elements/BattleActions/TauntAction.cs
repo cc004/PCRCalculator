@@ -45,50 +45,67 @@ namespace Elements
           Skill _skill,
           float _starttime,
           Dictionary<int, bool> _enabledChildAction,
-          ValueDictionary _valueDictionary,Action<string> action)
+          ValueDictionary _valueDictionary,
+          Action<string> action) =>
+            ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
+
+        public override void ExecAction(
+          UnitCtrl _source,
+          BasePartsData _target,
+          int _num,
+          UnitActionController _sourceActionController,
+          Skill _skill,
+          float _starttime,
+          Dictionary<int, bool> _enabledChildAction,
+          ValueDictionary _valueDictionary)
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-            UnitCtrl.eAbnormalState state = abnormalStateDic[(TauntAction.eTauntType)ActionDetail1];
-            float pp = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
-            var randomData = new RandomData(_source, _target.Owner, ActionId, 21, pp);
-            float num = BattleManager.Random(0.0f, 1f, ref randomData);
-
-            if (!_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY) && !_source.IsEtherealization())
+            var randomData = new RandomData(_source, _target.Owner, ActionId, 21, 0);
+            float roll = BattleManager.DrawRoll(ref randomData);
+            var state = abnormalStateDic[(eTauntType)ActionDetail1];
+            if (_source.IsAbnormalState(UnitCtrl.eAbnormalState.SPY) || _source.IsEtherealization())
             {
-                if (num >= pp)
+                BattleManager.RecordHit(randomData, false, "间谍或虚化");
+                return;
+            }
+
+            float chance = BattleUtil.GetDodgeByLevelDiff(_skill.Level, _target);
+            randomData.targetResult = chance;
+            bool hit = roll < chance;
+            BattleManager.RecordHit(randomData, hit, null);
+            if (!hit)
+            {
+                var data = AlreadyExecedData[_target.Owner][_num];
+                if (data.ExecedPartsNumber == data.TargetPartsNumber)
                 {
-                    var data = AlreadyExecedData[_target.Owner][_num];
-                    if (data.ExecedPartsNumber == data.TargetPartsNumber)
+                    if (data.ExecedPartsNumber == 1)
                     {
-                        if (data.ExecedPartsNumber == 1)
-                        {
-                            _target.Owner.SetMissAtk(_source, eMissLogType.DODGE_TAUNT, eDamageEffectType.NORMAL, _target, 1);
-                        }
-                        else
-                        {
-                            _target.Owner.SetMissAtk(_source, eMissLogType.DODGE_TAUNT, eDamageEffectType.NORMAL, null, 1);
-                        }
+                        _target.Owner.SetMissAtk(_source, eMissLogType.DODGE_TAUNT, eDamageEffectType.NORMAL, _target, 1);
+                    }
+                    else
+                    {
+                        _target.Owner.SetMissAtk(_source, eMissLogType.DODGE_TAUNT, eDamageEffectType.NORMAL, null, 1);
                     }
                 }
-                else
+            }
+            else
+            {
+                AppendIsAlreadyExeced(_target.Owner, _num);
+                if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalStateCategory.TAUNT))
                 {
-                    AppendIsAlreadyExeced(_target.Owner, _num);
-                    if (_target.Owner.IsAbnormalState(UnitCtrl.eAbnormalStateCategory.TAUNT))
-                    {
-                        _target.Owner.TauntSource.Owner.TauntTargetList.Remove(_target.Owner);
-                    }
-                    _target.Owner.SetAbnormalState(_source, state, (float)_valueDictionary[eValueNumber.VALUE_1], this, _skill, 0, 0f, _reduceEnergy: false, _isDamageRelease: false, 1f, true);
-                    var p_part = parts;
-                    if (!_source.IsPartsBoss)
-                    {
-                        p_part = _source.DummyPartsData;
-                    }
-                    _target.Owner.TauntSource = p_part;
-                    _source.TauntTargetList.Add(_target.Owner);
-                    _target.Owner.SetDirectionAuto();
-                    _target.Owner.UpdateAttackTargetImpl(_target.Owner.TauntSource);
-                    battleManager.QueueUpdateSkillTarget();
+                    _target.Owner.TauntSource.Owner.TauntTargetList.Remove(_target.Owner);
                 }
+                _target.Owner.SetAbnormalState(_source, state, (float)_valueDictionary[eValueNumber.VALUE_1], this, _skill, 0, 0f, _reduceEnergy: false, _isDamageRelease: false, 1f, true);
+                var p_part = parts;
+                if (!_source.IsPartsBoss)
+                {
+                    p_part = _source.DummyPartsData;
+                }
+                _target.Owner.TauntSource = p_part;
+                _source.TauntTargetList.Add(_target.Owner);
+                _target.Owner.SetDirectionAuto();
+                _target.Owner.UpdateAttackTargetImpl(_target.Owner.GetTauntSource());
+                battleManager.QueueUpdateSkillTarget();
             }
         }
 
