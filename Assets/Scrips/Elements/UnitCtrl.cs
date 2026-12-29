@@ -14953,6 +14953,7 @@ this.updateCurColor();
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
                        (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
+                        (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long) Hp > 0L &&
                          (!isAwakeMotion && !unitActionController.DisableUBByModeChange))) &&
                        SkillLevels[UnionBurstSkillId] != 0 &&
@@ -14993,6 +14994,7 @@ this.updateCurColor();
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
                        (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
+                        (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long)Hp > 0L &&
                          (!isAwakeMotion && !unitActionController.DisableUBByModeChange))) &&
                        ((double)1000.0 >= 1000.0 && SkillLevels[UnionBurstSkillId] != 0 &&
@@ -15068,7 +15070,7 @@ this.updateCurColor();
 
             if (CurrentState != ActionState.IDLE) return false;
 
-            if (IsSummonOrPhantom && SummonSource != null && SummonSource.Hp < 0) return false;
+            if (IsSummonOrPhantom && (SummonSource == null || (long)SummonSource.Hp <= 0L)) return false;
             if (MyGameCtrl.Instance.IsAutoMode)
                 return true;
             return IsSummonOrPhantom;

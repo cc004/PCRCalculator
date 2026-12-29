@@ -202,6 +202,63 @@ var returnEnd = (System.Collections.IEnumerator)typeof(MoveAction).GetMethod("mo
     .Invoke(moving, new object[] { controller, new UnitCtrl(), interrupted })!;
 Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interrupted return cancels only the moving skill");
 
+{
+    var oldGame = MyGameCtrl.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { IsAutoMode = true };
+        var manager = new BattleManager { skipping = true, UnitList = new() };
+        typeof(BattleManager).GetProperty("GameState")!.SetValue(manager, eBattleGameState.PLAY);
+        typeof(BattleManager).GetProperty("LKLFFOFDCHK", hidden)!.SetValue(manager, true);
+        var owner = new UnitCtrl();
+        var actor = new UnitCtrl { ToadDatas = new(), unitActionController = new(), UnionBurstSkillId = 1, StandByDone = true };
+        new GameObject().AddComponent(actor);
+        actor.Awake();
+        var battleField = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;
+        battleField.SetValue(owner, manager);
+        battleField.SetValue(actor, manager);
+        var hp = typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!;
+        hp.SetValue(actor, (LongWithEx)1L);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Energy))!.SetValue(actor, (DoubleWithEx)1000d);
+        actor.SkillLevels[1] = 1;
+        typeof(UnitCtrl).GetProperty("skillTargetList", hidden)!.SetValue(actor, new List<UnitCtrl> { owner });
+
+        Check(actor.IsAutoOrUbExecTrying(), "regular unit can auto without a summon source");
+        foreach (var type in new[] { SummonAction.eSummonType.SUMMON, SummonAction.eSummonType.PHANTOM })
+        {
+            actor.SummonType = type;
+            actor.SummonSource = owner;
+            hp.SetValue(owner, (LongWithEx)1L);
+            Check(actor.IsAutoOrUbExecTrying(), "living source allows auto UB");
+            hp.SetValue(owner, (LongWithEx)0L);
+            Check(!actor.IsAutoOrUbExecTrying(), "zero source HP blocks auto UB even before death state");
+            actor.pressing = true;
+            Check(actor.IsAutoOrUbExecTrying(), "explicit MZQ input still takes precedence");
+            actor.pressing = false;
+            actor.SummonSource = null;
+            Check(!actor.IsAutoOrUbExecTrying(), "missing source blocks auto UB");
+        }
+
+        actor.SummonType = SummonAction.eSummonType.NONE;
+        actor.TauntSource = new BasePartsData { Owner = owner };
+        var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(actor)!;
+        foreach (bool side in new[] { false, true })
+        {
+            owner.IsOther = actor.IsOther = side;
+            flags[(int)UnitCtrl.eAbnormalState.TAUNT] = false;
+            Check(actor.IsSkillReady && actor.IsSkillReadyExceptEnergy, "expired taunt ignores the old source");
+            flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
+            Check(!actor.IsSkillReady && !actor.IsSkillReadyExceptEnergy, "same-side taunt blocks both UB gates");
+            owner.IsOther = !side;
+            Check(actor.IsSkillReady && actor.IsSkillReadyExceptEnergy, "opposing taunt still permits UB");
+        }
+    }
+    finally
+    {
+        MyGameCtrl.Instance = oldGame;
+    }
+}
+
 BattleFrameBoundaryCheck.Run();
 
 var beforeAction = BattleManager.Instance;
