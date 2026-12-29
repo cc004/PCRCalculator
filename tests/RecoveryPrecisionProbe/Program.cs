@@ -214,6 +214,27 @@ var guards = (Dictionary<eStateIconType, List<KnightGuardData>>)typeof(UnitCtrl)
     .GetProperty("knightGuardDatas", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(forced)!;
 Check(guards.Values.Single().Single().Value == 5_000_000_001L, "wide knight guard");
 
+{
+    var recipient = Target();
+    var buffSource = Target();
+    var state = UnitCtrl.eAbnormalState.TP_REGENERATION;
+    var regenFlags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .GetValue(recipient)!;
+    regenFlags[(int)state] = true;
+    recipient.SetCategoryDataSafe(UnitCtrl.GetAbnormalStateCategory(state), new() { MainValue = 150d, Source = buffSource });
+    UnitCtrl recordedSource = null;
+    recipient.NoSkipOnTPChanged = (_, _, _, _, source) => recordedSource = source;
+    var regen = (System.Collections.IEnumerator)typeof(UnitCtrl)
+        .GetMethod("UpdateTpRegeneration", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .Invoke(recipient, new object[] { state })!;
+    battle.skipping = false;
+    Check(regen.MoveNext(), "wait before the first regeneration tick");
+    for (int i = 1; i < 60; ++i) Check(regen.MoveNext() && recordedSource == null, "no early regeneration");
+    Check(regen.MoveNext() && (double)recipient.Energy == 150d && ReferenceEquals(recordedSource, recipient),
+        "TP regeneration is attributed to the recipient even when a teammate applied it");
+    battle.skipping = true;
+}
+
 var a = Target();
 var b = Target();
 void Charge(UnitCtrl target, double value, bool slip = false) =>
