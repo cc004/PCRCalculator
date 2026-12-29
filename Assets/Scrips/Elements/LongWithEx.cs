@@ -285,7 +285,7 @@ namespace Elements
                 return new LongWithEx(op(vala, b.value), op(vala, b.avg),
                     root: hash => op(vala, b.Emulate(hash)), min: xs.Min(), max: xs.Max())
                 {
-                    op = ops, op1 = vala, op2 = (DoubleWithEx)b
+                    op = ops, op1 = (DoubleWithEx)a, op2 = (DoubleWithEx)b
                 };
             }
 
@@ -295,7 +295,7 @@ namespace Elements
                 {
                     op = ops,
                     op1 = (DoubleWithEx)a,
-                    op2 = valb
+                    op2 = (DoubleWithEx)b
                 };
             return new LongWithEx(op(a.value, b.value), op(a.avg, b.avg),
                 root: hash => op(a.Emulate(hash), b.Emulate(hash)), min: xs.Min(), max: xs.Max())
@@ -370,6 +370,7 @@ namespace Elements
             new DoubleWithEx((double)x.value, (double)x.avg, (double)x.min, (double)x.max,
                 x.root == null ? null : (hash => (double)x.root(hash)))
             {
+                IntegerSource = x,
                 select = x.select ?? null,
                 op = x.op ?? null,
                 op1 = x.op1 ?? null,
@@ -394,13 +395,13 @@ namespace Elements
         public LongWithEx Abs() => Select(Math.Abs, "abs");
 
         public int CompareTo(LongWithEx other) => ((long)this).CompareTo(other);
-        public static LongWithEx operator +(LongWithEx a, LongWithEx b) => Op(a, b, (x, y) => x + y, "add");
-        public static LongWithEx operator -(LongWithEx a, LongWithEx b) => Op(a, b, (x, y) => x - y, "sub");
+        public static LongWithEx operator +(LongWithEx a, LongWithEx b) => Op(a, b, (x, y) => x + y, "addLong");
+        public static LongWithEx operator -(LongWithEx a, LongWithEx b) => Op(a, b, (x, y) => x - y, "subLong");
         public static LongWithEx operator *(LongWithEx a, LongWithEx b)
         {
             if (b.StrictlyEquals(1)) return a;
             if (a.StrictlyEquals(1)) return b;
-            return Op(a, b, (x, y) => x * y, "mul");
+            return Op(a, b, (x, y) => x * y, "mulLong");
         }
 
         public static LongWithEx operator /(LongWithEx a, LongWithEx b)
@@ -467,7 +468,7 @@ namespace Elements
             };
         }
         
-        private int id;
+        internal int id;
 
         public string ToExpression(int hash)
         {
@@ -482,14 +483,17 @@ namespace Elements
             return string.Empty;
         }
 
-        private int ToExpression(StringBuilder sb, int hash, int num = 0)
+        internal int ToExpression(StringBuilder sb, int hash, int num = 0)
         {
             if (this.hash == hash) return num;
             this.hash = hash;
             if (pure)
             {
                 // Older evaluators read only the first operand of pure.
-                sb.AppendFormat((double)(float)value != (double)value ? "pure:{0}:WideInt|" : "pure:{0}|", value);
+                if (value > 9007199254740992L || value < -9007199254740992L)
+                    sb.AppendFormat("pureLong:{0}|", value);
+                else
+                    sb.AppendFormat((double)(float)value != (double)value ? "pure:{0}:WideInt|" : "pure:{0}|", value);
             }
             else if (select != null)
             {
