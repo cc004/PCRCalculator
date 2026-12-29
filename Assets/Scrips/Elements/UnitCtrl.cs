@@ -7348,11 +7348,13 @@ this.updateCurColor();
         {
             for (eAbnormalState eAbnormalState = eAbnormalState.GUARD_ATK; eAbnormalState < eAbnormalState.NUM; ++eAbnormalState)
             {
-                if (IsAbnormalState(eAbnormalState))
+                if (IsAbnormalState(eAbnormalState) && !CanOverlapAbnormalState(eAbnormalState))
                     EnableAbnormalState(eAbnormalState, false);
             }
             overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Clear();
             overlapAbnormalStateIndexList[eAbnormalState.HASTE_OVERLAP].Clear();
+            overlapAbnormalStateIndexList[eAbnormalState.HASTE].Clear();
+            overlapAbnormalStateIndexList[eAbnormalState.SLOW].Clear();
             damageByBehaviourDictionary.Clear();
             this.overwriteSpeedData.Clear();
             foreach (eStateIconType key in ChargeEnergyByReceiveDamageDictionary.Keys)
@@ -7401,6 +7403,8 @@ this.updateCurColor();
             ClearKnightGuard();
             ClearGuts();
             ClearAwe();
+            OnSetBuffForEnchantTrigger = null;
+            OnGiveCriticalDamage = null;
             AccumulativeDamageDataDictionary.Clear();
             AccumulativeDamageSourceDataDictionary.Clear();
             AccumulativeDamageDataForAllEnemyDictionary.Clear();
@@ -7421,7 +7425,14 @@ this.updateCurColor();
                     OnChangeState.Call(this, data.IconType, false);
                 }
             }
-
+            foreach (var pair in conditionExSkillDictionary)
+            {
+                foreach (var skill in pair.Value)
+                    skill.DeleteIcon(this);
+            }
+            foreach (UnitCtrl tauntTarget in TauntTargetList)
+                tauntTarget.EnableAbnormalState(eAbnormalState.TAUNT, false);
+            TauntTargetList.Clear();
         }
         public void ClearAwe()
         {
