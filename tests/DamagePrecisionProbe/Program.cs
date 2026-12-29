@@ -207,6 +207,10 @@ try
     Check(Eval("pure:16777216|pure:1|add:0:1") == 16777216, "legacy intermediate");
     Check(Eval("pure:16777217:WideInt") == 16777217, "wide literal");
     Check(Eval("pure:-16777217:WideInt|pure:16777216|add:0:1") == -1, "wide intermediate");
+    Check(Eval("pure:7000001|pure:1399999999:WideInt|mulLong:0:1|pure:1400000199:WideInt|divLong:2:3") == 6999999,
+        "keep the exact product beyond Double precision until integer division");
+    Check(Eval("pureLong:9007199254740993|pure:9007199254740992:WideInt|subLong:0:1") == 1,
+        "integer literals retain the low bit beyond 2^53");
     Check(Eval("pure:2147483649:WideInt|ceil:0:ReverseLong") == 2147483649, "wide reverse");
 }
 finally
