@@ -80,10 +80,10 @@ namespace Elements
                     {
                         EffectType = (ExConditionPassiveData.eEffectType)actionParameter.ActionDetail2,
                         LimitNum = actionParameter.ActionDetail3,
-                        HitRate = (float)((float)actionParameter.Value[eValueNumber.VALUE_1] + actionParameter.Value[eValueNumber.VALUE_2] * (float)(int)Owner.Level),
+                        HitRate = (float)((double)actionParameter.Value[eValueNumber.VALUE_1] + (double)actionParameter.Value[eValueNumber.VALUE_2] * (int)Owner.Level),
                         Value = actionParameter.Value[eValueNumber.VALUE_3],
                         CoolTime = coolTime,
-                        IconType = (eStateIconType)(int)actionParameter.Value[eValueNumber.VALUE_5]
+                        IconType = (eStateIconType)BattleUtil.DoubleToInt((double)actionParameter.Value[eValueNumber.VALUE_5])
                     });
                 }
             }

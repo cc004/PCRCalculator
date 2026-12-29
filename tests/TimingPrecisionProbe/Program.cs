@@ -367,6 +367,19 @@ try
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     Check(((Skill)skillField.GetValue(ex)!).ActionParameters.Single().KnockAnimationCurve == null,
         "headless EX action does not reuse a previous asset");
+
+    typeof(UnitCtrl).GetProperty("Level")!.SetValue(unit, 350);
+    main.SkillActionDic[7] = new PCRCaculator.SkillAction
+    {
+        actionid = 7, type = (int)eActionType.EX_CONDITION_PASSIVE, target_range = 1,
+        details = new[] { (int)eExSkillCondition.DODGE, 0, 1 },
+        values = new[] { .01d, .0001d, 0d, 0d, Math.BitDecrement(10d), 0d, 0d }
+    };
+    ex.Initialize(1, unit, exController, BattleManager.Instance);
+    var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
+    Check(BitConverter.SingleToInt32Bits(passive.HitRate) == 0x3D3851EC && !(0.045f > passive.HitRate),
+        "EX passive keeps double precision until storing the rate");
+    Check((int)passive.IconType == 10, "EX passive icon corrects the double immediately below ten");
 }
 finally
 {
