@@ -9871,27 +9871,26 @@ this.updateCurColor();
             {
                 DoubleWithEx total = (DoubleWithEx)_totalDamageForLogBarrier;
                 if (!battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                    ApplyLogBarrier();
                 if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ATK_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ATK_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ATK_BARRIR);
                 else if (_damageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_MGC_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_MGC_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_MGC_BARRIR);
                 if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                {
-                    ApplyLogBarrier(GetAbnormalStateMainValue(eAbnormalStateCategory.LOG_ALL_BARRIR),
-                        GetAbnormalStateSubValue(eAbnormalStateCategory.LOG_ALL_BARRIR));
-                }
+                    ApplyLogBarrier(eAbnormalStateCategory.LOG_ALL_BARRIR);
                 if (battleManager.NewAllLogBarrierEnabled)
-                    ApplyLogBarrier(battleManager.allLogBarrierEffectValue, battleManager.allLogBarrierStartValue);
+                    ApplyLogBarrier();
 
-                void ApplyLogBarrier(double effect, double start)
+                void ApplyLogBarrier(eAbnormalStateCategory? category = null)
                 {
+                    double start = category.HasValue ? GetAbnormalStateSubValue(category.Value) : battleManager.allLogBarrierStartValue;
+#if DONT_USE_EX
+                    if (!((double)total > start)) return;
+#else
+                    // A replay can cross the threshold even if the sampled hit did not.
+                    if (total.IsConstant && !((double)total > start)) return;
+#endif
+                    double effect = category.HasValue ? GetAbnormalStateMainValue(category.Value) : battleManager.allLogBarrierEffectValue;
                     var ratio = LogBarrierRatio(total, start, effect);
                     total *= ratio;
                     num *= ratio;
@@ -9942,14 +9941,14 @@ this.updateCurColor();
             if (_isIgnoreTalentBonusForRatioSlip)
                 return 100.0;
 
-            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION?.Contains(_actionType) ?? false)
+            if (!SkillDefine.TALENT_CONSIDER_DAMAGE_ACTION.Contains(_actionType))
                 return 100.0;
 
             if (_targetIncludeMyTeam)
                 return 100.0;
 
-            // if (battleManager == null || !battleManager.IsReleasedKnightEnhance)
-            //     return 100.0;
+            if (!battleManager.IsReleasedKnightEnhance)
+                return 100.0;
 
             if (_source == null || _target == null)
                 return 100.0;
@@ -10105,29 +10104,34 @@ this.updateCurColor();
             if (_damageData.Source != null && _damageData.ActionType != eActionType.DESTROY && _damageData.ActionType != eActionType.ATTACK_FIELD && (_skill == null || _skill.IsLifeStealEnabled))
             {
                 long lifeSteal = _damageData.LifeSteal;
-                long skillLifeSteal = 0;
-                bool flag3 = _skill != null && (_damageData.ActionType == eActionType.ATTACK || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
-                if (flag3)
-				{
-					skillLifeSteal = _skill.LifeSteal;
-					lifeSteal += skillLifeSteal;
-				}
+                int skillLifeSteal = 0;
+                bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                if (split)
+                {
+                    skillLifeSteal = _skill.LifeSteal;
+                    lifeSteal = unchecked(lifeSteal + skillLifeSteal);
+                }
                 if (lifeSteal > 0)
                 {
-                    LongWithEx num2 = num1 * (LongWithEx)lifeSteal / (LongWithEx)(lifeSteal + Level + 100);
-                    LongWithEx num3 = 0;
+                    StatAmount baseRecovery = unchecked((StatAmount)num1 * (StatAmount)lifeSteal)
+                        / (StatAmount)unchecked(lifeSteal + Level + 100L);
+                    StatAmount skillRecovery = 0;
+                    if (split)
+                    {
+                        ReductionAmount amount = (ReductionAmount)baseRecovery;
+                        skillRecovery = BattleUtil.DoubleToLongReverseTruncate(
+                            (double)skillLifeSteal * amount / (double)unchecked(_damageData.LifeSteal + skillLifeSteal));
+                        baseRecovery = BattleUtil.DoubleToLongReverseTruncate(
+                            (double)_damageData.LifeSteal * amount / (double)unchecked(_damageData.LifeSteal + skillLifeSteal));
+                    }
 #if DONT_USE_EX
-                    if (num2 != 0)
+                    if ((skillRecovery | baseRecovery) != 0)
 #else
-                    if (!num2.StrictlyEquals(0))
+                    if (!skillRecovery.StrictlyEquals(0) || !baseRecovery.StrictlyEquals(0))
 #endif
-                    {   //_damageData.Source.SetRecovery(num2, _damageData.DamageType == DamageData.eDamageType.MGC ? UnitCtrl.eInhibitHealType.MAGIC : UnitCtrl.eInhibitHealType.PHYSICS, _damageData.Source, false, _isUnionBurstLifeSteal: this.battleManager.BlackOutUnitList.Contains(_damageData.Source));
-                        if (flag3)
-                        {
-                            num3 = BattleUtil.DoubleToLongReverseTruncate((DoubleWithEx)num2 * (double)skillLifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
-                            num2 = BattleUtil.DoubleToLongReverseTruncate((DoubleWithEx)num2 * (double)_damageData.LifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
-                        }
-                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, true, _skill, _damageData.Source.GetHealDownValue(), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
+                    {
+                        _damageData.Source.SetRecovery(baseRecovery, skillRecovery, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, true, _skill, _damageData.Source.GetHealDownValue(), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
                     }
                 }
             }
@@ -10569,11 +10573,10 @@ this.updateCurColor();
                 // }
                 a *= t;
             }
-            bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
             DoubleWithEx totalForBarrier = a;
             ReductionAmount b = a;
 
-            if (usesSegmentSnapshot)
+            if (_damageData.ActionType == eActionType.ATTACK)
             {
                 a = (ReductionAmount)_damageData.LogBarrierExpectedDamage;
                 b = (ReductionAmount)_damageData.LogBarrierExpectedDamageForEnergyCalc;
@@ -10592,7 +10595,8 @@ this.updateCurColor();
             }
 
             bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
-            if (!ignore_damage_cut_action && IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE))
+            bool cutAllDamage = IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE);
+            if (cutAllDamage && !ignore_damage_cut_action)
             {
                 double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / -100d + 1d;
                 a *= rate;
@@ -10642,7 +10646,7 @@ this.updateCurColor();
             if (_hasEffect)
                 OnDamageForUIShake.Call();
 
-            if (usesSegmentSnapshot)
+            if (_damageData.ActionType == eActionType.ATTACK)
                 isNoDamageByResist = _damageData.LogBarrierExpectedIsNoDamageByResist;
             else
             {
@@ -10691,6 +10695,7 @@ this.updateCurColor();
                 b *= talentDamageRate;
             }
 
+            bool usesSegmentSnapshot = _damageData.ActionType == eActionType.ATTACK;
             bool logTarget = usesSegmentSnapshot ||
                 _damageData.ActionType == eActionType.SLIP_DAMAGE ||
                 _damageData.ActionType == eActionType.CONTINUOUS_ATTACK ||
@@ -10761,17 +10766,20 @@ this.updateCurColor();
 #if DONT_USE_EX
             var num5 = Math.Min(a, limit);
             b = Math.Min(b, limit);
-            var limitDamage = _damageData.LimitDamageFunc;
+            if (_damageData.LimitDamageFunc != null)
+            {
+                num5 = _damageData.LimitDamageFunc(num5);
+                b = _damageData.LimitDamageFunc(b);
+            }
 #else
             var num5 = a.Min(limit);
             b = b.Min(limit);
-            var limitDamage = _damageData.LimitDamageWithEx;
-#endif
-            if (limitDamage != null)
+            if (_damageData.LimitDamageWithEx != null)
             {
-                num5 = limitDamage(num5);
-                b = limitDamage(b);
+                num5 = _damageData.LimitDamageWithEx(num5);
+                b = _damageData.LimitDamageWithEx(b);
             }
+#endif
 
             if (CurrentState == ActionState.DIE)
             {

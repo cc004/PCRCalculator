@@ -72,12 +72,26 @@ void CheckInvertedHeal()
         newGlobal.SetValue(battle, false);
         battle.isReleaseSlipDamageLogBarrier = false;
         BarrierHit(69, 1.386d); // Legacy attacks bypass IgnoreLogBarrier.
+        snapshot.IgnoreDef = true;
+        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
+        BarrierHit(100, 2d); // The two initial snapshots survive, but the new action bypasses the legacy barrier.
+        unit.OnDamageForUIShake = null;
+        snapshot.ActionType = eActionType.ATTACK;
         battle.isReleaseSlipDamageLogBarrier = true;
         BarrierHit(100, 2d);
         snapshot.IgnoreLogBarrier = false;
         BarrierHit(69, 1.386d);
         newGlobal.SetValue(battle, true);
         BarrierHit(138, 2.079d);
+
+        var weakness = typeof(UnitCtrl).GetMethod("calcTalentWeaknessPercent", hidden)!
+            .CreateDelegate<Func<eActionType, bool, UnitCtrl, BasePartsData, bool, double>>(unit);
+        var caster = new UnitCtrl { TalentIds = new() { 1 } };
+        var part = new BasePartsData { talentWeaknessPercent = new() { [1] = 150 } };
+        Check(weakness(eActionType.ATTACK_FIELD, false, caster, part, false) == 150d, "knight enhancement enabled");
+        battle.IsReleasedKnightEnhance = false;
+        Check(weakness(eActionType.ATTACK_FIELD, false, caster, part, false) == 100d, "knight enhancement disabled");
+        battle.IsReleasedKnightEnhance = true;
 
         unit.TranscendDamageListForSkillAction.Clear();
         snapshot.ActionType = eActionType.ATTACK_FIELD;

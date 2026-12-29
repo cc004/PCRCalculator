@@ -33,6 +33,8 @@ static class DodgeAndUpperLimitCheck
             CheckDodgeEnergyDefense();
             CheckRatioAndReference();
             CheckTriggeredCounter();
+            CheckLimitDamageReread();
+            CheckLifeStealSplit();
             CheckDamageReplay();
             CheckFieldReplay();
         }
@@ -388,6 +390,52 @@ static class DodgeAndUpperLimitCheck
         Check((double)prepared[eValueNumber.VALUE_1] == 16_777_217.125d &&
             (double)prepared[eValueNumber.VALUE_3] == 1.03076171875d,
             "upper-limit level values retain double precision through the real skill value reader");
+    }
+
+    private static void CheckLimitDamageReread()
+    {
+        var battle = NewBattle(1d);
+        var target = NewUnit(battle);
+        target.DummyPartsData = new DodgePart(target, 0);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        var hit = new DamageData
+        {
+            Source = target, Target = target.DummyPartsData, ActionType = eActionType.RATIO_DAMAGE,
+            Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true
+        };
+        int first = 0, replacement = 0;
+        hit.LimitDamageFunc = hp =>
+        {
+            ++first;
+            hit.LimitDamageFunc = tp => { ++replacement; return 30d; };
+            return 80d;
+        };
+        target.SetDamage(hit, false, 0, _skill: new Skill());
+        Check(first == 1 && replacement == 1, "the HP callback can replace the damage TP callback");
+        Check(InitialHp - target.Hp == 80 && (double)target.Energy == 3d, "HP and TP use separate limits");
+    }
+
+    private static void CheckLifeStealSplit()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        var target = NewUnit(battle);
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { source, target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(source, (LongWithEx)(InitialHp - 100));
+        source.DummyPartsData = new BasePartsData { Owner = source };
+        target.DummyPartsData = new DodgePart(target, 0);
+        var skill = new Skill { LifeSteal = 1 };
+        var hit = new DamageData
+        {
+            Source = source, Target = target.DummyPartsData, ActionType = eActionType.RATIO_DAMAGE,
+            Damage = 100, LifeSteal = 1, IgnoreDef = true, IgnoreLogBarrier = true
+        };
+        target.SetDamage(hit, false, 0, _skill: skill, _energyAdd: false);
+        // 100 * 2 / 102 truncates to 1. Each half rounds away from zero independently.
+        Check((long)source.Hp == InitialHp - 98 && (long)skill.AccumulatedLifeSteal == 1,
+            "only the base share enters attenuation after splitting the integer recovery");
     }
 
     private static void CheckDamageReplay()
