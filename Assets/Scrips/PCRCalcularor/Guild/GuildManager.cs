@@ -3556,23 +3556,11 @@ namespace PCRCaculator.Guild
         /// </summary>
         public void CalcTalentFormationBonus(bool isBattle = false)
         {
-            // 如果未开启"骑士增强"功能，则直接返回
-            // if (!_IsReleasedKnightEnhance)
-            //     return;
-
-            // 创建一个字典来统计每个天赋ID的出现次数
-            Dictionary<int, int> talentCountDict = new Dictionary<int, int>();
-            // List<int> talentIds = new List<int>();
-            // 遍历当前我方编队中的所有单位
-            var unitList = SettingData.GetCurrentPlayerGroup().playerData.playrCharacters;
-            if (isBattle)
-            {
-                unitList = MyGameCtrl.Instance.tempData.playerList;
-            }
-            for (int i = 1; i <= 5; i++)
-            {
-                talentCountDict[i] = 0;
-            }
+            UnitTalentFormationBonusDictionary.Clear();
+            var talentCountDict = new Dictionary<int, int>();
+            var unitList = isBattle
+                ? MyGameCtrl.Instance.tempData.playerList
+                : SettingData.GetCurrentPlayerGroup().playerData.playrCharacters;
             if (unitList != null)
             {
                 for (int i = 0; i < unitList.Count; i++)
@@ -3599,20 +3587,10 @@ namespace PCRCaculator.Guild
                 }
             }
 
-            // 遍历统计好的天赋次数字典
             foreach (var pair in talentCountDict)
-            {
-                int talentId = pair.Key;
-                int count = pair.Value;
-
-                long bonus = 0;
-                bonus = GetTalentBonusPermyriad(talentId, count, isBattle);
-                if (UnitTalentFormationBonusDictionary != null)
-                {
-                    UnitTalentFormationBonusDictionary[talentId] = bonus;
-                }
-            }
+                UnitTalentFormationBonusDictionary[pair.Key] = GetTalentBonusPermyriad(pair.Key, pair.Value, isBattle);
         }
+
         public long GetTalentBonusPermyriad(int talentId, int count, bool isBattle = false) // present
         {
             var bossId = isBattle ? MyGameCtrl.Instance.tempData.guildEnemy[0].enemy_id : selectedBossEnemyids[0];

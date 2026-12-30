@@ -27,8 +27,8 @@ namespace PCRCaculator.SQL
 
         public long GetTalentBonusPermyriad(int talentId, int count)
         {
-            if (count <= 0 || Formation == null) return 0;
-            return Formation.formation_bonus_values[talentId - 1][Math.Min(count, 5) - 1];
+            var bonusValueList = Formation.formation_bonus_values[talentId - 1];
+            return bonusValueList[Math.Min(count, 5) - 1];
         }
     }
 
