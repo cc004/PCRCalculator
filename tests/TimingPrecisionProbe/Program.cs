@@ -543,6 +543,14 @@ try
         Check(enemy.RespawnPos == BattleDefine.GetUnitRespawnPos(i, true), $"arena slot {i}");
         place(enemy, enemy.RespawnPos);
         Check(enemy.transform.localPosition.x == 560f + i * 200f, $"arena opening X {i}");
+        float slotY = enemy.transform.localPosition.y;
+        enemy.IsBonusEnemy = true;
+        place(enemy, enemy.RespawnPos);
+        var spawn = enemy.transform.localPosition;
+        Check(spawn.x == 1500f && spawn.y == slotY && spawn.z == 0f,
+            $"bonus enemy keeps its slot height at fixed X {i}");
+        enemy.IsBonusEnemy = false;
+        place(enemy, enemy.RespawnPos);
     }
 
     manager.BossUnit = manager.EnemyList[0];
