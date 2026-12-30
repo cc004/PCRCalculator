@@ -4167,52 +4167,36 @@ this.updateCurColor();
         {
             if (_target.IsPartsBoss)
                 return judgeFrontAreaTargetForBossParts(_target, _distance);
-            double x = lossyx;
-            float _a = (float)((_target.transformCache.positionX - transformCache.positionX) / FixedTransform.DIGID * m00 / x);
-            var num = (_target.BodyWidth + BodyWidth) * 0.5;
-            /*
-            if (this.UnitId == 209000 && _target.UnitId == 180501)
-            {
-                File.AppendAllText(@"D:\rnd.log", $"[{BattleHeaderController.CurrentFrameCount}] " +
-                                                  $"target={_target.transformCache.positionX / FixedTransform.DIGID * m00 / x}, " +
-                                                  $"source={transformCache.positionX / FixedTransform.DIGID * m00 / x}, " +
-                                                  $"distance={_a}\n");
-            }*/
-            if (IsLeftDir)
-            {
-                var _b1 = (float)(-_distance - num);
-                var _b2 = (float)(num);
-                return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this) &&
-                    (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this));
-            }
-            else
-            {
-                var _b1 = (float)(- num);
-                var _b2 = (float)( _distance + num);
-                return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this) &&
-                    (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this));
-            }
+            float scale = transform.parent == null ? lossyx : transform.parent.lossyScale.x;
+            float offset = _target.transform.position.x / scale - transform.position.x / scale;
+            float halfWidth = (_target.BodyWidth + BodyWidth) * 0.5f;
+            float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
+            float right = halfWidth + (IsLeftDir ? 0f : _distance);
+            return (offset >= left && offset <= right || BattleUtil.Approximately(offset, left) || BattleUtil.Approximately(offset, right)) &&
+                (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) &&
+                !_target.IsPhantom && !_target.JudgeIsEtherialization(this) && !_target.IsStealth &&
+                (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this);
         }
 
         private bool judgeFrontAreaTargetForBossParts(UnitCtrl _target, float _distance)
         {
             for (int index = 0; index < _target.BossPartsListForBattle.Count; ++index)
             {
-                PartsData partsData = _target.BossPartsListForBattle[index];
-                float _a = _target.transform.localPosition.x + partsData.PositionX - transform.localPosition.x;
-                float bodyWidthValue = partsData.BodyWidthValue;
-                if (partsData.GetTargetable())
-                {
-                    float num = bodyWidthValue + BodyWidth;
-                    float _b1 = (float)((IsLeftDir ? -(double)_distance : 0.0) - num * 0.5);
-                    float _b2 = (float)((IsLeftDir ? 0.0 : _distance) + num * 0.5);
-                    if ((_a >= (double)_b1 && _a <= (double)_b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) && (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && !_target.IsPhantom)
-                        return true;
-                }
+                PartsData part = _target.BossPartsListForBattle[index];
+                if (part.GetTargetable() && judgePartsInDistance(_target, _distance, part))
+                    return true;
             }
             return false;
+        }
+
+        private bool judgePartsInDistance(UnitCtrl _target, float _distance, PartsData _data)
+        {
+            float offset = _target.transform.localPosition.x + _data.PositionX - transform.localPosition.x;
+            float halfWidth = (_data.BodyWidthValue + BodyWidth) * 0.5f;
+            float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
+            float right = halfWidth + (IsLeftDir ? 0f : _distance);
+            return (offset >= left && offset <= right || BattleUtil.Approximately(offset, left) || BattleUtil.Approximately(offset, right)) &&
+                (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && !_target.IsPhantom;
         }
 
         public bool IsTauntState()
@@ -4308,24 +4292,12 @@ this.updateCurColor();
                 }
             }
 
-            //var test = false;
+            IsTauntSourceInSearchArea = _tauntSource is PartsData part
+                ? judgePartsInDistance(part.Owner, _distance, part)
+                : _tauntSource != null && judgeFrontAreaTarget(_tauntSource.Owner, _distance);
 
             if (_distance == lastSearchDistance && !battleManager.PositionChanged(ref skillTargetCacheKey))
                 return;
-                //test = true;
-            /*
-            var t1 = TargetEnemyList.ToList();
-            var t2 = targetPlayerList.ToList();
-            */
-
-            if (_tauntSource != null)
-            {
-                IsTauntSourceInSearchArea = judgeFrontAreaTarget(_tauntSource.Owner, _distance);
-            }
-            else
-            {
-                IsTauntSourceInSearchArea = false;
-            }
 
             TargetEnemyList.Clear();
             targetPlayerList.Clear();

@@ -149,6 +149,14 @@ internal static class WalkTargetCheck
             part.AttachmentNamePairList.Clear();
             part.IsBreak = true;
             Check(part.GetTargetable(), "breaking a part without an attachment keeps it targetable");
+            var farPart = new PartsData { Owner = near, PositionX = 300f };
+            near.BossPartsListForBattle.Add(farPart);
+            var tauntInRange = typeof(UnitCtrl).GetProperty("IsTauntSourceInSearchArea", Hidden)!;
+            actor.UpdateAttackTargetImpl(farPart);
+            Check(!(bool)tauntInRange.GetValue(actor)! && actor.TargetEnemyList.Contains(near),
+                "a nearer part cannot satisfy the taunting part's distance check");
+            actor.UpdateAttackTargetImpl(part);
+            Check((bool)tauntInRange.GetValue(actor)!, "changing taunting parts without moving updates range");
             near.BossPartsList.Clear();
             near.BossPartsListForBattle.Clear();
 
@@ -186,6 +194,13 @@ internal static class WalkTargetCheck
             ally.SetLocalPosX(700);
             actor.UpdateAttackTargetImpl(null);
             Check(shouldWalk(), "a visible ally outside the search area still counts");
+
+            actor.transform.positionX = 100001;
+            near.transform.positionX = 100002;
+            var inRange = typeof(UnitCtrl).GetMethod("judgeFrontAreaTarget", Hidden)!
+                .CreateDelegate<Func<UnitCtrl, float, bool>>(actor);
+            Check(!inRange(near, 0.01f) && inRange(near, 0.01001f),
+                "subtract the separately rounded world coordinates");
         }
         finally
         {
