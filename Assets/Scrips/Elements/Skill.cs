@@ -95,6 +95,7 @@ namespace Elements
         public bool IsModeChange { set; get; }
         [JsonIgnore]
         public int DefeatEnemyCount { get; set; }
+        public bool IsDefeatNumberCountSubscribed { get; set; }
         [JsonIgnore]
         public bool DefeatByThisSkill { get; set; }
         [JsonIgnore]

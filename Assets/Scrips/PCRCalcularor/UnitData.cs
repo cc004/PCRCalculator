@@ -160,7 +160,7 @@ namespace PCRCaculator
                 MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
             if (unitId <= 200000 && unit.uniqueEq2Lv >= 0)
                 MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(unit.unitId, out second);
-            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
+            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv, unit.uniqueEqPlus);
         }
 
         public UnitRarityData() { }
@@ -1422,25 +1422,31 @@ namespace PCRCaculator
 
             if (rarity >= 5) { skills[3] = EXskill_ev; }
             if (rarity == 6 && UB_ev != 0) { skills[0] = UB_ev; }
-            if (isUnitEquipPlus)
+            if (isUnitEquipPlus && skill_1_rev != 0)
             {
-                skills[1] = skill_1_ev == 0 ? skills[1] : skill_1_ev;
+                skills[1] = skill_1_rev;
             }
             else if (isUnitEquip)
             {
                 skills[1] = skill_1_ev == 0 ? skills[1] : skill_1_ev;
             }
-            if (isUnitEquip2Plus)
-            {
-                skills[2] = skill_2_ev == 0 ? skills[2] : skill_2_ev;
-            }
-            else if (isUnitEquip2)
+            if (isUnitEquip2)
             {
                 skills[2] = skill_2_ev == 0 ? skills[2] : skill_2_ev;
             }
 
-            if (SPskill_1 > 0) skills.Add(SPskill_1);
-            if (SPskill_2 > 0) skills.Add(SPskill_2);
+            int sp1 = SPskill_1;
+            if (SPskill_1_rev != 0 && skill_1_rev != 0 && isUnitEquipPlus && unitData.skillLevel[1] != 0)
+                sp1 = SPskill_1_rev;
+            else if (SPskill_1_ev != 0 && skill_1_ev != 0 && isUnitEquip && unitData.skillLevel[1] != 0)
+                sp1 = SPskill_1_ev;
+            int sp2 = SPskill_2;
+            if (SPskill_2_rev != 0 && skill_2_rev != 0 && isUnitEquip2Plus && unitData.skillLevel[2] != 0)
+                sp2 = SPskill_2_rev;
+            else if (SPskill_2_ev != 0 && skill_2_ev != 0 && isUnitEquip2 && unitData.skillLevel[2] != 0)
+                sp2 = SPskill_2_ev;
+            if (sp1 > 0) skills.Add(sp1);
+            if (sp2 > 0) skills.Add(sp2);
 
             return skills.ToArray();
         }

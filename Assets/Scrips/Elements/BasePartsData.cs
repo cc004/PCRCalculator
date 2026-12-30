@@ -48,6 +48,8 @@ namespace Elements
 
         protected BattleManager battleManager { get; set; }
 
+        public List<long> UbFollowUpDamage { get; } = new List<long>();
+
         public int UbAttackHitCount { get; set; }
 
         public bool PassiveUbIsMagic { get; set; }
@@ -202,10 +204,20 @@ namespace Elements
 
         public bool JudgeShowTotalDamage() => UbAttackHitCount >= 2 && TotalDamage != 0;
 
+#if UNITY_5_3_OR_NEWER
+        public void ShowFollowUpDamage(UnitCtrl _sourceUnit)
+        {
+            foreach (long damage in UbFollowUpDamage)
+                Owner.UIManager.SetDamageNumber(GetPosition(), damage,
+                    PassiveUbIsMagic ? eDamageType.MGC : eDamageType.ATK, PCRCaculator.Battle.eDamageEffectType.NORMAL);
+        }
+#endif
+
         public void ResetTotalDamage()
         {
             TotalDamage = 0;
             UbAttackHitCount = 0;
+            UbFollowUpDamage.Clear();
         }
 
         public virtual void SetBuffDebuff(

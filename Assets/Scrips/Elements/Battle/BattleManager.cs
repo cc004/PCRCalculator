@@ -249,7 +249,6 @@ namespace Elements.Battle
         //private ISingletonNodeForInstanceEditing battleManagerNode;
         private bool isValid = true;
         //private StoryBattleData storyBattleDataPrefab;
-        public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
         public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
@@ -2549,6 +2548,27 @@ namespace Elements.Battle
             set;
         }
 
+#if UNITY_5_3_OR_NEWER
+        private void showFollowUpDamage(UnitCtrl sourceUnit)
+        {
+            foreach (UnitCtrl target in BlackoutUnitTargetList)
+            {
+                if (target.IsPartsBoss)
+                {
+                    foreach (PartsData part in target.BossPartsListForBattle)
+                        if (part.UbFollowUpDamage.Count > 0)
+                            part.ShowFollowUpDamage(sourceUnit);
+                }
+                else
+                {
+                    BasePartsData part = target.GetFirstParts(true);
+                    if (part.UbFollowUpDamage.Count > 0)
+                        part.ShowFollowUpDamage(sourceUnit);
+                }
+            }
+        }
+#endif
+
         public void OnBlackOutEnd(UnitCtrl FNHGFDNICFG, bool ADJGECMDGDK = false)
         {
             if (FNHGFDNICFG == HBDACBKGHIK)
@@ -2562,6 +2582,9 @@ namespace Elements.Battle
             ChargeSkillTurn = eChargeSkillTurn.NONE;
             if (!skipping)
             {
+#if UNITY_5_3_OR_NEWER
+                showFollowUpDamage(FNHGFDNICFG);
+#endif
                 for (int i = 0; i < BlackOutUnitList.Count; ++i)
                     BlackOutUnitList[i].ShowLifeStealNum();
             }
@@ -6331,7 +6354,7 @@ namespace Elements.Battle
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
                     parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
-                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
+                        _summonData.Owner.MainSkill1EvolutionType, _summonData.Owner.MainSkill2EvolutionType);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 

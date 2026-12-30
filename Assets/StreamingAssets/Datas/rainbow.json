@@ -1528,6 +1528,26 @@
     "65a23932d5917698f778385787ea92b595141fbf7f8db53b77e499778293be0e": "detail_boss_bg_height",
     "8c4064699a7de71b429b79a4f64acf56f5d936e0157d1440b62bf43271af3123": "detail_bg_position"
   },
+  "v1_0143ecc1c9abce6c2cc6fc768922edac53d18bdbbc2dd59a549371ef4d3afdfb": {
+    "--table_name": "seasonpass_mission_data",
+    "d7349e4688dd2b072ffe13c1c46745f99a9b110690b4750b11068547016a0276": "seasonpass_mission_id",
+    "fa88b94dbceabb38e88ec538682501dd90e957e8310df788580cbf73c58315c0": "mission_type",
+    "7751df413cfc882c45ffa0bda601de058d8035ea75a439bce34bf03e0e449923": "disp_group",
+    "a40c8e5538100c661ce7a62d43bf34536e0f98b6684ef13961185bebb0dc8cc8": "category_icon",
+    "48b1f4492c99a299c02d86abf466755c13e9cf13cdc647edf3089b71c2d1069c": "description",
+    "a93efffbb7a026f9d0299a3bd14d013b8888c2f70304895833c855a8980b3569": "mission_condition",
+    "7e3c627135542611fc7a17fc78f6ec0c8981d37f2e0e416de26811d84a737663": "condition_value_1",
+    "27a78c51ffc903ee17a8278c37da75cc31d6259192ef5cd0ded516903163cd11": "condition_value_2",
+    "49f3e214fa7b219db8234e05dee5b22c0f848c0ec810a0e2640d80158e980bb4": "condition_value_3",
+    "a5ddbff63dc13d9764e3e3413a61f942570fef8e149938ebd2628b49a5ade97c": "condition_value_4",
+    "b20b35fce5368b7b5ddb82acd4930d174b54b465e7021b344b2900a52a1e8e38": "condition_value_5",
+    "8c5832e0f10efd57392a297ad7b4028aa8061287c1a33bd46d82e3e6e5fb4330": "condition_num",
+    "db459ab6d7d1a3bb2428fb63157a703c2a6af4acd13c6f6b393b30828e803ed5": "mission_reward_id",
+    "8172ae138e4d9963f1522f8cb8fa4985168b1d366b1477463e6a3cabe74001df": "system_id",
+    "258b2e44f94f134f99d97c082ca01922e78163fc6f81bdcbf478836a9bde24d0": "event_id",
+    "90cc2be31a9ea6975a0f3d6bc41ccf670d7e20b01b1ef23fcfd60461c587d90a": "start_time",
+    "a722aef67ac3ed3e115b652b6f754e6b65cd9dde062ee20fc7159ded62e203ac": "end_time"
+  },
   "v1_01473db802ffd3e43fea56ea75d9cf1f16ad42b6371df0a82a2eb124d42dcf1b": {
     "--table_name": "exceed_level_stage",
     "80ed765db6572c0ac17d0f04b27feefc51a37f87791d1d33b6c10ee3f97f2dee": "exceed_stage",
@@ -76391,6 +76411,8 @@
   },
   "v1_3b49daa2d173954de28f9d0ff6653bd6b21e927dbf3b4bf7145562eeb51b6eed": {
     "--table_name": "empress_sfc_special_adv",
+    "1af33e3dddb93c04e9a31f352498ed696f2658b5e29dcda5592ac0b77c4072d9": "boss_defeat_story_id",
+    "2f3c2c9bf4172cfb87597ae20f93c282112155b668768615b8e53f25c8dd21e6": "new_chapter_story_id",
     "36187886be89537f4328db690ead48b520b46847394693afd2e2c8837005e089": "id",
     "cf5e1c91391e0f3a5e1e03ef1eb9ff9c4f068076b7ae2322faaa5d12a1bd1112": "princess_select_story_id"
   },
@@ -89003,6 +89025,23 @@
     "ec1cfdf256b4ea2576f1f593232d62f6761846bd15ee0dba69a3278a7d4dfaab": "absorb_frame",
     "65eed748a1b296b44e6ff2ac0cd06ce9e86d5078205ca645d306d7fe7b22b76a": "ccc_object_type"
   },
+  "v1_44d52cd501dcf9c29988b709f96df00f40d23031f29b4e3d73a7110d54ccc7fe": {
+    "--table_name": "banner_news",
+    "7195c1bab848888b16be9419f9c4226641fa858f7f26c66ab0ab670c025d9136": "banner_id",
+    "83fb9c653fab7d25884f70253905f81936d6d169f5b2de65df409e15565cc0df": "type",
+    "70cc2ce03acd4814f061d14f6ec3bddb472980bfcaf80a201c64c77c5dc7784d": "system_id",
+    "25668414955451defff2338d74dfc569f7dafa30bc28dd97d30aa6e0498cb286": "gacha_id",
+    "c6e8122940eccf70cd47ac47200baf31bc619d9464b94c7e5053221ca62b13e7": "condition_id",
+    "6d3206e71476530ab0e29f0217db1a3b1b8efe1046b9ab409c58f77a5f0b2246": "priority",
+    "2ba4612f774bf7b66065740c70161d6552781faf8e88487427c09741c2725610": "start_date",
+    "3932af90108629df1bf4d5341848d3ab73f3ea5c040753d269fa01ddd0617653": "end_date",
+    "9917c202d8edde76bec92360a266ae77913142f65a80e57c3fdbaebc5f3118c8": "sub_banner_id_1",
+    "2649ce7dc2363b18d56f0c9bba0194b8f2ebf9ec03fa637f206ed30e3b7c15d2": "is_show_room",
+    "669f217c8eedd9b3299c7bb9e608450c843dddceb5d07007a21e0484d973c7ea": "url",
+    "0ebee5b2c115a0587c1e42701ce01692d6796e76833fc1597c93e5b7621d273d": "show_type",
+    "592354bc9f0676bbecf3f3d523b050bd7243d118f4405c41e44a961d25e3b922": "thumbnail_id",
+    "9787a30872a70c104dfd86705e964c21876fbd794785958dee6e9345d9794161": "poster_id"
+  },
   "v1_44d60276d7267c62eb8fef8ef0e5b0358aac4af035f15ca7f94533c475c1633b": {
     "--table_name": "zodiac_enemy_parameter",
     "1bb05c50a3d4d86128edb6e6ebc7e2f365c35d099c599c6ce29f194c32674230": "level",
@@ -98171,6 +98210,25 @@
     "a7f889fb514db6982d5539a8fa32a615f92825ad65d29d122c243c1bcf16525c": "room_item_id",
     "37078df90eb8464ed0eaa7d1358238250eadc991ef2d39cb130859fb0f388f9e": "grid_height",
     "6a1f05af6e0d94af77efbdce200d577f58708f4701f51a889f1a9e5e7c636842": "unit_id"
+  },
+  "v1_4b8e17d4250796160cec0c35b8c79d172dc99cf221ca7687a1de3cd06eca8850": {
+    "--table_name": "jewel_store_new",
+    "c2f45233ce4650ecca583687e605408e7c211bfc3eb207f11536c158d6aa06cc": "id",
+    "40e548db65e9e10e9ef32eec8b74f25b463cf5e860f81d30b5535c4242d4ba2b": "catagory",
+    "6e0f6d08375101ef5e79dbc91ff736ef88d5f81a4f9329045840fce23d4dccef": "bg",
+    "a9ae7ec6586f293c5366f6626be122f82651ce3b561012347c2b3561e06217f6": "icon_1",
+    "28d318d5c4303621f21a44ac55f20e978b6b93d80436bc2229c4c647ce2efdf1": "icon_2",
+    "36028a2c71aceff0e5796f75560668ed02830de781087ec3aeb836c7af6c0422": "icon_3",
+    "58af1d7f4460c0ce9b26d0ae7a9245c23aa6d133deeac106cc55bc45fa9c407b": "color",
+    "bfafb707b1f696f7df79b62ef6f8f7c6e1279017bfb0775fad9ef0053a78ee66": "text_1",
+    "24730ee7e3a0e037f8a813d485d7e75ea69c607669a256c18305449e5a7bb64e": "text_2",
+    "3130ba856bd4fc2fcd65cec39383ba757df2d06f3dcbf8c36810745169ddf4da": "text_3",
+    "7e64f5b7aba5098288f47ab352650d200241f3a55d148ca7feb7f6691cc6bf69": "item_1",
+    "83f09a46ae9cc2167c26e3597a423f2541f6630efa8193681903633e82f31468": "item_2",
+    "8d1553391a3de86ab5887b2deaea0f533301b310a0d2c359226f078ff3b11fc0": "item_3",
+    "2fe8f6efafcf76c5432d4700700884614e76ec9b8da5c0205dc8b89d8562e0f3": "item_4",
+    "82798ffa6a378cf076e1174c95c0922a18c7bc291d34c81c59c8af9b181af85c": "item_5",
+    "e170f5a991aee01b3a46409606813030eee23e730f377c3d60d77f9709ebc67e": "ext_param"
   },
   "v1_4b9484082092b92130d568b811107bf91a8f8c40d947beeb9ef3d4add6cf0642": {
     "--table_name": "unit_motion_list",
@@ -136748,6 +136806,15 @@
     "b0058ed5678556b8a24ea5de0b7a71c7d4d4360cc566c1850aeea5a70b4d6680": "reward_count_4",
     "be1bdda542e44e3470c04a40eaf8cdd7bd2a491cba8bbb0fa77e4bbe90d741cc": "reward_count_3"
   },
+  "v1_6a54430df91f63006c04ef5b0fbe9098deff1b7430008449e088cfd5f523f9e8": {
+    "--table_name": "total_recharge_reward",
+    "b911fd1bb67469e2ee3a610cc2df713f42c41dcea04e98dfb85120c982f5dc94": "id",
+    "ed9657d6b4314bfef8f782e0b0f8a5d13ea6b34216a667933772dab6154a7684": "mission_reward_id",
+    "ddca49b139b2cd797bf9a8cc2d7dfa458949544e45dbda716ce4f8cdf6896792": "reward_type",
+    "2014f7558c5faa8c9fa296543b459750a4cfb42b1a142701e1ec4b705da64725": "reward_id",
+    "22e93cdd578cc5e496c5c60a789965a7f69d8216e248004e9e3575d6da0e25fe": "reward_num",
+    "282a13f5bf3d43fdfcbd06eef7c29f5db794e6a2fb3ea659deb6cbafda4b4bbd": "schedule_id"
+  },
   "v1_6a546db874b7ddce77191145f5762f1376eb4cc8cc497299f0cb3f86889dc09f": {
     "--table_name": "tdf_schedule",
     "5fed71af7d37d5d01364d6a7ee28aa24aca4d4e17f42a29e9c8636d62fcf7028": "start_time",
@@ -163126,6 +163193,14 @@
     "b8e8cb4e70e35b0da0d4612003129abf54031d178936df3f84e51e7a8bfea805": "start_time",
     "1fabbb0b15720a63c8a4c23b19e9ae464ef3392a1c3277004c5c5d45d3ae2537": "close_story_condition_id"
   },
+  "v1_7dd6c35d6a504524a8689ed61ec757a1776622bde103bc7fdab4af4c4936c159": {
+    "--table_name": "guild_search_rank_range",
+    "4b95845ee966762efaf2ed54d830aaa18348032ad3d7ebd2622d2800153e1d11": "id",
+    "0a61ed4509a75ac359622236a49512e717512b60559bfa34e5dfe898ec79e52e": "sort",
+    "4457b76edfdc51a8b68e7ac515e2ca721ae65d50d5b4e64cd5e5a9b0c1727f9e": "rank_min",
+    "e99a33e3b2fe46d13c183a6509de2f98672b403dae630098b1d3f3f7b9b336e5": "rank_max",
+    "dc0952f7af47fdd54f71040cf88b89f3b69888741165bc5dad145b7b23016a1e": "text"
+  },
   "v1_7ddfeddb73ed2b1b8a386c5aa5d6774a9131932cf2393679de116ec94d1f949f": {
     "--table_name": "dungeon_pattern_battle",
     "e6cf6eb686118017285b5f95ffecdea0ffa7cb33ea8d1c105670acb601e69033": "wave_group_id",
@@ -163814,6 +163889,10 @@
   },
   "v1_7e47787a70ded432b84c59c03b6020d35625126375ef4d399dbadaead293b913": {
     "--table_name": "banner",
+    "39a7d84e54ff2e8bb0160e7b56d18cb23581285b82d2370dc50ace6209302b21": "url",
+    "d6f4d2f95c0735087e0ac02ab383698eb3965efe365bfa8f644d2db3b080fd4a": "show_type",
+    "66b3018aad437a2bf63cecfd3af6bffb89a07b3497676a2e4bd08532b8e3c5c4": "thumbnail_id",
+    "e2403e1d0fd8895cfebc7acf95c7345a67c36a803329e0202b2ddcf99ea9fd64": "poster_id",
     "bc73bcab083250b20dcf1bcd51142eadf80a29d31a61516459543508b26cce01": "sub_banner_id_1",
     "81cf2850176f793c608b8a5b4a0b718c92bb0f9aa09cb216e4459bf321a8486f": "is_show_room",
     "b7c816a2c861743c85298345e9b384fd50172b974dbbd59a085440d1bf5b1c4b": "type",
@@ -181134,6 +181213,15 @@
     "5e2eee041f79c3d985502080cefdb3847abe50bfb7eb751b14ef848be8b152be": "id",
     "f8ab541fc7ae151cfbba411470821fc50431eec4e10386bd360ac357713bcf9a": "bgm_sheet_id"
   },
+  "v1_8c27e2030e3af39898019081b3c50f63d189aa6417309da1aa832db1600c9bad": {
+    "--table_name": "season_pack_item",
+    "8bda5fbb5166a1b19da2d9e3591b9e78ee86ef899580793f074ac4cff0731d20": "id",
+    "20a4a45ecca9bec3d1d74256fbefaab0456600c54598499ea1b4c4ef12967fdd": "item_record_id",
+    "36db8cefef0c3caf78d8938f12fbba889ab86693446c4afd72acd175d394ecca": "give_type",
+    "eb9e0a4d9e643f97b524f8159f71ba6c7a1b47c1f39ab11e602956dde51c1fa9": "item_type",
+    "7be8cdd18362a75545f482bb9e40feaf4b1d056854a94faf699a7fd9bc128d17": "item_id",
+    "a6661a5a0bb99f6fe4c43ffde4e422ec4134f0ba61ab48785a2b710b6301062e": "item_num"
+  },
   "v1_8c2917d75e7ac60abf072da715abe1066f5d455a3c19290c1843b08dbb61e5d6": {
     "--table_name": "shiori_boss",
     "db6a8278d1ded55b6d3a29e01ae97baac800606fa13461086ac5145120bd9f96": "wave_bgm_sheet_id_1",
@@ -194245,6 +194333,12 @@
     "bda96ad8ee9202dc72559df74cb44a069194c7a52bedcb9252309cc87ac7cde6": "action_4",
     "c6762ed2431de8306ecf95016aa902a48e80eb63532c24a30222a2e9e1238ba0": "action_10",
     "74516a5cf391bfe6ff42d1f2d79780912fd1bd5454b4f8b46582783fd818a6dd": "description"
+  },
+  "v1_96b718d294d1bec0b16771abf998dc1a2fcfe6b89c6df8ae592f434a5ccb4ad9": {
+    "--table_name": "global_data",
+    "d75282f7d44d8080f5a7d9dbc7489721b865458c9697a04826816018ee62ad6c": "key_name",
+    "940e901fb03344212e316e73fdb924fd6d2ca32db719721228837b3ddc4fb9a1": "value",
+    "311d0087cb0b5baaf48e3ce2df16350793ba49a3d4a12cc987e007673f93dbc2": "desc"
   },
   "v1_96bbc39eef9f1db26d91283a3f736b53fb83e16579bea59085f69332082b02cf": {
     "--table_name": "fix_lineup_group_set_data",
@@ -220481,6 +220575,15 @@
     "5bb5903fba17587b179a5e35b72d11d033274862c55ec9bbfa1face0ed184739": "condition_value_1",
     "4f0b7ac43ec2ed1bbbcc782b72b23987ce89ee1b91cfca2196813819b77bd10a": "description"
   },
+  "v1_ab0958298cf15b8bc2b163c9d16a3d1afcd0cf89d7862f98f238d4a6d3345fd4": {
+    "--table_name": "total_recharge_mission_data",
+    "6100b4f0cf663ecdf1fc8267c625d4ed214388177550a2bfcdb6e1a8a9da93f0": "mission_id",
+    "335991d4ac5d1da0916690525c8407b3535c9ae2e29322dbcccf2db7d52e3768": "description",
+    "83961dcdfbd8097fcd611b08a418aec16aea289d7cb5ab93ce180aec201541d5": "condition_num",
+    "27a3b8e946e373ef52e38e724890a23d5ceef45b9315fdb82a9b293a0bd14bf9": "disp_order",
+    "174f55586bc270c2b3f87bf26200aa81120f030188be8f566faa951ce4cc8ea6": "mission_reward_id",
+    "67cbe6e34533c7c6a3e4ce5bdba14649ecb20dfea28292816bbe0c06f089fa20": "schedule_id"
+  },
   "v1_ab16d050f6dca042cd3e9106ff783c4b1f46e54c02f328c04ee348a5c2b38852": {
     "--table_name": "mre_schedule",
     "fb99c866a7002e63e7d8c3bfd23d39eedcf3b2b4080aeac8dad083d0daddb22e": "max_raid_hp",
@@ -223972,6 +224075,13 @@
     "865c774c4ae1284104d1a69378a50ea49a3ec6cfaaf73312b23bd03b2fd518bb": "description",
     "239c6818330949efb484953ed9ab3dd9d49e4e0123c570d0e766a3cc9ba98764": "condition_num",
     "231b7272b9fd34ff4a5ad2b31c7f369c502aa1cd0343b5fe9e487b00ae5a22e6": "schedule_id"
+  },
+  "v1_ad97c582c7cb3dcca21b7bac778e6e0c94438a066a2880b69f01c7ff76122ce7": {
+    "--table_name": "total_recharge_schedule",
+    "1ad75ec8a64c5dbddacb6cbbc02cb10d7777da4554c4ee3a821f557057d57ad8": "schedule_id",
+    "02131cc694ecd520119cdbf6f10a2213336801ab4ccf0a3e0688583ed1faa8ee": "start_time",
+    "cf5f4fe3678f43af92806e71592b642d5229394c0e1e1ddcad3f5536aa5db352": "end_time",
+    "9d71843f36e13f8a859974972c3f5e913e576779188bb2b6c9bac619cc584123": "description"
   },
   "v1_ad991bd57dc645c1c80ed8d6efd94ebe4f9b0b4354a7eb724d085504b63706c7": {
     "--table_name": "profile_frame",
@@ -232992,6 +233102,7 @@
   },
   "v1_b453f7f20f758793c65423b63293a351022744acafe0f7ec558cc2f04eb50d36": {
     "--table_name": "sre_schedule",
+    "ef5564d75bc0a5c9b644258e19d794773c66c1a2a6d68705d7cd4c65fc9097d2": "top_bgm_2",
     "9b172ec687cefe44fa1bae3e84cd19506ef551de6ea3700396e3905f32b35081": "close_story_condition_id",
     "a62ed5a4296d5e425742331d999ab88044be5eefdabf3881a879ec19977fb929": "teaser_story_id",
     "87f4f08cff29ac0515ed6d27f8fa27a5392c264ea8a7b0decd490ca827b55308": "close_time",
@@ -233699,6 +233810,14 @@
     "0c44a61dde4d7bbba782018f469a6cf30eeb052f458935f573378419339b2c5d": "param_03",
     "0d4d6e36aa52082c352b3640e7911dabfa85421718b29a8988d170970e4a3022": "param_08",
     "3df2e87e4dd7c78e8137fe66667b71b1f7ca8486c1117fd09820d8c51df7c8bb": "command_id"
+  },
+  "v1_b4bdfe4f1ddf75b079b7bc7858d44a3e1a44dae7959290a9b01700eee7527abd": {
+    "--table_name": "seasonpass_mission_reward_data",
+    "b4ffe4b734f7a65279c63b57d17a7536ad9e1bbaf10bd0c2b6fa4f0d4cdf245f": "id",
+    "50d25e3e2af2510e0c441d1001d5ec72179dc6ed773732e93293f404756f63f1": "mission_reward_id",
+    "3f034dfa134449c481876cd5d92c4aa14f116d99ef65303f017c942f46b0d270": "reward_type",
+    "8b1d428a22f69859366ae7c79d2a696ca37e5dd89c839e2c9e6360ad832dd4a7": "reward_id",
+    "d0be861913d29b2b66b738a38c9ade8ca2f117c514a465563289b76182409c46": "reward_num"
   },
   "v1_b4be0253955930b6514816bbf8808f24109475c5c57ecee77f41728e1e4653cd": {
     "--table_name": "fpc_story_data",
@@ -237833,6 +237952,26 @@
     "a056e4a0fab36df76fd7842f3e0e16ec129ef5e6e6a072c2d7cc73acfe5fecb9": "value",
     "b0c3f890f4edc18d4e29e152f5b1bc65733ab8c82a654370ccfc9cf5b09a1200": "type"
   },
+  "v1_b82317211e906897249a1c24d5ae383cc75f494724635d9b45e10a345ea72549": {
+    "--table_name": "seasonpass_foundation",
+    "cbffc39947e9436895dafc168f4f73a55813567e8a70554fb6e94e2a19df4d1c": "season_id",
+    "4cf7ada144beceef97a31d136268393a9c76b67cac772c322ae227186e2e4b11": "name",
+    "e9ba7bfc339be2428e881d01faec2d746e609e18010818cf819aad19d4ccb62e": "key_jewel_id",
+    "02453f745090e232232ac0485f0a22e84104d3b957e5c22303aa0635daff45d6": "advance_jewel_id",
+    "447dded48c25ecbce7087ade7ddfef8baa0e03254ffa358db22a9f1b91204374": "final_jewel_id",
+    "719ebed939c78cbe669312adebd802edad97ce51ad9657752dc52f7cdb79a9ff": "extra_level",
+    "e8605281702b3d5685d5dfc3eef584352f4af26befe976335a29fe83a06a3abb": "per_level_point",
+    "a4809fe02e1e621caef72b5cbd654364a5c3009a5c051bdd3945fa9f3d76abee": "level_max",
+    "e4ccb74329ed2c9f8222a15e26a1a982d92c0f0157cc09614025fca6e35155cc": "weekly_point",
+    "3536e4707d0fac4071c7e5a067cda40cbaa681ce9cd6e05bedabc3426ad28d0e": "level_price",
+    "66649ba5b28e338dfe4aee2fd88c3839651de0ad5b7ce65af70c6626d2fe2f63": "point_change_type",
+    "5abe2ecf08fbd22d0e702140a043d1b4529141720f9710b1c9a255d3181c893c": "reward_id",
+    "a3cb4a0e5b6133f17943085026a578efca0e75f0b900c9fbed39d416b6bbb191": "proportion",
+    "9dab77dafb0329d75b960ef9c40a26a1801899e1ca5c6e9aa39823cf2ad9b91d": "start_time",
+    "de912a636d38240e6f77fcf32461b8795490583dc764cb337429afb1db44938d": "limit_time",
+    "d03fa52c19784999ee7c2364efd2ff82e406ce36a5432755b8c85b72900425c2": "end_time",
+    "bc3a784e5df4c6e2ed6785d33aefea21258abc2b2122429d027d260dfc68c746": "help_url"
+  },
   "v1_b82addaab72595d7bcdbdd42b5400fee1b3bcf1ae562cdb4b8536479856d826c": {
     "--table_name": "event_top_adv",
     "9eab62973b179de6d38556c4b8af14c7afc7f5a2977f7769c51149d9c8a1a700": "event_top_adv_id",
@@ -239890,6 +240029,8 @@
   },
   "v1_b9caf81c30d6a80d034ff5bf3c2684788269dfa7ccfe0ad2b970f97458d159c4": {
     "--table_name": "srt_panel",
+    "6f94a7e841188607294d863846147602a00f1c6c3167eadd7a0c3a0be9ee3bab": "head_symbol",
+    "d9070076ee1fb4a31ef1e5fd8ab4f59dc7579bd6218d5adccb0ffd0f213a617f": "tail_symbol",
     "ec4f82d4847c7a70f824371f14cb482847fc567454b043416e52548d8796fa85": "version",
     "b5eeab20144eea928ceda11589229f3f389b45eb30e950088c1120ed79a23b0b": "detail_text",
     "adb856a976bbfdcae26f3f9b7d96c95c772ddaf789f437d48b09ddcc90227a9b": "reading_id",
@@ -252423,6 +252564,25 @@
     "c3c97150f4b8ef0c47410faa5407d4c1c86b6e36c040ae839b356ec165cc8542": "challenge_count_from",
     "f2cbe43ab7dbb06622cef017808f73916bb1d74f6f314239022e37ca686e9a53": "challenge_count_to",
     "3c5ef1040f915fc141b715541f73ce5296038e22e85d237300aaac206a7a98c7": "use_ticket_num"
+  },
+  "v1_c330dc079727b58b40c79e662ddc353b95e7d98955dd2b78d272a3b60cf72abb": {
+    "--table_name": "bulletin_calendar",
+    "243910c11959af14567c65eb7aad692aac9d48bd05edf4983c1c683c7849dd09": "banner_id",
+    "74c3a3ea2a6e3cc49be7296d4712ddf7a51924b3afec7a7e1b8eefc1fd876659": "type",
+    "dff884f861a667c3d894c535ecfbeb350116047c47c1295888d4177059fe887e": "system_id",
+    "b60975dd18c65cf668ea756c0cc58afc9432090d3fd1c9fa62c9d01f59685964": "gacha_id",
+    "ca90d42ac5cb703668212b3f608e0c2ea170151e7e6c46b409c64604f7258fb5": "condition_id",
+    "14bbac7e6ccc240ba1f0a0a22688085d03fa2acc0cabb1d3c30db042b610aa2e": "priority",
+    "3e7e1551c3cd7e7f54cfd78daf2aae344fc1141084a5e4a3f251cfb001f15b2c": "start_date",
+    "2b8d6539abd262d76bfc5fbf244223505aaafe8c2a8329386a5c123998748828": "end_date",
+    "55a6f717e3fbafe5fb4496a57658e393b6a9d99c5b1800aed7b03777e39e10b8": "sub_banner_id_1",
+    "068695303e5c4a7a81e06d9c16c79e6f81b8b25884a3737ef05fae040ddd89f2": "is_show_room",
+    "aba4dc6b7f0369f669a1715880a0542fc24f11ebca50d0bbbf7410893e9b9879": "url",
+    "0554f6deeb9deb6d6205934813b75529b70e7fd7b7e6756fc7345037d3d59a7a": "show_type",
+    "2d7822e72d8fdad6c8957a53a624f54f4a664ab4ca0633fc6893634c1a47ff56": "thumbnail_id",
+    "615fd9231ef485da654cbc9dce3f0b40abf64bc34b94a5aa9530a23e85f8215c": "poster_id",
+    "45fa3bbfbb97e30f941f0efcd6de020356852065157c3e450ca53b1a42bad183": "title",
+    "a148b36ba5d6c83cf1ba80f84b4be0ee6c1ba5add1d1c4d66f3443ef117f97ec": "content"
   },
   "v1_c33216b94fd3730c2586c727e9240685e5486a4ae55cbb7ecbc5793c54649a0d": {
     "--table_name": "talent_quest_clear_reward01",
@@ -290409,6 +290569,21 @@
     "5e93afbd8f13e57e689cee6f37224c3dc82de9a112128de0fa759aa97de99f9d": "rankup_level",
     "b6c8228d219eba8ab0bcfbd7122f4aec37eb0ac6982ce6e80c94cf3be77d072d": "item_id"
   },
+  "v1_e0d978b83199877903ccd749aefb6973abd39b5fd59f2fded7b11b3baec184b2": {
+    "--table_name": "seasonpass_level_reward",
+    "6c76c3417a386fcbd429f48735471db345cad56c652874b06b8080f6082bdf8d": "level_id",
+    "1508cca5868d76854b74dc6a2f833ece72d34152a743d0f107b0f7bc3543b075": "degree",
+    "8f73596e9fa75f03eed695acf55835ab10c87a98d61cdc36cbc43a113ff041a5": "free_reward_type",
+    "620304fb7ec1ee1c7aeda0e7136e3653506687258c72d920140defff44b71ed8": "free_reward_id",
+    "83f3cfc87e9a080519995e1b03f07c57bae87b71c099340e859df81af7f92f4f": "free_reward_num",
+    "cef089e93fb2dc7ad6187528713ba04ccbbbe7a8beb3b528601b9b46d878a4d9": "charge_reward_type_1",
+    "419ea69780e975aba585a70c2191940971c71ebfa1b7bba667f704120337f4fe": "charge_reward_id_1",
+    "925eb2376589d7df1c1f593c15e64c9eebab774d254ca6f02d8554ee00cf09e0": "charge_reward_num_1",
+    "42046bf09bd603401bdccbd2f16897b852940a8d3151a2c4b3b6087dfd3c5df7": "charge_reward_type_2",
+    "8694762976acfcb90bd66a619498c06b6f813ec84d2e64f3bea5050a50cff75b": "charge_reward_id_2",
+    "2fc59528721c7ccd3d8e2e862631190fea9855bda81a54431e6a5e15de9b21d2": "charge_reward_num_2",
+    "ea183bcde9c33cd1cb5952ea13a23e6a384b2503ebfcfd88ad0b662cf2845cf3": "event_id"
+  },
   "v1_e0da1e60aac0ab7348d7ce45b7ebdf3b5da268e9c159ab487529c19a18f2d97f": {
     "--table_name": "obtent_drama_script",
     "8c0ddf1307009a07dcbf3775218656d9d5356e6ec1a73b32aaa705c8d015e680": "command_id",
@@ -311259,6 +311434,19 @@
     "82e5cad0739bf55f60e836613aa651984c44e83b02833af99926eb4134bdd1c1": "time_to",
     "f6d1fa191a3a1543d3c0495dfcb7f50a010195cd293fbf88cb8a40fa9e9c8773": "skip_battle_time",
     "a734c9a3c05c45bfbbb293dad43975ed9029aeb9fe40781890f05529f4605f6f": "name"
+  },
+  "v1_f10a92560b8236af5d61e18e521a266c95bbb3122fda59f8630e83027b5ada82": {
+    "--table_name": "my_profile_picture_frame",
+    "655f1fb76e548bc0087550ff03e020ead6a7cd3f3e375b44bedae95705fa9cfd": "id",
+    "4cfef120074d84399de9b1b729f137ada40f026e11e3f59cc511e3165af8ae4e": "name",
+    "6d03ccad7f5929ff577c721bd77f972bf5c38e970726399befdb939fe68a5b39": "description",
+    "b3f1341c82546710b9d404e87a609616c00ec0535146c3be7a2f73de9b50e39e": "pic_num",
+    "8d49e68911653fb805116b50645efce8f337a51032336270b91e2c3fc11581b6": "fps",
+    "cb9d48eb143dd95b4f155378a358cdc01fbc5fe4b74f85585677348b40055e31": "duration",
+    "4409d815885c9d3b16e327a1a6280f7c30467a6f34f6de662f1e312046eb6feb": "start_time",
+    "c47e71864c9b2f81e608a037f8cff95cd0ff41e55ff5e7c45c598fede5bae19b": "end_time",
+    "07fc4a5fe0bfcaf6c753ba3caca523cee0dc20fb7d0063b86a0f05c67d936d86": "ext_param",
+    "95f05a61b9fc244d17843482c07578144f7e97c44f668a5e8a1a6cddd0df5b29": "disp_order"
   },
   "v1_f10ec38a2681a6dab4e58625f38cf93b9c34f6ee326210767b50ef3cc6453da9": {
     "--table_name": "wac_present_still_data",

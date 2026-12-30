@@ -285,12 +285,22 @@ namespace Elements
         private bool startSkillExeced;
         private bool[] m_abnormalStateArr = new bool[(int)eAbnormalState.NUM];
         public AbnormalStateCategoryData[] m_categoryDataArr = new AbnormalStateCategoryData[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT + 1];
-        public Dictionary<eActionType, List<int>> AbnormalStateForceHitData { get; } = new Dictionary<eActionType, List<int>>();
+        public List<ForceHitData> AbnormalStateForceHitData { get; private set; } = new List<ForceHitData>();
 
-        public bool IsForceHit(eActionType actionType, int id)
+        public bool IsForceHit(eActionType _actionType, int _id)
         {
-            return AbnormalStateForceHitData.TryGetValue(actionType, out var forceHitIds)
-                && forceHitIds.Contains(id);
+            return AbnormalStateForceHitData.Any(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse);
+        }
+
+        public bool TryUseForceHit(eActionType _actionType, int _id)
+        {
+            if (!IsForceHit(_actionType, _id))
+                return false;
+            foreach (var data in AbnormalStateForceHitData.Where(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse))
+                data.Consume();
+            return true;
         }
 
         private bool GetAbnormalStateSafe(eAbnormalState state)
@@ -1893,6 +1903,8 @@ namespace Elements
         public int BattleRarity { get; private set; }
 
         public ePromotionLevel PromotionLevel { get; private set; }
+        public int ConnectRank { get; private set; }
+        public int ConnectRankLimit { get; private set; }
 
         public int AtkType { get; protected set; }
 
@@ -1909,11 +1921,7 @@ namespace Elements
         private Dictionary<int, List<int>> attackPatternDictionary { get; set; }
 
         private Dictionary<int, List<int>> attackPatternLoopDictionary { get; set; }
-        private List<int> levelFixedSpSkillIdList
-        {
-            get;
-            set;
-        } = new List<int>();
+        public List<int> LevelFixedSpSkillIdList { get; private set; } = new List<int>();
         private LongWithEx openingHp = 0L;
         public long StartHpWithoutPassive { get => openingHp; private set => openingHp = value; }
 
@@ -2332,6 +2340,8 @@ this.updateCurColor();
             gutsDictionary = new Dictionary<eStateIconType, GutsData>();
             UbTriggerSealActionDictionary = new Dictionary<eStateIconType, Action>();
             TranscendDamageListForSkillAction = new List<TranscendDamageDataForSkillAction>();
+            PhysicalFollowUpDamageDataList = new List<FollowUpDamageData>();
+            MagicFollowUpDamageDataList = new List<FollowUpDamageData>();
             UbAbnormalDataList = new List<UbAbnormalData>();
             //UnitUnionBurstTimelineList = new List<UnitUnionBurstTimeline>();
             //this.CircleEffectList = new List<CircleEffectController>();
@@ -2547,7 +2557,7 @@ this.updateCurColor();
             WeaponSeType = (SystemIdDefine.eWeaponSeType)(int)_data.MasterData.SeType;
             WeaponMotionType = (SystemIdDefine.eWeaponMotionType)(int)_data.MasterData.MotionType;
             UnitId = _data.UniqueData.Id;
-            //OriginalUnitId = UnitUtility.GetOriginalUnitId(UnitId);
+            OriginalUnitId = UnitUtility.GetOriginalUnitId(UnitId);
             CharacterUnitId = _data.MasterData.UnitId;
             SoundUnitId = _data.MasterData.PrefabId;
             //MasterEnemyEnableVoice.EnemyEnableVoice enemyEnableVoice = ManagerSingleton<MasterDataManager>.Instance.masterEnemyEnableVoice.Get(this.CharacterUnitId);
@@ -2558,6 +2568,8 @@ this.updateCurColor();
             BattleRarity = _data.UniqueData.BattleRarity;
             //this.IconSkin = UnitUtility.GetSetSkinNo(_data.UniqueData, UnitDefine.eSkinType.Icon);
             PromotionLevel = _data.UniqueData.PromotionLevel;
+            ConnectRank = _data.UniqueData.ConnectRank;
+            ConnectRankLimit = _data.UniqueData.ConnectRankLimit;
             PrefabId = _data.MasterData.PrefabId;
             IsBoss = UnitUtility.JudgeIsBoss(UnitId);
             IsClanBattleOrSekaiEnemy = _isOther && (jiliicmhlch == eBattleCategory.CLAN_BATTLE || jiliicmhlch == eBattleCategory.GLOBAL_RAID);
@@ -2744,16 +2756,7 @@ this.updateCurColor();
             SetSkill(_data.SkillData.MainSkillEvolutionIds, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
             SetSkill(_data.SkillData.MainSkillRevolutionIdList, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
 
-            List<SkillLevelInfo> skillLevelInfoList1 = new List<SkillLevelInfo>();
-            for (int index = 0; index < _data.SkillData.SpSkillIds.Count; ++index)
-            {
-                SkillLevelInfo skillLevelInfo = new SkillLevelInfo();
-                skillLevelInfo.SetSkillId(_data.SkillData.SpSkillIds[index]);
-                skillLevelInfo.SetSkillLevel(Level);
-                skillLevelInfoList1.Add(skillLevelInfo);
-            }
-            //action(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
-            //action(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
+            var skillLevelInfoList1 = createSpSkillLevels(_data);
             SetSkill(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpecialSkillRevolutionIdList, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
@@ -4040,6 +4043,10 @@ this.updateCurColor();
                 vector3.y += BossDeltaY * 540f;
                 vector3.x -= -34f;
             }
+            else if (IsBonusEnemy)
+            {
+                vector3.x = 1500f;
+            }
             else if (jiliicmhlch == eBattleCategory.TUTORIAL && battleManager.CurrentWave == 0)
             {
                 //vector3.x = TutorialDefine.HIKARITAKE_POS;
@@ -4048,8 +4055,7 @@ this.updateCurColor();
             {
                 vector3.x += 200f * num;
                 // Special event opening positions are not supported by this loader.
-                if (battleManager.IsBossBattle && !IsBonusEnemy &&
-                    jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
+                if (battleManager.IsBossBattle && jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
                 {
                     if (IsShadow)
                     {
@@ -4635,6 +4641,71 @@ this.updateCurColor();
             GetCurrentSpineCtrl().Pause();
         }
 
+        private List<SkillLevelInfo> createSpSkillLevels(UnitParameter data)
+        {
+            var skills = data.SkillData;
+            var baseIds = MainManager.Instance.databaseCache.SpSkillBaseIds;
+            var levels = new List<SkillLevelInfo>();
+            for (int index = 0; index < skills.SpSkillIds.Count; index++)
+            {
+                int id = skills.SpSkillIds[index];
+                bool fixedLevel = baseIds.TryGetValue(id, out int baseId) && SkillLevels.ContainsKey(baseId);
+
+                void AddLevel(int skillId)
+                {
+                    if (fixedLevel)
+                        LevelFixedSpSkillIdList.Add(skillId);
+                    var info = new SkillLevelInfo();
+                    info.SetSkillId(skillId);
+                    info.SetSkillLevel(fixedLevel ? searchSpSkillLevel(baseId, data) : Level);
+                    levels.Add(info);
+                }
+
+                if (index < skills.SpecialSkillRevolutionIdList.Count)
+                    AddLevel(skills.SpecialSkillRevolutionIdList[index]);
+                if (index < skills.SpSkillEvolutionIds.Count)
+                    AddLevel(skills.SpSkillEvolutionIds[index]);
+                AddLevel(id);
+            }
+            return levels;
+        }
+
+        private int searchSpSkillLevel(int _baseSkillId, UnitParameter _unitParameter)
+        {
+            var skills = _unitParameter.SkillData;
+            int index = skills.UnionBurstIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.UnionBurstEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            index = skills.MainSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                if (index < skills.MainSkillRevolutionIdList.Count)
+                {
+                    int id = skills.MainSkillRevolutionIdList[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+                if (index < skills.MainSkillEvolutionIds.Count)
+                {
+                    int id = skills.MainSkillEvolutionIds[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+            }
+            index = skills.ExSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.ExSkillEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            return SkillLevels[_baseSkillId];
+        }
+
         public void ChangeAttackPattern(int _attackPatternId, int _spSkillLevel, float _limitTime = -1f)
         {
             // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] attack pattern changed to {_attackPatternId}");
@@ -4642,10 +4713,17 @@ this.updateCurColor();
             this.currentActionPatternId = _attackPatternId;
             attackPatternIndex = 0;
             attackPatternIsLoop = attackPatternDictionary[_attackPatternId].Count == 0;
-            for (int index = 0; index < unitActionController.SpecialSkillList.Count; ++index)
-                unitActionController.SpecialSkillList[index].SetLevel(_spSkillLevel);
-            foreach (Skill specialSkillEvolution in unitActionController.SpecialSkillEvolutionList)
-                specialSkillEvolution.SetLevel(_spSkillLevel);
+            var fixedIds = LevelFixedSpSkillIdList;
+            foreach (Skill skill in unitActionController.SpecialSkillList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            foreach (Skill skill in unitActionController.SpecialSkillEvolutionList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            if (unitActionController.SpecialSkillRevolutionList != null)
+                foreach (Skill skill in unitActionController.SpecialSkillRevolutionList)
+                    if (!fixedIds.Contains(skill.SkillId))
+                        skill.SetLevel(_spSkillLevel);
             if (_limitTime <= 0.0)
                 return;
             AppendCoroutine(updateChangeActionPattern(currentActionPatternId, _limitTime), ePauseType.SYSTEM, this);
@@ -5528,11 +5606,16 @@ this.updateCurColor();
             {
                 if (overlapAbnormalStateIndexList.TryGetValue(eAbnormalState.HASTE, out var indexList7) && indexList7.Count > 0)
                 {
-                    foreach (var index in indexList7)
-                    {
-                        button?.SetAbnormalIcons(this, eStateIconType.HASTE, false, extraKey: overlapAbnormalStateData[index]);
-                    }
+                    var previous = new List<int>(indexList7);
                     indexList7.Clear();
+                    foreach (var index in previous)
+                    {
+                        var data = overlapAbnormalStateData[index];
+                        data.DisableBySwitch = true;
+                        data.SwitchingAbnormalState = _abnormalState;
+                        data.UpdateCoroutine.MoveNext();
+                        button?.SetAbnormalIcons(this, eStateIconType.HASTE, false, extraKey: data);
+                    }
                 }
 
                 if (_showsIcon)
@@ -5547,12 +5630,16 @@ this.updateCurColor();
             {
                 if (overlapAbnormalStateIndexList.TryGetValue(eAbnormalState.SLOW, out var indexList11) && indexList11.Count > 0)
                 {
-                    foreach (var index in indexList11)
-                    {
-
-                        button?.SetAbnormalIcons(this, eStateIconType.SLOW, false, extraKey: overlapAbnormalStateData[index]);
-                    }
+                    var previous = new List<int>(indexList11);
                     indexList11.Clear();
+                    foreach (var index in previous)
+                    {
+                        var data = overlapAbnormalStateData[index];
+                        data.DisableBySwitch = true;
+                        data.SwitchingAbnormalState = _abnormalState;
+                        data.UpdateCoroutine.MoveNext();
+                        button?.SetAbnormalIcons(this, eStateIconType.SLOW, false, extraKey: data);
+                    }
                 }
 
                 if (_showsIcon)
@@ -5727,7 +5814,8 @@ this.updateCurColor();
 
                         int idx = prepareForUpdateOverlapAbnormalState(_abnormalState, data, _showsIcon);
 
-                        battleManager.AppendCoroutine(updateOverlapAbnormalState(_abnormalState, idx, _effectTime), ePauseType.SYSTEM);
+                        data.UpdateCoroutine = updateOverlapAbnormalState(_abnormalState, idx, _effectTime);
+                        battleManager.AppendCoroutine(data.UpdateCoroutine, ePauseType.SYSTEM);
                         return;
                     }
                     bool isAlreadyAbnormalState = IsAbnormalState(abnormalStateCategory);
@@ -5886,7 +5974,7 @@ this.updateCurColor();
             overlapAbnormalStateIndexList[_abnormalState].Remove(currentBehaviourIndex);
             overlapAbnormalStateData[currentBehaviourIndex].enable = false;
             var disableBySwitch = overlapAbnormalStateData[currentBehaviourIndex].DisableBySwitch;
-            // var switchAbnormalState = overlapAbnormalStateData[currentBehaviourIndex].SwitchAbnormalState;
+            var switchingAbnormalState = overlapAbnormalStateData[currentBehaviourIndex].SwitchingAbnormalState;
 
             overlapAbnormalStateData.Remove(currentBehaviourIndex);
 
@@ -5898,7 +5986,7 @@ this.updateCurColor();
             }
             else if (disableBySwitch)
             {
-                battleManager.RestartAbnormalStateField(this, _abnormalState, true); // TODO replace _abnormalState with switchAbnormalState
+                battleManager.RestartAbnormalStateField(this, switchingAbnormalState, true);
             }
             /*
             if (_abnormalState == eAbnormalState.SLOW_OVERLAP || _abnormalState == eAbnormalState.HASTE_OVERLAP)
@@ -7308,6 +7396,15 @@ this.updateCurColor();
             }
             return true;
         }
+        public int GetBarrierTypeCount()
+        {
+            int count = 0;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)) ++count;
+            return count;
+        }
+
         public bool IsAbnormalState(eAbnormalStateCategory abnormalStateCategory)
         {
             return GetCategoryDataSafe(abnormalStateCategory).enable;
@@ -8572,6 +8669,9 @@ this.updateCurColor();
             set;
         } = new Dictionary<eStateIconType, Action>();
 
+        public List<FollowUpDamageData> PhysicalFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+        public List<FollowUpDamageData> MagicFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+
         public List<TranscendDamageDataForSkillAction> TranscendDamageListForSkillAction { get; private set; } =
             new List<TranscendDamageDataForSkillAction>();
 
@@ -8600,7 +8700,7 @@ this.updateCurColor();
 
         private List<DebuffDamageUpData> debuffDamageUpDataList { get; set; } = new List<DebuffDamageUpData>();
 
-        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; }
+        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; } = new();
 
         public ProtectionData ProtectionTargetData { get; set; }
 
@@ -9242,7 +9342,7 @@ this.updateCurColor();
 
             var key = isPhysical
                 ? EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL
-                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGICAL;
+                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGIC;
 
             if (everyAttackCriticalData.ContainsKey(key))
             {
@@ -10098,7 +10198,8 @@ this.updateCurColor();
                 long lifeSteal = _damageData.LifeSteal;
                 int skillLifeSteal = 0;
                 bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
-                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK
+                    || _damageData.ActionType == eActionType.FOLLOW_UP_DAMAGE);
                 if (split)
                 {
                     skillLifeSteal = _skill.LifeSteal;
@@ -10171,7 +10272,9 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
+                if (_damageData.ActionType != eActionType.FOLLOW_UP_DAMAGE)
+                    _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = _damageData.Target.TotalDamage.Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
@@ -10701,7 +10804,7 @@ this.updateCurColor();
                 _damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK ||
                 _damageData.ActionType == eActionType.ATTACK_FIELD ||
                 _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
-            if (battleManager.isReleaseSlipDamageLogBarrier ? logTarget && !_damageData.IgnoreLogBarrier : usesSegmentSnapshot)
+            if (logTarget && !_damageData.IgnoreLogBarrier)
             {
                 DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
 #if DONT_USE_EX
@@ -10922,6 +11025,15 @@ this.updateCurColor();
                 _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
 
+            // Each hit is converted to an integer before the absorber and barrier stages.
+            if (_skill != null && _damageData.ActionType == eActionType.ATTACK &&
+                _skill.ActionParameters?.Find(e => e.ActionId == _actionId) is AttackAction attack)
+            {
+                var totals = attack.TotalDamageDictionaryForFollowUpDamage;
+                if (!totals.TryGetValue(_damageData.Target, out var previous))
+                    previous = 0L;
+                totals[_damageData.Target] = BattleUtil.DoubleToLong(_fDamage) + previous;
+            }
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
                 long amount = BattleUtil.DoubleToLong((double)_fDamage);

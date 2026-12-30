@@ -226,12 +226,36 @@ namespace Elements
                     continue;
                 }
 
+                var timings = new List<float>(execTimes.Count);
+                foreach (var master in execTimes)
+                    addExecTimingListForSkill(timings, master);
+
                 result.Add(new LabyrinthRelicBattleSkillSpec(
                     effectGroupId,
                     effect.effect_id,
                     effect.effect_value_1,
                     effect.effect_value_2,
-                    execTimes.Select(x => (float)x.exec_time).ToList()));
+                    timings));
+            }
+        }
+
+        private static void addExecTimingListForSkill(List<float> timings, relic_skill_exec_time master)
+        {
+            float time = (float)master.exec_time;
+            timings.Add(time);
+            int count = master.repeat_count;
+            if (count == 0)
+                return;
+
+            float interval = (float)master.repeat_interval;
+            int limit = (int)Math.Floor((180f - time) / interval);
+            if (count == -1)
+                count = limit;
+            count = Math.Min(count, limit);
+            for (int i = 0; i < count; i++)
+            {
+                time += interval;
+                timings.Add(time);
             }
         }
 
@@ -272,7 +296,7 @@ namespace Elements
             return unchecked(baseValue * cappedValue);
         }
 
-        private static int GetTargetValueForAdditiveType(
+        internal static int GetTargetValueForAdditiveType(
             int additiveType,
             IReadOnlyList<PCRCaculator.UnitData> ownUnits,
             IReadOnlyDictionary<int, int> relicMarkCounts,

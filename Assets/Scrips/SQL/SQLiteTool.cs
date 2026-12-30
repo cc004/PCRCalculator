@@ -774,6 +774,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, SkillData> Dic3 { get; private set; }
         public Dictionary<int, SkillAction> Dic4 { get; private set; }
         public Dictionary<int, UnitAttackPattern> Dic5 { get; private set; }
+        public Dictionary<int, int> SpSkillBaseIds { get; private set; }
         public Elements.MasterUnitSkillDataRf masterUnitSkillDataRf { get; private set; }
         public Dictionary<int, GuildEnemyData> Dic6 { get; private set; }
         public Dictionary<int, MasterEnemyMParts.EnemyMParts> Dic7 { get; private set; }
@@ -792,6 +793,16 @@ namespace PCRCaculator.SQL
         public RecoveryAttenuation[] LifeStealAttenuation { get; private set; }
         public List<EReduction> eReductions { get; private set; }
         public Dictionary<int, Dictionary<int, ex_equipment_data>[]> unitExEquips { get; private set; }
+        [Table("unit_conversion")]
+        private class UnitConversionRow
+        {
+            public int unit_id { get; set; }
+            public int original_unit_id { get; set; }
+        }
+
+        public Dictionary<int, chara_identity> charaIdentities { get; private set; }
+        public Dictionary<int, List<reference_chara_type_group>> charaTypeGroups { get; private set; }
+        public Dictionary<int, int> originalUnitIds { get; private set; }
         public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic { get; private set; }
         public Dictionary<int, TalentSkillNode> TalentSkillNodeDic { get; private set; }
         public Dictionary<int, team_skill_title> TalentSkillTitleDic { get; private set; }
@@ -1246,6 +1257,8 @@ namespace PCRCaculator.SQL
             }));
             tasks.Add(Task.Run(() =>
             {
+                SpSkillBaseIds = GetOptionalDatas<spskill_lv_initialize_data>()
+                    .ToDictionary(row => row.initialize_skill_id, row => row.base_skill_id);
                 masterUnitSkillDataRf = new MasterUnitSkillDataRf();
                 masterUnitSkillDataRf.dict = GetOptionalDatas<MasterUnitSkillDataRf.UnitSkillDataRf>()
                     .GroupBy(x => x.skill_id)
@@ -1305,6 +1318,12 @@ namespace PCRCaculator.SQL
                             categories.TryGetValue(x.slot_category_3, out var val3) ? val3 : empty,
                         });
 
+                charaIdentities = GetOptionalDatasDic<chara_identity>(row => row.unit_id);
+                charaTypeGroups = GetOptionalDatas<reference_chara_type_group>()
+                    .GroupBy(row => row.group_id)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+                originalUnitIds = GetOptionalDatas<UnitConversionRow>()
+                    .ToDictionary(x => x.unit_id, x => x.original_unit_id);
                 extraEffectUnitGroupDic = GetOptionalDatas<extra_effect_unit_group>()
                     .GroupBy(x => x.group_id)
                     .ToDictionary(g => g.Key, g => g.ToList());
@@ -2000,7 +2019,18 @@ namespace PCRCaculator.SQL
 
             var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
 
-            foreach (var group in GetOptionalDatas<unique_equipment_bonus>().GroupBy(b => b.equipment_id))
+            if (slot == 1)
+            {
+                foreach (var row in GetOptionalDatas<ex_unique_equipment_1>())
+                    if (basearr.TryGetValue(row.equipment_id, out var equipment))
+                        equipment.specialization = row;
+            }
+
+            // The old level bonus table is no longer read by clients with the specialization schema.
+            var bonuses = ReadDatas<unique_equipment_bonus>(null, allowMissingSchema: true,
+                query: "SELECT * FROM unique_equipment_bonus WHERE NOT EXISTS " +
+                       "(SELECT 1 FROM sqlite_master WHERE type='table' AND name='ex_unique_equipment_1')");
+            foreach (var group in bonuses.GroupBy(b => b.equipment_id))
                 if (basearr.TryGetValue(group.Key, out var item))
                     item.bonuses = group.ToArray();
 

@@ -93,7 +93,7 @@ namespace Elements
       {
         flag = BattleUtil.LessThanOrApproximately(_valueDictionary[eValueNumber.VALUE_7] / 100f, (double)targetOwner.Hp / targetOwner.MaxHp);
       }
-      data.targetResult = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+      data.targetResult = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
       var battle = MyGameCtrl.Instance.tempData;
       if (ResolveHit(battle.isGuildBattle ? battle.randomData : null, _source, targetOwner, _skill,
           BattleHeaderController.CurrentFrameCount, data, ActionDetail1, roll, flag))
@@ -140,7 +140,7 @@ namespace Elements
       const eActionType type = eActionType.SLIP_DAMAGE;
       bool? forced = settings?.ForcedHit(source, target, skill, type, frame);
       bool passed = forced ?? roll < data.targetResult;
-      bool byState = target.IsForceHit(type, detail) && !passed && !blockedByHp;
+      bool byState = target.TryUseForceHit(type, detail) && !passed && !blockedByHp;
       bool hit = !blockedByHp && (passed || byState);
       BattleManager.RecordHit(data, hit, blockedByHp ? "血量限制" : byState ? "状态必中" :
           forced.HasValue ? "指定判定" : null);
