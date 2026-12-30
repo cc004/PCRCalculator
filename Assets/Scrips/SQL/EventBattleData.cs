@@ -25,6 +25,7 @@ namespace PCRCaculator.SQL
 
     public class hunt_quest_data
     {
+        public int schedule_id { get; set; }
         public int quest_id { get; set; }
         public int wave_group_id { get; set; }
         public int limit_time { get; set; }
@@ -50,7 +51,21 @@ namespace PCRCaculator.SQL
         public Dictionary<int, HashSet<int>> ScheduleRelics = new();
 
         // Match jp's five-slot input limit without restricting raw effect aggregation.
-        private const int LoadoutSlots = 5;
+        public const int LoadoutSlots = 5;
+
+        public int[] SelectRelics(int scheduleId, IEnumerable<int> saved)
+        {
+            if (saved == null || !ScheduleRelics.TryGetValue(scheduleId, out var allowed))
+                return Array.Empty<int>();
+            return saved.Where(id => allowed.Contains(id) && Relics.ContainsKey(id))
+                .Distinct().Take(LoadoutSlots).ToArray();
+        }
+
+        public List<labyrinth_relic> SelectRelicsForSchedule(int scheduleId) =>
+            ScheduleRelics.TryGetValue(scheduleId, out var available)
+                ? available.Where(Relics.ContainsKey).Select(id => (labyrinth_relic)Relics[id]).ToList()
+                : new List<labyrinth_relic>();
+
         public string LoadoutError(int scheduleId, IEnumerable<int> relicIds)
         {
             var ids = new HashSet<int>(relicIds);
@@ -160,7 +175,10 @@ namespace PCRCaculator.SQL
         public talentFormationData Formation;
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
+        public int QuestId;
+        public int HuntScheduleId;
         public int InvasionScheduleId;
+        public int ScheduleId => SystemId == eSystemId.HUNT ? HuntScheduleId : InvasionScheduleId;
         public int TrialQuestId;
         public miroku_special_battle Miroku;
         public Dictionary<int, sre_effective_unit> EffectiveUnits;
@@ -220,9 +238,11 @@ namespace PCRCaculator.SQL
             var quests = GetOptionalDatasDic<hunt_quest_data>(q => q.wave_group_id);
             foreach (var wave in GetOptionalDatas<hunt_wave_group_data>())
             {
-                if (quests.TryGetValue(wave.wave_group_id, out var quest))
-                    data.Stages.Add(wave.enemy_id_1, CreateStage(eBattleCategory.HUNT_QUEST,
-                        eSystemId.HUNT, quest.wave_group_id, quest.limit_time));
+                if (!quests.TryGetValue(wave.wave_group_id, out var quest)) continue;
+                var stage = CreateStage(eBattleCategory.HUNT_QUEST, eSystemId.HUNT, quest.wave_group_id, quest.limit_time);
+                stage.QuestId = quest.quest_id;
+                stage.HuntScheduleId = quest.schedule_id;
+                data.Stages.Add(wave.enemy_id_1, stage);
             }
             AddEventEnemies<hunt_enemy_parameter>(data);
             ReadInvasion(data);
@@ -313,6 +333,7 @@ namespace PCRCaculator.SQL
                     || !bosses.TryGetValue(quest.quest_id, out var boss)) continue;
                 var category = boss.position_id == 5 ? eBattleCategory.INVASION_TRIPLE : eBattleCategory.INVASION_SINGLE;
                 var stage = CreateStage(category, eSystemId.INVASION, quest.wave_group_id, quest.limit_time);
+                stage.QuestId = quest.quest_id;
                 stage.InvasionScheduleId = quest.schedule_id;
                 stage.InvasionDifficulty = difficulty[boss.difficulty];
                 data.Stages.Add(wave.enemy_id_1, stage);

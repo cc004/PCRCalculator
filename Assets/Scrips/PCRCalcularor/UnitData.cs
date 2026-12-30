@@ -2526,6 +2526,7 @@ namespace PCRCaculator
         public Dictionary<int, int> talentLevel = new();
         public Dictionary<int, int> talentSkill = new();
         public Dictionary<int, int> teamSkill = new();
+        public List<int> invasionRelicIds = new List<int>();
         public List<int> labyrinthRelicIds = new List<int>();
         public List<int> labyrinthEnhancedNodeIds = new List<int>();
         public int labyrinthAlphaRupee;

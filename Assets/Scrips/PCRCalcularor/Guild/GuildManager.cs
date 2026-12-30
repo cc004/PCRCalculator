@@ -19,7 +19,7 @@ using UnityEngine.Networking;
 using SFB;
 namespace PCRCaculator.Guild
 {
-    public class GuildManager : MonoBehaviour
+    public partial class GuildManager : MonoBehaviour
     {
 #if ENABLE_THREADING
         [ThreadStatic]
@@ -408,6 +408,9 @@ namespace PCRCaculator.Guild
             yield return null;
             //Load();
             //LoadAddedPlayerData();
+#if UNITY_5_3_OR_NEWER
+            InitEventQuestControls();
+#endif
             RefreshOnStart();
             if (MainManager.Instance.AutoCalculatorData.isCalculating)
             {
@@ -1560,6 +1563,13 @@ namespace PCRCaculator.Guild
             }
             else
             {
+#if UNITY_5_3_OR_NEWER
+                if (eventToggle != null && eventToggle.isOn)
+                {
+                    if (!ApplyEventQuest(group)) return;
+                }
+                else
+#endif
                 if (toggles_ChooseType[1].isOn)
                 {
                     if (!TryApplyTalentQuestSelection())
@@ -1865,6 +1875,28 @@ namespace PCRCaculator.Guild
             MainManager.Instance.WindowConfigMessage(guildMonthNames[month] + "的怪物数据丢失，无法继续！",null, null);
             return false;
         }*/
+        private void RestoreInitialBossType()
+        {
+#if UNITY_5_3_OR_NEWER
+            if (RestoreEventQuest()) return;
+#endif
+            switch (BossType)
+            {
+                case 8:
+                    toggles_ChooseType[1].isOn = true;
+                    break;
+                case 9:
+                    toggles_ChooseType[2].isOn = true;
+                    break;
+                case 5:
+                    toggles_ChooseType[3].isOn = true;
+                    break;
+                case 7:
+                    toggles_ChooseType[4].isOn = true;
+                    break;
+            }
+        }
+
         private void RefreshOnStart()
         {
             isInit = true;
@@ -1902,21 +1934,7 @@ namespace PCRCaculator.Guild
                 toggles_ChooseBoss[0].isOn = true;
             else
                 toggles_ChooseBoss[1].isOn = true;
-            switch (BossType)
-            {
-                case 8:
-                    toggles_ChooseType[1].isOn = true;
-                    break;
-                case 9:
-                    toggles_ChooseType[2].isOn = true;
-                    break;
-                case 5:
-                    toggles_ChooseType[3].isOn = true;
-                    break;
-                case 7:
-                    toggles_ChooseType[4].isOn = true;
-                    break;
-            }
+            RestoreInitialBossType();
             //FinishChooseBossButton();
             calSlider.value = (int)(Math.Log(SettingData.calSpeed, 2) + 3);
             if (data.timeLineData == null)
@@ -2035,6 +2053,9 @@ namespace PCRCaculator.Guild
         }
         public void UpdateTooglesChooseType()
         {
+#if UNITY_5_3_OR_NEWER
+            if (RestoreEventQuest()) return;
+#endif
             if (IsLabyrinthBoss)
             {
                 if (toggles_ChooseType.Count > 5)
@@ -2238,7 +2259,7 @@ namespace PCRCaculator.Guild
             }
             SetBattleEffectPictures();
             if (relicButton != null)
-                relicButton.SetActive(IsLabyrinthBoss);
+                relicButton.SetActive(IsLabyrinthBoss || FindEventStage(selectedBossEnemyids[0])?.SystemId == eSystemId.INVASION);
             // else
             // {
             //     bossPicture.sprite = ABExTool.GetSprites(ABExTool.SpriteType.角色图标, EnemyDataDic[selectedBossEnemyids[0]].unit_id);
@@ -2256,7 +2277,9 @@ namespace PCRCaculator.Guild
             RefreshOpeningHpEnemies(data);
 #endif
             if (FindEventStage(selectedBossEnemyids[0]) is { } stage)
-                BossText.text = $"{stage.Category} {GetEnemyDataByID(selectedBossEnemyids[0]).name}";
+                BossText.text = stage.ScheduleId > 0
+                    ? $"{SeriesLabel((stage.SystemId, stage.ScheduleId))} {QuestLabel(selectedBossEnemyids[0])}"
+                    : $"{stage.Category} {GetEnemyDataByID(selectedBossEnemyids[0]).name}";
             else if (IsGuildBoss)
             {
                 string des = "";

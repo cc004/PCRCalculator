@@ -1563,6 +1563,7 @@ namespace PCRCaculator.SQL
     {
         [PrimaryKey]
         public int relic_id { get; set; }
+        public int rarity { get; set; }
         public string name { get; set; }
         public string effect_description { get; set; }
         public int effect_group_id { get; set; }

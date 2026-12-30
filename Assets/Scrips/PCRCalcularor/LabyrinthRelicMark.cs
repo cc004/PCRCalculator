@@ -13,7 +13,7 @@ namespace PCRCaculator
         public GameObject extraDetailPrefab;
         public RectTransform Content;
 
-        private static readonly string[] MarkNames = { "加速", "削弱", "暴击", "强化", "守备" };
+        internal static readonly string[] MarkNames = { "加速", "削弱", "暴击", "强化", "守备" };
         private static readonly string[] MarkColors = { "#36BBCB", "#8D4AAF", "#EFC739", "#C65E29", "#73CC4F" };
         private readonly ExtraEffecDetail[] details = new ExtraEffecDetail[MarkNames.Length];
         private readonly float[] minimumHeights = new float[MarkNames.Length];
@@ -59,7 +59,6 @@ namespace PCRCaculator
                 return;
             }
 
-            var effects = MainManager.Instance?.LabyrinthRelicMarkEffectDic;
             var sprites = sourceManager != null ? sourceManager.relicMarkSprites : null;
             for (int i = 0; i < MarkNames.Length; i++)
             {
@@ -83,8 +82,7 @@ namespace PCRCaculator
                 {
                     detail.describeText.supportRichText = true;
                     int count = counts != null && i < counts.Count ? counts[i] : 0;
-                    List<labyrinth_relic_mark_effect> markEffects = null;
-                    effects?.TryGetValue(i + 1, out markEffects);
+                    var markEffects = sourceManager?.MarkEffects(i + 1);
                     detail.describeText.text = BuildDescription(MarkNames[i], MarkColors[i], count, markEffects);
                     ResizeDetail(i);
                 }
