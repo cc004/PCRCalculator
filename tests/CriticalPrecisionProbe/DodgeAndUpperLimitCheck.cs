@@ -35,6 +35,7 @@ static class DodgeAndUpperLimitCheck
             CheckTriggeredCounter();
         CheckFollowUpDamage();
             CheckLimitDamageReread();
+            CheckBarrierConditions();
             CheckHpFloor();
             CheckLifeStealSplit();
             CheckDamageReplay();
@@ -421,6 +422,41 @@ static class DodgeAndUpperLimitCheck
         Check((double)prepared[eValueNumber.VALUE_1] == 16_777_217.125d &&
             (double)prepared[eValueNumber.VALUE_3] == 1.03076171875d,
             "upper-limit level values retain double precision through the real skill value reader");
+    }
+
+    private static void CheckBarrierConditions()
+    {
+        var battle = NewBattle(0);
+        var unit = NewUnit(battle);
+        var target = new DodgePart(unit, 0);
+        var controller = unit.unitActionController;
+        typeof(UnitActionController).GetField("staticBattleManager", Private | BindingFlags.Static)!.SetValue(controller, battle);
+        unit.SetCategoryDataSafe(Category.DAMAGE_RESISTANCE_ATK, new() { enable = true });
+        unit.SetCategoryDataSafe(Category.DAMAGE_RESISTANCE_MGK, new());
+        unit.SetCategoryDataSafe(Category.DAMAGE_RESISTANCE_BOTH, new() { enable = true });
+        States(unit)[(int)State.DRAIN_ATK] = true;
+        States(unit)[(int)State.GUARD_BOTH] = true;
+        void Branch(int detail, double threshold, bool expected)
+        {
+            var values = new ValueDictionary
+            {
+                [eValueNumber.VALUE_1] = 1d, [eValueNumber.VALUE_2] = 2d, [eValueNumber.VALUE_3] = threshold
+            };
+            var left = new IfForChildlenAction { ActionId = 11 };
+            var right = new IfForChildlenAction { ActionId = 12 };
+            var skill = new Skill { ActionParameters = new() { left, right } };
+            var all = new IfForAllAction { ActionDetail1 = detail, ActionDetail2 = 11, ActionDetail3 = 12, Value = values };
+            all.ExecAction(unit, target, 0, controller, skill, 0f, new(), values);
+            Check(right.CancelByIfForAll == expected && left.CancelByIfForAll != expected, $"all barrier branch {detail}");
+            var child = new IfForChildlenAction { ActionDetail1 = detail, ActionDetail2 = 11, ActionDetail3 = 12, Value = values };
+            var enabled = new Dictionary<int, bool>();
+            child.ExecAction(unit, target, 0, controller, skill, 0f, enabled, values, _ => { });
+            Check(enabled[11] == expected && enabled[12] != expected, $"child barrier branch {detail}");
+        }
+        Branch(750, 2, true);
+        Branch(750, Math.BitIncrement(2d), false);
+        foreach (int detail in new[] { 761, 762, 763, 764, 765, 766 })
+            Branch(detail, 0d, detail == 761 || detail == 763 || detail == 765);
     }
 
     private static void CheckLimitDamageReread()

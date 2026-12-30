@@ -7325,6 +7325,15 @@ this.updateCurColor();
             }
             return true;
         }
+        public int GetBarrierTypeCount()
+        {
+            int count = 0;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)) ++count;
+            return count;
+        }
+
         public bool IsAbnormalState(eAbnormalStateCategory abnormalStateCategory)
         {
             return GetCategoryDataSafe(abnormalStateCategory).enable;
