@@ -371,22 +371,34 @@ var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
 {
     var key = eParamType.PHYSICAL_PENETRATE;
     const long nodeSum = (long)int.MaxValue + 1;
-    var content = new LabyrinthEnhanceParameter(new() { [key] = nodeSum }, new() { [key] = 7 });
+    var content = new ContentEnhanceParameter(new() { [key] = nodeSum }, new() { [key] = 7 });
     var extra = new ExtraEnhanceParameterContainer(null, content);
-    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
-    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
-    content.LabyrinthBuffParameterDictionary[key] = 11;
-    content.LabyrinthRelicPassiveParameter[key] = -3;
-    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.ContentEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.ContentEnhanceParameter });
+    content.BuffParameterDictionary[key] = 11;
+    content.RelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyContentEnhance", members)!.Invoke(enhanced, new object[] { true });
     Check(enhanced.PhysicalPenetrate == nodeSum, "Int64 node value is copied at setup");
     typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
     Check(enhanced.PhysicalPenetrate == nodeSum - 3, "read the relic only when applied");
     var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
-    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
-    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("contentBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new ContentEnhanceParameter(new() { [key] = -3 }, new());
     load.Invoke(enhanced, new object[] { next });
     load.Invoke(enhanced, new object[] { null! });
     Check(loadedNodes[key] == nodeSum - 3, "node loads accumulate Int64 values");
+
+    var source = typeof(UnitCtrl).GetProperty("contentBuffParameterEnhanceType", members)!;
+    Check((UnitDefine.eParameterEnhanceType)source.GetValue(enhanced)! == labyrinth,
+        "null content leaves the last node enhancement type unchanged");
+    var relicOnly = new ContentEnhanceParameter(new() { [key] = 4 });
+    load.Invoke(enhanced, new object[] { relicOnly });
+    Check((int)(UnitDefine.eParameterEnhanceType)source.GetValue(enhanced)! == 0 &&
+        relicOnly.BuffParameterDictionary == null && loadedNodes[key] == nodeSum - 3,
+        "relic-only content sets type zero before skipping the absent node dictionary");
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { relicOnly });
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == nodeSum + 1, "relic-only content still applies its passive");
 }
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
