@@ -773,6 +773,7 @@ try
 }
 finally { File.Delete(file); }
 
+ConversionCheck.Run();
 EnhancementExpansionCheck.Run();
 RequestEnhancementCheck.Run();
 {

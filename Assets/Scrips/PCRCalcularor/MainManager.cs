@@ -883,6 +883,14 @@ namespace PCRCaculator
                                 databaseCache.tpRecoveryAttenuation = masterRef.TpRecoveryAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.lifeStealAttenuation = masterRef.LifeStealAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.rbs = masterRef.rbs ?? databaseCache.rbs;
+                                // JP uses 170101 for converted Djeeta. MZQ loads the 17xxxx characters from CN.
+                                if (masterRef != dbCN)
+                                {
+                                    if (dbCN.rbs != null)
+                                        databaseCache.rbs.OverrideWith(dbCN.rbs.Where(p => p.Key / 10000 == 17));
+                                    if (dbCN.Pair.Item2 != null)
+                                        databaseCache.unitStoryEffectDic2.OverrideWith(dbCN.Pair.Item2.Where(p => p.Key / 10000 == 17));
+                                }
 
                                 try
                                 {
@@ -923,6 +931,8 @@ namespace PCRCaculator
                                         }),
                                         Task.Run(() =>
                                         {
+                                            if (dbTool != dbTool2 && dbTool2.Dic5 != null)
+                                                databaseCache.allUnitAttackPatternDic.OverrideWith(dbTool2.Dic5);
                                             var filteredAllUnitAttackPattern = dbTool3.Dic5?.Where(p => p.Key / 1000000 == 17).ToList();
                                             if (filteredAllUnitAttackPattern != null) databaseCache.allUnitAttackPatternDic.OverrideWith(filteredAllUnitAttackPattern);
                                         }),
@@ -983,7 +993,6 @@ namespace PCRCaculator
                                         Task.WaitAll(
                                             Task.Run(() => { if (dbTool2.Dic3 != null) databaseCache.skillDataDic.OverrideWith(dbTool2.Dic3, k => k > 2000000); }),
                                             Task.Run(() => { if (dbTool2.Dic4 != null) databaseCache.skillActionDic.OverrideWith(dbTool2.Dic4, k => k > 200000000); }),
-                                            Task.Run(() => { if (dbTool2.Dic5 != null) databaseCache.allUnitAttackPatternDic.OverrideWith(dbTool2.Dic5); }),
                                             Task.Run(() => { if (dbTool2.Dic6 != null) databaseCache.guildEnemyDatas.OverrideWith(dbTool2.Dic6); }),
                                             Task.Run(() => { if (dbTool2.Dic7 != null) databaseCache.enemyMPartsDic.OverrideWith(dbTool2.Dic7); }),
                                             Task.Run(() => databaseCache.summonEnemyParameters.OverrideWith(dbTool2.SummonEnemyParameters)),

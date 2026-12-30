@@ -9,6 +9,21 @@ namespace Elements
   {
     private const int DEFAULT_RARITY_MAX = 5;
 
+    internal static void SetConversionSkill(ref UnitData unitData, PCRCaculator.UnitSkillData conversion,
+        PCRCaculator.UnitData source)
+    {
+        var burst = unitData.UnionBurst[0];
+        burst.SetSkillId(conversion.UB_ev);
+        burst.SetSkillLevel(burst.SkillLevel);
+        burst.SetSlotNumber(burst.SlotNumber);
+        unitData.MainSkill[0].SetSkillId(source.uniqueEqPlus ? conversion.skill_1_rev : conversion.skill_1_ev);
+        unitData.MainSkill[0].SetSlotNumber(0);
+        unitData.MainSkill[1].SetSkillId(source.uniqueEq2Lv >= 0 ? conversion.skill_2_ev : conversion.skill_2);
+        unitData.MainSkill[1].SetSlotNumber(1);
+        unitData.ExSkill[0].SetSkillId(conversion.EXskill_ev);
+        unitData.ExSkill[0].SetSlotNumber(0);
+    }
+
     internal static int round(double value)
     {
         int whole = BattleUtil.TruncateToInt32(value);
