@@ -256,7 +256,7 @@ namespace Elements
             }
         }
 
-        private static bool IsExUniqueEquipment1Released(int unitId)
+        internal static bool IsExUniqueEquipment1Released(int unitId)
         {
             var firstSlot = MainManager.Instance?.UniqueEquipmentDataDic;
             if (firstSlot == null || !firstSlot.TryGetValue(unitId, out var rates))

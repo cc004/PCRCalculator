@@ -33,6 +33,51 @@ internal static class ConversionCheck
         return loop[id];
     }
 
+    private static void CheckAutomaticTraining(MainManager main, UnitRarityData stats)
+    {
+        var settings = new PlayerSetting { playerLevel = 364, playerProcess = 100, maxUniqueEqLv = 370 };
+        typeof(MainManager).GetField("playerSetting", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(main, settings);
+        main.databaseCache.uniqueEqLevelLimit = 370;
+        for (int i = 0; i < 6; i++)
+            stats.raritydatas.Add(new double[17]);
+        main.UniqueEquipmentDataDic[stats.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+            { new() { equipment_id = 130571, baseData = new() } };
+        main.ConnectRankChartDic[15] = new() { bonus_level = 6 };
+        var ranks = ConnectRankTempData.Instance;
+        var unit = new UnitData(stats.unitId, 100, 6, 7) { connectRankLimit = 15 };
+        void Expect(int level, bool special, int mode = 2)
+        {
+            unit.SetMax(mode, ex_equip_full: false);
+            if (unit.level != level || unit.skillLevel.Any(v => v != level) || unit.uniqueEqPlus != special ||
+                stats.GetSkillList(unit)[1] != (special ? 1703022 : 1703012))
+                throw new InvalidOperationException($"automatic training got level {unit.level}, specialization {unit.uniqueEqPlus}");
+        }
+        try
+        {
+            ranks.ClearCache();
+            Expect(374, false);
+            unit.uniqueEqPlus = true;
+            if (TempData.CreateUnitParameter(unit).UniqueData.MainSkill[0].SkillId != 1703022)
+                throw new InvalidOperationException("manual specialization must remain available");
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 3, value_1 = 2 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 6, bonus_type = 3, value_1 = 1 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 6, bonus_type = 4, value_1 = 1 });
+            ranks.ClearCache();
+            Expect(377, false);
+            main.UniqueEquipmentDataDic[stats.unitId][0].baseData.specialization = new();
+            settings.maxUniqueEqLv = 369;
+            Expect(377, false);
+            settings.maxUniqueEqLv = 370;
+            Expect(377, true);
+            Expect(364, true, 0);
+            settings.enableGuildLevelBonus = true;
+            Expect(377, true, 0);
+            main.ConnectRankChartDic[15].bonus_level = 5;
+            Expect(376, false);
+        }
+        finally { ranks.ClearCache(); }
+    }
+
     public static void Run()
     {
         var previous = MainManager.Instance;
@@ -103,6 +148,8 @@ internal static class ConversionCheck
                     !slots.Select(s => s.SlotNumber).SequenceEqual(new[] { 0, 0, 1, 0 }))
                     throw new InvalidOperationException("conversion must change slot IDs without moving levels");
             }
+
+            CheckAutomaticTraining(main, stats);
 
             var manifest = PCRApi.CN.Content.FromLine("a/prefab,checksum,poolkey,tutorial1,12,", "AssetBundles/Android");
             var legacy = PCRApi.CN.Content.FromLine("a/prefab,checksum,tutorial1,12,", "AssetBundles/Android");

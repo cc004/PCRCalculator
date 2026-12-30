@@ -1,5 +1,6 @@
-"""useJP=true。姬塔用国服 202612301934、角色和 Boss 10067500，特化为手动输入。
-环奈原用例使用国服 202612111840、角色 10067700、Boss 10067000。
+"""国服 202612301934，角色和日服 Boss 10067500。
+用 useJP=false 检查有连结 Rank 表但缺少奖励时的自动满练度，useJP=true 对照无连结表的主库。
+特化的正向用例为手动输入。环奈原用例使用国服 202612111840、角色 10067700、Boss 10067000。
 """
 import json
 import sys
@@ -73,6 +74,18 @@ class UnitConversionTests(unittest.TestCase):
                       if e["SkillId"] == 1057012 and e["TargetUnitId"] == 105701 and
                       e["SetEnergyTypeName"] == "BY_CHANGE_ENERGY"]
                 self.assertEqual(tp[:2], [62, 63])
+
+    def test_max_training_uses_released_bonuses(self):
+        # CN 202612301934 has a rank chart but neither rank bonuses nor slot-one EX definitions.
+        # With the JP master 10067500 the chart is also absent. Both use the first exceed stage.
+        row, = self.simulate([member(105701, 6)], maximum=True)
+        unit = row["PlayerList"][0]
+        self.assertFalse(unit["uniqueEqPlus"])
+        if unit["connectRank"] == 15:
+            self.assertEqual(unit["level"], 374)
+        self.assertEqual(unit["skillLevel"], [unit["level"]] * 4)
+        first = next(e for e in row["Stats"]["SkillExecEvents"] if e["UnitId"] == 105701)
+        self.assertEqual(first["SkillId"], 1703012)
 
     def test_kanna_bonds(self):
         players = [dict(member(uid), playLoveDic={"170101": 4, "170201": 5})
