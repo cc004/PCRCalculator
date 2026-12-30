@@ -399,7 +399,16 @@ namespace PCRCaculator
         }
         public int[] GetSkillList(UnitData a)
         {
-            return GetSkillData(a?.rarity ?? 0).GetSkillList(a);
+            var data = GetSkillData(a?.rarity ?? 0);
+            var skills = data.GetSkillList(a);
+            if (data == conversionSkillData)
+            {
+                skills[0] = data.UB_ev;
+                skills[1] = a.uniqueEqPlus ? data.skill_1_rev : data.skill_1_ev;
+                skills[2] = a.uniqueEq2Lv >= 0 ? data.skill_2_ev : data.skill_2;
+                skills[3] = data.EXskill_ev;
+            }
+            return skills;
         }
         public int[] GetFullSkillList()
         {

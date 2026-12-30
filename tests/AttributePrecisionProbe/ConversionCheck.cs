@@ -28,7 +28,7 @@ internal static class ConversionCheck
                 conversionSkillData = new UnitSkillData
                 {
                     UB = 1057001, UB_ev = 1703011, skill_1 = 1057002, skill_1_ev = 1703012,
-                    skill_2 = 1703003, EXskill = 1703501, EXskill_ev = 1703511
+                    skill_2 = 1703003, skill_1_rev = 1703022, skill_2_ev = 1703013, EXskill = 1703501, EXskill_ev = 1703511
                 }
             };
             stats.OverrideWith(JsonConvert.DeserializeObject<UnitRarityData>(JsonConvert.SerializeObject(cn)));
@@ -41,11 +41,28 @@ internal static class ConversionCheck
                     : new[] { 1057001, 1057012, 1057003, rarity == 5 ? 1057511 : 1057501 };
                 var parameter = TempData.CreateUnitParameter(unit);
                 if (!stats.GetSkillList(unit).SequenceEqual(expected) ||
-                    parameter.UniqueData.MainSkill[2].SkillId != expected[1] ||
+                    parameter.UniqueData.MainSkill[rarity == 6 ? 0 : 2].SkillId != expected[1] ||
                     parameter.UniqueData.MainSkill[1].SkillId != expected[2] ||
                     parameter.SkillData.MainSkillIds[1] != expected[2] ||
                     parameter.UniqueData.ExSkill.Single().SkillId != expected[3])
                     throw new InvalidOperationException($"Djeeta skill table for rarity {rarity}");
+            }
+
+            unit.rarity = 6;
+            unit.skillLevel = new[] { 91, 83, 72, 61 };
+            unit.uniqueEqLv = 0;
+            foreach (var (specialized, second, firstId, secondId) in new[]
+                     { (false, -1, 1703012, 1703003), (true, 0, 1703022, 1703013) })
+            {
+                unit.uniqueEqPlus = specialized;
+                unit.uniqueEq2Lv = second;
+                var data = TempData.CreateUnitParameter(unit).UniqueData;
+                var slots = data.UnionBurst.Concat(data.MainSkill).Concat(data.ExSkill).ToArray();
+                if (!slots.Select(s => s.SkillId).SequenceEqual(new[] { 1703011, firstId, secondId, 1703511 }) ||
+                    !slots.Select(s => s.SkillId).SequenceEqual(stats.GetSkillList(unit)) ||
+                    !slots.Select(s => s.SkillLevel).SequenceEqual(unit.skillLevel) ||
+                    !slots.Select(s => s.SlotNumber).SequenceEqual(new[] { 0, 0, 1, 0 }))
+                    throw new InvalidOperationException("conversion must change slot IDs without moving levels");
             }
 
             if (DatabaseCacheContract.CurrentSchemaVersion <= 25)

@@ -1479,8 +1479,21 @@ namespace Elements
         {
             var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
             UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
-            int id = skillData.GetSkillList(unitData)[3];
             int level = unitData.rank < ExSkillUnlockRank ? 0 : unitData.skillLevel[3];
+            if (skillData == rarityData.conversionSkillData)
+            {
+                // Conversion rewrites the original slots, without creating equipment-level copies.
+                var original = rarityData.skillData;
+                return CreateCharacterParameter(unitData, rarityData,
+                    new List<SkillLevelInfo> { new SkillLevelInfo(original.UB, unitData.skillLevel[0], 0) },
+                    new List<SkillLevelInfo>
+                    {
+                        new SkillLevelInfo(original.skill_1, unitData.rank < 2 ? 0 : unitData.skillLevel[1], 0),
+                        new SkillLevelInfo(original.skill_2, unitData.rank < 4 ? 0 : unitData.skillLevel[2], 1)
+                    },
+                    new List<SkillLevelInfo> { new SkillLevelInfo(original.EXskill, level, 0) }, skillData);
+            }
+            int id = skillData.GetSkillList(unitData)[3];
             int[] skillLvEv = unitData.GetEvlotionSkillLv();
             int[] skillLvEv2 = unitData.GetRevlotionSkillLv();
             return CreateCharacterParameter(unitData, rarityData,
@@ -1511,7 +1524,8 @@ namespace Elements
         }
 
         private static UnitParameter CreateCharacterParameter(PCRCaculator.UnitData unitData, UnitRarityData rarityData,
-            List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkills, List<SkillLevelInfo> exSkills)
+            List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkills, List<SkillLevelInfo> exSkills,
+            UnitSkillData conversion = null)
         {
             UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
             UnitDetailData detailData = rarityData.detailData;
@@ -1526,6 +1540,8 @@ namespace Elements
                     ePromotionLevel.Bronze,
                 unionBurst, mainSkills, exSkills,
                 new List<SkillLevelInfo>(), 0, 0);
+            if (conversion != null)
+                UnitUtility.SetConversionSkill(ref uniqueData, conversion, unitData);
             int connectRankLimit = unitData.connectRankLimit > 0
                 ? unitData.connectRankLimit
                 : ConnectRankTempData.Instance.GetDefaultConnectRankLimit(); // TODO may be 15 always
