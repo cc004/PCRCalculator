@@ -173,6 +173,7 @@ namespace PCRCaculator
             request.InvasionRelicIds = group.invasionRelicIds;
             request.SreBurstDown = group.sreBurstDown;
             request.SreBurstEnd = group.sreBurstEnd;
+            request.SreSupportUnitId = group.sreSupportUnitId;
             request.LabyrinthQuestId = group.labyrinthQuestId;
             request.LabyrinthDifficulty = group.labyrinthDifficulty;
 

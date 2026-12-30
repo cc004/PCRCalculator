@@ -513,7 +513,7 @@ namespace Elements.Battle
 
         public bool NOMOBFGLCCO => BattleCategory == eBattleCategory.SPACE_BATTLE;
 
-        public bool IsSpecialBattle => false;//this.battleProcessor.IsSpecialBattle();
+        public bool IsSpecialBattle => specialBattle is miroku_special_battle;
 
         public bool EMKDFABDFAH => BattleCategory == eBattleCategory.TOWER || BattleCategory == eBattleCategory.TOWER_EX || BattleCategory == eBattleCategory.TOWER_REHEARSAL || BattleCategory == eBattleCategory.TOWER_CLOISTER;
 
@@ -521,6 +521,7 @@ namespace Elements.Battle
 
         public bool NFDBEJOPBIJ => BattleCategory == eBattleCategory.TOWER_REPLAY || BattleCategory == eBattleCategory.TOWER_EX_REPLAY || BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY;
 
+        public bool IsSubStoryRaidBattle => BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
         public bool DOBCMFAJGCF => BattleCategory == eBattleCategory.KAISER_BATTLE_MAIN || BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
 
         public float IDFHINDNPKK { get; set; }
@@ -5268,11 +5269,7 @@ namespace Elements.Battle
             }
             // ex5 哥布林的StartTime是5，读自数据库
             // 活动的sp是1.5或5.5，来自数据库
-            battleManager.ActionStartTimeCounter = 0; 
-            if (battleManager.EnemyList.Count > 0 && battleManager.EnemyList[0].UnitId == 314901)
-            {
-                ActionStartTimeCounter = 5;
-            }
+            battleManager.ActionStartTimeCounter = battleManager.GetActionStartTime();
             //battleManager.battleProcessor.SetupHpAndEnergyAfterApplyPassiveSkill();
             //battleManager.tempData.InitXorShiftRandom(seed);
             //battleManager.CMINMBPDEOL = new BattleVoiceFlagManager(battleManager.GetMyUnitList(), battleManager.GetOpponentUnitList());
@@ -5972,6 +5969,15 @@ namespace Elements.Battle
         public eSpecialBattlePurpose GetPurpose() => specialBattle == null
             ? eSpecialBattlePurpose.INVALID_VALUE : (eSpecialBattlePurpose)specialBattle.purpose_type;
 
+        private float GetActionStartTime()
+        {
+            if (specialBattle is miroku_special_battle mode)
+                return (float)mode.action_start_second;
+            return EnemyList.Count > 0 && EnemyList[0].UnitId == 314901 ? 5f : 0f;
+        }
+
+        public int GetTriggerHpPercent() => specialBattle is miroku_special_battle mode ? mode.trigger_hp : 0;
+
         private void InitializeAbsorber(TempData data)
         {
             CurrentEnemyPoint = 0L;
@@ -6058,23 +6064,14 @@ namespace Elements.Battle
             // ISSUE: explicit non-virtual call
             // battleManager.PlayStory(new System.Action(battleManager.waitAndFinishBattleb__675_0), battleManager.battleProcessor.GetWaveEndStoryId(), true);
         }*/
-        /*
         public void SpecialBattleModeChangeOnHpChange()
         {
-            for (int index = 0; index < this.EnemyList.Count; ++index)
-                this.EnemyList[index].IdleOnly = true;
-            for (int index = 0; index < this.UnitList.Count; ++index)
-                this.UnitList[index].IdleOnly = true;
-            this.isPauseTimeLimit = true;
-            this.battleResult = eBattleResult.WIN;
-            this.GameState = eBattleGameState.NEXT_WAVE_PROCESS;
-            this.UnitUiCtrl.HideSettingButtons();
-            BattleHeaderController..Instance.gameObject.SetActive(false);
-            this.battleTimeScale.SetBaseTimeScale(1f);
-            this.battleTimeScale.SpeedUpFlag = false;
-            this.PlayStory((System.Action)(() => this.battleProcessor.FinishBattle()), this.battleProcessor.GetWaveEndStoryId(), true);
+            // The calculator ends the selected phase instead of playing its closing story.
+            GameState = eBattleGameState.NEXT_WAVE_PROCESS;
+            finishBattle(eBattleResult.WIN);
         }
 
+        /*
         public void DeterminePositionOrder()
         {
             List<UnitCtrl> all = this.EnemyList.FindAll((Predicate<UnitCtrl>)(JNOIHMMFADD => JNOIHMMFADD.EnemyPoint > 0));

@@ -136,6 +136,7 @@ namespace PCRCaculator.Guild
         private readonly List<int[]> labyrinthWaveGroupOptionIcons = new();
         private int[] eventEffectIds = Array.Empty<int>();
         private int[] eventOptions = Array.Empty<int>();
+        private int eventSupportUnitId;
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -1472,7 +1473,7 @@ namespace PCRCaculator.Guild
         {
             if (!toggles_ChooseType[0].isOn)
             {
-                // StoryRaid: Boss IDs | active burst effects | burst-end effects
+                // StoryRaid: Boss IDs | active burst effects | burst-end effects | support unit ID
                 // Invasion: Boss IDs | equipped relic IDs | zero-based party index
                 var fields = specialInput.text.Split('|');
                 int[] ReadIds(int index) => index >= fields.Length || string.IsNullOrWhiteSpace(fields[index])
@@ -1483,6 +1484,7 @@ namespace PCRCaculator.Guild
                     bossid = ReadIds(0);
                     eventEffectIds = ReadIds(1);
                     eventOptions = ReadIds(2);
+                    eventSupportUnitId = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? int.Parse(fields[3]) : 0;
                 }
                 catch (Exception error) when (error is FormatException || error is OverflowException)
                 {
@@ -1589,6 +1591,7 @@ namespace PCRCaculator.Guild
                     group.sreBurstDown = eventEffectIds.Select(id =>
                         new StoryRaidEventBurstDownParameter { BattleBonusId = id }).ToArray();
                     group.sreBurstEnd = eventOptions.ToArray();
+                    group.sreSupportUnitId = eventSupportUnitId;
                 }
                 else if (stage.SystemId == eSystemId.INVASION)
                 {
@@ -3979,6 +3982,7 @@ namespace PCRCaculator.Guild
         public int labyrinthDifficulty;
         public StoryRaidEventBurstDownParameter[] sreBurstDown;
         public int[] sreBurstEnd;
+        public int sreSupportUnitId;
         public int invasionPartyIndex;
         public int[] invasionRelicIds = Array.Empty<int>();
         public int labyrinthFloor;

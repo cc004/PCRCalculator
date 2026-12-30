@@ -339,6 +339,7 @@ namespace Elements.Battle
         public int LabyrinthAlphaRupee { get; set; }
         public StoryRaidEventBurstDownParameter[] SreBurstDown { get; set; }
         public int[] SreBurstEnd { get; set; }
+        public int SreSupportUnitId { get; set; }
         public int InvasionPartyIndex { get; set; }
         public int[] InvasionRelicIds { get; set; }
         public int LabyrinthQuestId { get; set; }
@@ -452,6 +453,7 @@ namespace Elements.Battle
                 SreBurstDown = SreBurstDown?.Select(entry => new StoryRaidEventBurstDownParameter
                     { BattleBonusId = entry.BattleBonusId, RemainTime = entry.RemainTime }).ToArray(),
                 SreBurstEnd = SreBurstEnd?.ToArray(),
+                SreSupportUnitId = SreSupportUnitId,
                 InvasionPartyIndex = this.InvasionPartyIndex,
                 InvasionRelicIds = InvasionRelicIds?.ToArray(),
                 LabyrinthQuestId = this.LabyrinthQuestId,
