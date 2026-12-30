@@ -83,6 +83,12 @@ internal static class IdleOnlyUnionBurstCheck
                     if (unit.CurrentState != UnitCtrl.ActionState.IDLE ||
                         unit.JudgeSkillReadyAndIsMyTurn() != ready || unit.JudgeSkillReadyAndIsMyTurnExceptEnergy() != ready)
                         throw new InvalidOperationException($"UB readiness for {purpose}, enemy={enemy}, IdleOnly={idleOnly}");
+                    battle.IsPausingEffectSkippedInThisFrame = true;
+                    if (unit.JudgeSkillReadyAndIsMyTurn() || unit.JudgeSkillReadyAndIsMyTurnExceptEnergy())
+                        throw new InvalidOperationException("UB ready on the frame that skipped a pausing effect");
+                    battle.IsPausingEffectSkippedInThisFrame = false;
+                    if (unit.JudgeSkillReadyAndIsMyTurn() != ready || unit.JudgeSkillReadyAndIsMyTurnExceptEnergy() != ready)
+                        throw new InvalidOperationException("UB readiness did not recover on the next frame");
                     energy.SetValue(unit, (DoubleWithEx)0d);
                     if (unit.JudgeSkillReadyAndIsMyTurn() || unit.JudgeSkillReadyAndIsMyTurnExceptEnergy() != ready)
                         throw new InvalidOperationException($"UB readiness at zero TP for {purpose}, enemy={enemy}, IdleOnly={idleOnly}");
