@@ -3832,9 +3832,46 @@ namespace Elements.Battle
             finishWave(otherAllDead);
         }
 
+        private bool isNeedWaitAutoRevivalModeChangeForWaveEnd(UnitCtrl _unit)
+        {
+            return !_unit.IsDead && (_unit.unitActionController.ModeChanging || _unit.IsUnbeatableForAutoRevival
+                || _unit.ModeChangeEnd || _unit.MotionPrefix == 1);
+        }
+
+        private IEnumerator waitForModeChangeAndSetIdleOnly(List<UnitCtrl> waitingUnits)
+        {
+            var finished = new bool[waitingUnits.Count];
+            int count = 0;
+            while (count < waitingUnits.Count)
+            {
+                for (int i = 0; i < waitingUnits.Count; ++i)
+                {
+                    if (finished[i])
+                        continue;
+                    var unit = waitingUnits[i];
+                    if (!unit.IsDead)
+                    {
+                        if (unit.MotionPrefix == 1)
+                            unit.IdleOnly = true;
+                        if (isNeedWaitAutoRevivalModeChangeForWaveEnd(unit))
+                            continue;
+                        unit.IdleOnly = true;
+                        CallbackIdleOnlyDone(unit);
+                        unit.CureAllAbnormalState();
+                    }
+                    finished[i] = true;
+                    ++count;
+                }
+                if (count < waitingUnits.Count)
+                    yield return null;
+            }
+        }
+
         public void CallbackIdleOnlyDone(UnitCtrl GEDLBPMPOKB)
         {
-            if (GameState != eBattleGameState.WAIT_WAVE_END || !(GEDLBPMPOKB.IsOther ? EnemyList : UnitList).Contains(GEDLBPMPOKB))
+            if (GameState != eBattleGameState.WAIT_WAVE_END
+                || (GEDLBPMPOKB.AutoRevivalData != null && isNeedWaitAutoRevivalModeChangeForWaveEnd(GEDLBPMPOKB))
+                || !(GEDLBPMPOKB.IsOther ? EnemyList : UnitList).Contains(GEDLBPMPOKB))
                 return;
             int index1 = 0;
             for (int count = UnitList.Count; index1 < count; ++index1)
@@ -3844,7 +3881,8 @@ namespace Elements.Battle
                     continue;
                 if (!unitCtrl.IsDead)
                 {
-                    idleonlyDone = unitCtrl.CurrentState == UnitCtrl.ActionState.IDLE;
+                    idleonlyDone = unitCtrl.CurrentState == UnitCtrl.ActionState.IDLE
+                        && (unitCtrl.AutoRevivalData == null || !isNeedWaitAutoRevivalModeChangeForWaveEnd(unitCtrl));
                     if (!idleonlyDone)
                         return;
                 }
@@ -3857,7 +3895,7 @@ namespace Elements.Battle
                     continue;
                 if (!unitCtrl.IsDead)
                 {
-                    idleonlyDone = unitCtrl.CurrentState == UnitCtrl.ActionState.IDLE;
+                    idleonlyDone = unitCtrl.CurrentState == UnitCtrl.ActionState.IDLE || unitCtrl.CurrentState == UnitCtrl.ActionState.LOSE;
                     if (!idleonlyDone)
                         return;
                 }
@@ -3966,12 +4004,24 @@ namespace Elements.Battle
             isPauseTimeLimit = true;
             if (num != 0)
             {
+                var waiting = new List<UnitCtrl>();
                 int index2 = 0;
                 for (int count = unitCtrlList2.Count; index2 < count; ++index2)
                 {
                     UnitCtrl unitCtrl = unitCtrlList2[index2];
+                    if (!unitCtrl.IsOther && unitCtrl.AutoRevivalData != null && isNeedWaitAutoRevivalModeChangeForWaveEnd(unitCtrl))
+                    {
+                        waiting.Add(unitCtrl);
+                        continue;
+                    }
                     unitCtrl.IdleOnly = true;
                     unitCtrl.CureAllAbnormalState();
+                }
+                if (waiting.Count > 0)
+                {
+                    var routine = waitForModeChangeAndSetIdleOnly(waiting);
+                    if (routine.MoveNext())
+                        AppendCoroutine(routine, ePauseType.SYSTEM);
                 }
             }
             //Debug.LogError("GameOver!");
