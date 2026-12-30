@@ -1116,16 +1116,15 @@ namespace Elements.Battle
             AllocUnitUpdate += allocCurrent - _allocSnapshot;
             _allocSnapshot = allocCurrent;
 #endif
-            //if (this.JJCJONPDGIM != 0 && this.UnitUiCtrl.UnitCtrls != null && (this.EnemyList != null && !this.callStartCutIn()))
+            // callStartCutIn can change the pending UB even if the coroutine tick is skipped.
+            bool shouldUpdateCoroutine = FrameCount != 0 && EnemyList != null &&
+                                         !IsPausingEffectSkippedInThisFrame && !callStartCutIn();
 #if ENABLE_THREADING
-            bool shouldUpdateCoroutine = FrameCount != 0 && (EnemyList != null && !callStartCutIn() && !IsPausingEffectSkippedInThisFrame);
             RecordUpdateFrameDiagnosticsPhase(collectFrameDiagnostics, ref framePhaseStartTicks, ref UpdateFrameCutInCheckTicks);
             allocCurrent = GC.GetAllocatedBytesForCurrentThread();
             _allocSnapshot = allocCurrent;
-            if (shouldUpdateCoroutine)
-#else
-            if (FrameCount != 0 && (EnemyList != null && !callStartCutIn() && !IsPausingEffectSkippedInThisFrame))
 #endif
+            if (shouldUpdateCoroutine)
             {
                 CoroutineManager._Update();
 #if ENABLE_THREADING

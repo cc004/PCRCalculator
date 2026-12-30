@@ -306,15 +306,23 @@ namespace Elements
                 battleManager.AppendCoroutine(updateAnime(_startTime, _endTime, ++startedCoroutineId), ePauseType.SYSTEM, Owner);
         }
 
+        private float getDeltaTimeForPause()
+        {
+            if (isPause)
+                return 0f;
+            if (battleManager == null)
+                return 1f / 30f;
+            return battleManager.IsPausingEffectSkippedInThisFrame ? 0f : battleManager.DeltaTime;
+        }
+
         private IEnumerator updateAnime(float _startTime, float _endTime, int _thisId)
         {
             BattleSpineController battleSpineController = this;
-            float deltaTime = battleSpineController.battleManager != null ? BattleManager.DeltaTime_60fps : 0.03333334f;
             float time = _startTime;
             bool callDamageEvent = battleSpineController.Owner != null && battleSpineController.AnimationName == battleSpineController.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMEGE, battleSpineController.Owner.MotionPrefix);
             while (battleSpineController.startedCoroutineId == _thisId)
             {
-                time += !battleSpineController.isPause ? deltaTime : 0.0f;
+                time += battleSpineController.getDeltaTimeForPause();
                 if (callDamageEvent && time > (double)battleSpineController.StopStateTime)
                 {
                     battleSpineController.stopStateEvent.Call();
