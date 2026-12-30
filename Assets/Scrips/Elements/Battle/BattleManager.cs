@@ -2218,6 +2218,17 @@ namespace Elements.Battle
 
         //public int GetLatestClearStarNum() => 3 - Mathf.Min(2, Array.FindAll<UnitCtrl>(this.UnitUiCtrl.UnitCtrls, (Predicate<UnitCtrl>)(JKIPJDENMKE => (UnityEngine.Object)JKIPJDENMKE != (UnityEngine.Object)null && JKIPJDENMKE.IsDead)).Length);
 
+        public void CallTriggerSlipDamageForEnemy(UnitCtrl _target, ActionParameter _action)
+        {
+            if (_action == null)
+                return;
+            foreach (UnitCtrl unit in _target.IsOther ? UnitList : EnemyList)
+            {
+                if (!unit.IdleOnly && !unit.IsDead)
+                    unit.OnSlipDamageForEnemy?.Invoke(_target, _action);
+            }
+        }
+
         public List<UnitCtrl> GetAliveUnitList() => UnitList.FindAll(IMDKENFNOMF => !IMDKENFNOMF.IsDead && !IMDKENFNOMF.IsSummonOrPhantom);
 
         public IEnumerator CallTimer(float EENBKIBPKLA, Action JMIONGNECLD) => this.Timer(EENBKIBPKLA, JMIONGNECLD);

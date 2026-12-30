@@ -259,6 +259,7 @@ namespace Elements
         public Action OnActiveUnableState;
         public Action OnActiveCharmState;
         public Action OnSlipDamage;
+        public Action<UnitCtrl, ActionParameter> OnSlipDamageForEnemy;
         public OnDamageDelegate OnHpChange;
         public OnDeadDelegate OnDeadForRevival;
         public Dictionary<int, int> SkillLevels = new Dictionary<int, int>();
@@ -323,8 +324,7 @@ namespace Elements
         }
 
         private static bool IsStoredCategory(eAbnormalStateCategory category) =>
-            (category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM)
-            || category == eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+            category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM;
 
         public AbnormalStateCategoryData GetCategoryDataSafe(eAbnormalStateCategory category)
         {
@@ -991,6 +991,14 @@ namespace Elements
                 }
             },
             {
+                UnitCtrl.eAbnormalState.BERSERK,
+                new AbnormalConstData { IconType = eStateIconType.BERSERK, IsBuff = false }
+            },
+            {
+                UnitCtrl.eAbnormalState.STACKABLE_SLIP,
+                new AbnormalConstData { IconType = eStateIconType.STACKABLE_SLIP, IsBuff = false }
+            },
+            {
                 UnitCtrl.eAbnormalState.RATIO_SLIP,
                 new AbnormalConstData
                 {
@@ -1097,6 +1105,10 @@ namespace Elements
             },
             {
                 UnitCtrl.eAbnormalStateCategory.BLACK_FRAME,
+                0
+            },
+            {
+                UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP,
                 0
             },
             {
@@ -1302,6 +1314,10 @@ namespace Elements
                     BuffIcon = eStateIconType.NONE,
                     DebuffIcon = eStateIconType.DEBUFF_MAX_HP
                 }
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
+                new BuffDebuffConstData { BuffIcon = eStateIconType.DEBUFF_ENHANCE, DebuffIcon = eStateIconType.NONE }
             },
             {
                 BuffParamKind.BUFF_ENHANCE,
@@ -2355,7 +2371,6 @@ this.updateCurColor();
                 AbnormalStateCategoryData stateCategoryData = new AbnormalStateCategoryData();
                 m_categoryDataArr[(int)key] = stateCategoryData;
             }
-            m_categoryDataArr[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT] = new AbnormalStateCategoryData();
             for (eAbnormalState key = eAbnormalState.GUARD_ATK; key < eAbnormalState.NUM; ++key)
                 m_abnormalStateArr[(int)key] = false;
             BossPartsListForBattle = new List<PartsData>();
@@ -2459,6 +2474,7 @@ this.updateCurColor();
             this.ToadDatas = (List<ToadData>)null;
             this.gutsDictionary = (Dictionary<eStateIconType, GutsData>)null;
             this.OnSlipDamage = (System.Action)null;
+            OnSlipDamageForEnemy = null;
             this.OnBreakAll = (System.Action)null;
             this.knightGuardDatas = (Dictionary<eStateIconType, List<KnightGuardData>>)null;
             this.knightGuardCoroutine = (IEnumerator)null;
@@ -5513,6 +5529,12 @@ this.updateCurColor();
                 case UnitCtrl.eAbnormalState.HP_LOWER_LIMIT:
                     result = UnitCtrl.eAbnormalStateCategory.HP_LOWER_LIMIT;
                     break;
+                case UnitCtrl.eAbnormalState.BERSERK:
+                    result = UnitCtrl.eAbnormalStateCategory.BERSERK;
+                    break;
+                case UnitCtrl.eAbnormalState.STACKABLE_SLIP:
+                    result = UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP;
+                    break;
                 case UnitCtrl.eAbnormalState.RATIO_SLIP:
                     result = UnitCtrl.eAbnormalStateCategory.RATIO_SLIP;
                     break;
@@ -5658,7 +5680,8 @@ this.updateCurColor();
           double _reduceEnergyRate = 1f,
           bool _showsIcon = true,
           bool _isEnvironmentAbnormalState = false,
-          bool _isIgnoreDebuffImmune = false)
+          bool _isIgnoreDebuffImmune = false,
+          int _stackMax = 0)
         {
             if (battleManager.GameState != eBattleGameState.PLAY)
                 return;
@@ -5706,11 +5729,12 @@ this.updateCurColor();
                     case eAbnormalState.HEX:
                     case eAbnormalState.COMPENSATION:
                     case eAbnormalState.POISON_BY_BEHAVIOUR:
-                    case eAbnormalState.WORLD_LIGHTNING:
                     case eAbnormalState.POISON2:
                     case eAbnormalState.CURSE2:
                     case eAbnormalState.BLACK_FRAME:
                     case eAbnormalState.RATIO_SLIP:
+                    case eAbnormalState.STACKABLE_SLIP:
+                        battleManager.CallTriggerSlipDamageForEnemy(this, _action);
                         OnSlipDamage.Call();
                         break;
                     case eAbnormalState.CONVERT:
@@ -5797,7 +5821,7 @@ this.updateCurColor();
                     }
                     bool isAlreadyAbnormalState = IsAbnormalState(abnormalStateCategory);
                     if (isAlreadyAbnormalState)
-                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon);
+                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon, _stackMax);
                     stateCategoryData.Duration = _effectTime;
                     stateCategoryData.Time = _effectTime;
                     stateCategoryData.MainValue = _value;
@@ -5814,6 +5838,8 @@ this.updateCurColor();
                     stateCategoryData.ActionDetail1 = _action?.ActionDetail1 ?? 0;
                     stateCategoryData.ActionDetail2 = _action?.ActionDetail2 ?? 0;
                     stateCategoryData.IsEnvironmentAbnormalState = _isEnvironmentAbnormalState;
+            if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
+                stateCategoryData.StackNum = Math.Clamp(stateCategoryData.StackNum, 1, _stackMax);
 
                     if (_action != null)
                         stateCategoryData.EnergyChargeMultiple = _action.EnergyChargeMultiple;
@@ -6076,9 +6102,11 @@ this.updateCurColor();
         }
         private void switchAbnormalState(
           eAbnormalState abnormalState,
-          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch)
+          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch, int _stackMax)
         {
             AbnormalStateCategoryData stateCategoryData = GetCategoryDataSafe(GetAbnormalStateCategory(abnormalState));
+            if (abnormalState == eAbnormalState.STACKABLE_SLIP)
+                stateCategoryData.StackNum = Math.Min(stateCategoryData.StackNum + 1, _stackMax);
             EnableAbnormalState(stateCategoryData.CurrentAbnormalState, _enable: false, _reduceEnergy: false, _switch: true);
             stateCategoryData.ShowsIcon = _showsIconAfterSwitch;
             EnableAbnormalState(abnormalState, true);
@@ -6578,6 +6606,7 @@ this.updateCurColor();
                 case eAbnormalState.CURSE2:
                 case eAbnormalState.BLACK_FRAME:
                 case eAbnormalState.RATIO_SLIP:
+                case eAbnormalState.STACKABLE_SLIP:
                     if (_enable)
                     {
                         AppendCoroutine(UpdateSlipDamage(_abnormalState, ++slipDamageIdDictionary[abnormalStateCategory]), ePauseType.SYSTEM);
@@ -6688,6 +6717,13 @@ this.updateCurColor();
 
             eStateIconType iDAFJHFJKOL = (abnormalStateCategoryData.ShowsIcon ? ABNORMAL_CONST_DATA[_abnormalState].IconType : eStateIconType.NONE);
             OnChangeState.Call(this, iDAFJHFJKOL, _enable);
+            if (iDAFJHFJKOL == eStateIconType.STACKABLE_SLIP)
+            {
+                if (_enable)
+                    OnChangeStateNum?.Invoke(this, iDAFJHFJKOL, abnormalStateCategoryData.StackNum);
+                else if (!_switch)
+                    abnormalStateCategoryData.StackNum = 0;
+            }
 
             // lanly: both enable or disable will invoke, to separate ?
             SemanOnEventCallback?.Invoke(UnitId, eSemanEvent.ABNORMAL);
@@ -6952,7 +6988,12 @@ this.updateCurColor();
             float time = 0f;
             LongWithEx damage = 0;
             LongWithEx incrementDamage = 0;
-            if (_abnormalState == eAbnormalState.RATIO_SLIP)
+            if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
+            {
+                damage = BattleUtil.DoubleToLong((double)(categoryData.StackNum - 1)
+                    * (categoryData.SubValue * categoryData.MainValue) + categoryData.MainValue);
+            }
+            else if (_abnormalState == eAbnormalState.RATIO_SLIP)
             {
                 var maxHp = this.MaxHp;
                 damage = BattleUtil.DoubleToLong(categoryData.MainValue / 100.0 * (double)maxHp);
@@ -7249,6 +7290,10 @@ this.updateCurColor();
                 count++;
             if (IsAbnormalState(eAbnormalState.SILENCE))
                 count++;
+            if (IsAbnormalState(eAbnormalState.BERSERK))
+                count++;
+            if (IsAbnormalState(eAbnormalState.UB_SILENCE))
+                count++;
             if (IsAbnormalState(eAbnormalState.COUNT_BLIND))
                 count++;
             if (IsAbnormalState(eAbnormalState.INHIBIT_HEAL))
@@ -7270,6 +7315,10 @@ this.updateCurColor();
             if (IsAbnormalState(eAbnormalState.CRYSTALIZE))
                 count++;
             if (IsAbnormalState(eAbnormalState.ALL_FEAR))
+                count++;
+            if (IsAbnormalState(eAbnormalState.TAUNT))
+                count++;
+            if (IsAbnormalState(eAbnormalState.STACKABLE_SLIP))
                 count++;
             if (debuffCounterDictionary[BuffParamKind.ATK] > 0)
                 count++;
@@ -7305,10 +7354,30 @@ this.updateCurColor();
                 count++;
             if (debuffCounterDictionary[BuffParamKind.RECEIVE_MAGIC_DAMAGE_PERCENT] > 0)
                 count++;
+            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_DAMAGE_UP_PERCENT] > 0)
+                count++;
+            if (debuffCounterDictionary[BuffParamKind.MAGIC_DAMAGE_UP_PERCENT] > 0)
+                count++;
             if (debuffCounterDictionary[BuffParamKind.MAX_HP] > 0)
                 count++;
             if (debuffCounterDictionary[BuffParamKind.BUFF_ENHANCE] > 0)
                 count++;
+            if (debuffCounterDictionary[BuffParamKind.DEBUFF_ENHANCE] > 0)
+                count++;
+
+            // CN 0602DBEC evaluates the caps here, but returns the unscaled count.
+            foreach (var data in debuffDamageUpDataList)
+            {
+                switch (data.EffectType)
+                {
+                    case DebuffDamageUpData.eEffectType.ADD:
+                        _ = Math.Min(data.DebuffDamageUpValue * (double)count + 1.0, data.DebuffDamageUpLimitValue);
+                        break;
+                    case DebuffDamageUpData.eEffectType.SUBTRACT:
+                        _ = Math.Max(1.0 - data.DebuffDamageUpValue * (double)count, data.DebuffDamageUpLimitValue);
+                        break;
+                }
+            }
             return count;
         }
 
@@ -7353,6 +7422,9 @@ this.updateCurColor();
             return true;
         }
         //public bool IsSlipDamageState() => m_abnormalState[eAbnormalState.BURN] || m_abnormalState[eAbnormalState.POISON] || (m_abnormalState[eAbnormalState.VENOM] || m_abnormalState[eAbnormalState.CURSE]) || (m_abnormalState[eAbnormalState.DETAIN] || m_abnormalState[eAbnormalState.HEX]) || m_abnormalState[eAbnormalState.COMPENSATION];
+        public bool IsSilenceOrBerserk() =>
+            IsAbnormalState(eAbnormalState.SILENCE) || IsAbnormalState(eAbnormalState.BERSERK);
+
         public bool IsSlipDamageState()
         {
             return GetAbnormalStateSafe(eAbnormalState.BURN)
@@ -7366,7 +7438,8 @@ this.updateCurColor();
                 || GetAbnormalStateSafe(eAbnormalState.POISON2)
                 || GetAbnormalStateSafe(eAbnormalState.CURSE2)
                 || GetAbnormalStateSafe(eAbnormalState.BLACK_FRAME)
-                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP);
+                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP)
+                || GetAbnormalStateSafe(eAbnormalState.STACKABLE_SLIP);
         }
         public bool IsBarrierState()
         {
@@ -8782,6 +8855,10 @@ this.updateCurColor();
             {
                 BuffParamKind.BUFF_ENHANCE,
                 0
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
+                0
             }
     };
 
@@ -9228,76 +9305,7 @@ this.updateCurColor();
                 return 1.0;
 
             // GiveValue 的取值 17 使用独立的计数规则。这里按国服增伤顺序读取状态。
-            int num = 0;
-            if (IsAbnormalState(eAbnormalState.SLOW)) num++;
-            if (overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.PARALYSIS)) num++;
-            if (IsAbnormalState(eAbnormalState.FREEZE)) num++;
-            if (IsAbnormalState(eAbnormalState.CHAINED)) num++;
-            if (IsAbnormalState(eAbnormalState.CHAINED_ACN)) num++;
-            if (IsAbnormalState(eAbnormalState.SLEEP)) num++;
-            if (IsAbnormalState(eAbnormalState.STUN)) num++;
-            if (IsAbnormalState(eAbnormalState.STUN2)) num++;
-            if (IsAbnormalState(eAbnormalState.STONE)) num++;
-            if (IsAbnormalState(eAbnormalState.DETAIN)) num++;
-            if (IsAbnormalState(eAbnormalState.FAINT)) num++;
-            if (IsAbnormalState(eAbnormalState.PAUSE_ACTION)) num++;
-            if (IsAbnormalState(eAbnormalState.NPC_STUN)) num++;
-            if (IsAbnormalState(eAbnormalState.NO_EFFECT_SLIP_DAMAGE)) num++;
-
-            if (IsAbnormalState(eAbnormalState.POISON)) num++;
-            if (IsAbnormalState(eAbnormalState.POISON2)) num++;
-            if (IsAbnormalState(eAbnormalState.RATIO_SLIP)) num++;
-            if (IsAbnormalState(eAbnormalState.BURN)) num++;
-            if (IsAbnormalState(eAbnormalState.BLACK_FRAME)) num++;
-            if (IsAbnormalState(eAbnormalState.CURSE)) num++;
-            if (IsAbnormalState(eAbnormalState.CURSE2)) num++;
-            if (IsAbnormalState(eAbnormalState.VENOM)) num++;
-            if (IsAbnormalState(eAbnormalState.HEX)) num++;
-            if (IsAbnormalState(eAbnormalState.COMPENSATION)) num++;
-
-            if (IsAbnormalState(eAbnormalState.CONVERT)) num++;
-            if (IsAbnormalState(eAbnormalState.CONFUSION)) num++;
-            if (IsAbnormalState(eAbnormalState.CONFUSION2)) num++;
-            if (IsAbnormalState(eAbnormalState.PUPPET)) num++;
-            if (IsAbnormalState(eAbnormalState.MAGIC_DARK)) num++;
-            if (IsAbnormalState(eAbnormalState.PHYSICS_DARK)) num++;
-            if (IsAbnormalState(eAbnormalState.SILENCE)) num++;
-            if (IsAbnormalState(eAbnormalState.UB_SILENCE)) num++;
-            if (UbAbnormalDataList.Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.COUNT_BLIND)) num++;
-            if (IsAbnormalState(eAbnormalState.INHIBIT_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.DISABLE_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.FEAR)) num++;
-            if (IsAbnormalState(eAbnormalState.DECREASE_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.TAUNT)) num++;
-            if (aweDatas.Count > 0) num++;
-            if (ToadDatas.Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.HEAL_DOWN)) num++;
-            if (IsAbnormalState(eAbnormalState.POISON_BY_BEHAVIOUR)) num++;
-            if (IsAbnormalState(eAbnormalState.CRYSTALIZE)) num++;
-            if (IsAbnormalState(eAbnormalState.ALL_FEAR)) num++;
-
-            if (debuffCounterDictionary[BuffParamKind.ATK] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.DEF] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_STR] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_DEF] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.DODGE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_CRITICAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_CRITICAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.ENERGY_RECOVER_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.LIFE_STEAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MOVE_SPEED] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.ACCURACY] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_PHYSICAL_AND_MAGIC_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_PHYSICAL_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_MAGIC_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAX_HP] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.BUFF_ENHANCE] > 0) num++;
-
+            int num = GetNegativeEffectCount();
             double num2 = 1.0;
             foreach (DebuffDamageUpData debuffDamageUpData in debuffDamageUpDataList)
             {
@@ -9305,7 +9313,7 @@ this.updateCurColor();
                 switch (debuffDamageUpData.EffectType)
                 {
                     case DebuffDamageUpData.eEffectType.ADD:
-                        num3 = Math.Min(1.0 + debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);
+                        num3 = Math.Min(debuffDamageUpData.DebuffDamageUpValue * (double)num + 1.0, debuffDamageUpData.DebuffDamageUpLimitValue);
                         break;
                     case DebuffDamageUpData.eEffectType.SUBTRACT:
                         num3 = Math.Max(1.0 - debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);
@@ -9519,6 +9527,10 @@ this.updateCurColor();
             },
             {
                 BuffParamKind.BUFF_ENHANCE,
+                0
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
                 0
             }
         };
@@ -12985,7 +12997,7 @@ this.updateCurColor();
                 return;
             CurrentState = ActionState.SKILL;
             CurrentSkillId = skillId;
-            if ((IsAbnormalState(eAbnormalState.SILENCE) || ToadDatas.Count > 0) && AttackWhenSilence)
+            if ((IsSilenceOrBerserk() && AttackWhenSilence) || ToadDatas.Count > 0)
                 SetState(ActionState.ATK);
             else if (unitActionController.StartAction(skillId) || IsBoss)
             {
@@ -15137,7 +15149,7 @@ this.updateCurColor();
                        ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
-                       (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
+                       (UnionBurstSkillId != 0 && !IsSilenceOrBerserk() &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
                         (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long) Hp > 0L &&
@@ -15172,7 +15184,7 @@ this.updateCurColor();
                        ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
-                       (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
+                       (UnionBurstSkillId != 0 && !IsSilenceOrBerserk() &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
                         (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long)Hp > 0L &&
@@ -15430,10 +15442,12 @@ this.updateCurColor();
             PUPPET = 78,
             DISABLE_HEAL = 79,
             RATIO_SLIP = 80,
+            BERSERK = 81,
             ALL_FEAR = 82,
             REDUCTION_ATK_DAMAGE = 83,
             REDUCTION_MGC_DAMAGE = 84,
             REDUCTION_ALL_DAMAGE = 85,
+            STACKABLE_SLIP = 86,
             ENERGY_DAMAGE_REDUCE_LIMIT = 87,
             NUM,
 
@@ -15523,15 +15537,16 @@ this.updateCurColor();
             PUPPET = 72,
             DISABLE_HEAL = 73,
             RATIO_SLIP = 74,
-            ALL_FEAR = 75,
-            REDUCTION_ATK_DAMAGE = 76,
-            REDUCTION_MGC_DAMAGE = 77,
-            REDUCTION_ALL_DAMAGE = 78,
-            NUM = 79,
+            BERSERK = 75,
+            ALL_FEAR = 76,
+            REDUCTION_ATK_DAMAGE = 77,
+            REDUCTION_MGC_DAMAGE = 78,
+            REDUCTION_ALL_DAMAGE = 79,
+            STACKABLE_SLIP = 80,
+            ENERGY_DAMAGE_REDUCE_LIMIT = 81,
+            NUM = 82,
             TOP = 0,
-            END = 78,
-            // Additional category used by JP. It does not extend the CN range.
-            ENERGY_DAMAGE_REDUCE_LIMIT = 80,
+            END = 81,
         }
         public class eAbnormalStateCategory_DictComparer : IEqualityComparer<eAbnormalStateCategory>
         {
@@ -15592,8 +15607,9 @@ this.updateCurColor();
             MAX_HP = 100, // 0x00000064
             [Description("Buff增强")]
             BUFF_ENHANCE = 200, // 0x000000C8
-            NONE = 201, // 0x000000C9
-            NUM = 201, // 0x000000C9
+            DEBUFF_ENHANCE = 210,
+            NONE = 211,
+            NUM = 211,
         }
 
         public class BuffParamKind_DictComparer : IEqualityComparer<BuffParamKind>

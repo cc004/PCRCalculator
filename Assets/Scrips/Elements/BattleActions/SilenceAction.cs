@@ -42,6 +42,9 @@ namespace Elements
           case eSilenceType.UB:
             _abnormalState = UnitCtrl.eAbnormalState.UB_SILENCE;
             break;
+          case eSilenceType.BERSERK:
+            _abnormalState = UnitCtrl.eAbnormalState.BERSERK;
+            break;
         }
         AppendIsAlreadyExeced(_target.Owner, _num);
         _target.Owner.SetAbnormalState(_source, _abnormalState, AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_1] : 90f, this, _skill, _isIgnoreDebuffImmune: IsIgnoreDebuffImmune());
@@ -71,6 +74,7 @@ namespace Elements
     {
       NORMAL,
       UB,
+      BERSERK,
     }
   }
 }

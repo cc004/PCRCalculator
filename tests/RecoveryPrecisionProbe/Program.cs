@@ -61,7 +61,9 @@ void CheckInvertedHeal()
             turns.Init(new());
             typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
             BattleManager.Instance = battle;
-            EnvironmentSlipCheck.Run(battle);
+            battle.UnitList = new();
+    battle.EnemyList = new();
+    EnvironmentSlipCheck.Run(battle);
             var marker = new UnitCtrl { IsOther = true };
             typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
             marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
@@ -588,14 +590,35 @@ UnitCtrl Target()
     return unit;
 }
 {
+    var toad = new UnitCtrl();
+    toad.AttackWhenSilence = false;
+    toad.ToadDatas = new() { null };
+    toad.unitActionController = new UnitActionController();
+    // Observe the transition before the attack itself needs animation and skill data.
+    var enteredAttack = new InvalidOperationException();
+    toad.SemanOnChangeState = (_, state) =>
+    {
+        Check(state == UnitCtrl.ActionState.ATK, "toad forces a normal attack even with AttackWhenSilence off");
+        throw enteredAttack;
+    };
+    var setSkill = typeof(UnitCtrl).GetMethod("setStateSkill", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Action<int>>(toad);
+    try
+    {
+        setSkill(2);
+        throw new InvalidOperationException("missing toad attack transition");
+    }
+    catch (InvalidOperationException ex) when (ex == enteredAttack) { }
+}
+{
     var statusTarget = Target();
-    var extension = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
-    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 79 && (int)UnitCtrl.eAbnormalStateCategory.END == 78,
-        "CN category count excludes extensions");
+    var energyLimit = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 82 && UnitCtrl.eAbnormalStateCategory.END == energyLimit,
+        "CN 12.6.1 includes the energy limit as the last category");
     statusTarget.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM, new());
-    statusTarget.SetCategoryDataSafe(extension, new() { MainValue = 42 });
+    statusTarget.SetCategoryDataSafe(energyLimit, new() { MainValue = 42 });
     Check(statusTarget.GetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM) == null &&
-          statusTarget.GetCategoryDataSafe(extension).MainValue == 42, "JP category slot stays usable");
+          statusTarget.GetCategoryDataSafe(energyLimit).MainValue == 42, "energy limit is distinct from the sentinel");
 }
 
 var shielded = Target();

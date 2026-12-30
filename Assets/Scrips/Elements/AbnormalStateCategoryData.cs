@@ -40,6 +40,7 @@ namespace Elements
     public int ActionDetail1 { get; set; }
     public int ActionDetail2 { get; set; }
     public IEnumerator UpdateCoroutine { get; set; }
+    public int StackNum { get; set; }
 
   }
 }

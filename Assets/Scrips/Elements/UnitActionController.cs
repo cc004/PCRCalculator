@@ -1113,7 +1113,7 @@ namespace Elements
             {
                 _hasNoTarget = false;
             }
-            if (_hasNoTarget || (Owner.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE) && !Owner.AttackWhenSilence))
+            if (_hasNoTarget || (Owner.IsSilenceOrBerserk() && !Owner.AttackWhenSilence))
             {
                 if (Owner.IsBoss && !Owner.IsConfusionOrConvert() && !skill.IsPrincessForm && currentSpineCtrl.IsAnimation(skill.AnimId, skill.SkillNum, -1, Owner.MotionPrefix))
                 {

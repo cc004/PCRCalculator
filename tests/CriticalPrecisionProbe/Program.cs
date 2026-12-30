@@ -505,7 +505,7 @@ void CheckStatusApplication()
     new UnityEngine.GameObject().AddComponent(unit);
     unit.Awake();
     unit.IsBoss = true;
-    var battle = new BattleManager { skipping = true };
+    var battle = new BattleManager { skipping = true, UnitList = new(), EnemyList = new() };
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var routines = new Elements.CoroutineManager();
     routines.Init(new());
@@ -531,6 +531,50 @@ void CheckStatusApplication()
         BattleManager.randomCounter == draws + 1, "curse coefficient rounds at application");
 
     // The target is level 116. At skill level 1 the ordinary level roll cannot pass.
+    unit.ToadDatas = new();
+    var stacks = new AbnormalStateCategoryData();
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP, stacks);
+    int count = unit.GetNegativeEffectCount();
+    var observer = new UnitCtrl();
+    int triggers = 0;
+    observer.OnSlipDamageForEnemy = (enemy, action) => { if (enemy == unit && action == dot) ++triggers; };
+    (unit.IsOther ? battle.UnitList : battle.EnemyList).Add(observer);
+    dot.ActionDetail1 = 12;
+    dot.ActionDetail2 = 2;
+    dot.Value[eValueNumber.VALUE_5] = 0.25d;
+    dot.Value[eValueNumber.VALUE_7] = 2;
+    var stackEvents = new List<int>();
+    unit.OnChangeStateNum = (_, icon, value) =>
+    {
+        if (icon == eStateIconType.STACKABLE_SLIP) stackEvents.Add(value);
+    };
+    foreach (int expectedStacks in new[] { 1, 2, 2 })
+    {
+        dot.AlreadyExecedData.Clear();
+        dot.AlreadyExecedKeys.Clear();
+        dot.AppendTargetNum(unit, 0);
+        dot.ExecAction(actor, part, 0, null, new Skill { Level = 9 }, 0f, null, dot.Value, null);
+        Check(stacks.StackNum == expectedStacks && unit.IsSlipDamageState()
+            && unit.GetNegativeEffectCount() == count + 1, "stackable DOT caps and counts as one effect");
+    }
+    Check(stackEvents.SequenceEqual(new[] { 1, 2, 2 }), "stack icon receives the capped layer count on each application");
+    Check(triggers == 3 && unit.IsReleaseSlipDamageDic[UnitCtrl.eAbnormalState.STACKABLE_SLIP] == null,
+        "stack limit replaces the HP gate and notifies the opposing side");
+    var tick = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("UpdateSlipDamage", instance)!
+        .Invoke(unit, new object[] { UnitCtrl.eAbnormalState.STACKABLE_SLIP, 3 })!;
+    tick.MoveNext();
+    var amount = tick.GetType().GetFields(instance).Single(f => f.Name.StartsWith("<damage>"));
+    Check((long)(LongWithEx)amount.GetValue(tick)! == 30, "two stack DOT tick uses the raw fractional multiplier");
+    unit.EnableAbnormalState(UnitCtrl.eAbnormalState.STACKABLE_SLIP, false, _skipRestartField: true);
+    Check(stacks.StackNum == 0 && unit.GetNegativeEffectCount() == count, "expire stackable DOT");
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.BERSERK, new());
+    unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.BERSERK, 2f, dot, skill);
+    Check(unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count + 1, "berserk blocks skill use");
+    var revival = (AutoRevivalData)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AutoRevivalData));
+    typeof(AutoRevivalData).GetField("owner", instance)!.SetValue(revival, unit);
+    typeof(AutoRevivalData).GetMethod("cureUnableAbnormalState", instance)!.Invoke(revival, null);
+    Check(!unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count, "revival cures berserk");
+
     unit.IsBoss = false;
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.WORLD_LIGHTNING, new());
     foreach (int detail in new[] { 1, 10 })
@@ -548,6 +592,40 @@ void CheckStatusApplication()
         Check(effect.AlreadyExecedData[unit][0].AlreadyExeced == (detail == 10), "only world lightning ignores level dodge");
         Check(BattleManager.randomCounter == before + 1, "consume exactly one behaviour damage roll");
     }
+    Check(triggers == 3, "world lightning does not notify opposing slip triggers");
+    int notifications = 0;
+    observer.OnSlipDamageForEnemy = (_, _) => notifications++;
+    battle.CallTriggerSlipDamageForEnemy(unit, null);
+    Check(notifications == 0, "a missing action cannot participate in trigger deduplication");
+    bool invalidLimit = false;
+    try
+    {
+        unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.STACKABLE_SLIP, 2f, dot, skill, _stackMax: 0);
+    }
+    catch (ArgumentException)
+    {
+        invalidLimit = true;
+    }
+    Check(invalidLimit, "CN Math.Clamp rejects a stack upper bound below one");
+
+
+    var trigger = (TriggerAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TriggerAction));
+    typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(trigger, battle);
+    var noFront = typeof(TriggerAction).GetMethod("judgeNoFront", instance)!
+        .CreateDelegate<Func<UnitCtrl, UnitCtrl, bool>>(trigger);
+    var source = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(source);
+    source.transform.parent = new UnityEngine.GameObject().transform;
+    source.transform.parent.localScale = UnityEngine.Vector3.one;
+    source.DummyPartsData = new BasePartsData { Owner = source };
+    var boss = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(boss);
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = -540 });
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = 54 });
+    boss.BossPartsListForBattle = boss.BossPartsList;
+    Check(!noFront(boss, source), "front check selects the part nearest the left field boundary");
+    source.IsLeftDir = true;
+    Check(noFront(boss, source), "left-facing source accepts that same part");
     unit.IsBoss = true;
 
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
