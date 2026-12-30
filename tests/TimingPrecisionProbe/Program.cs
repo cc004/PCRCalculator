@@ -647,19 +647,53 @@ try
     typeof(BattleManager).GetField("tempData", hidden)!.SetValue(BattleManager.Instance, stage);
     main.LabyrinthSkillActionReplaceDic[7] = new PCRCaculator.SkillAction
     {
-        actionid = 7, type = (int)eActionType.ATTACK, target_range = 23,
+        actionid = 7, type = (int)eActionType.RATIO_DAMAGE, target_range = 23,
         details = new int[3], values = new[] { Math.BitIncrement(1d), 0d, 0d, 0d, 0d, 0d, 0d }
     };
+    unit.BossPartsListForBattle = new();
+    main.databaseCache.masterUnitSkillDataRf ??= new MasterUnitSkillDataRf { dict = new() };
+    data.skillactions[1] = 8;
+    data.dependactions[0] = 8;
+    main.SkillActionDic[8] = new PCRCaculator.SkillAction
+    {
+        actionid = 8, type = (int)eActionType.ATTACK, target_range = 1, details = new int[3], values = new double[7]
+    };
+    var original = new MasterSkillData.SkillData(data);
     var wasEnemy = unit.IsOther;
     foreach (bool enemy in new[] { false, true })
     {
         unit.IsOther = enemy;
         ex.Initialize(1, unit, exController, BattleManager.Instance);
-        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
-        Check(selected.TargetWidth == (enemy ? 1f : 23f) &&
+        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters[0];
+        Check(selected.DepenedActionId == 8 && selected.TargetWidth == (enemy ? 1f : 23f) &&
               selected.MasterData.action_value_1 == (enemy ? 0d : Math.BitIncrement(1d)),
               "only allied labyrinth actions use the replacement and retain Double values");
     }
+    Skill RegisterSkill(MasterSkillData.SkillData input)
+    {
+        var skill = new Skill { SkillMotionType = SkillMotionType.ATTACK };
+        var timings = new ActionParameterOnPrefab { ActionType = eActionType.ATTACK };
+        foreach (float time in new[] { .25f, .75f })
+            timings.Details.Add(new() { ExecTimeForPrefab = new() { new ActionExecTime { Time = time } } });
+        skill.ActionParametersOnPrefab.Add(timings);
+        typeof(UnitActionController).GetMethod("setSkillParameter", hidden)!
+            .Invoke(exController, new object[] { skill, input, -1 });
+        return skill;
+    }
+    foreach (var (labyrinth, enemy) in new[] { (true, false), (true, true), (false, false) })
+    {
+        unit.IsOther = enemy;
+        stage.IsLabyrinthBattle = labyrinth;
+        var actions = RegisterSkill(original).ActionParameters;
+        bool replace = labyrinth && !enemy;
+        Check(actions[0].ActionType == (replace ? eActionType.RATIO_DAMAGE : eActionType.ATTACK) &&
+            (double)actions[0].Value[eValueNumber.VALUE_1] == (replace ? Math.BitIncrement(1d) : 0d),
+            "only allied labyrinth skills change action type and values");
+        Check(actions[1].ActionChildrenIndexes.SequenceEqual(new[] { 0 }) &&
+            actions[0].ExecTime.Single() == .25f && actions[1].ExecTime.Single() == .75f,
+            "replacement preserves the dependency and consumes the original attack's timing slot");
+    }
+    data.skillactions[1] = data.dependactions[0] = 0;
     unit.IsOther = wasEnemy;
     stage.IsLabyrinthBattle = false;
     var clocks = new CoroutineManager();
@@ -673,6 +707,8 @@ try
         values = new[] { .01d, .0001d, 0d, 2d, Math.BitDecrement(10d), 0d, 0d }
     };
     ex.Initialize(1, unit, exController, BattleManager.Instance);
+    Check(RegisterSkill(new MasterSkillData.SkillData(data)).ActionParameters.Single().ActionType ==
+        eActionType.EX_CONDITION_PASSIVE, "normal skill dispatch keeps UInt16 action 902");
     var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
     var clockGroups = (CoroutineData[])typeof(CoroutineManager).GetField("coroutineDataDictionary", hidden)!.GetValue(clocks)!;
     Check(clockGroups[(int)ePauseType.SYSTEM].CoroutineDataDictionary.ContainsKey(unit),

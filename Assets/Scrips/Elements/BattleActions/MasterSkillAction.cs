@@ -195,7 +195,7 @@ namespace Elements
             public SkillAction(
               int action_id = 0,
               int class_id = 0,
-              byte action_type = 0,
+              ushort action_type = 0,
               int action_detail_1 = 0,
               int action_detail_2 = 0,
               int action_detail_3 = 0,
