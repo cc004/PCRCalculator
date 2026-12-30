@@ -1667,7 +1667,29 @@ namespace PCRCaculator.SQL
     public class UnitRoleMasterySlotEnhanceData
     {
         public int mastery_id { get; set; }
+        public const int MaxLevel = 10;
+        public const int MaxStars = 5;
         public Dictionary<int, SlotLevelInfo> slot_level_info { get; set; }
+
+        public EnhanceLevelInfo Enhancement(int level, int stars)
+        {
+            if (slot_level_info.TryGetValue(level, out var slot))
+                return slot.enhance_level_info.GetValueOrDefault(stars);
+
+            // JP 10071920, 32 slots × levels 6–10. Each star adds 1% of Lv5 ★5.
+            // Prefer actual rows when present. Only extend the original one-stat slots.
+            if (level < 6 || level > MaxLevel || stars < 0 || stars > MaxStars ||
+                !slot_level_info.TryGetValue(5, out var fifth) ||
+                !fifth.enhance_level_info.TryGetValue(MaxStars, out var baseline) ||
+                baseline.role_param_type_2 != 0)
+                return null;
+
+            return new EnhanceLevelInfo
+            {
+                role_param_type_1 = baseline.role_param_type_1,
+                enhance_value_1 = baseline.enhance_value_1 * (105 + (level - 6) * 10 + stars) / 100
+            };
+        }
     }
 
     public class SlotLevelInfo

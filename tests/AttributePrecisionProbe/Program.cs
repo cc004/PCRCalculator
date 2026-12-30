@@ -17,6 +17,22 @@ static void Check(bool ok, string label)
 
 EventBattleChecks.Run();
 
+var masterySlot = new UnitRoleMasterySlotEnhanceData
+{
+    slot_level_info = new() { [5] = new SlotLevelInfo
+    {
+        enhance_level_info = new() { [5] = new EnhanceLevelInfo { role_param_type_1 = 2, enhance_value_1 = 3000 } }
+    }}
+};
+Check(TalentLevelManager.TalentLevelLimit == 1375 && masterySlot.Enhancement(6, 0).enhance_value_1 == 3150 &&
+      masterySlot.Enhancement(10, 5).enhance_value_1 == 4500 && masterySlot.Enhancement(10, 6) == null &&
+      masterySlot.Enhancement(11, 0) == null, "JP 10071920 fixed training limits");
+masterySlot.slot_level_info[10] = new SlotLevelInfo
+{
+    enhance_level_info = new() { [5] = new EnhanceLevelInfo { enhance_value_1 = 4567 } }
+};
+Check(masterySlot.Enhancement(10, 5).enhance_value_1 == 4567, "existing mastery rows take priority");
+
 Check(BitConverter.DoubleToInt64Bits(BattleDefine.UNIT_MIN_SPEED) == 0x3fb99999a0000000L,
     "minimum speed widens the single-precision literal");
 Check(BitConverter.SingleToInt32Bits(BattleDefine.DEFAULT_BLACK_OUT_COLOR.a) == 0x3f75f5f6 &&

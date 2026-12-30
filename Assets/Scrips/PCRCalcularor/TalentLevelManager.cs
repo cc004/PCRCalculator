@@ -13,6 +13,7 @@ namespace PCRCaculator
         [ThreadStatic]
 #endif
         public static TalentLevelManager Instance;
+        public const int TalentLevelLimit = 1375;
         private const int TalentElementCount = 5;
         private bool loadSliderEvents;
         public List<Slider> talentLevelSliders;
@@ -69,7 +70,9 @@ namespace PCRCaculator
             for (int i = 0; i < talentLevelSliders.Count; i++)
             {
                 int key = i + 1;
-                talentLevelSliders[i].value = normalizedLevels.TryGetValue(key, out int savedValue) ? savedValue : 0;
+                talentLevelSliders[i].maxValue = TalentLevelLimit;
+                normalizedLevels[key] = Math.Clamp(normalizedLevels[key], 0, TalentLevelLimit);
+                talentLevelSliders[i].SetValueWithoutNotify(normalizedLevels[key]);
             }
 
             loadSliderEvents = false;

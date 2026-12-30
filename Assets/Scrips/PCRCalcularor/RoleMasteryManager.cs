@@ -17,7 +17,6 @@ namespace PCRCaculator
         public List<Toggle> unitRoleToggle;
         public GameObject roleMasteryPanel;
         private Dictionary<int, unit_role_mastery_id> UnitRoleMasteryIdDic => MainManager.Instance.UnitRoleMasteryIdDic;
-        private Dictionary<int, UnitRoleMasterySlotEnhanceData> UnitRoleMasterySlotEnhanceDataDic => MainManager.Instance.UnitRoleMasterySlotEnhanceDataDic;
         private TeamEnhanceConfiguration PlayerGroup => TalentEnhanceContext.ActiveConfiguration;
         public Dictionary<int, (int slotLevel, int enhanceLevel)> roleMastery = new Dictionary<int, (int, int)>();
         public List<GameObject> roleSlotPrefabs;
@@ -44,6 +43,8 @@ namespace PCRCaculator
 
         void OnEnable()
         {
+            roleLevelBatchSlider.maxValue = UnitRoleMasterySlotEnhanceData.MaxLevel;
+            roleStarBatchSlider.maxValue = UnitRoleMasterySlotEnhanceData.MaxStars;
             roleMastery = PlayerGroup?.roleMastery ?? new Dictionary<int, (int, int)>();
             RefreshRoleSlotData();
             UpdateRoleMasteryData();
@@ -79,18 +80,7 @@ namespace PCRCaculator
                 int enhanceLevel = roleMastery?.ContainsKey(masteryData.mastery_id) == true
                     ? roleMastery[masteryData.mastery_id].enhanceLevel : 0;
 
-                if (UnitRoleMasterySlotEnhanceDataDic.TryGetValue(masteryData.mastery_id, out var slotEnhanceData))
-                {
-                    EnhanceLevelInfo enhanceInfo = null;
-                    if (slotEnhanceData.slot_level_info?.ContainsKey(slotLevel) == true &&
-                        slotEnhanceData.slot_level_info[slotLevel].enhance_level_info?.ContainsKey(enhanceLevel) == true)
-                    {
-                        enhanceInfo = slotEnhanceData.slot_level_info[slotLevel].enhance_level_info[enhanceLevel];
-                    }
-
-                    int enhanceValue = enhanceInfo?.enhance_value_1 ?? 0;
-                    roleSlotUI.SetRoleSlotData(slotLevel, enhanceLevel, masteryData.mastery_id);
-                }
+                roleSlotUI.SetRoleSlotData(slotLevel, enhanceLevel, masteryData.mastery_id);
             }
         }
         public void OnLevelSliderValueChanged()

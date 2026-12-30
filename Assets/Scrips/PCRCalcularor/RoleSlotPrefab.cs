@@ -82,57 +82,19 @@ namespace PCRCaculator
         {
             if (!UnitRoleMasterySlotEnhanceDataDic.TryGetValue(masteryId, out var slotEnhanceData)) return;
 
-            // 获取图标ID和名称
-            int iconId = 0;
-            string name = "";
-
-            if (slotEnhanceData.slot_level_info?.ContainsKey(level) == true)
-            {
-                var slotLevelInfo = slotEnhanceData.slot_level_info[level];
-                iconId = slotLevelInfo.icon_id;
-                name = slotLevelInfo.name;
-            }
-            else if (slotEnhanceData.slot_level_info?.Count > 0)
-            {
-                // 如果找不到对应level的数据，使用第一个slot_level的数据
-                var firstSlotLevelInfo = slotEnhanceData.slot_level_info.First().Value;
-                iconId = firstSlotLevelInfo.icon_id;
-                name = firstSlotLevelInfo.name;
-            }
-
-            string iconName = level > 0 ? $"icon_item_{iconId:D5}" : $"icon_item_invalid_{iconId:D5}";
+            roleSlotLevelSlider.maxValue = UnitRoleMasterySlotEnhanceData.MaxLevel;
+            roleSlotStarSlider.maxValue = UnitRoleMasterySlotEnhanceData.MaxStars;
+            int displayLevel = Math.Max(1, level);
+            if (!slotEnhanceData.slot_level_info.TryGetValue(displayLevel, out var slot))
+                slot = slotEnhanceData.slot_level_info[5];
+            string name = displayLevel > 5 ? slot.name.Replace("Lv5", $"Lv{displayLevel}") : slot.name;
+            string iconName = level > 0 ? $"icon_item_{slot.icon_id:D5}" : $"icon_item_invalid_{slot.icon_id:D5}";
             Sprite icon = Resources.Load<Sprite>($"item/{iconName}");
+            if (icon == null && level > 5 && slotEnhanceData.slot_level_info.TryGetValue(5, out var fifth))
+                icon = Resources.Load<Sprite>($"item/icon_item_{fifth.icon_id:D5}");
 
-            // 查找对应等级和星级的增强数据
-            unit_role_mastery_enhance_data enhanceData = null;
-            if (slotEnhanceData.slot_level_info?.ContainsKey(level) == true &&
-                slotEnhanceData.slot_level_info[level].enhance_level_info?.ContainsKey(star) == true)
-            {
-                var enhanceInfo = slotEnhanceData.slot_level_info[level].enhance_level_info[star];
-                enhanceData = new unit_role_mastery_enhance_data
-                {
-                    role_param_type_1 = enhanceInfo.role_param_type_1,
-                    role_param_type_2 = enhanceInfo.role_param_type_2,
-                    enhance_value_1 = enhanceInfo.enhance_value_1,
-                    enhance_value_2 = enhanceInfo.enhance_value_2
-                };
-            }
-            else
-            {
-                var enhanceInfo = slotEnhanceData.slot_level_info[1].enhance_level_info[0];
-                enhanceData = new unit_role_mastery_enhance_data
-                {
-                    role_param_type_1 = enhanceInfo.role_param_type_1,
-                    role_param_type_2 = enhanceInfo.role_param_type_2,
-                    enhance_value_1 = 0,
-                    enhance_value_2 = 0
-                };
-            }
-
-            // 获取强化数值并更新UI显示
-            int enhanceValue = enhanceData?.enhance_value_1 ?? 0;
-            float value = GetFormatEnhanceValue(enhanceData?.role_param_type_1 ?? 0, enhanceValue);
-
+            var enhanceData = slotEnhanceData.Enhancement(level, star);
+            float value = GetFormatEnhanceValue(enhanceData?.role_param_type_1 ?? 0, enhanceData?.enhance_value_1 ?? 0);
             roleSlotNameText.text = name;
             roleSlotValueText.text = enhanceData?.role_param_type_1 > 7 ? $"{value}" : $"{value}%" ;
             roleSlotLevelText.text = level.ToString();
