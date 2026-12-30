@@ -208,6 +208,7 @@ namespace Elements.Battle
         private DialogManager dialogManager = ManagerSingleton<DialogManager>.Instance;
         private LoadingManager loadingManager = ManagerSingleton<LoadingManager>.Instance;*/
         public bool IsLabyrinth => tempData?.IsLabyrinthBattle == true;
+        internal bool ShouldStartWithIdleMotion => tempData?.ShouldStartWithIdleMotion == true;
         private TempData tempData;// = Singleton<EHPLBCOOOPK>.Instance;
         /*[SerializeField]
         private UIPanel skillExeScreen;*/

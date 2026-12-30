@@ -3908,6 +3908,7 @@ namespace PCRCaculator.Guild
         public Dictionary<int, int> labyrinthOwnedUnitTalentCounts = new();
         public int labyrinthQuestId;
         public int labyrinthDifficulty;
+        public int invasionPartyIndex;
         public int labyrinthFloor;
         public int labyrinthBossType;
         public int labyrinthWaveGroupId;
