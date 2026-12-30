@@ -3758,7 +3758,16 @@ namespace Elements.Battle
 
         //public void AddTempDataBattleLog() => this.battleLog.AddTempDataBattleLog();
 
-        public bool IsAuraRemainBattle() => BattleCategory == eBattleCategory.KAISER_BATTLE_MAIN;
+        public bool IsMainStoryRaidBattle => BattleCategory is eBattleCategory.KAISER_BATTLE_MAIN
+            or eBattleCategory.LEGION_BATTLE_MAIN or eBattleCategory.MIROKU_BATTLE
+            or eBattleCategory.EMPRESS_LOSING_BATTLE or eBattleCategory.EMPRESS_BOSS_BATTLE;
+
+        public bool IsSubStoryRaidBattle => BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
+
+        public bool IsEmpressBossBattle => BattleCategory is eBattleCategory.EMPRESS_LOSING_BATTLE
+            or eBattleCategory.EMPRESS_BOSS_BATTLE;
+
+        public bool IsAuraRemainBattle() => IsMainStoryRaidBattle || IsSubStoryRaidBattle;
 
         private bool hasActiveDeadUnit { get; set; }
 
