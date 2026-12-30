@@ -2549,6 +2549,27 @@ namespace Elements.Battle
             set;
         }
 
+#if UNITY_5_3_OR_NEWER
+        private void showFollowUpDamage(UnitCtrl sourceUnit)
+        {
+            foreach (UnitCtrl target in BlackoutUnitTargetList)
+            {
+                if (target.IsPartsBoss)
+                {
+                    foreach (PartsData part in target.BossPartsListForBattle)
+                        if (part.UbFollowUpDamage.Count > 0)
+                            part.ShowFollowUpDamage(sourceUnit);
+                }
+                else
+                {
+                    BasePartsData part = target.GetFirstParts(true);
+                    if (part.UbFollowUpDamage.Count > 0)
+                        part.ShowFollowUpDamage(sourceUnit);
+                }
+            }
+        }
+#endif
+
         public void OnBlackOutEnd(UnitCtrl FNHGFDNICFG, bool ADJGECMDGDK = false)
         {
             if (FNHGFDNICFG == HBDACBKGHIK)
@@ -2562,6 +2583,9 @@ namespace Elements.Battle
             ChargeSkillTurn = eChargeSkillTurn.NONE;
             if (!skipping)
             {
+#if UNITY_5_3_OR_NEWER
+                showFollowUpDamage(FNHGFDNICFG);
+#endif
                 for (int i = 0; i < BlackOutUnitList.Count; ++i)
                     BlackOutUnitList[i].ShowLifeStealNum();
             }

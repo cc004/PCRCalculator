@@ -815,6 +815,10 @@ namespace Elements
                 typeof(TranscendDamageAction)
             },
             {
+                eActionType.FOLLOW_UP_DAMAGE,
+                typeof(FollowUpDamageAction)
+            },
+            {
                 eActionType.ENCHANT_UB_TRIGGER_SEAL,
                 typeof(EnchantUbTriggerSealAction)
             }

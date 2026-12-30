@@ -33,6 +33,7 @@ static class DodgeAndUpperLimitCheck
             CheckDodgeEnergyDefense();
             CheckRatioAndReference();
             CheckTriggeredCounter();
+        CheckFollowUpDamage();
             CheckLimitDamageReread();
             CheckHpFloor();
             CheckLifeStealSplit();
@@ -96,6 +97,34 @@ static class DodgeAndUpperLimitCheck
                 "the same sampled critical drives damage and TP");
         }
         Check(samples.Count == 2, "exercise both pre-roll outcomes");
+    }
+
+    private static void CheckFollowUpDamage()
+    {
+        var battle = NewBattle(0);
+        var source = NewUnit(battle);
+        var target = NewUnit(battle);
+        var part = new DodgePart(target, 0) { DodgeRate = 0f };
+        var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d, 1d);
+        var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1 };
+        typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target });
+        typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+        source.PhysicalFollowUpDamageDataList.Add(new() { FollowUpDamageRate = .5, FollowUpDamageLimit = 20.75 });
+        source.PhysicalFollowUpDamageDataList.Add(new() { FollowUpDamageRate = .1 });
+        source.MagicFollowUpDamageDataList.Add(new() { FollowUpDamageRate = 1 });
+        for (int i = 0; i < 2; i++)
+        {
+            cast.Input = new DamageData { Source = source, Target = part, ActionType = eActionType.ATTACK,
+                DamageType = DamageData.eDamageType.ATK, Damage = 102, TotalDamageForLogBarrier = 204, IgnoreDef = true };
+            cast.ExecAction(source, part, i, null, skill, 0, null, new ValueDictionary { [eValueNumber.VALUE_5] = 0d }, null);
+            Check((long)cast.TotalDamageDictionaryForFollowUpDamage[part] == 102L * (i + 1), "only normal hits accumulate");
+            Check(part.UbFollowUpDamage.Count == i, "one follow-up after the last hit");
+        }
+        Check(part.UbFollowUpDamage[0] == 41 && InitialHp - target.Hp == 245, "cap each effect then truncate their sum");
+        Check((long)part.TotalDamage == 204 && (long)skill.TotalDamage == 245,
+            "UB target total excludes follow-up while skill total includes it");
+        part.ResetTotalDamage();
+        Check(part.UbFollowUpDamage.Count == 0, "blackout reset releases queued follow-ups");
     }
 
     private static void CheckTriggeredCounter()
@@ -465,6 +494,13 @@ static class DodgeAndUpperLimitCheck
         // 100 * 2 / 102 truncates to 1. Each half rounds away from zero independently.
         Check((long)source.Hp == InitialHp - 98 && (long)skill.AccumulatedLifeSteal == 1,
             "only the base share enters attenuation after splitting the integer recovery");
+
+        hit.ActionType = eActionType.FOLLOW_UP_DAMAGE;
+        hit.Target.TotalDamage = 100_000_001L;
+        target.SetDamage(hit, false, 0, _skill: skill, _energyAdd: false);
+        Check((long)source.Hp == InitialHp - 96 && (long)skill.AccumulatedLifeSteal == 2,
+            "follow-up uses skill life steal and keeps split attenuation");
+        Check((long)hit.Target.TotalDamage == BattleDefine.MAX_TOTAL_DAMAGE, "UB cap still applies on follow-up");
     }
 
     private static void CheckDamageReplay()
@@ -629,6 +665,7 @@ static class DodgeAndUpperLimitCheck
         cast.ActionDetail1 = (int)AttackActionBase.eAttackType.PHYSICAL;
         cast.ActionExecTimeList = weights.Select(weight => new ActionExecTime { Weight = weight }).ToList();
         cast.ActionWeightSum = weights.Sum();
+        cast.ExecTime = new float[weights.Length];
         cast.ActionType = type;
         typeof(ActionParameter).GetField("staticBattleManager", Private)!.SetValue(cast, battle);
         return cast;

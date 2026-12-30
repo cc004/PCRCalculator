@@ -2332,6 +2332,8 @@ this.updateCurColor();
             gutsDictionary = new Dictionary<eStateIconType, GutsData>();
             UbTriggerSealActionDictionary = new Dictionary<eStateIconType, Action>();
             TranscendDamageListForSkillAction = new List<TranscendDamageDataForSkillAction>();
+            PhysicalFollowUpDamageDataList = new List<FollowUpDamageData>();
+            MagicFollowUpDamageDataList = new List<FollowUpDamageData>();
             UbAbnormalDataList = new List<UbAbnormalData>();
             //UnitUnionBurstTimelineList = new List<UnitUnionBurstTimeline>();
             //this.CircleEffectList = new List<CircleEffectController>();
@@ -8577,6 +8579,9 @@ this.updateCurColor();
             set;
         } = new Dictionary<eStateIconType, Action>();
 
+        public List<FollowUpDamageData> PhysicalFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+        public List<FollowUpDamageData> MagicFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+
         public List<TranscendDamageDataForSkillAction> TranscendDamageListForSkillAction { get; private set; } =
             new List<TranscendDamageDataForSkillAction>();
 
@@ -10103,7 +10108,8 @@ this.updateCurColor();
                 long lifeSteal = _damageData.LifeSteal;
                 int skillLifeSteal = 0;
                 bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
-                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK
+                    || _damageData.ActionType == eActionType.FOLLOW_UP_DAMAGE);
                 if (split)
                 {
                     skillLifeSteal = _skill.LifeSteal;
@@ -10176,7 +10182,9 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
+                if (_damageData.ActionType != eActionType.FOLLOW_UP_DAMAGE)
+                    _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = _damageData.Target.TotalDamage.Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
@@ -10927,6 +10935,15 @@ this.updateCurColor();
                 _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
 
+            // Each hit is converted to an integer before the absorber and barrier stages.
+            if (_skill != null && _damageData.ActionType == eActionType.ATTACK &&
+                _skill.ActionParameters?.Find(e => e.ActionId == _actionId) is AttackAction attack)
+            {
+                var totals = attack.TotalDamageDictionaryForFollowUpDamage;
+                if (!totals.TryGetValue(_damageData.Target, out var previous))
+                    previous = 0L;
+                totals[_damageData.Target] = BattleUtil.DoubleToLong(_fDamage) + previous;
+            }
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
                 long amount = BattleUtil.DoubleToLong((double)_fDamage);
