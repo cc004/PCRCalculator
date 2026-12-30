@@ -469,6 +469,7 @@ finally { BattleManager.Instance = beforeAction; }
 }
 
 var shot = new Shot();
+FirearmTargetCheck.Run();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
 Check(!shot.Test(-10, 1) && !shot.Test(10, -1), "not reached");
 Check(!shot.Test(10, 1, Move.HORIZONTAL), "horizontal overlap only");
