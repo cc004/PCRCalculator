@@ -187,6 +187,17 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
             using var conn = new SQLite4Unity3d.SQLiteConnection(path);
             foreach (var statement in sql) conn.Execute(statement);
         }
+        using (var conn = new SQLite4Unity3d.SQLiteConnection(path))
+        {
+            conn.Execute("CREATE TABLE relic_skill_exec_time (id INTEGER, skill_id INTEGER, exec_time REAL)");
+            conn.Execute("INSERT INTO relic_skill_exec_time VALUES (1, 7, 2.5)");
+            var legacy = conn.Table<relic_skill_exec_time>().Single();
+            Check(legacy.repeat_count == 0 && legacy.repeat_interval == 0, "old relic timing schema");
+            conn.Execute("ALTER TABLE relic_skill_exec_time ADD COLUMN repeat_count INTEGER DEFAULT -1");
+            conn.Execute("ALTER TABLE relic_skill_exec_time ADD COLUMN repeat_interval REAL DEFAULT 0.1");
+            var current = conn.Table<relic_skill_exec_time>().Single();
+            Check(current.repeat_count == -1 && current.repeat_interval == .1d, "read relic interval as double");
+        }
         Execute("CREATE TABLE unit_unique_equipment (equip_id INTEGER, unit_id INTEGER, equip_slot INTEGER)",
             "INSERT INTO unit_unique_equipment VALUES (1, 100101, 1)",
             "CREATE TABLE unique_equipment_data (equipment_id INTEGER, def REAL)",
@@ -280,6 +291,20 @@ foreach (var propertyName in new[]
     manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
     var effect = manager.LabyrinthRelicEffectDic[1] = new()
         { effect_type = 14, effect_value_1 = 2, effect_value_2 = 100, effect_value_4 = 5 };
+    manager.LabyrinthRelicEffectGroupDic[1].effect_id_2 = 2;
+    manager.LabyrinthRelicEffectDic[2] = new() { effect_id = 2, effect_type = 1, effect_value_1 = 7 };
+    manager.RelicSkillExecTimeDic[7] = new()
+    {
+        new() { exec_time = 1, repeat_count = 3, repeat_interval = .1 },
+        new() { exec_time = 179.9, repeat_count = -1, repeat_interval = .1 },
+        new() { exec_time = 179.5, repeat_count = 5, repeat_interval = .25 },
+        new() { exec_time = 181 },
+        new() { exec_time = 182, repeat_count = -1, repeat_interval = 1 }
+    };
+    var timings = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(new[] { 1 }).Single().ExecTimes;
+    Check(timings.SequenceEqual(new[] { 1f, 1.1f, 1.2f, MathF.BitIncrement(1.3f),
+        179.9f, 180f, 179.5f, 179.75f, 180f, 181f, 182f }), "relic first cast, float additions and 180s repeat cap");
+
     var request = new BattleSimulationRequest();
     var team = new List<PCRCaculator.UnitData> { new() };
     var resolveOwned = typeof(BattleSimulationRequest).GetMethod("GetLabyrinthOwnedUnits",
