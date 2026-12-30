@@ -317,6 +317,7 @@ try
     BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
     {
         var owner = new UnitCtrl { gameObject = new GameObject() };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(owner, BattleManager.Instance);
         owner.DummyPartsData = new BasePartsData { Owner = owner };
         typeof(UnitCtrl).GetField("bottomTransform", hidden)!.SetValue(owner, owner.gameObject.transform);
         var ctrl = new UnitActionController { Owner = owner, transform = owner.transform };
