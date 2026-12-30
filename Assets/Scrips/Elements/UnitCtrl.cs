@@ -3276,7 +3276,7 @@ this.updateCurColor();
             foreach (var pair in _enhanceParameter.LabyrinthBuffParameterDictionary)
             {
                 labyrinthBuffParameter.TryGetValue(pair.Key, out long current);
-                labyrinthBuffParameter[pair.Key] = unchecked(current + (long)pair.Value);
+                labyrinthBuffParameter[pair.Key] = unchecked(current + pair.Value);
             }
         }
 
