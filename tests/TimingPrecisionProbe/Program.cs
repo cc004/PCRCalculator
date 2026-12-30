@@ -501,6 +501,28 @@ try
         Check(trigger.Cancel && action.AlreadyExecedData.Count == expected &&
             action.IsAppendTargetNum(ground.Owner) == (expected > 0), "trigger target count and cancel");
     }
+    foreach (bool normalStart in new[] { false, true })
+    foreach (int center in new[] { 1, 4 })
+    {
+        var parent = new ActionParameter
+        {
+            ActionType = eActionType.REFLEXIVE, ActionDetail1 = center, ActionId = 8,
+            ActionChildrenIndexes = new() { 1 }, Value = new(), TargetList = new(), NoDelayExecByTriggerOnly = !normalStart
+        };
+        var repeated = new ActionParameter
+        {
+            ActionType = eActionType.ATTACK, ActionId = 9, ActionChildrenIndexes = new(), Value = new(),
+            ReferencedByReflection = true, TargetNum = 1, TargetList = new() { ground }, NoDelayExecByTriggerOnly = !normalStart
+        };
+        parent.Initialize();
+        repeated.Initialize();
+        parent.IsSearchAndSorted = true;
+        var reused = new Skill { ActionParameters = new() { parent, repeated }, HasParentIndexes = new() { 1 } };
+        if (normalStart) reflectionController.ExecExSkill(reused);
+        else reflectionController.ExecSkillWithTargetId(reused, 9);
+        Check(repeated.TargetList.Count == 0 && repeated.AlreadyExecedData.Count == 0,
+            $"empty reflection center {center} must clear old targets before registration, normalStart={normalStart}");
+    }
     var normal = new Skill { Cancel = true, ActionParameters = new() };
     reflectionController.ExecExSkill(normal);
     Check(!normal.Cancel, "normal start still clears cancel");
