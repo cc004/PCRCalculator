@@ -186,6 +186,13 @@ static class EventBattleChecks
         {
             var main = MainManager.Instance = new MainManager();
             var events = main.databaseCache.EventBattles;
+            var trialGroup = new GuildPlayerGroupData();
+            trialGroup.SetClanTrial(401010101, true);
+            Check(trialGroup.trialClanBattleInfinityHpModeKey == 401010101 &&
+                trialGroup.trialBattleInfinityHpActiveQuestIds.Single() == 401010101, "infinite HP clan trial");
+            trialGroup.SetClanTrial(401010102, false);
+            Check(trialGroup.trialClanBattleInfinityHpModeKey == 401010102 &&
+                trialGroup.trialBattleInfinityHpActiveQuestIds.Length == 0, "normal HP clan trial clears prior choice");
             const int hunt = 410010101;
             events.Stages[hunt] = new EventBattleStage
             {

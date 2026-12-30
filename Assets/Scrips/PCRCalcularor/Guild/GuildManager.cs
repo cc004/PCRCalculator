@@ -1602,6 +1602,11 @@ namespace PCRCaculator.Guild
             }
 
             group.selectedEnemyIDs = toggles_ChooseType[0].isOn ? enemyId : specialEnemyid;
+            group.trialClanBattleInfinityHpModeKey = null;
+#if UNITY_5_3_OR_NEWER
+            if (toggles_ChooseType[0].isOn && clanTrial != null && clanTrial.value > 0)
+                group.SetClanTrial(enemyId[0], clanTrial.value == 2);
+#endif
             if (group.selectedEnemyIDs?.Length > 0 && FindEventStage(group.selectedEnemyIDs[0]) is { } stage)
             {
                 SettingData.limitTime = stage.LimitTime;
@@ -2277,9 +2282,7 @@ namespace PCRCaculator.Guild
             RefreshOpeningHpEnemies(data);
 #endif
             if (FindEventStage(selectedBossEnemyids[0]) is { } stage)
-                BossText.text = stage.ScheduleId > 0
-                    ? $"{SeriesLabel((stage.SystemId, stage.ScheduleId))} {QuestLabel(selectedBossEnemyids[0])}"
-                    : $"{stage.Category} {GetEnemyDataByID(selectedBossEnemyids[0]).name}";
+                BossText.text = $"{SeriesLabel((stage.SystemId, stage.ScheduleId))} {QuestLabel(selectedBossEnemyids[0])}";
             else if (IsGuildBoss)
             {
                 string des = "";
@@ -2302,7 +2305,10 @@ namespace PCRCaculator.Guild
                         break;
                 }
                 des += $"{data.currentGuildEnemyNum + 1}";
-                BossText.text = $"{data.currentGuildMonth}期 {guildMonthNames[(data.currentGuildMonth - 1000 + 11) % 12]} {des} {EnemyDataDic[selectedBossEnemyids[0]].name}";
+                var trial = data.trialClanBattleInfinityHpModeKey.HasValue
+                    ? (data.trialBattleInfinityHpActiveQuestIds?.Contains(selectedBossEnemyids[0]) == true ? "试用（无限 HP） " : "试用 ")
+                    : "";
+                BossText.text = $"{trial}{data.currentGuildMonth}期 {guildMonthNames[(data.currentGuildMonth - 1000 + 11) % 12]} {des} {EnemyDataDic[selectedBossEnemyids[0]].name}";
             }
             else if (IsTalentQuestBoss)
             {
@@ -4000,6 +4006,15 @@ namespace PCRCaculator.Guild
         public int[] sreBurstEnd;
         public int sreSupportUnitId;
         public int[] trialBattleInfinityHpActiveQuestIds;
+        public int? trialClanBattleInfinityHpModeKey;
+
+        // Local trial selection uses the chosen clan boss as the key for the same
+        // membership test used by the simulator request. A regular fight has no key.
+        public void SetClanTrial(int enemyId, bool infinite)
+        {
+            trialClanBattleInfinityHpModeKey = enemyId;
+            trialBattleInfinityHpActiveQuestIds = infinite ? new[] { enemyId } : Array.Empty<int>();
+        }
         public long? sekaiCurrentBossHp;
         public int invasionPartyIndex;
         public int[] invasionRelicIds = Array.Empty<int>();

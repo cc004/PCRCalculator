@@ -105,6 +105,7 @@ namespace PCRCaculator.SQL
     public class sre_quest_difficulty_data
     {
         public int sre_boss_id { get; set; }
+        public int difficulty { get; set; }
         public int wave_group_id { get; set; }
     }
 
@@ -118,6 +119,7 @@ namespace PCRCaculator.SQL
     public class miroku_special_battle : hatsune_special_battle
     {
         public int sre_boss_id { get; set; }
+        public int mode { get; set; }
         public double action_start_second { get; set; }
         public int trigger_hp { get; set; }
     }
@@ -151,6 +153,12 @@ namespace PCRCaculator.SQL
         }
     }
 
+    public class sre_battle_bonus
+    {
+        public int sre_battle_effect_id { get; set; }
+        public string title { get; set; }
+    }
+
     public class sre_battle_bonus_effect
     {
         public int sre_battle_effect_id { get; set; }
@@ -182,6 +190,8 @@ namespace PCRCaculator.SQL
         public int TrialQuestId;
         public miroku_special_battle Miroku;
         public Dictionary<int, sre_effective_unit> EffectiveUnits;
+        public int StoryDifficulty;
+        public int[] ExtraTargets = Array.Empty<int>();
         public int[] BurstEnemyIds;
         public Dictionary<int, sre_battle_bonus_effect> BurstEffects;
 
@@ -219,6 +229,7 @@ namespace PCRCaculator.SQL
     public sealed class EventBattleData
     {
         public Dictionary<int, EnemyData> Enemies = new();
+        public Dictionary<int, string> BurstTitles = new();
         public Dictionary<int, EventBattleStage> Stages = new();
         public Dictionary<int, int> MissingUnits = new();
         public Dictionary<int, sre_effect> SreEffects = new();
@@ -281,6 +292,8 @@ namespace PCRCaculator.SQL
             var quests = GetOptionalDatasDic<sre_quest_difficulty_data>(row => row.wave_group_id);
             data.SreEffects = GetOptionalDatasDic<sre_effect>(row => row.effect_id);
             var units = GetOptionalDatas<sre_effective_unit>().ToLookup(row => row.sre_boss_id);
+            data.BurstTitles = GetOptionalDatas<sre_battle_bonus>().GroupBy(row => row.sre_battle_effect_id)
+                .ToDictionary(g => g.Key, g => g.First().title);
             var effects = GetOptionalDatas<sre_battle_bonus_effect>().ToLookup(row => row.enemy_id);
             var main = GetOptionalDatasDic<miroku_boss_data>(row => row.sre_boss_id);
             var modes = GetOptionalDatasDic<miroku_special_battle>(row => row.wave_group_id);
@@ -292,9 +305,11 @@ namespace PCRCaculator.SQL
                     var stage = CreateStage(eBattleCategory.LEGION_BATTLE_SUB, eSystemId.STORY_RAID_EVENT,
                         wave.wave_group_id, boss.limit_time);
                     stage.EffectiveUnits = units[quest.sre_boss_id].ToDictionary(row => row.unit_id);
-                    // Only bonus actors are implicit. A second real boss remains a user selection.
-                    stage.BurstEnemyIds = new[] { wave.enemy_id_2, wave.enemy_id_3, wave.enemy_id_4, wave.enemy_id_5 }
-                        .Where(id => id != 0 && effects.Contains(id)).Distinct().ToArray();
+                    stage.StoryDifficulty = quest.difficulty;
+                    var others = new[] { wave.enemy_id_2, wave.enemy_id_3, wave.enemy_id_4, wave.enemy_id_5 }
+                        .Where(id => id != 0).Distinct().ToArray();
+                    stage.ExtraTargets = others.Where(id => !effects.Contains(id)).ToArray();
+                    stage.BurstEnemyIds = others.Where(effects.Contains).ToArray();
                     stage.BurstEffects = stage.BurstEnemyIds.SelectMany(id => effects[id])
                         .ToDictionary(effect => effect.sre_battle_effect_id);
                     data.Stages.Add(wave.enemy_id_1, stage);
