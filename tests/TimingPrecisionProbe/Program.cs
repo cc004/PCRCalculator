@@ -208,6 +208,7 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
 
 LoopTriggerCheck.Run();
 ProtectionCheck.Run();
+UnitGroupCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 IdleOnlyUnionBurstCheck.Run();
