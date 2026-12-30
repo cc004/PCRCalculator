@@ -23,6 +23,10 @@ Check(Enumerable.Range(1, 50).All(level => Enum.GetName((ePromotionLevel)level) 
 Check((int)eBattleCategory.INVASION_TRIPLE == 65 && (int)eBattleCategory.MRE_BOSS == 66 &&
       (int)eBattleCategory.INVASION_TRIPLE_REHEARSAL == 67 && (int)eBattleCategory.HUNT_QUEST == 70 &&
       (int)eBattleCategory.EMPRESS_BOSS_BATTLE == 81, "battle categories preserve reserved IDs");
+Check((int)SystemIdDefine.AreaType.HUNT == 41 && (int)eSystemId.HUNT == 139,
+    "Hunt area and system IDs are distinct");
+Check((int)eSpineCharacterAnimeId.SUMMON == 56 && (int)eSpineCharacterAnimeId.CINEMA == 277,
+    "the new banner shifts summon and subsequent animation IDs");
 Check(Enumerable.Range(1, 4).All(i => (int)InvasionDefine.SINGLE_BATTLE_PARTY_TYPE_DICTIONARY[i] == 140 + i),
     "single invasion maps all four party slots");
 Check((int)eParamType.WHOLE_DAMAGE_UP == 112 && (int)eParamType.WHOLE_DAMAGE_CUT == 113 &&
