@@ -386,7 +386,8 @@ namespace Elements
             for (int index = 0; index < _skillParameter.ActionDataList.Count; ++index)
             {
                 MasterSkillAction.SkillAction actionData = _skillParameter.ActionDataList[index];
-                createActionValue(_skillParameter, actionData, _skill, actionCounter);
+                var baseActionType = (eActionType)actionData.action_type;
+                createActionValue(_skillParameter, resolveSkillAction(actionData), baseActionType, _skill, actionCounter);
             }
             _skill.CastTime = (float)(double)_skillParameter.skill_cast_time;
             _skill.UnionBurstCoolDownTime = (float)(double)_skillParameter.boss_ub_cool_time;
@@ -929,9 +930,18 @@ namespace Elements
             }
         }        
 
+        private MasterSkillAction.SkillAction resolveSkillAction(MasterSkillAction.SkillAction original)
+        {
+            if (battleManager.IsLabyrinth && !Owner.IsOther &&
+                MainManager.Instance.LabyrinthSkillActionReplaceDic.TryGetValue(original.action_id, out var replacement))
+                return new MasterSkillAction.SkillAction(replacement) { DependActionId = original.DependActionId };
+            return original;
+        }
+
         private void createActionValue(
           MasterSkillData.SkillData skillParameter,
           MasterSkillAction.SkillAction actionParam,
+          eActionType _baseActionType,
           Skill skill,
           Dictionary<eActionType, int> actionCounter)
         {
@@ -939,12 +949,12 @@ namespace Elements
             {
                 throw new Exception($"动作{actionParam.action_id}类型{actionParam.action_type}未实现");
             }
-            ActionParameter actionParameter = Activator.CreateInstance(SkillDefine.SkillActionTypeDictionary[(eActionType)(byte)actionParam.action_type]) as ActionParameter;
+            ActionParameter actionParameter = Activator.CreateInstance(SkillDefine.SkillActionTypeDictionary[(eActionType)actionParam.action_type]) as ActionParameter;
             actionParameter.TargetSort = (PriorityPattern)(int)actionParam.target_type;
             actionParameter.TargetNth = actionParam.target_number;
             actionParameter.TargetNum = actionParam.target_count;
             actionParameter.TargetWidth = actionParam.target_range <= 0 ? Owner.SearchAreaSize : actionParam.target_range;
-            actionParameter.ActionType = (eActionType)(byte)actionParam.action_type;
+            actionParameter.ActionType = (eActionType)actionParam.action_type;
             actionParameter.ActionDetail1 = actionParam.action_detail_1;
             actionParameter.ActionDetail2 = actionParam.action_detail_2;
             actionParameter.ActionDetail3 = actionParam.action_detail_3;
@@ -958,14 +968,14 @@ namespace Elements
             actionParameter.Value.Add(eValueNumber.VALUE_7, (double)actionParam.action_value_7);
             actionParameter.MasterData = actionParam;
             int index1 = 0;
-            if (actionCounter.ContainsKey(actionParameter.ActionType))
+            if (actionCounter.ContainsKey(_baseActionType))
             {
-                index1 = actionCounter[actionParameter.ActionType];
-                actionCounter[actionParameter.ActionType]++;
+                index1 = actionCounter[_baseActionType];
+                actionCounter[_baseActionType]++;
             }
             else
-                actionCounter.Add(actionParameter.ActionType, 1);
-            ActionParameterOnPrefab parameterOnPrefab = skill.ActionParametersOnPrefab.Find(e => e.ActionType == actionParameter.ActionType);
+                actionCounter.Add(_baseActionType, 1);
+            ActionParameterOnPrefab parameterOnPrefab = skill.ActionParametersOnPrefab.Find(e => e.ActionType == _baseActionType);
             if (parameterOnPrefab == null)
             {
                 parameterOnPrefab = new ActionParameterOnPrefab
