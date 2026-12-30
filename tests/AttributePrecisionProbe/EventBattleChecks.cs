@@ -50,11 +50,130 @@ static class EventBattleChecks
     }
 
     private static readonly BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
-    private static TempData Prepare(int enemyId)
+    private static TempData Prepare(int enemyId, params int[] relicIds)
     {
-        var data = new TempData { isGuildBattle = true, guildEnemy = new() { new EnemyData { enemy_id = enemyId } } };
+        var data = new TempData { isGuildBattle = true, InvasionRelicIds = relicIds, guildEnemy = new() { new EnemyData { enemy_id = enemyId } } };
         typeof(MyGameCtrl).GetMethod("AppendExtraEffectEnemies", Static)!.Invoke(null, new object[] { data });
         return data;
+    }
+
+    private sealed class StartProbe : ActionParameter
+    {
+        public static int Initialized;
+        private int starts;
+
+        public override void ExecActionOnStart(Skill skill, UnitCtrl source, UnitActionController controller)
+        {
+            Check(skill.Level == 0 && skill.SkillId == 902 && skill.skillAreaWidth == 0f &&
+                skill.CastTime == 0f && skill.UnionBurstCoolDownTime == 0f, "relic starts with only the master skill ID");
+            Check(ExecTime.SequenceEqual(new[] { .1f, .2f }) && ActionWeightSum == 2d &&
+                ReferenceEquals(ActionExecTimeList[0], ActionExecTimeList[1]), "relic action times and repeated weight");
+            ++starts;
+        }
+
+        public override void SetLevel(int level)
+        {
+            Check(starts == 1 && level == 17, "start action and relic level");
+            if (++Initialized == 2)
+                MainManager.Instance.databaseCache.EventBattles.InvasionRelics.Timings[902] =
+                    new() { new() { exec_time = .25d } };
+        }
+    }
+
+    private static void CheckRelicStart(LabyrinthRelicBattleSkillSpec spec, InvasionRelicData master)
+    {
+        const eActionType probe = (eActionType)9999;
+        var main = MainManager.Instance;
+        var row = main.SkillDataDic[502] = new PCRCaculator.SkillData
+        {
+            skillid = 902, areawidth = 1, casttime = 1.5d, boss_ub_cool_time = 2.5d
+        };
+        main.RelicActionExecTimeDic[7] = new() { new() { exec_time = .1d }, new() { exec_time = .2d } };
+        row.skillactions[0] = 7;
+        main.SkillActionDic[7] = new PCRCaculator.SkillAction
+        {
+            actionid = 7, type = (int)probe, target_range = 1, details = new int[3], values = new double[7]
+        };
+        var owner = new UnitCtrl();
+        var controller = owner.unitActionController = new UnitActionController { Owner = owner };
+        typeof(UnitActionController).GetProperty(nameof(UnitActionController.skillDictionary))!
+            .SetValue(controller, new Dictionary<int, Skill>());
+        var saved = BattleManager.Instance;
+        SkillDefine.SkillActionTypeDictionary.Add(probe, typeof(StartProbe));
+        try
+        {
+            BattleManager.Instance = new BattleManager();
+            StartProbe.Initialized = 0;
+            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var empty) &&
+                empty.ExecSkillRemainCount == 0 && controller.skillDictionary.Count == 0 && StartProbe.Initialized == 1,
+                "missing timings still initialize the relic and retain an empty queue");
+            master.Timings[502] = new();
+            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var timed) &&
+                timed.ExecSkillRemainCount == 1, "lookup uses the created SkillId after SetLevel");
+        }
+        finally
+        {
+            BattleManager.Instance = saved;
+            SkillDefine.SkillActionTypeDictionary.Remove(probe);
+        }
+    }
+
+    private static void CheckInvasionRelics(InvasionRelicData master)
+    {
+        master.Relics[1] = new() { effect_group_id = 1, relic_mark_id = 5, relic_mark_count = 1 };
+        master.Relics[2] = new() { effect_group_id = 2, relic_mark_id = 5, relic_mark_count = 3 };
+        master.Groups[1] = new() { effect_id_1 = 11, effect_id_2 = 12, effect_id_3 = 13 };
+        master.Groups[2] = new() { effect_id_1 = 11, effect_id_2 = 14, effect_id_3 = 15 };
+        master.Groups[3] = new() { effect_id_1 = 16, effect_id_2 = 12 };
+        master.Marks[5] = new() { new() { trigger_count = 4, effect_group_id = 3 },
+            new() { trigger_count = 5, effect_group_id = 3 } };
+        master.Effects[11] = new() { effect_type = 14, effect_value_1 = 109, effect_value_2 = int.MaxValue,
+            effect_value_3 = 105, effect_value_4 = 2 };
+        master.Effects[12] = new() { effect_type = 1, effect_value_1 = 501, effect_value_2 = 5000 };
+        master.Effects[13] = new() { effect_type = 14, effect_value_1 = 1, effect_value_2 = 100,
+            effect_value_3 = 105, effect_value_4 = 0 };
+        master.Effects[14] = new() { effect_type = 14, effect_value_1 = 109, effect_value_2 = -10 };
+        master.Effects[15] = new() { effect_type = 1, effect_value_1 = 502, effect_value_2 = 17 };
+        master.Effects[16] = new() { effect_type = 1, effect_value_1 = 503 };
+        master.Timings[501] = new() { new() { exec_time = .1d, repeat_count = 6, repeat_interval = .1d } };
+        master.Timings[503] = new() { new() { exec_time = .1d } };
+        master.ScheduleRelics[1001] = new() { 1, 2, 3, 4, 5, 6 };
+        for (int id = 3; id <= 6; ++id) master.Relics[id] = new() { effect_group_id = 1 };
+        master.Relics[30001] = new() { effect_group_id = 1 };
+        master.ScheduleRelics[1004] = new() { 30001 };
+        Check(master.LoadoutError(1001, new[] { 1, 2, 3, 4, 5, 1 }) == null &&
+              master.LoadoutError(1004, new[] { 30001 }) == null, "deduplicate before checking available slots");
+        foreach (var invalid in new[] { new[] { 30001 }, new[] { 1, 2, 3, 4, 5, 6 }, new[] { 99 } })
+        {
+            try
+            {
+                Prepare(781001151, invalid);
+                throw new Exception("invalid relics reached combat");
+            }
+            catch (TargetInvocationException e) when (e.InnerException is ArgumentException { ParamName: "InvasionRelicIds" }) { }
+        }
+        var request = new BattleSimulationRequest { InvasionRelicIds = new[] { 1, 2, 1 } };
+        var clone = request.DeepClone();
+        request.InvasionRelicIds[0] = 2;
+        var stage = Prepare(781001151, clone.InvasionRelicIds);
+        Check(clone.InvasionRelicIds[0] == 1 && stage.GetTargetValueForGiveValueAdditiveAction(105) == 4 &&
+            stage.GetTargetValueForGiveValueAdditiveAction(100) == 0, "equipped set and action 127 mark offset");
+        try
+        {
+            stage.GetTargetValueForGiveValueAdditiveAction(1);
+            throw new Exception("Invasion cannot use the Labyrinth owned-unit counter");
+        }
+        catch (InvalidOperationException) { }
+        var passive = stage.ContentEnhanceParameter.RelicPassiveParameter;
+        Check(passive.Count == 2 && passive[(eParamType)109] == 2L * int.MaxValue - 10 && passive[eParamType.HP] == 0
+            && stage.ContentEnhanceParameter.BuffParameterDictionary == null, "effect union, Int64 product and zero cap");
+        var groups = stage.Invasion.ListUpRelicSkills();
+        Check(groups.Count == 3 && groups[1].Single().SkillId == 502 &&
+            groups[2].Select(s => s.SkillId).SequenceEqual(new[] { 503, 501 }), "empty timings and inclusive mark threshold");
+        CheckRelicStart(groups[1].Single(), master);
+        var skill = groups[0].Single();
+        Check(skill.SkillLevel == 5000 && skill.ExecTimes.Count == 7 &&
+            BitConverter.SingleToInt32Bits(skill.ExecTimes.Last()) == 0x3f333334, "cumulative Single, not 0.7d");
     }
 
     public static void Run()
@@ -87,9 +206,11 @@ static class EventBattleChecks
             {
                 SystemId = eSystemId.INVASION, Category = eBattleCategory.INVASION_TRIPLE, WaveGroupId = 78100115,
                 ExtraEffect = new extra_effect_data { enemy_id_1 = 90, exec_timing_1 = 4 },
+                InvasionScheduleId = 1001,
                 InvasionDifficulty = new invasion_difficulty_enemy { difficulty = 1, enemy_id_1 = 91, exec_timing_1 = 1 }
             };
             var invasion = Prepare(781001151);
+            CheckInvasionRelics(events.InvasionRelics);
             Check((int)system.Invoke(null, new object[] { invasion })! == 137, "Invasion rank boost key");
             Check(invasion.guildEnemy.Select(e => e.enemy_id).SequenceEqual(new[] { 781001151, 90, 91, 770999901 }) &&
                 invasion.ExtraEffectEnemySlots.Select(e => e.ExecTiming).SequenceEqual(new[] { 4, 1 }),

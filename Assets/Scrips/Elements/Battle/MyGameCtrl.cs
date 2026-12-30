@@ -390,7 +390,18 @@ namespace Elements
             // The stage category is resolved before BattleManager initializes the hidden units.
             var category = battleTempData.EventStage?.Category
                 ?? (eBattleCategory)battleTempData.LabyrinthExtraEffectContentType;
-            if (BattleDefine.ConvertBattleCategoryToRelicContentType(category) != eRelicContentType.INVALID_VALUE)
+            var relicType = BattleDefine.ConvertBattleCategoryToRelicContentType(category);
+            if (relicType == eRelicContentType.INVASION)
+            {
+                if (battleTempData.InvasionPartyIndex < 0 || battleTempData.InvasionPartyIndex >= InvasionTempData.MAX_PARTY_COUNT)
+                    throw new ArgumentOutOfRangeException(nameof(battleTempData.InvasionPartyIndex));
+                var relics = MainManager.Instance.databaseCache.EventBattles.InvasionRelics;
+                if (relics.LoadoutError(battleTempData.EventStage?.InvasionScheduleId ?? 0, battleTempData.InvasionRelicIds) is string error)
+                    throw new ArgumentException(error, nameof(battleTempData.InvasionRelicIds));
+                battleTempData.Invasion = new InvasionTempData(relics, battleTempData.InvasionRelicIds);
+                battleTempData.ContentEnhanceParameter = new ContentEnhanceParameter(battleTempData.Invasion.CalcRelicPassiveParam());
+            }
+            if (relicType != eRelicContentType.INVALID_VALUE)
             {
                 if (!TryResolveExtraEffectEnemy(LABYRINTH_RELIC_EFFECT_ENEMY_ID, out var relicEnemyData))
                 {
@@ -453,6 +464,7 @@ namespace Elements
                 tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                 tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                 tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
+                tempData.InvasionRelicIds = playerGroup.invasionRelicIds ?? Array.Empty<int>();
                 ConfigureLabyrinthContext(
                     tempData,
                     playerGroup.labyrinthQuestId,
@@ -543,6 +555,7 @@ namespace Elements
                     tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                     tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                     tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
+                    tempData.InvasionRelicIds = playerGroup.invasionRelicIds ?? Array.Empty<int>();
                     ConfigureLabyrinthContext(
                         tempData,
                         playerGroup.labyrinthQuestId,
@@ -660,6 +673,7 @@ namespace Elements
             tempData.SreSupportUnitId = req.SreSupportUnitId;
             tempData.SreBurstEnd = req.SreBurstEnd ?? Array.Empty<int>();
             tempData.InvasionPartyIndex = req.InvasionPartyIndex;
+            tempData.InvasionRelicIds = req.InvasionRelicIds ?? Array.Empty<int>();
 
             tempData.playerList = tempData.playerList
                 .OrderBy(u => mainManager.UnitRarityDic[u.unitId].detailData.searchAreaWidth)
@@ -1495,6 +1509,8 @@ namespace Elements
             return MainManager.Instance.databaseCache.EventBattles.SreEffects[effectId];
         }
         public int InvasionPartyIndex;
+        public int[] InvasionRelicIds = Array.Empty<int>();
+        public InvasionTempData Invasion;
         public bool ShouldStartWithIdleMotion =>
             (EventStage?.Category is eBattleCategory.INVASION_TRIPLE or eBattleCategory.INVASION_TRIPLE_REHEARSAL)
             && InvasionPartyIndex > 0;
@@ -1511,6 +1527,7 @@ namespace Elements
 
         public int GetTargetValueForGiveValueAdditiveAction(int type)
         {
+            if (Invasion != null) return Invasion.GetTargetValueForGiveValueAdditiveAction(type);
             if ((type < 10 && type != 1) || (type > 30 && type < 100))
                 throw new InvalidOperationException($"不支持的迷宫遗物计数类型 {type}");
             return LabyrinthRelicTempData.GetTargetValueForAdditiveType(

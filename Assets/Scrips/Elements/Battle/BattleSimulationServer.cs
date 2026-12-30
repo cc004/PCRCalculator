@@ -341,6 +341,7 @@ namespace Elements.Battle
         public int[] SreBurstEnd { get; set; }
         public int SreSupportUnitId { get; set; }
         public int InvasionPartyIndex { get; set; }
+        public int[] InvasionRelicIds { get; set; }
         public int LabyrinthQuestId { get; set; }
         public int LabyrinthDifficulty { get; set; }
         public int BattleTime { get; set; } = 90;
@@ -457,6 +458,7 @@ namespace Elements.Battle
                 SreBurstEnd = SreBurstEnd?.ToArray(),
                 SreSupportUnitId = SreSupportUnitId,
                 InvasionPartyIndex = this.InvasionPartyIndex,
+                InvasionRelicIds = InvasionRelicIds?.ToArray(),
                 LabyrinthQuestId = this.LabyrinthQuestId,
                 LabyrinthDifficulty = this.LabyrinthDifficulty,
             };

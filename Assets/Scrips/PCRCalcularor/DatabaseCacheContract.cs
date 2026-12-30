@@ -31,7 +31,8 @@ namespace PCRCaculator
         // v25 merged converted skills into the base unit and could mix CN and JP character data.
         // Earlier caches do not carry event battle stages and region-specific enemy parameters.
         // v27 lacks the story raid character effects and Miroku phase rules.
-        public const int CurrentSchemaVersion = 29;
+        // v29 lacks the Invasion relic tables and their per-schedule availability.
+        public const int CurrentSchemaVersion = 30;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

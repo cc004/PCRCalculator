@@ -19,8 +19,46 @@ namespace PCRCaculator.SQL
     public class invasion_enemy_parameter : labyrinth_enemy_parameter { }
     public class invasion_wave_group_data : labyrinth_wave_group_data { }
     public class invasion_difficulty_enemy : labyrinth_difficulty_enemy_data { }
+    public class invasion_relic : labyrinth_relic { }
+    public class invasion_relic_effect_group : labyrinth_relic_effect_group { }
+    public class invasion_relic_effect : labyrinth_relic_effect { }
+    public class invasion_relic_mark_effect : labyrinth_relic_mark_effect { }
+
+    public class invasion_relic_schedule
+    {
+        public int schedule_id { get; set; }
+        public int relic_id { get; set; }
+    }
+
+    public sealed class InvasionRelicData
+    {
+        public Dictionary<int, invasion_relic> Relics = new();
+        public Dictionary<int, HashSet<int>> ScheduleRelics = new();
+
+        // Match jp's five-slot input limit without restricting raw effect aggregation.
+        private const int LoadoutSlots = 5;
+        public string LoadoutError(int scheduleId, IEnumerable<int> relicIds)
+        {
+            var ids = new HashSet<int>(relicIds);
+            if (ids.Count > LoadoutSlots)
+                return $"讨魔战线最多可装备 {LoadoutSlots} 件不同的遗物。";
+            foreach (int id in ids)
+            {
+                if (!Relics.ContainsKey(id)) return $"找不到讨魔战线遗物 {id}。";
+                if (!ScheduleRelics.TryGetValue(scheduleId, out var available) || !available.Contains(id))
+                    return $"讨魔战线第 {scheduleId} 期没有可用的遗物 {id}。";
+            }
+            return null;
+        }
+        public Dictionary<int, invasion_relic_effect_group> Groups = new();
+        public Dictionary<int, invasion_relic_effect> Effects = new();
+        public Dictionary<int, List<invasion_relic_mark_effect>> Marks = new();
+        public Dictionary<int, List<relic_skill_exec_time>> Timings = new();
+    }
+
     public class invasion_quest_data
     {
+        public int schedule_id { get; set; }
         public int quest_id { get; set; }
         public int wave_group_id { get; set; }
         public int limit_time { get; set; }
@@ -108,6 +146,7 @@ namespace PCRCaculator.SQL
         public talentFormationData Formation;
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
+        public int InvasionScheduleId;
         public miroku_special_battle Miroku;
         public Dictionary<int, sre_effective_unit> EffectiveUnits;
         public int[] BurstEnemyIds;
@@ -150,6 +189,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EventBattleStage> Stages = new();
         public Dictionary<int, int> MissingUnits = new();
         public Dictionary<int, sre_effect> SreEffects = new();
+        public InvasionRelicData InvasionRelics = new();
 
         public string MissingUnitMessage(int enemyId) => MissingUnits.TryGetValue(enemyId, out int unitId)
             ? $"活动敌人 {enemyId} 缺少单位 {unitId} 的基础数据、技能或行动循环。" : null;
@@ -213,6 +253,17 @@ namespace PCRCaculator.SQL
 
         private void ReadInvasion(EventBattleData data)
         {
+            data.InvasionRelics = new InvasionRelicData
+            {
+                Relics = GetOptionalDatasDic<invasion_relic>(row => row.relic_id),
+                ScheduleRelics = GetOptionalDatas<invasion_relic_schedule>().GroupBy(row => row.schedule_id)
+                    .ToDictionary(group => group.Key, group => new HashSet<int>(group.Select(row => row.relic_id))),
+                Groups = GetOptionalDatasDic<invasion_relic_effect_group>(row => row.effect_group_id),
+                Effects = GetOptionalDatasDic<invasion_relic_effect>(row => row.effect_id),
+                Marks = GetOptionalDatas<invasion_relic_mark_effect>().GroupBy(row => row.relic_mark_id)
+                    .ToDictionary(group => group.Key, group => group.ToList()),
+                Timings = RelicSkillExecTimeDic
+            };
             var quests = GetOptionalDatasDic<invasion_quest_data>(row => row.wave_group_id);
             var bosses = GetOptionalDatasDic<invasion_boss_difficulty>(row => row.quest_id);
             var difficulty = GetOptionalDatasDic<invasion_difficulty_enemy>(row => row.difficulty);
@@ -222,6 +273,7 @@ namespace PCRCaculator.SQL
                     || !bosses.TryGetValue(quest.quest_id, out var boss)) continue;
                 var category = boss.position_id == 5 ? eBattleCategory.INVASION_TRIPLE : eBattleCategory.INVASION_SINGLE;
                 var stage = CreateStage(category, eSystemId.INVASION, quest.wave_group_id, quest.limit_time);
+                stage.InvasionScheduleId = quest.schedule_id;
                 stage.InvasionDifficulty = difficulty[boss.difficulty];
                 data.Stages.Add(wave.enemy_id_1, stage);
             }

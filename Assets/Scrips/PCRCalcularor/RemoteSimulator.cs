@@ -170,6 +170,7 @@ namespace PCRCaculator
             request.BossHpByEnemyId = group.bossHpByEnemyId;
             request.WaveGroupId = group.waveGroupId;
             request.InvasionPartyIndex = group.invasionPartyIndex;
+            request.InvasionRelicIds = group.invasionRelicIds;
             request.SreBurstDown = group.sreBurstDown;
             request.SreBurstEnd = group.sreBurstEnd;
             request.SreSupportUnitId = group.sreSupportUnitId;
