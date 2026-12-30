@@ -12,6 +12,14 @@ using System.ComponentModel;
 namespace Elements
 {
 
+    public static class MasterContentReleaseData
+    {
+        public const int UNIT_ROLE_MIXED_DAMAGE_UP = 999010;
+        public static List<int> LockContentList = new List<int>();
+
+        public static bool HasLock(int lockId) => LockContentList.Contains(lockId);
+    }
+
     public enum eRoleParamType // TypeDefIndex: 3107
     {
         // Fields
@@ -665,7 +673,9 @@ namespace Elements
                     return isAtk ? eParamType.PHYSICAL_CRITICAL_DAMAGE_RATE : eParamType.MAGIC_CRITICAL_DAMAGE_RATE;
 
                 case eRoleParamType.DAMAGE_UP_PERCENT:
-                    return isAtk ? eParamType.PHYSICAL_DAMAGE_UP_PERCENT : eParamType.MAGIC_DAMAGE_UP_PERCENT;
+                    if (MasterContentReleaseData.HasLock(MasterContentReleaseData.UNIT_ROLE_MIXED_DAMAGE_UP))
+                        return isAtk ? eParamType.PHYSICAL_DAMAGE_UP_PERCENT : eParamType.MAGIC_DAMAGE_UP_PERCENT;
+                    return (eParamType)112; // WHOLE_DAMAGE_UP in 12.6.1
 
                 case eRoleParamType.ABNORMAL_STATE_DODGE_HIT:
                     return eParamType.ABNORMAL_STATE_DODGE_HIT;
