@@ -555,6 +555,27 @@ UnitCtrl Target()
     return unit;
 }
 {
+    var toad = new UnitCtrl();
+    toad.AttackWhenSilence = false;
+    toad.ToadDatas = new() { null };
+    toad.unitActionController = new UnitActionController();
+    // Observe the transition before the attack itself needs animation and skill data.
+    var enteredAttack = new InvalidOperationException();
+    toad.SemanOnChangeState = (_, state) =>
+    {
+        Check(state == UnitCtrl.ActionState.ATK, "toad forces a normal attack even with AttackWhenSilence off");
+        throw enteredAttack;
+    };
+    var setSkill = typeof(UnitCtrl).GetMethod("setStateSkill", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Action<int>>(toad);
+    try
+    {
+        setSkill(2);
+        throw new InvalidOperationException("missing toad attack transition");
+    }
+    catch (InvalidOperationException ex) when (ex == enteredAttack) { }
+}
+{
     var statusTarget = Target();
     var energyLimit = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
     Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 82 && UnitCtrl.eAbnormalStateCategory.END == energyLimit,

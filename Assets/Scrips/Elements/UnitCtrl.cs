@@ -12899,7 +12899,7 @@ this.updateCurColor();
                 return;
             CurrentState = ActionState.SKILL;
             CurrentSkillId = skillId;
-            if ((IsSilenceOrBerserk() || ToadDatas.Count > 0) && AttackWhenSilence)
+            if ((IsSilenceOrBerserk() && AttackWhenSilence) || ToadDatas.Count > 0)
                 SetState(ActionState.ATK);
             else if (unitActionController.StartAction(skillId) || IsBoss)
             {
