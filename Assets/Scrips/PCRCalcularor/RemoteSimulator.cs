@@ -169,6 +169,13 @@ namespace PCRCaculator
             request.GuildEnemyList = battleData.enemyData.Select(e => e.enemy_id).ToList();
             request.BossHpByEnemyId = group.bossHpByEnemyId;
             request.WaveGroupId = group.waveGroupId;
+            request.InvasionPartyIndex = group.invasionPartyIndex;
+            request.InvasionRelicIds = group.invasionRelicIds;
+            request.SreBurstDown = group.sreBurstDown;
+            request.SreBurstEnd = group.sreBurstEnd;
+            request.SreSupportUnitId = group.sreSupportUnitId;
+            request.TrialBattleInfinityHpActiveQuestIds = group.trialBattleInfinityHpActiveQuestIds;
+            request.SekaiCurrentBossHp = group.sekaiCurrentBossHp;
             request.LabyrinthQuestId = group.labyrinthQuestId;
             request.LabyrinthDifficulty = group.labyrinthDifficulty;
 

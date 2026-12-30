@@ -29,8 +29,12 @@ namespace PCRCaculator
         // v23 did not cache labyrinth skill action replacements.
         // v24 cached only ABSORBER waves and lost the other special battle purposes.
         // v25 merged converted skills into the base unit and could mix CN and JP character data.
-        // v26 could cache CN Djeeta's base skill IDs without their skill and action rows.
-        public const int CurrentSchemaVersion = 27;
+        // Earlier caches do not carry event battle stages and region-specific enemy parameters.
+        // v27 lacks the story raid character effects and Miroku phase rules.
+        // v29 lacks the Invasion relic tables and their per-schedule availability.
+        // v30 lacks the trial and world raid stages and their boss parameters.
+        // v31 could cache CN Djeeta's base skill IDs without their skill and action rows.
+        public const int CurrentSchemaVersion = 32;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

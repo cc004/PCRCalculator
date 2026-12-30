@@ -61,6 +61,7 @@ namespace PCRCaculator
         public class DatabaseCache
         {
             public int cacheSchemaVersion;
+            public EventBattleData EventBattles = new();
             // 旧缓存和精简数据包没有 unlock_skill_data，沿用原有的解锁 Rank。
             public Dictionary<int, int> unlockSkillRanks = new Dictionary<int, int> { [201] = 2, [202] = 4, [301] = 7 };
             public int playerProcessLimit;
@@ -782,6 +783,7 @@ namespace PCRCaculator
 
                                 // Progression follows the selected region; JP resources may be newer than CN availability.
                                 dbTool2 = masterRef;
+                                databaseCache.EventBattles = masterRef.ReadEventBattles();
                                 databaseCache.playerProcessLimit = dbTool2.PlayerProcessLimit;
                                 databaseCache.playerLevelLimit = dbTool2.PlayerLevelLimit;
                                 databaseCache.newAllLogBarrierEnabled = masterRef.NewAllLogBarrierEnabled;
@@ -845,11 +847,12 @@ namespace PCRCaculator
                                 databaseCache.UnitRoleSlotDataDic = dbTool3.UnitRoleSlotDataDic ?? databaseCache.UnitRoleSlotDataDic;
                                 databaseCache.UnitRoleMasterySlotEnhanceDataDic = dbTool3.UnitRoleMasterySlotEnhanceDataDic ?? databaseCache.UnitRoleMasterySlotEnhanceDataDic;
 
-                                var connectRankDb = dbTool;
+                                // The character resource DB can predate ConnectRank even on a CN battle release.
+                                var connectRankDb = dbTool.ConnectRankStatusDic.Count > 0 ? dbTool : masterRef;
                                 databaseCache.ConnectRankStatusDic = connectRankDb.ConnectRankStatusDic ?? databaseCache.ConnectRankStatusDic;
                                 databaseCache.ConnectRankChartDic = connectRankDb.ConnectRankChartDic ?? databaseCache.ConnectRankChartDic;
                                 databaseCache.ConnectRankBonusList = connectRankDb.ConnectRankBonusList ?? databaseCache.ConnectRankBonusList;
-                                databaseCache.ConnectRankBoostDic = connectRankDb.ConnectRankBoostDic ?? databaseCache.ConnectRankBoostDic;
+                                databaseCache.ConnectRankBoostDic = masterRef.ConnectRankBoostDic ?? databaseCache.ConnectRankBoostDic;
                                 databaseCache.ConnectRankLimitCommonDic = connectRankDb.ConnectRankLimitCommonDic ?? databaseCache.ConnectRankLimitCommonDic;
                                 databaseCache.ConnectRankLimitItemDic = connectRankDb.ConnectRankLimitItemDic ?? databaseCache.ConnectRankLimitItemDic;
                                 databaseCache.ConnectRankEnhanceDic = connectRankDb.ConnectRankEnhanceDic ?? databaseCache.ConnectRankEnhanceDic;
@@ -1437,6 +1440,7 @@ namespace PCRCaculator
         public bool TryGetEnemyParameter(int enemyId, out EnemyData enemyData)
         {
             return EnemyDataDic.TryGetValue(enemyId, out enemyData)
+                || databaseCache.EventBattles.Enemies.TryGetValue(enemyId, out enemyData)
                 || LabyrinthEnemyParameterDic.TryGetValue(enemyId, out enemyData)
                 || MirageEnemyParameterDic.TryGetValue(enemyId, out enemyData)
                 || AbyssEnemyParameterDic.TryGetValue(enemyId, out enemyData)
@@ -1452,6 +1456,8 @@ namespace PCRCaculator
                     return data.unitName;
                 return $"召唤物";
             }
+            if (databaseCache.EventBattles.Enemies.TryGetValue(unitid, out var eventEnemy))
+                return eventEnemy.name;
             if (EnemyDataDic.TryGetValue(unitid, out var data2))
                 return data2.name;
             if (TowerEnemyParameterDic.TryGetValue(unitid, out var data3))

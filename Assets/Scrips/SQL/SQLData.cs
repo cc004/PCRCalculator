@@ -1164,7 +1164,7 @@ namespace PCRCaculator.SQL
         public int content_type { get; set; }
         public int target_value_1 { get; set; }
         public int target_value_2 { get; set; }
-        public long[][] formation_bonus_values { get; set; }
+        public List<int>[] formation_bonus_values { get; set; }
         public talentFormationData(talent_formation_overwrite overwrite, Dictionary<int, talent_formation_bonus> bonusDic)
         {
             if (overwrite == null)
@@ -1174,7 +1174,7 @@ namespace PCRCaculator.SQL
                 content_type = 0;
                 target_value_1 = 0;
                 target_value_2 = 0;
-                formation_bonus_values = new long[5][];
+                formation_bonus_values = new List<int>[5];
                 return;
             }
 
@@ -1183,7 +1183,7 @@ namespace PCRCaculator.SQL
             target_value_1 = overwrite.target_value_1;
             target_value_2 = overwrite.target_value_2;
 
-            formation_bonus_values = new long[5][];
+            formation_bonus_values = new List<int>[5];
             if (bonusDic != null)
             {
                 // 获取每个formation_bonus_id对应的加成值数组
@@ -1195,20 +1195,19 @@ namespace PCRCaculator.SQL
             }
         }
 
-        private long[] GetBonusValues(int formationBonusId, Dictionary<int, talent_formation_bonus> bonusDic)
+        private static List<int> GetBonusValues(int formationBonusId, Dictionary<int, talent_formation_bonus> bonusDic)
         {
-            if (bonusDic.TryGetValue(formationBonusId, out var bonus))
+            if (!bonusDic.TryGetValue(formationBonusId, out var bonus))
+                return new List<int> { 0, 0, 0, 0, 0 };
+
+            return new List<int>
             {
-                return new long[5]
-                {
                 bonus.talent_bonus_1,
                 bonus.talent_bonus_2,
                 bonus.talent_bonus_3,
                 bonus.talent_bonus_4,
                 bonus.talent_bonus_5
-                };
-            }
-            return new long[5] { 0, 0, 0, 0, 0 };
+            };
         }
 
         // 获取指定数量的加成值

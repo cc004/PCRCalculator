@@ -460,21 +460,9 @@ namespace Elements
                 return null;
             }
 
+            var skill = new Skill();
             var skillParameter = new MasterSkillData.SkillData(data);
-            var skill = new Skill
-            {
-                SkillId = skillParameter.SkillId,
-                skillAreaWidth = skillParameter.skill_area_width == 0 ? Owner.SearchAreaSize : skillParameter.skill_area_width,
-                CastTime = (float)(double)skillParameter.skill_cast_time,
-                UnionBurstCoolDownTime = (float)(double)skillParameter.boss_ub_cool_time,
-                SkillName = skillParameter.Name,
-                AnimId = eSpineCharacterAnimeId.NONE,
-                ActionParameters = new List<ActionParameter>()
-            };
-
-            if (manager.SkillNameAndDescribe_cn.TryGetValue(skill.SkillId, out string[] names))
-                skill.SkillName = names[0];
-
+            skill.SkillId = skillParameter.SkillId;
             foreach (var actionData in skillParameter.ActionDataList)
                 skill.ActionParameters.Add(createLabyrinthRelicActionParameter(actionData));
 
@@ -482,7 +470,6 @@ namespace Elements
             initializeAction(skill);
             ExecActionOnStart(skill);
             skill.SetLevel(level);
-            skillDictionary[skill.SkillId] = skill;
             return skill;
         }
 
@@ -510,11 +497,11 @@ namespace Elements
             actionParameter.Value.Add(eValueNumber.VALUE_7, actionParam.action_value_7);
             actionParameter.MasterData = actionParam;
 
-            var execTimes = GetLabyrinthRelicActionExecTimes(actionParam.action_id);
-            actionParameter.ExecTime = execTimes.ToArray();
-            actionParameter.ActionExecTimeList = execTimes.Select(_ => new ActionExecTime()).ToList();
-            actionParameter.ActionWeightSum = actionParameter.ActionExecTimeList.Count;
             actionParameter.ActionEffectList = new List<NormalSkillEffect>();
+            actionParameter.ExecTime = GetLabyrinthRelicActionExecTimes(actionParam.action_id);
+            int count = actionParameter.ExecTime.Length;
+            actionParameter.ActionWeightSum = (double)count;
+            actionParameter.ActionExecTimeList = Enumerable.Repeat(new ActionExecTime(), count).ToList();
             actionParameter.ActionSubEffectList = new List<NormalSkillEffect>();
             actionParameter.DepenedActionId = actionParam.DependActionId;
             actionParameter.ActionId = actionParam.action_id;
@@ -525,17 +512,17 @@ namespace Elements
             return actionParameter;
         }
 
-        private static List<float> GetLabyrinthRelicActionExecTimes(int actionId)
+        private static float[] GetLabyrinthRelicActionExecTimes(int actionId)
         {
             var actionExecTimeDictionary = MainManager.Instance?.RelicActionExecTimeDic;
             if (actionExecTimeDictionary != null &&
                 actionExecTimeDictionary.TryGetValue(actionId, out var execTimes) &&
                 execTimes != null)
             {
-                return execTimes.Select(x => (float)x.exec_time).ToList();
+                return execTimes.Select(x => (float)x.exec_time).ToArray();
             }
 
-            return new List<float>();
+            return Array.Empty<float>();
         }
 
         private void dependActionSolve(Skill skill)

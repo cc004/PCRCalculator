@@ -167,6 +167,8 @@ namespace Elements
 
 		public bool DisplayCount { get; set; }
 
+		public bool NotifyStateIcon { get; set; } = true;
+
 		public int Max { get; set; }
 
 		private int currentSealId { get; set; }
@@ -230,12 +232,12 @@ namespace Elements
 				sealBuffDebuffData.UpdateValue(GetCurrentCount());
 			}
 			_target.SemanOnEventCallback?.Invoke(_target.UnitId, eSemanEvent.SEAL);
-			if (DisplayCount)
+			if (DisplayCount && NotifyStateIcon)
 			{
 				_target.OnChangeStateNum.Call(_target, _iconType, GetCurrentCount());
 
 			}
-			if (!BattleManager.Instance.skipping && _target.button != null)
+			if (NotifyStateIcon && !BattleManager.Instance.skipping && _target.button != null)
 			{
 				_target.button.SetSealIcons(_target, _iconType);
 				if (_target.button.battleBuffUIDic.TryGetValue(_iconType, out var val))
@@ -256,7 +258,7 @@ namespace Elements
 			{
 				_limitTime -= _target.DeltaTimeForPause;
 
-				if (_sealId == enableSealIdList[0] && _target.button != null && _target.button.battleBuffUIDic.TryGetValue(_iconType, out var val))
+				if (NotifyStateIcon && _sealId == enableSealIdList[0] && _target.button != null && _target.button.battleBuffUIDic.TryGetValue(_iconType, out var val))
 				{
 					val.timeCountSlider.value = 1f - Math.Clamp(_limitTime / total, 0f, 1f);
 				}
@@ -270,12 +272,12 @@ namespace Elements
 			{
 				sealBuffDebuffData.UpdateValue(GetCurrentCount());
 			}
-			if (DisplayCount)
+			if (DisplayCount && NotifyStateIcon)
 			{
 				_target.OnChangeStateNum.Call(_target, _iconType, GetCurrentCount());
 
 			}
-			if (!BattleManager.Instance.skipping && _target.button != null)
+			if (NotifyStateIcon && !BattleManager.Instance.skipping && _target.button != null)
 			{
 				_target.button.SetSealIcons(_target, _iconType);
 				if (_target.button.battleBuffUIDic.TryGetValue(_iconType, out var val))
@@ -289,7 +291,8 @@ namespace Elements
 				{
 					Effect.SetTimeToDie(value: true);
 				}
-				_target.OnChangeState.Call(_target, _iconType, ADIFIOLCOPN: false);
+				if (NotifyStateIcon)
+					_target.OnChangeState.Call(_target, _iconType, ADIFIOLCOPN: false);
 			}
 		}
 

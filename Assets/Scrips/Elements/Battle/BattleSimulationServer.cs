@@ -12,6 +12,7 @@ using PCRCaculator.Battle;
 using PCRCaculator.Guild;
 using UnityEngine.UI;
 using System.Linq;
+using PCRCaculator.SQL;
 
 namespace Elements.Battle
 {
@@ -336,6 +337,14 @@ namespace Elements.Battle
         public Dictionary<int, int> LabyrinthOwnedUnitRoleCounts { get; set; }
         public Dictionary<int, int> LabyrinthOwnedUnitTalentCounts { get; set; }
         public int LabyrinthAlphaRupee { get; set; }
+        public StoryRaidEventBurstDownParameter[] SreBurstDown { get; set; }
+        public int[] SreBurstEnd { get; set; }
+        public int SreSupportUnitId { get; set; }
+        public int[] TrialBattleInfinityHpActiveQuestIds { get; set; }
+        public int? TrialClanBattleInfinityHpModeKey { get; set; }
+        public long? SekaiCurrentBossHp { get; set; }
+        public int InvasionPartyIndex { get; set; }
+        public int[] InvasionRelicIds { get; set; }
         public int LabyrinthQuestId { get; set; }
         public int LabyrinthDifficulty { get; set; }
         public int BattleTime { get; set; } = 90;
@@ -447,6 +456,15 @@ namespace Elements.Battle
                 LabyrinthOwnedUnitRoleCounts = this.LabyrinthOwnedUnitRoleCounts != null ? new Dictionary<int, int>(this.LabyrinthOwnedUnitRoleCounts) : null,
                 LabyrinthOwnedUnitTalentCounts = this.LabyrinthOwnedUnitTalentCounts != null ? new Dictionary<int, int>(this.LabyrinthOwnedUnitTalentCounts) : null,
                 LabyrinthAlphaRupee = this.LabyrinthAlphaRupee,
+                SreBurstDown = SreBurstDown?.Select(entry => new StoryRaidEventBurstDownParameter
+                    { BattleBonusId = entry.BattleBonusId, RemainTime = entry.RemainTime }).ToArray(),
+                SreBurstEnd = SreBurstEnd?.ToArray(),
+                SreSupportUnitId = SreSupportUnitId,
+                TrialBattleInfinityHpActiveQuestIds = TrialBattleInfinityHpActiveQuestIds?.ToArray(),
+                TrialClanBattleInfinityHpModeKey = TrialClanBattleInfinityHpModeKey,
+                SekaiCurrentBossHp = SekaiCurrentBossHp,
+                InvasionPartyIndex = this.InvasionPartyIndex,
+                InvasionRelicIds = InvasionRelicIds?.ToArray(),
                 LabyrinthQuestId = this.LabyrinthQuestId,
                 LabyrinthDifficulty = this.LabyrinthDifficulty,
             };
