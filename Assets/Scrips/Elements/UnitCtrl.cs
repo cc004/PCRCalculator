@@ -1903,6 +1903,8 @@ namespace Elements
         public int BattleRarity { get; private set; }
 
         public ePromotionLevel PromotionLevel { get; private set; }
+        public int ConnectRank { get; private set; }
+        public int ConnectRankLimit { get; private set; }
 
         public int AtkType { get; protected set; }
 
@@ -2566,6 +2568,8 @@ this.updateCurColor();
             BattleRarity = _data.UniqueData.BattleRarity;
             //this.IconSkin = UnitUtility.GetSetSkinNo(_data.UniqueData, UnitDefine.eSkinType.Icon);
             PromotionLevel = _data.UniqueData.PromotionLevel;
+            ConnectRank = _data.UniqueData.ConnectRank;
+            ConnectRankLimit = _data.UniqueData.ConnectRankLimit;
             PrefabId = _data.MasterData.PrefabId;
             IsBoss = UnitUtility.JudgeIsBoss(UnitId);
             IsClanBattleOrSekaiEnemy = _isOther && (jiliicmhlch == eBattleCategory.CLAN_BATTLE || jiliicmhlch == eBattleCategory.GLOBAL_RAID);
