@@ -4035,6 +4035,10 @@ this.updateCurColor();
                 vector3.y += BossDeltaY * 540f;
                 vector3.x -= -34f;
             }
+            else if (IsBonusEnemy)
+            {
+                vector3.x = 1500f;
+            }
             else if (jiliicmhlch == eBattleCategory.TUTORIAL && battleManager.CurrentWave == 0)
             {
                 //vector3.x = TutorialDefine.HIKARITAKE_POS;
@@ -4043,8 +4047,7 @@ this.updateCurColor();
             {
                 vector3.x += 200f * num;
                 // Special event opening positions are not supported by this loader.
-                if (battleManager.IsBossBattle && !IsBonusEnemy &&
-                    jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
+                if (battleManager.IsBossBattle && jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
                 {
                     if (IsShadow)
                     {
