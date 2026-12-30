@@ -640,7 +640,7 @@ namespace Elements
             for (int index = 0; index < _skill.ActionParameters.Count; ++index)
                 _skill.ActionParameters[index].Initialize(Owner);
         }
-        private void actionStartFirstProcess(Skill _skill, out bool _hasNoTarget, bool _resetActionTriggerOnly)
+        private void actionStartFirstProcess(Skill _skill, out bool _hasNoTarget, bool _resetActionTriggerOnly, bool _resetCancel = true)
         {
             //IL_0064: Unknown result type (might be due to invalid IL or missing references)
             //IL_017a: Unknown result type (might be due to invalid IL or missing references)
@@ -666,7 +666,8 @@ namespace Elements
             _skill.AlreadyExexActionByHit = false;
             _skill.AlreadyAddAttackSealForAllEnemy = false;
             _skill.LifeSteal = 0;
-            _skill.Cancel = false;
+            if (_resetCancel)
+                _skill.Cancel = false;
             _skill.EffectBranchId = 0;
             _skill.LoopEffectAlreadyDone = false;
             ContinuousActionEndDone = false;
@@ -801,25 +802,30 @@ namespace Elements
         public void ExecSkillWithTargetId(Skill _skill, int _actionId)
         {
             bool hasNoTarget = false;
-            actionStartFirstProcess(_skill, out hasNoTarget, true);
+            actionStartFirstProcess(_skill, out hasNoTarget, true, _resetCancel: false);
             _skill.ReadySkill();
             _skill.AweValue = Owner.CalcAweValue(false, false);
-            for(int i = 0; i < _skill.ActionParameters.Count; i++)
+            for (int i = 0; i < _skill.ActionParameters.Count; i++)
             {
                 ActionParameter actionParameter = _skill.ActionParameters[i];
                 actionParameter.ReadyAction(Owner, this, _skill);
-                if (!(_skill.HasParentIndexes.Contains(i) || actionParameter.ReferencedByReflection)
-                && !actionParameter.ReferencedByEffect
-                && actionParameter.ActionId == _actionId)
+                if ((!_skill.HasParentIndexes.Contains(i) || actionParameter.ReferencedByReflection)
+                    && !actionParameter.ReferencedByEffect && actionParameter.ActionId == _actionId)
                 {
-                    foreach (var target in actionParameter.TargetList)
-                    {
-                        actionParameter.AppendTargetNum(target.Owner, 0);
-                        ExecAction(actionParameter, _skill, target, 0, 0f, true);
-                    }
+                    execActionConsiderTargetNum(_skill, actionParameter);
                 }
             }
-        } 
+        }
+
+        private void execActionConsiderTargetNum(Skill _skill, ActionParameter _action)
+        {
+            for (int i = 0; i < _action.TargetList.Count && i < (_action.TargetNum == 0 ? 1 : _action.TargetNum); i++)
+            {
+                BasePartsData target = _action.TargetList[i];
+                _action.AppendTargetNum(target.Owner, 0);
+                ExecAction(_action, _skill, target, 0, 0f, true);
+            }
+        }
 
         // RVA: 0x35B5F28 Offset: 0x35B5F28 VA: 0x35B5F28
         public void ExecSkillWithTargetPartsAndActionList(

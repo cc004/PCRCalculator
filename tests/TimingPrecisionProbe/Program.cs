@@ -352,6 +352,30 @@ try
     flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = false;
     reflectionController.SearchTargetByAction(1);
     Check(!child.IsFlightStateTargetByReflection, "do not retain a previous target's flight state");
+
+    air.SetAbnormalResistId(0, true);
+    ground.SetAbnormalResistId(0, true);
+    foreach (var (limit, reflected, effect, expected) in new[]
+    {
+        (-1, true, false, 0), (0, true, false, 1), (1, true, false, 1), (3, true, false, 2),
+        (2, false, false, 0), (2, true, true, 0)
+    })
+    {
+        var action = new ActionParameter
+        {
+            ActionType = eActionType.ATTACK, ActionId = 9, ActionChildrenIndexes = new(), Value = new(),
+            ReferencedByReflection = reflected, ReferencedByEffect = effect, TargetNum = limit,
+            TargetList = new() { ground, air }
+        };
+        action.Initialize();
+        var trigger = new Skill { Cancel = true, ActionParameters = new() { action }, HasParentIndexes = new() { 0 } };
+        reflectionController.ExecSkillWithTargetId(trigger, 9);
+        Check(trigger.Cancel && action.AlreadyExecedData.Count == expected &&
+            action.IsAppendTargetNum(ground.Owner) == (expected > 0), "trigger target count and cancel");
+    }
+    var normal = new Skill { Cancel = true, ActionParameters = new() };
+    reflectionController.ExecExSkill(normal);
+    Check(!normal.Cancel, "normal start still clears cancel");
 }
 finally { BattleManager.Instance = beforeAction; }
 
