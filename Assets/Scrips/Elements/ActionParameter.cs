@@ -193,6 +193,8 @@ namespace Elements
         public bool IgnoreTriggerCausedByTrigger { get; set; }
 
 
+        public bool IgnoreProtect { get; set; }
+
         public BasePartsData ProtectedParts { get; set; }
 
         public ActionParameter()

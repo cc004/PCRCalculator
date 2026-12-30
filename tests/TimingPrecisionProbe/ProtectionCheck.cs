@@ -169,6 +169,29 @@ internal static class ProtectionCheck
             return hit;
         }
 
+        var charm = new CharmAction { Value = new() { [eValueNumber.VALUE_6] = Math.BitDecrement(1d) } };
+        charm.ExecActionOnStart(skill, controller.Owner, controller);
+        Check(charm.IgnoreProtect, "charm checks VALUE_6 at start");
+        charm.Value[eValueNumber.VALUE_6] = 0;
+        charm.Value[eValueNumber.VALUE_5] = 1;
+        charm.ExecActionOnStart(skill, controller.Owner, controller);
+        Check(!charm.IgnoreProtect, "guaranteed hit does not bypass protection");
+
+        var bypass = new RecordingHit
+        {
+            ActionType = eActionType.CHARM, TargetAssignment = eTargetAssignment.OTHER_SIDE,
+            IgnoreProtect = true, ActionChildrenIndexes = new(), Value = new()
+        };
+        bypass.Initialize();
+        bypass.AppendTargetNum(target, 0);
+        skill.ActionParameters.Add(bypass);
+        controller.ExecAction(bypass, skill, original, 0, 0f);
+        Check(bypass.Recipient == original && protection.Counter == 2, "direct charm bypass");
+        bypass.Initialize();
+        var parent = new ActionParameter { ActionChildrenIndexes = new() { 0 } };
+        controller.ExecChildrenAction(parent, skill, protector.DummyPartsData, 0, 0f, new(), true, original);
+        Check(bypass.IsAppendTargetNum(target) && !bypass.IsAppendTargetNum(protector), "child restores original target");
+
         ProtectionData replacement = null;
         if (replaceOnCount)
         {
