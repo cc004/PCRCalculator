@@ -605,11 +605,9 @@ namespace Elements
                             if (MainManager.Instance.UnitRoleMasterySlotEnhanceDataDic.TryGetValue(masteryId, out var slotEnhanceData))
                             {
                                 // 获取对应等级和星级的增强数据
-                                if (slotEnhanceData.slot_level_info?.ContainsKey(slotLevel) == true &&
-                                    slotEnhanceData.slot_level_info[slotLevel].enhance_level_info?.ContainsKey(enhanceLevel) == true)
+                                var enhanceInfo = slotEnhanceData.Enhancement(slotLevel, enhanceLevel);
+                                if (enhanceInfo != null)
                                 {
-                                    var enhanceInfo = slotEnhanceData.slot_level_info[slotLevel].enhance_level_info[enhanceLevel];
-
                                     // 添加第一个参数类型和值
                                     if (enhanceInfo.role_param_type_1 > 0)
                                     {
