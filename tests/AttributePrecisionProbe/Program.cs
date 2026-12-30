@@ -15,6 +15,24 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+Check(BitConverter.DoubleToInt64Bits(BattleDefine.UNIT_MIN_SPEED) == 0x3fb99999a0000000L,
+    "minimum speed widens the single-precision literal");
+Check(BitConverter.SingleToInt32Bits(BattleDefine.DEFAULT_BLACK_OUT_COLOR.a) == 0x3f75f5f6 &&
+      BattleDefine.UB_SKIP_BLACK_OUT_COLOR.a == 0f, "battle blackout alpha values");
+Check(Enumerable.Range(1, 50).All(level => Enum.GetName((ePromotionLevel)level) == $"LEVEL_{level}"),
+    "promotion IDs remain contiguous across the old rank cap");
+Check((int)eBattleCategory.INVASION_TRIPLE == 65 && (int)eBattleCategory.MRE_BOSS == 66 &&
+      (int)eBattleCategory.INVASION_TRIPLE_REHEARSAL == 67 && (int)eBattleCategory.HUNT_QUEST == 70 &&
+      (int)eBattleCategory.EMPRESS_BOSS_BATTLE == 81, "battle categories preserve reserved IDs");
+Check((int)SystemIdDefine.AreaType.HUNT == 41 && (int)eSystemId.HUNT == 139,
+    "Hunt area and system IDs are distinct");
+Check((int)eSpineCharacterAnimeId.SUMMON == 56 && (int)eSpineCharacterAnimeId.CINEMA == 277,
+    "the new banner shifts summon and subsequent animation IDs");
+Check(Enumerable.Range(1, 4).All(i => (int)InvasionDefine.SINGLE_BATTLE_PARTY_TYPE_DICTIONARY[i] == 140 + i),
+    "single invasion maps all four party slots");
+Check((int)eParamType.WHOLE_DAMAGE_UP == 112 && (int)eParamType.WHOLE_DAMAGE_CUT == 113 &&
+      (int)eParamType.TRANSCEND_DAMAGE == 114, "party damage parameter IDs");
+
 var actionLevel = (ActionParameter)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ActionParameter));
 actionLevel.SetLevel(16_777_217);
 Check((int)typeof(ActionParameter).GetField("_level", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(actionLevel)!

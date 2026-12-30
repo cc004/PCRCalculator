@@ -5,6 +5,8 @@ namespace Elements
 {
 	public class EffectAction : ActionParameter
 	{
+		private const int TRACK_SORT_VALUE = 1;
+
 		public override void ExecActionOnStart(Skill _skill, UnitCtrl _source, UnitActionController _sourceActionController)
 		{
 			base.ExecActionOnStart(_skill, _source, _sourceActionController);

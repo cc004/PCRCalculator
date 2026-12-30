@@ -9,7 +9,7 @@ namespace Elements
 		private static readonly Dictionary<eEnergyDamageReduceType, UnitCtrl.eAbnormalState> abnormalStateDic =
 			new Dictionary<eEnergyDamageReduceType, UnitCtrl.eAbnormalState>
 			{
-				{ eEnergyDamageReduceType.NORMAL, UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE },
+				{ eEnergyDamageReduceType.DEFAULT, UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE },
 				{ eEnergyDamageReduceType.LIMIT, UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT }
 			};
 
@@ -41,7 +41,7 @@ namespace Elements
 
 		private enum eEnergyDamageReduceType
 		{
-			NORMAL = 0,
+			DEFAULT = 0,
 			LIMIT = 1
 		}
 	}

@@ -4425,7 +4425,7 @@ namespace Elements
 
     public static int GetUniqueEquipSlotNum(int _unitId)
     {
-      if (!Singleton<UserData>.Instance.IsMyUnit(_unitId) || Singleton<UserData>.Instance.UnitParameterDictionary[_unitId].UniqueData.PromotionLevel < ePromotionLevel.Gold1)
+      if (!Singleton<UserData>.Instance.IsMyUnit(_unitId) || Singleton<UserData>.Instance.UnitParameterDictionary[_unitId].UniqueData.PromotionLevel < ePromotionLevel.LEVEL_7)
         return 0;
       MasterUnitUniqueEquip.UnitUniqueEquip unitUniqueEquip = ManagerSingleton<MasterDataManager>.Instance.masterUnitUniqueEquip.Get(_unitId);
       return unitUniqueEquip == null ? 0 : (int) unitUniqueEquip.equip_slot;

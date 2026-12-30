@@ -12,6 +12,12 @@ namespace Elements
         private const float NO_DISPLAY = 0.0f;
         private const float NO_VALUE_DISPLAY = -1f;
 
+        public const int LOCKED_SKILL_LV = 0;
+        public const string SKILL_TEXTICON_UNIONBURST = "common_unit_skill_icon_unionburst";
+        public const string SKILL_TEXTICON_SKILL = "common_unit_skill_icon_skill";
+        public const string SKILL_TEXTICON_EXSKILL = "common_unit_skill_icon_exskill";
+        public const string SKILL_TEXTICON_EXEQUIP_SKILL = "common_texticon_skill_yellow";
+
         public enum eSkillEvolutionType
         {
           NORMAL = 0,

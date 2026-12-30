@@ -126,7 +126,7 @@ namespace Elements
         case eBattleCategory.GLOBAL_RAID:
         case eBattleCategory.TOWER_CLOISTER:
         case eBattleCategory.KAISER_BATTLE_MAIN:
-        case eBattleCategory.KAISER_BATTLE_SUB:
+        case eBattleCategory.LEGION_BATTLE_SUB:
         case eBattleCategory.SPACE_BATTLE:
           return true;
         default:

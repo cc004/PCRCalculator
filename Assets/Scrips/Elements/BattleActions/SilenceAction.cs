@@ -7,6 +7,8 @@ namespace Elements
 {
   public class SilenceAction : ActionParameter
   {
+    private const int IGNORE_DEBUFF_IMMUNE_VALUE = 1;
+
     public override void ExecActionOnStart(
       Skill _skill,
       UnitCtrl _source,

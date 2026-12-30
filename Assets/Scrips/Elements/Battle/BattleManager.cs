@@ -519,7 +519,7 @@ namespace Elements.Battle
 
         public bool NFDBEJOPBIJ => BattleCategory == eBattleCategory.TOWER_REPLAY || BattleCategory == eBattleCategory.TOWER_EX_REPLAY || BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY;
 
-        public bool DOBCMFAJGCF => BattleCategory == eBattleCategory.KAISER_BATTLE_MAIN || BattleCategory == eBattleCategory.KAISER_BATTLE_SUB;
+        public bool DOBCMFAJGCF => BattleCategory == eBattleCategory.KAISER_BATTLE_MAIN || BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
 
         public float IDFHINDNPKK { get; set; }
 
@@ -4322,7 +4322,7 @@ namespace Elements.Battle
                     return (MLDKPCCPIOC)new FGKPFMAGBAM((PFLHIHCFHMF)this);
                 case eBattleCategory.KAISER_BATTLE_MAIN:
                     return (MLDKPCCPIOC)new EGDHCMCKIBA((DNLANLDCIMM)this);
-                case eBattleCategory.KAISER_BATTLE_SUB:
+                case eBattleCategory.LEGION_BATTLE_SUB:
                     return (MLDKPCCPIOC)new MJOPJODLKCN((DEONDDDGFFK)this);
                 case eBattleCategory.SPACE_BATTLE:
                     return (MLDKPCCPIOC)new ELIBGMOCJFN((BALKEPBPGPP)this, this.spaceBattleTempData);

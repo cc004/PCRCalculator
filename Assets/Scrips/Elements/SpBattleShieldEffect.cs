@@ -13,7 +13,7 @@ namespace Elements
     [Serializable]
     public class PrefabWithTime
     {
-        public enum eEffectDifficulty { ALL, NORMAL, HARD, VERY_HARD, ALL_FOR_CHARA }
+        public enum eEffectDifficulty { ALL, NORMAL, HARD, VERY_HARD, ALL_FOR_CHARA, PRISELE_ONLY }
 
         public GameObject Prefab;
         public GameObject PrefabLeft;
