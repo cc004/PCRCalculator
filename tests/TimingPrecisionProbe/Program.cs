@@ -339,6 +339,9 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 BattleFrameBoundaryCheck.Run();
 
 var beforeAction = BattleManager.Instance;
+var flying = new UnitCtrl();
+var flyingBattle = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;
+var beforeFlyingBattle = flyingBattle.GetValue(flying);
 try
 {
     BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
@@ -388,7 +391,7 @@ try
 
     var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
         .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
-    var flying = new UnitCtrl();
+    flyingBattle.SetValue(flying, BattleManager.Instance);
     var air = new BasePartsData { Owner = flying };
     var ground = new BasePartsData { Owner = new UnitCtrl() };
     var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(flying)!;
@@ -423,8 +426,36 @@ try
     flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = false;
     reflectionController.SearchTargetByAction(1);
     Check(!child.IsFlightStateTargetByReflection, "do not retain a previous target's flight state");
+
+    air.SetAbnormalResistId(0, true);
+    ground.SetAbnormalResistId(0, true);
+    foreach (var (limit, reflected, effect, expected) in new[]
+    {
+        (-1, true, false, 0), (0, true, false, 1), (1, true, false, 1), (3, true, false, 2),
+        (2, false, false, 0), (2, true, true, 0)
+    })
+    {
+        var action = new ActionParameter
+        {
+            ActionType = eActionType.ATTACK, ActionId = 9, ActionChildrenIndexes = new(), Value = new(),
+            ReferencedByReflection = reflected, ReferencedByEffect = effect, TargetNum = limit,
+            TargetList = new() { ground, air }
+        };
+        action.Initialize();
+        var trigger = new Skill { Cancel = true, ActionParameters = new() { action }, HasParentIndexes = new() { 0 } };
+        reflectionController.ExecSkillWithTargetId(trigger, 9);
+        Check(trigger.Cancel && action.AlreadyExecedData.Count == expected &&
+            action.IsAppendTargetNum(ground.Owner) == (expected > 0), "trigger target count and cancel");
+    }
+    var normal = new Skill { Cancel = true, ActionParameters = new() };
+    reflectionController.ExecExSkill(normal);
+    Check(!normal.Cancel, "normal start still clears cancel");
 }
-finally { BattleManager.Instance = beforeAction; }
+finally
+{
+    flyingBattle.SetValue(flying, beforeFlyingBattle);
+    BattleManager.Instance = beforeAction;
+}
 
 {
     var previous = PCRCaculator.MainManager.Instance;
