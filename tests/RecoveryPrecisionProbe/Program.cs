@@ -61,7 +61,9 @@ void CheckInvertedHeal()
             turns.Init(new());
             typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
             BattleManager.Instance = battle;
-            EnvironmentSlipCheck.Run(battle);
+            battle.UnitList = new();
+    battle.EnemyList = new();
+    EnvironmentSlipCheck.Run(battle);
             var marker = new UnitCtrl { IsOther = true };
             typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
             marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
@@ -76,12 +78,35 @@ void CheckInvertedHeal()
                 "one seal per skill, independent of the caster's own seal");
             typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
+            {
+                var target = new UnitCtrl();
+                typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, battle);
+                var events = new List<(int, bool)>();
+                target.OnChangeState = (_, icon, enable) => events.Add(((int)icon, enable));
+                var convert = new ConvertDamageOverTimeAction { SkipAppendIsAlreadyExeced = true };
+                var values = new ValueDictionary
+                {
+                    [eValueNumber.VALUE_1] = 30d, [eValueNumber.VALUE_2] = 180d, [eValueNumber.VALUE_3] = 9d
+                };
+                foreach (int icon in new[] { 0, 204 })
+                {
+                    convert.ActionDetail1 = icon;
+                    convert.ExecAction(unit, new BasePartsData { Owner = target }, 0, null, new Skill(), 0f, null, values, null);
+                }
+                convert.ActionDetail1 = 1;
+                target.ConvertDamageOverTimeData.Disable(false);
+                Check(events.SequenceEqual(new[] { (0, true), (0, false), (204, true), (204, false) }),
+                    "damage conversion disables the icon captured on each application");
+            }
+
             long beforeCounter = unit.Hp;
             new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
             Check(beforeCounter - unit.Hp == 1, "a negative counter still lands and is floored at one damage");
 
             var ratio = (RatioDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RatioDamageAction));
             ratio.Initialize();
+            int ratioDefeats = 0;
+            ratio.OnDefeatEnemy = () => ++ratioDefeats;
             ratio.ActionDetail1 = 1;
             ratio.ActionDetail2 = (int)DamageData.eDamageType.ATK;
             ratio.ActionExecTimeList = new() { new() { Weight = 1d } };
@@ -102,6 +127,18 @@ void CheckInvertedHeal()
                     "ratio damage triggered by another trigger skips counters");
                 unit.StrikeBackDictionary.Clear();
             }
+            Check(ratioDefeats == 0, "nonlethal ratio damage does not report a defeat");
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1L);
+            // Stop at the defeat notification. The fixture has no Spine death animation.
+            var notified = new InvalidOperationException();
+            ratio.OnDefeatEnemy += () => throw notified;
+            try
+            {
+                ratio.ExecAction(unit, unit.DummyPartsData, 0, null, new Skill { ActionParameters = new() { ratio } }, 0, null,
+                    new ValueDictionary { [eValueNumber.VALUE_1] = 1, [eValueNumber.VALUE_3] = 0 }, _ => { });
+            }
+            catch (InvalidOperationException ex) when (ReferenceEquals(ex, notified)) { }
+            Check(ratioDefeats == 1 && (long)unit.Hp == 0, "lethal ratio damage reports defeat after the HP write");
             typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
             unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
@@ -140,7 +177,7 @@ void CheckInvertedHeal()
             Damage = 100, LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
             TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
         };
-        var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+        var attack = new AttackAction();
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
@@ -157,17 +194,17 @@ void CheckInvertedHeal()
                 $"barrier HP {before - unit.Hp}, TP {(double)unit.Energy - energy:R}");
         }
         newGlobal.SetValue(battle, false);
-        battle.isReleaseSlipDamageLogBarrier = false;
-        BarrierHit(69, 1.386d); // Legacy attacks bypass IgnoreLogBarrier.
-        snapshot.IgnoreDef = true;
-        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
-        BarrierHit(100, 2d); // The two initial snapshots survive, but the new action bypasses the legacy barrier.
-        unit.OnDamageForUIShake = null;
-        snapshot.ActionType = eActionType.ATTACK;
-        battle.isReleaseSlipDamageLogBarrier = true;
-        BarrierHit(100, 2d);
+        BarrierHit(100, 2d); // IgnoreLogBarrier also applies before the global barrier order switch.
         snapshot.IgnoreLogBarrier = false;
         BarrierHit(69, 1.386d);
+        snapshot.IgnoreDef = true;
+        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
+        BarrierHit(100, 2d); // The action is checked again after the damage callback.
+        unit.OnDamageForUIShake = null;
+        snapshot.ActionType = eActionType.ATTACK;
+        snapshot.TotalDamageForLogBarrier = 1L << 32;
+        BarrierHit(1, 0d); // The Int64 snapshot brings HP down to minimum damage and TP to zero.
+        snapshot.TotalDamageForLogBarrier = 100;
         newGlobal.SetValue(battle, true);
         BarrierHit(138, 2.079d);
 
@@ -553,14 +590,35 @@ UnitCtrl Target()
     return unit;
 }
 {
+    var toad = new UnitCtrl();
+    toad.AttackWhenSilence = false;
+    toad.ToadDatas = new() { null };
+    toad.unitActionController = new UnitActionController();
+    // Observe the transition before the attack itself needs animation and skill data.
+    var enteredAttack = new InvalidOperationException();
+    toad.SemanOnChangeState = (_, state) =>
+    {
+        Check(state == UnitCtrl.ActionState.ATK, "toad forces a normal attack even with AttackWhenSilence off");
+        throw enteredAttack;
+    };
+    var setSkill = typeof(UnitCtrl).GetMethod("setStateSkill", BindingFlags.NonPublic | BindingFlags.Instance)!
+        .CreateDelegate<Action<int>>(toad);
+    try
+    {
+        setSkill(2);
+        throw new InvalidOperationException("missing toad attack transition");
+    }
+    catch (InvalidOperationException ex) when (ex == enteredAttack) { }
+}
+{
     var statusTarget = Target();
-    var extension = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
-    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 79 && (int)UnitCtrl.eAbnormalStateCategory.END == 78,
-        "CN category count excludes extensions");
+    var energyLimit = UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+    Check((int)UnitCtrl.eAbnormalStateCategory.NUM == 82 && UnitCtrl.eAbnormalStateCategory.END == energyLimit,
+        "CN 12.6.1 includes the energy limit as the last category");
     statusTarget.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM, new());
-    statusTarget.SetCategoryDataSafe(extension, new() { MainValue = 42 });
+    statusTarget.SetCategoryDataSafe(energyLimit, new() { MainValue = 42 });
     Check(statusTarget.GetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.NUM) == null &&
-          statusTarget.GetCategoryDataSafe(extension).MainValue == 42, "JP category slot stays usable");
+          statusTarget.GetCategoryDataSafe(energyLimit).MainValue == 42, "energy limit is distinct from the sentinel");
 }
 
 var shielded = Target();
@@ -590,7 +648,7 @@ var healed = Target();
     cleared.AccumulativeDamageSourceDataDictionary[1] = source;
     cleared.AccumulativeDamageDataForAllEnemyDictionary[source] = new();
     cleared.AddAbnormalEffectTimeDataDictionary[UnitCtrl.eAbnormalState.SLOW] = new();
-    cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
+    cleared.AbnormalStateForceHitData.Add(new ForceHitData(eActionType.ATTACK, new() { 1 }, 0));
     var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
     cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
     var overlaps = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
@@ -937,6 +995,8 @@ try
     turns.Init(new());
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
     AutoRevivalCheck.Run(battle, Target);
+    turns.ClearAll();
+    SpeedSwitchCheck.Run(battle, turns, Target);
     turns.ClearAll();
     CheckBuffExpiration(turns);
     {

@@ -10,6 +10,7 @@ internal static class BattleFrameBoundaryCheck
     {
         CheckTimelineExport();
         CheckTimelinePauseOrder();
+        CheckAnimationPause();
 
         var savedGuild = GuildManager.Instance;
         const BindingFlags hidden = BindingFlags.NonPublic;
@@ -139,6 +140,32 @@ internal static class BattleFrameBoundaryCheck
         string script = ExcelHelper.AsmTimelineScriptExporter.CreateContent(context, 51);
         string finalUbAndPause = $"wait 10076; pressub player; // lframe 3060{Environment.NewLine}wait 10077; pause;";
         Check(script.Contains(finalUbAndPause), "ASM pause allows the final press to reach battle update");
+    }
+
+    private static void CheckAnimationPause()
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+        var battle = new BattleManager();
+        var spine = new UnityEngine.GameObject().AddComponent<BattleSpineController>();
+        var manager = typeof(BattleSpineController).GetField("staticBattleManager", hidden)!;
+        var previous = manager.GetValue(spine);
+        try
+        {
+            manager.SetValue(spine, battle);
+            spine.state = new Spine.AnimationState(new Spine.AnimationStateData(new Spine.SkeletonData()));
+            spine.IsPlayAnimeBattle = true;
+            var timer = (System.Collections.IEnumerator)typeof(BattleSpineController)
+                .GetMethod("updateAnime", hidden)!.Invoke(spine, new object[] { 0f, 2f * battle.DeltaTime, 0 })!;
+            Check(timer.MoveNext(), "first animation tick");
+            battle.IsPausingEffectSkippedInThisFrame = true;
+            Check(timer.MoveNext() && spine.IsPlayAnimeBattle, "skipped effect consumes no animation time");
+            battle.IsPausingEffectSkippedInThisFrame = false;
+            spine.Pause();
+            Check(timer.MoveNext() && spine.IsPlayAnimeBattle, "paused spine consumes no animation time");
+            spine.Resume();
+            Check(!timer.MoveNext() && !spine.IsPlayAnimeBattle, "finish on the second active tick");
+        }
+        finally { manager.SetValue(spine, previous); }
     }
 
     private static void Check(bool ok, string label)

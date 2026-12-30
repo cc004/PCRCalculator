@@ -67,7 +67,7 @@ bool Dot(int frame, float chance, bool blocked = false)
         "DOT always consumes exactly one roll");
     return hit;
 }
-float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(skill.Level, actor, victim, false);
+float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(skill.Level, actor, victim, false);
 Check(pp == 2f && !Dot(237, pp) && Dot(238, pp), "forced DOT miss above 100% only on the selected frame");
 Check(!Dot(238, .046f) && Dot(238, MathF.BitIncrement(.046f)), "strict natural DOT comparison");
 var dotCritical = new Rule { sourceNum = rule.sourceNum, targetNum = rule.targetNum,
@@ -80,8 +80,26 @@ settings.randomSpecialDatas.Add(rule);
 Check(!Dot(237, pp), "an explicit miss overrides the natural roll");
 settings.randomSpecialDatas.Reverse();
 Check(!Dot(237, pp), "a later critical rule cannot erase a DOT miss");
-victim.Owner.AbnormalStateForceHitData[eActionType.SLIP_DAMAGE] = new() { 1 };
+var force = (AbnormalStateForceHitAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AbnormalStateForceHitAction));
+force.ActionDetail1 = (int)eActionType.SLIP_DAMAGE;
+void Grant(int count, int first, int second)
+{
+    force.ExecAction(actor, victim, 0, null, skill, 0f, null, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = count, [eValueNumber.VALUE_4] = first, [eValueNumber.VALUE_5] = second,
+        [eValueNumber.VALUE_6] = -1, [eValueNumber.VALUE_7] = first
+    }, null);
+}
+Grant(3, 1, 2);
+Grant(2, 2, 1);
+Grant(1, 1, 3);
+Check(victim.Owner.AbnormalStateForceHitData.Count == 2 && victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 1)
+    && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, -1), "replace identical sets, ignore duplicate values and -1");
 Check(Dot(237, pp) && !Dot(237, pp, true), "state bypasses a miss but not the HP gate");
+Check(!victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 2) && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 3),
+    "all matching grants consumed, including on the HP-gated attempt");
+Grant(0, 1, 2);
+Check(Dot(237, pp) && Dot(237, pp), "non-positive count remains usable");
 victim.Owner.AbnormalStateForceHitData.Clear();
 dotCritical.resuleType = Rule.ResultType.FORCE_CRI;
 rule.resuleType = Rule.ResultType.FORCE_ACC;
@@ -123,6 +141,8 @@ AttackAction NewCast()
     action.ActionType = eActionType.ATTACK;
     action.CriticalDataDictionary = new();
     action.TotalDamageDictionary = new();
+    var totals = typeof(AttackAction).GetProperty(nameof(AttackAction.TotalDamageDictionaryForFollowUpDamage))!;
+    totals.SetValue(action, Activator.CreateInstance(totals.PropertyType));
     return action;
 }
 
@@ -288,14 +308,23 @@ settings.randomSpecialDatas = new() { null, untimed, rule };
 Check(NeedsClock(400), "skip empty rules without losing a later override");
 settings.randomSpecialDatas = new() { rule };
 
+var followUp = new FollowUpDamageData { FollowUpDamageRate = .5, FollowUpDamageLimit = 0 };
+Check(followUp.CalcFollowUpDamage(4_294_967_299L) == 2_147_483_649.5, "follow-up keeps the 64-bit total");
+followUp.FollowUpDamageLimit = 30.5;
+Check(followUp.CalcFollowUpDamage(100) == 30.5 && followUp.CalcFollowUpDamage(0) == 0, "follow-up cap before rounding");
+followUp.FollowUpDamageLimit = -1;
+Check(followUp.CalcFollowUpDamage(65) == 32.5, "negative follow-up cap is disabled");
+
 var reset = NewCast();
 reset.ExecedMultiBossList = new();
 reset.AllSealDamageCutExecValueDic = new();
 reset.ReadyAction(actor, null, skill);
 Hit(reset, victim, 0, 400);
 var firstRolls = reset.CriticalDataDictionary[victim];
+reset.TotalDamageDictionaryForFollowUpDamage[victim] = 999;
 reset.ReadyAction(actor, null, skill);
 Check(reset.CriticalDataDictionary.Count == 0 && reset.TotalDamageDictionary.Count == 0, "reset clears both roll stores");
+Check(reset.TotalDamageDictionaryForFollowUpDamage.Count == 0, "reset clears follow-up totals");
 Hit(reset, victim, 0, 440);
 Check(!ReferenceEquals(firstRolls, reset.CriticalDataDictionary[victim]), "new cast has its own rolls");
 
@@ -476,7 +505,7 @@ void CheckStatusApplication()
     new UnityEngine.GameObject().AddComponent(unit);
     unit.Awake();
     unit.IsBoss = true;
-    var battle = new BattleManager { skipping = true };
+    var battle = new BattleManager { skipping = true, UnitList = new(), EnemyList = new() };
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var routines = new Elements.CoroutineManager();
     routines.Init(new());
@@ -502,6 +531,50 @@ void CheckStatusApplication()
         BattleManager.randomCounter == draws + 1, "curse coefficient rounds at application");
 
     // The target is level 116. At skill level 1 the ordinary level roll cannot pass.
+    unit.ToadDatas = new();
+    var stacks = new AbnormalStateCategoryData();
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP, stacks);
+    int count = unit.GetNegativeEffectCount();
+    var observer = new UnitCtrl();
+    int triggers = 0;
+    observer.OnSlipDamageForEnemy = (enemy, action) => { if (enemy == unit && action == dot) ++triggers; };
+    (unit.IsOther ? battle.UnitList : battle.EnemyList).Add(observer);
+    dot.ActionDetail1 = 12;
+    dot.ActionDetail2 = 2;
+    dot.Value[eValueNumber.VALUE_5] = 0.25d;
+    dot.Value[eValueNumber.VALUE_7] = 2;
+    var stackEvents = new List<int>();
+    unit.OnChangeStateNum = (_, icon, value) =>
+    {
+        if (icon == eStateIconType.STACKABLE_SLIP) stackEvents.Add(value);
+    };
+    foreach (int expectedStacks in new[] { 1, 2, 2 })
+    {
+        dot.AlreadyExecedData.Clear();
+        dot.AlreadyExecedKeys.Clear();
+        dot.AppendTargetNum(unit, 0);
+        dot.ExecAction(actor, part, 0, null, new Skill { Level = 9 }, 0f, null, dot.Value, null);
+        Check(stacks.StackNum == expectedStacks && unit.IsSlipDamageState()
+            && unit.GetNegativeEffectCount() == count + 1, "stackable DOT caps and counts as one effect");
+    }
+    Check(stackEvents.SequenceEqual(new[] { 1, 2, 2 }), "stack icon receives the capped layer count on each application");
+    Check(triggers == 3 && unit.IsReleaseSlipDamageDic[UnitCtrl.eAbnormalState.STACKABLE_SLIP] == null,
+        "stack limit replaces the HP gate and notifies the opposing side");
+    var tick = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("UpdateSlipDamage", instance)!
+        .Invoke(unit, new object[] { UnitCtrl.eAbnormalState.STACKABLE_SLIP, 3 })!;
+    tick.MoveNext();
+    var amount = tick.GetType().GetFields(instance).Single(f => f.Name.StartsWith("<damage>"));
+    Check((long)(LongWithEx)amount.GetValue(tick)! == 30, "two stack DOT tick uses the raw fractional multiplier");
+    unit.EnableAbnormalState(UnitCtrl.eAbnormalState.STACKABLE_SLIP, false, _skipRestartField: true);
+    Check(stacks.StackNum == 0 && unit.GetNegativeEffectCount() == count, "expire stackable DOT");
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.BERSERK, new());
+    unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.BERSERK, 2f, dot, skill);
+    Check(unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count + 1, "berserk blocks skill use");
+    var revival = (AutoRevivalData)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AutoRevivalData));
+    typeof(AutoRevivalData).GetField("owner", instance)!.SetValue(revival, unit);
+    typeof(AutoRevivalData).GetMethod("cureUnableAbnormalState", instance)!.Invoke(revival, null);
+    Check(!unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count, "revival cures berserk");
+
     unit.IsBoss = false;
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.WORLD_LIGHTNING, new());
     foreach (int detail in new[] { 1, 10 })
@@ -519,9 +592,56 @@ void CheckStatusApplication()
         Check(effect.AlreadyExecedData[unit][0].AlreadyExeced == (detail == 10), "only world lightning ignores level dodge");
         Check(BattleManager.randomCounter == before + 1, "consume exactly one behaviour damage roll");
     }
+    Check(triggers == 3, "world lightning does not notify opposing slip triggers");
+    int notifications = 0;
+    observer.OnSlipDamageForEnemy = (_, _) => notifications++;
+    battle.CallTriggerSlipDamageForEnemy(unit, null);
+    Check(notifications == 0, "a missing action cannot participate in trigger deduplication");
+    bool invalidLimit = false;
+    try
+    {
+        unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.STACKABLE_SLIP, 2f, dot, skill, _stackMax: 0);
+    }
+    catch (ArgumentException)
+    {
+        invalidLimit = true;
+    }
+    Check(invalidLimit, "CN Math.Clamp rejects a stack upper bound below one");
+
+
+    var trigger = (TriggerAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TriggerAction));
+    typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(trigger, battle);
+    var noFront = typeof(TriggerAction).GetMethod("judgeNoFront", instance)!
+        .CreateDelegate<Func<UnitCtrl, UnitCtrl, bool>>(trigger);
+    var source = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(source);
+    source.transform.parent = new UnityEngine.GameObject().transform;
+    source.transform.parent.localScale = UnityEngine.Vector3.one;
+    source.DummyPartsData = new BasePartsData { Owner = source };
+    var boss = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(boss);
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = -540 });
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = 54 });
+    boss.BossPartsListForBattle = boss.BossPartsList;
+    Check(!noFront(boss, source), "front check selects the part nearest the left field boundary");
+    source.IsLeftDir = true;
+    Check(noFront(boss, source), "left-facing source accepts that same part");
     unit.IsBoss = true;
 
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
+    var charm = (CharmAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(CharmAction));
+    charm.Value = new ValueDictionary { [eValueNumber.VALUE_5] = 1d, [eValueNumber.VALUE_6] = 0d };
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "guaranteed charm hit does not bypass protection");
+    charm.Value[eValueNumber.VALUE_5] = 0d;
+    charm.Value[eValueNumber.VALUE_6] = Math.BitDecrement(1d);
+    charm.ExecActionOnStart(null, unit, null);
+    Check(charm.IgnoreProtect && charm.IsIgnoreDebuffImmune(), "charm snapshots ignore-protect from VALUE_6");
+    charm.Value[eValueNumber.VALUE_6] = 1d + 1e-8;
+    Check(charm.IgnoreProtect && !charm.IsIgnoreDebuffImmune(), "ignore-protect is captured at start");
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "next charm refreshes its double precision flag");
+
     var silence = (SilenceAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SilenceAction));
     silence.Initialize();
     silence.ActionEffectList = new();
@@ -531,6 +651,8 @@ void CheckStatusApplication()
     silence.AppendTargetNum(unit, 0);
     var values = new ValueDictionary { [eValueNumber.VALUE_1] = 2d, [eValueNumber.VALUE_3] = 0d };
     draws = BattleManager.randomCounter;
+    values[eValueNumber.VALUE_6] = 0d;
+    silence.Value = values;
     silence.ExecAction(unit, part, 0, null, new Skill { SkillId = 1115013, Level = 1 }, 0f, null, values);
     Check(unit.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && BattleManager.randomCounter == draws + 1,
         "guaranteed UB silence still consumes its roll");
@@ -561,7 +683,7 @@ void CheckStatusApplication()
     typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100L);
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)99L);
     values[eValueNumber.VALUE_6] = 99d;
-    unit.AbnormalStateForceHitData[eActionType.CHANGE_SPEED] = new() { speed.ActionDetail1 };
+    unit.AbnormalStateForceHitData.Add(new ForceHitData(eActionType.CHANGE_SPEED, new() { speed.ActionDetail1 }, 0));
     draws = BattleManager.randomCounter;
     message = null;
     speed.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);

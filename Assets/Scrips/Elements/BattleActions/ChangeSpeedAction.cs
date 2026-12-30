@@ -177,13 +177,13 @@ namespace Elements
                 }
                 flag = true;
             }
-            float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+            float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
             randomData.targetResult = pp;
             var battle = MyGameCtrl.Instance.tempData;
             bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
                 ActionType, BattleHeaderController.CurrentFrameCount) : null;
             bool pass = (forced ?? num < pp) || TargetAssignment == eTargetAssignment.OWNER_SITE;
-            bool byState = owner.IsForceHit(eActionType.CHANGE_SPEED, ActionDetail1) && !pass;
+            bool byState = owner.TryUseForceHit(eActionType.CHANGE_SPEED, ActionDetail1) && !pass;
             bool hit = !flag && !blockedByHp && (pass || byState);
             BattleManager.RecordHit(randomData, hit, blockedByHp ? "血量限制" : flag ? "控制免疫" :
                 byState ? "状态必中" : forced.HasValue ? "指定判定" : null);

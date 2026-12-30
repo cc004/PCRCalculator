@@ -516,6 +516,8 @@ namespace Elements
         CONVERT_DAMAGE_OVER_TIME = 204,
         [Description("龙之果实\n斑比")]
         LONGZHIGUOSHI = 205,
+
+        BERSERK = 206,
         [Description("忌火\n紫罗兰")]
         JIHUO = 207,
         [Description("翡翠的葬歌\n兰法")]

@@ -103,7 +103,7 @@ namespace Elements
             {
                 case eModeChangeType.TIME:
                 case eModeChangeType.ENERGY:
-                    if (_valueDictionary[eValueNumber.VALUE_4] == 1f)
+                    if (BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_4], 1.0))
                     {
                         _source.ModeChangeUnableStateBarrier = true;
                     }
