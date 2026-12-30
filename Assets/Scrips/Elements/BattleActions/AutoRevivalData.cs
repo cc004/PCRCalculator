@@ -87,7 +87,9 @@ namespace Elements
             if (counter == 0 || timer <= 0.0)
                 return false;
             counter--;
-            if (counter == 1)
+            owner.IsAutoRevivalSkillExecuting = true;
+            owner.StopWalkForAutoRevival();
+            if (counter == 0)
             {
                 owner.OnChangeState?.Invoke(owner, iconType, false);
             }
@@ -225,55 +227,101 @@ namespace Elements
         // RVA: 0x28F0280 Offset: 0x28F0280 VA: 0x28F0280
         private void execSkillImpl()
         {
-            if (!owner.IsDead)
+            if (owner.IsDead || owner.IsUnableActionState())
             {
-                if (!owner.IsUnableActionState())
-                {
-                    owner.CancelByAwake = true;
-                    owner.CurrentTriggerSkillId = skill.SkillId;
-                    if (owner.CurrentState == UnitCtrl.ActionState.DAMAGE)
-                        owner.StopUpdateDamage();
-                    owner.SetState(UnitCtrl.ActionState.SKILL, 0, skill.SkillId, false);
-                    if (isEnchantUnbeatable)
-                    {
-                        owner.AppendCoroutine(waitSkillEndAndReleaseUnbeatable(), ePauseType.SYSTEM, owner);
-                    }
-                }
+                releaseAutoRevivalFlags();
+                return;
             }
+            owner.CancelByAwake = true;
+            owner.CurrentTriggerSkillId = skill.SkillId;
+            if (owner.CurrentState == UnitCtrl.ActionState.DAMAGE)
+                owner.StopUpdateDamage();
+            owner.SetState(UnitCtrl.ActionState.SKILL, 0, skill.SkillId, false);
+            owner.AppendCoroutine(waitAutoRevivalSkillEndAndReleaseExecuting(), ePauseType.SYSTEM, owner);
+            if (isEnchantUnbeatable)
+                owner.AppendCoroutine(waitSkillEndAndReleaseUnbeatable(), ePauseType.SYSTEM, owner);
         }
 
-        // RVA: 0x28F0180 Offset: 0x28F0180 VA: 0x28F0180
         private IEnumerator waitChargeSkillTurnNone()
         {
-            while (battleManager.ChargeSkillTurn != eChargeSkillTurn.NONE)
+            do
             {
                 yield return null;
+                if (owner.IsDead || owner.IdleOnly)
+                {
+                    releaseAutoRevivalFlags();
+                    yield break;
+                }
             }
+            while (battleManager.ChargeSkillTurn != eChargeSkillTurn.NONE);
             trySkill();
         }
 
-        // RVA: 0x28F0200 Offset: 0x28F0200 VA: 0x28F0200
         private IEnumerator waitKnockBackEnd()
         {
             while (owner.KnockBackEnableCount > 0)
             {
+                if (owner.IsDead || owner.IdleOnly)
+                {
+                    releaseAutoRevivalFlags();
+                    yield break;
+                }
                 yield return null;
             }
-            if (!owner.IsDead)
+            if (owner.IsDead)
+                releaseAutoRevivalFlags();
+            else
                 execSkillImpl();
         }
 
-        // RVA: 0x28F0340 Offset: 0x28F0340 VA: 0x28F0340
-        private IEnumerator waitSkillEndAndReleaseUnbeatable()
+        private IEnumerator waitAutoRevivalSkillEndAndReleaseExecuting()
         {
-            while (owner.CurrentState == UnitCtrl.ActionState.SKILL
-                && !owner.IdleOnly
-                && !owner.IsDead)
+            float maxExecTime = getMaxExecTime();
+            float elapsed = 0f;
+            while (elapsed <= maxExecTime && !owner.IdleOnly && !owner.IsDead)
             {
+                elapsed += battleManager.DeltaTime;
                 yield return null;
             }
+            yield return null;
+            releaseAutoRevivalSkillExecuting();
+        }
+
+        private IEnumerator waitSkillEndAndReleaseUnbeatable()
+        {
+            while (owner.CurrentState == UnitCtrl.ActionState.SKILL && !owner.IdleOnly && !owner.IsDead)
+                yield return null;
+            releaseUnbeatableForAutoRevival();
+        }
+
+        private float getMaxExecTime()
+        {
+            float max = 0f;
+            foreach (var action in skill.ActionParameters)
+            {
+                if (action.ActionType == eActionType.AUTO_REVIVAL || action.ExecTime == null)
+                    continue;
+                foreach (float time in action.ExecTime)
+                    max = Math.Max(max, time);
+            }
+            return max;
+        }
+
+        private void releaseAutoRevivalSkillExecuting()
+        {
+            owner.IsAutoRevivalSkillExecuting = false;
+        }
+
+        private void releaseUnbeatableForAutoRevival()
+        {
             owner.IsUnbeatableForAutoRevival = false;
             battleManager.UpdateAbnormalStateField();
+        }
+
+        private void releaseAutoRevivalFlags()
+        {
+            releaseAutoRevivalSkillExecuting();
+            releaseUnbeatableForAutoRevival();
         }
     }
 }

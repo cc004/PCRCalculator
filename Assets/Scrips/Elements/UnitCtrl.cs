@@ -8588,6 +8588,7 @@ this.updateCurColor();
 
         public AutoRevivalData AutoRevivalData { get; set; }
         public bool IsUnbeatableForAutoRevival { get; set; }
+        public bool IsAutoRevivalSkillExecuting { get; set; }
 
         private Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>> passiveSealDictionary { get; set; } = new Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>>();
 
@@ -12530,6 +12531,8 @@ this.updateCurColor();
 
             }*/
             setStateCalled = true;
+            if (_state == ActionState.WALK && IsAutoRevivalSkillExecuting)
+                return;
             if (!MultiTargetByTime && GameStartDone && IsPartsBoss && !multiTargetDone)
             {
                 PlayAndSetUpMultiTarget(_isFirst: true);
@@ -13790,8 +13793,23 @@ this.updateCurColor();
             CancelByToad = false;
         }
 
+        public void StopWalkForAutoRevival()
+        {
+            ++walkCoroutineId;
+            isRunForCatchUp = false;
+            if (runSmokeEffect != null)
+            {
+                runSmokeEffect.SetTimeToDie(true);
+                runSmokeEffect = null;
+            }
+            if (CurrentState == ActionState.WALK)
+                CurrentState = ActionState.IDLE;
+        }
+
         private void setStateWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return;
             /*if (CurrentState != ActionState.IDLE)
                 return;
             SetDirectionAuto();
@@ -13814,6 +13832,8 @@ this.updateCurColor();
 
         private void changeStateIdleFromWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return;
             isRunForCatchUp = false;
             if (!IsBoss && !IsBonusEnemy && !IsStartActionForExtraEffect)
                 IsStartActionForExtraEffect = true;
@@ -13827,6 +13847,11 @@ this.updateCurColor();
             //MyOnChangeState?.Invoke(UnitId,CurrentState, BattleHeaderController.CurrentFrameCount,"");
             while (coroutineId == unitCtrl.walkCoroutineId)
             {
+                if (unitCtrl.IsAutoRevivalSkillExecuting)
+                {
+                    unitCtrl.isRunForCatchUp = false;
+                    yield break;
+                }
                 switch (unitCtrl.CurrentState)
                 {
                     case ActionState.UNION_BURST:
@@ -14008,7 +14033,7 @@ this.updateCurColor();
             float fAlpha = 1f;
             while (true)
             {
-                while (!unitCtrl.ModeChangeEnd)
+                while (unitCtrl.IsAutoRevivalSkillExecuting || !unitCtrl.ModeChangeEnd)
                 {
                     if (unitCtrl.JoyFlag)
                     {
@@ -14019,6 +14044,13 @@ this.updateCurColor();
 
                     //if (unitCtrl.IdleOnly && unitCtrl.EnemyPoint != 0 && unitCtrl.battleManager.FICLPNJNOEP >= (int)HatsuneUtility.GetHatsuneSpecialBattle().purpose_count)
                     //    unitCtrl.SetState(UnitCtrl.ActionState.DIE);
+                    if (unitCtrl.IsAutoRevivalSkillExecuting)
+                    {
+                        if (unitCtrl.CurrentState != ActionState.IDLE)
+                            yield break;
+                        yield return null;
+                        continue;
+                    }
                     if (unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
                     {
                         if (unitCtrl.CurrentState != ActionState.IDLE)
@@ -14157,6 +14189,8 @@ this.updateCurColor();
 
         private bool judgeStateIsWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return false;
             if (!IsConfusionOrConvert())
             {
                 if (IsTauntState())
@@ -15019,9 +15053,9 @@ this.updateCurColor();
                      !battleManager.GetAdvPlayed() ||
                      ModeChangeEnd)
                     return false;
-                if (IsUnionBurstBlockedByIdleOnly())
+                if (IsAutoRevivalSkillExecuting || IsUnbeatableForAutoRevival || IsUnionBurstBlockedByIdleOnly())
                     return false;
-                return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) && !IsUnbeatableForAutoRevival &&
+                return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&
                        ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
@@ -15054,7 +15088,7 @@ this.updateCurColor();
                     battleManager.ActionStartTimeCounter > 0.0 ||
                     (battleManager.CountIsNotPartsBossReady > 0 || skillTargetList.Count == 0 || (battleManager.GameState != eBattleGameState.PLAY || !battleManager.GetAdvPlayed())) || ModeChangeEnd)
                     return false;
-                if (IsUnionBurstBlockedByIdleOnly())
+                if (IsAutoRevivalSkillExecuting || IsUnbeatableForAutoRevival || IsUnionBurstBlockedByIdleOnly())
                     return false;
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&

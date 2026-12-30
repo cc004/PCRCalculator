@@ -63,6 +63,37 @@ static class AutoRevivalCheck
             u.EnableAbnormalState(State.SILENCE, false);
             Expect(field.Resets.SequenceEqual(new[] { State.SILENCE }), "ordinary removal still restarts its field");
 
+            var walking = Body();
+            walking.CurrentState = UnitCtrl.ActionState.WALK;
+            var walkId = typeof(UnitCtrl).GetProperty("walkCoroutineId", Hidden)!;
+            int initial = (int)walkId.GetValue(walking)!;
+            walking.StopWalkForAutoRevival();
+            Expect(walking.CurrentState == UnitCtrl.ActionState.IDLE && (int)walkId.GetValue(walking)! == initial + 1,
+                "revival invalidates the walk coroutine");
+            var timed = Create(walking);
+            var timedSkill = (Skill)typeof(AutoRevivalData).GetField("skill", Hidden)!.GetValue(timed)!;
+            timedSkill.ActionParameters = new()
+            {
+                new ActionParameter { ActionType = eActionType.AUTO_REVIVAL, ExecTime = new[] { 999f } },
+                new ActionParameter { ActionType = eActionType.ATTACK, ExecTime = new[] { battle.DeltaTime, 0f } },
+                new ActionParameter { ActionType = eActionType.ATTACK }
+            };
+            walking.IsAutoRevivalSkillExecuting = walking.IsUnbeatableForAutoRevival = true;
+            walking.SetState(UnitCtrl.ActionState.WALK);
+            Expect(walking.CurrentState == UnitCtrl.ActionState.IDLE, "no walk before revival actions finish");
+            IEnumerator Wait(string name) => (IEnumerator)typeof(AutoRevivalData).GetMethod(name, Hidden)!.Invoke(timed, null)!;
+            var executing = Wait("waitAutoRevivalSkillEndAndReleaseExecuting");
+            Expect(executing.MoveNext() && executing.MoveNext() && executing.MoveNext() && walking.IsAutoRevivalSkillExecuting,
+                "include the last action time and yield one more frame");
+            Expect(!executing.MoveNext() && !walking.IsAutoRevivalSkillExecuting && walking.IsUnbeatableForAutoRevival,
+                "release execution separately from invulnerability");
+            walking.IsAutoRevivalSkillExecuting = true;
+            var waiting = Wait("waitChargeSkillTurnNone");
+            Expect(waiting.MoveNext(), "charge wait yields before checking the turn");
+            walking.IsDead = true;
+            Expect(!waiting.MoveNext() && !walking.IsAutoRevivalSkillExecuting && !walking.IsUnbeatableForAutoRevival,
+                "death releases both flags while waiting for charge");
+
             var damage = typeof(UnitCtrl).GetMethod("updateDamage", Hidden)!;
             foreach (var (state, paused) in new[]
             {
