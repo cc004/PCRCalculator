@@ -106,6 +106,19 @@ Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time
 
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");
 
+{
+    var raid = new BattleManager();
+    var category = typeof(BattleManager).GetProperty(nameof(BattleManager.BattleCategory))!;
+    for (int id = -1; id <= 82; id++)
+    {
+        category.SetValue(raid, (eBattleCategory)id);
+        bool main = id is 25 or 29 or 35 or 80 or 81;
+        Check(raid.IsMainStoryRaidBattle == main && raid.IsSubStoryRaidBattle == (id == 26) &&
+            raid.IsEmpressBossBattle == (id is 80 or 81), $"story raid category {id}");
+        Check(raid.IsAuraRemainBattle() == (main || id == 26), $"story raid aura {id}");
+    }
+}
+
 const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 var unit = new UnitCtrl { PlayingNoCutinMotion = true };
 var lists = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)
