@@ -476,7 +476,7 @@ void CheckStatusApplication()
     new UnityEngine.GameObject().AddComponent(unit);
     unit.Awake();
     unit.IsBoss = true;
-    var battle = new BattleManager { skipping = true };
+    var battle = new BattleManager { skipping = true, UnitList = new(), EnemyList = new() };
     typeof(BattleManager).GetProperty("GameState")!.SetValue(battle, eBattleGameState.PLAY);
     var routines = new Elements.CoroutineManager();
     routines.Init(new());
@@ -502,6 +502,41 @@ void CheckStatusApplication()
         BattleManager.randomCounter == draws + 1, "curse coefficient rounds at application");
 
     // The target is level 116. At skill level 1 the ordinary level roll cannot pass.
+    unit.ToadDatas = new();
+    var stacks = new AbnormalStateCategoryData();
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP, stacks);
+    int count = unit.GetNegativeEffectCount();
+    var observer = new UnitCtrl();
+    int triggers = 0;
+    observer.OnSlipDamageForEnemy = (enemy, action) => { if (enemy == unit && action == dot) ++triggers; };
+    (unit.IsOther ? battle.UnitList : battle.EnemyList).Add(observer);
+    dot.ActionDetail1 = 12;
+    dot.ActionDetail2 = 2;
+    dot.Value[eValueNumber.VALUE_5] = 0.25d;
+    dot.Value[eValueNumber.VALUE_7] = 2;
+    foreach (int expectedStacks in new[] { 1, 2, 2 })
+    {
+        dot.AlreadyExecedData.Clear();
+        dot.AlreadyExecedKeys.Clear();
+        dot.AppendTargetNum(unit, 0);
+        dot.ExecAction(actor, part, 0, null, new Skill { Level = 9 }, 0f, null, dot.Value, null);
+        Check(stacks.StackNum == expectedStacks && unit.IsSlipDamageState()
+            && unit.GetNegativeEffectCount() == count + 1, "stackable DOT caps and counts as one effect");
+    }
+    Check(triggers == 3 && unit.IsReleaseSlipDamageDic[UnitCtrl.eAbnormalState.STACKABLE_SLIP] == null,
+        "stack limit replaces the HP gate and notifies the opposing side");
+    var tick = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("UpdateSlipDamage", instance)!
+        .Invoke(unit, new object[] { UnitCtrl.eAbnormalState.STACKABLE_SLIP, 3 })!;
+    tick.MoveNext();
+    var amount = tick.GetType().GetFields(instance).Single(f => f.Name.StartsWith("<damage>"));
+    Check((long)(LongWithEx)amount.GetValue(tick)! == 30, "two stack DOT tick uses the raw fractional multiplier");
+    unit.EnableAbnormalState(UnitCtrl.eAbnormalState.STACKABLE_SLIP, false, _skipRestartField: true);
+    Check(stacks.StackNum == 0 && unit.GetNegativeEffectCount() == count, "expire stackable DOT");
+    unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.BERSERK, new());
+    unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.BERSERK, 2f, dot, skill);
+    Check(unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count + 1, "berserk blocks skill use");
+    unit.EnableAbnormalState(UnitCtrl.eAbnormalState.BERSERK, false, _skipRestartField: true);
+
     unit.IsBoss = false;
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.WORLD_LIGHTNING, new());
     foreach (int detail in new[] { 1, 10 })

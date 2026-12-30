@@ -38,6 +38,7 @@ namespace Elements
     public UnitCtrl Source { get; set; }
     public int ActionDetail1 { get; set; }
     public int ActionDetail2 { get; set; }
+        public int StackNum { get; set; }
 
   }
 }

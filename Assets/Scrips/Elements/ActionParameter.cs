@@ -190,6 +190,7 @@ namespace Elements
         public double AllSealDamageCutValueForCountZero { get; set; } = -1.0;
         // public bool AlreadyTriggerCause { get; set; } // no longer used
         public HashSet<TriggerAction> AlreadyTriggeredActions { get; set; }
+        public Dictionary<TriggerAction, HashSet<UnitCtrl>> AlreadyTriggeredTargetDictionary { get; set; }
         public bool IgnoreTriggerCausedByTrigger { get; set; }
 
 
@@ -212,6 +213,7 @@ namespace Elements
             AlreadyExecedData = new Dictionary<UnitCtrl, Dictionary<int, ActionExecedData>>();
             AlreadyExecedKeys = new Dictionary<UnitCtrl, List<int>>();
             AlreadyTriggeredActions = new HashSet<TriggerAction>();
+            AlreadyTriggeredTargetDictionary = new Dictionary<TriggerAction, HashSet<UnitCtrl>>();
             ReductionDamageDictionaryAtk = new Dictionary<BasePartsData, ReductionAmount>();
             ReductionDamageDictionaryAtkForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
             ReductionDamageDictionaryMgc = new Dictionary<BasePartsData, ReductionAmount>();
@@ -292,6 +294,7 @@ namespace Elements
             ExecedMultiBossList.Clear();
             AllSealDamageCutExecValueDic.Clear();
             AlreadyTriggeredActions.Clear();
+            AlreadyTriggeredTargetDictionary.Clear();
             ReductionDamageDictionaryAtk.Clear();
             ReductionDamageDictionaryMgc.Clear();
             ReductionDamageDictionaryAll.Clear();
