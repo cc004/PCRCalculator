@@ -296,7 +296,7 @@ namespace Elements
             return unchecked(baseValue * cappedValue);
         }
 
-        private static int GetTargetValueForAdditiveType(
+        internal static int GetTargetValueForAdditiveType(
             int additiveType,
             IReadOnlyList<PCRCaculator.UnitData> ownUnits,
             IReadOnlyDictionary<int, int> relicMarkCounts,

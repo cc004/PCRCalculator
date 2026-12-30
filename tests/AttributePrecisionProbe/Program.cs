@@ -348,6 +348,61 @@ foreach (var propertyName in new[]
     MainManager.Instance = oldManager;
 }
 
+{
+    var priorGame = MyGameCtrl.Instance;
+    var priorBattle = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        MyGameCtrl.Instance = new MyGameCtrl
+        {
+            tempData = new TempData
+            {
+                IsLabyrinthBattle = true,
+                LabyrinthOwnedUnits = LabyrinthRelicTempData.Instance.CreateOwnedUnitList(3,
+                    new Dictionary<int, int> { [3] = 2 }, new Dictionary<int, int> { [2] = 1 }),
+                LabyrinthAlphaRupee = 16_777_217,
+                LabyrinthRelicMarkCounts = new Dictionary<int, int> { [1] = 5 }
+            }
+        };
+        double ApplyRelic(double type, double scale, double limit = 0d, double? masterScale = null)
+        {
+            var child = new ActionParameter { ActionId = 299920302 };
+            var action = new GiveValueAdditiveForLabyrinthAction
+            {
+                ActionDetail1 = child.ActionId, ActionDetail2 = 1,
+                MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+                {
+                    details = new int[3], values = new[] { type, masterScale ?? scale, limit, 0d, 0d, 0d, 0d }
+                }),
+                Value = new ValueDictionary { [eValueNumber.VALUE_3] = limit }
+            };
+            action.Initialize();
+            var skill = new Skill { ActionParameters = new() { action, child } };
+            var runtime = new ValueDictionary
+            {
+                [eValueNumber.VALUE_1] = type, [eValueNumber.VALUE_2] = scale, [eValueNumber.VALUE_3] = 99d
+            };
+            action.ExecAction(statOwner, ratePart, 0, null!, skill, 0f, null!, runtime);
+            return child.AdditionalValue[eValueNumber.VALUE_1];
+        }
+
+        Check(ApplyRelic(Math.BitDecrement(1d), 10d) == 30d, "299920301 counts owned units after DoubleToInt");
+        Check(ApplyRelic(13d, 10d) == 20d && ApplyRelic(22d, 10d) == 10d, "role and talent relic counts");
+        Check(ApplyRelic(30d, Math.BitIncrement(1d)) == 16_777_217d * Math.BitIncrement(1d), "alpha rupee times Double");
+        Check(ApplyRelic(101d, .05d) == .25d && ApplyRelic(102d, 1d) == 0d, "relic series and missing mark");
+        Check(ApplyRelic(1d, 5d, 3.5d) == 3.5d && ApplyRelic(1d, -5d, -4.5d) == -4.5d,
+            "both signs clamp to the action's original third value");
+        Check(ApplyRelic(1d, -2d, 0d, 1d) == 0d && ApplyRelic(1d, 2d, 0d, -1d) == 0d,
+            "the master coefficient determines the sign even when the runtime scale has changed");
+    }
+    finally
+    {
+        MyGameCtrl.Instance = priorGame;
+        BattleManager.Instance = priorBattle;
+    }
+}
+
 statOwner.ReceiveCriticalDamageRate = 16_777_217;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 16_777_217, "received critical rate stays integral");
 statOwner.ReceiveCriticalDamageRate = 30;
