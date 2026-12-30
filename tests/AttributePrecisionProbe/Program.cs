@@ -16,6 +16,7 @@ static void Check(bool ok, string label)
 }
 
 EventBattleChecks.Run();
+ExEquipmentRankChecks.Run();
 
 Check(BitConverter.DoubleToInt64Bits(BattleDefine.UNIT_MIN_SPEED) == 0x3fb99999a0000000L,
     "minimum speed widens the single-precision literal");
@@ -819,6 +820,15 @@ Check(baseData.dataint[0] == limit * 100 && !parse((limit + 1).ToString(), out _
     owner.exEquipLevel[0] = 5;
     owner.exEquipSubs[0] = new[] { 0, 0, 0, 1 };
     Check(stats.GetBaseData(owner).Atk == 1027, "five-star default plus substats before rounding");
+    equip.exceedStatus = new() { [5] = new() { type_1 = 2, value_1 = 702 } };
+    owner.exEquipExceedRank[0] = 5;
+    Check(stats.GetBaseData(owner).Atk == 1087, "R5 replaces the default before adding substats and rounding once");
+    var rankCopy = owner.Clone();
+    rankCopy.exEquipExceedRank[0] = 0;
+    Check(owner.ExceedRank(0) == 5 && stats.GetBaseData(rankCopy).Atk == 1027, "clone keeps independent EX ranks");
+    owner.exEquipExceedRank = null;
+    Check(owner.Clone().ExceedRank(0) == 0, "missing legacy rank is not the ordinary enhancement level");
+    equip.exceedStatus = null;
     owner.exEquipLevel[0] = equip.enhanceRecordCount + 1;
     Check(stats.GetBaseData(owner).Atk == 1027, "five-star EX ignores the low-rarity enhancement range");
     owner.exEquipLevel[0] = equip.enhanceRecordCount;

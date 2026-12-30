@@ -228,7 +228,8 @@ namespace ExcelHelper
                                         : new int[] { 0, 0, 0 },
                                     exEquipLevel = t["exEquipLevel"]?.Values<string>() is { } levelValues && levelValues.Any()
                                         ? levelValues.Select(int.Parse).ToArray()
-                                        : new int[] { 0, 0, 0 }
+                                        : new int[] { 0, 0, 0 },
+                                    exEquipExceedRank = t["exEquipExceedRank"]?.Values<int>().ToArray() ?? new int[3]
                                 };
                                 foreach (var key in unit.playLoveDic.Keys.ToArray())
                                 {
@@ -1009,11 +1010,12 @@ namespace ExcelHelper
 
                 // 添加一个sheet
                 ExcelWorksheet worksheet1 = package.Workbook.Worksheets.Add("基础数据");
-                string[] HeadNames = new string[25]
+                string[] HeadNames = new string[28]
                 {
                     "角色ID","角色名字","角色等级","角色星级","好感度","Rank",
                     "左上", "右上", "左中","右中","左下","右下",
-                "UB","技能1","技能2","EX技能","专武1","专武2","EX武器","EX武器等级","EX防具","EX防具等级","EX首饰","EX首饰等级","高级设置"};
+                "UB","技能1","技能2","EX技能","专武1","专武2","EX武器","EX武器等级","EX防具","EX防具等级","EX首饰","EX首饰等级","高级设置",
+                "EX武器突破","EX防具突破","EX首饰突破"};
                 worksheet1.Cells[1, 1, 1, HeadNames.Length].Merge = true;//合并单元格(1行1列到1行6列)
                 worksheet1.Cells["A1"].Style.Font.Size = 16; //字体大小
                 worksheet1.Cells["A1"].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center; //对其方式
@@ -1049,6 +1051,7 @@ namespace ExcelHelper
                     {
                         worksheet1.Cells[lineNum, 19 + i * 2].Value = unitData.exEquip[i];
                         worksheet1.Cells[lineNum, 19 + i * 2 + 1].Value = unitData.exEquipLevel[i];
+                        worksheet1.Cells[lineNum, 26 + i].Value = unitData.ExceedRank(i);
                     }
                     if (unitData.playLoveDic != null)
                     {

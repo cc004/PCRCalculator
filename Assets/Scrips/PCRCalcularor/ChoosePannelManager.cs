@@ -35,7 +35,7 @@ namespace PCRCaculator
                 };
                 equip_id = data.ex_equipment_id;
                 var name = MainManager.Instance.databaseCache.exEquipmentName_cn.TryGetValue(equip_id, out var cnName) ? cnName : data.name;
-                text = $"{color}-{name}";
+                text = data.exceedStatus == null ? $"{color}-{name}" : $"彩·可突破-{name}";
                 image = ABExTool.GetSprites(ABExTool.SpriteType.EX装备, equip_id);
                 if (image == null)
                     ABExTool.RequestSprites(ABExTool.SpriteType.EX装备, equip_id, sprite => image = sprite);
@@ -697,8 +697,14 @@ namespace PCRCaculator
                 for (int i = 0; i < 3; ++i)
                 {
                     data.exEquip[i] = (ExEquip[i].options[ExEquip[i].value] as ExEquipOption).equip_id;
-                    var maxStar = data.exEquip[i] == 0 ? 0 : temp[i][data.exEquip[i]].levelMax;
-                    data.exEquipLevel[i] = Math.Min((int)detailSliders_setting[16 + i].value, maxStar);
+                    var equip = data.exEquip[i] == 0 ? null : temp[i][data.exEquip[i]];
+                    int value = (int)detailSliders_setting[16 + i].value;
+                    // The prefab calls OnSliderDraged before the dropdown listener. Never
+                    // treat the previous item's enhancement level as a rank or vice versa.
+                    if (oldData.exEquip[i] != data.exEquip[i] &&
+                        (equip?.exceedStatus != null || oldData.ExceedRank(i) > 0)) value = 0;
+                    data.exEquipLevel[i] = Math.Min(value, equip?.levelMax ?? 0);
+                    data.exEquipExceedRank[i] = equip?.exceedStatus == null ? 0 : Math.Min(value, equip.SliderMax);
                     if (i < subs.Count)
                     {
                         var subGroup = subs[i];
@@ -1238,12 +1244,12 @@ namespace PCRCaculator
                     }
                     ExEquip[i].value = Math.Max(0, ExEquip[i].options.FindIndex(e => e is ExEquipOption e2 && e2.equip_id == data.exEquip[i]));
                     var subItems = new[] { subs[i].sub1, subs[i].sub2, subs[i].sub3, subs[i].sub4 };
-                    if (ExEquip[i].value > 0 && data.exEquipSubs.Count > 0)
+                    if (ExEquip[i].value > 0 && data.exEquipSubs?.TryGetValue(i, out var savedSubs) == true && savedSubs?.Length >= 8)
                     {
                         for (int k = 0; k < 4; ++k)
                         {
-                            int statusIndex = data.exEquipSubs[i][k * 2];
-                            int statusLevel = data.exEquipSubs[i][k * 2 + 1];
+                            int statusIndex = savedSubs[k * 2];
+                            int statusLevel = savedSubs[k * 2 + 1];
                             subItems[k].typeOption.value = Mathf.Clamp(
                                 statusIndex + 1, 0, subItems[k].typeOption.options.Count - 1);
                             subItems[k].valueOption.value = statusIndex < 0
@@ -1259,10 +1265,13 @@ namespace PCRCaculator
                             subItems[k].valueOption.SetActive(false);
                         }
                     }
-                    detailSliders_setting[16 + i].maxValue = data.exEquip[i] == 0 ? 0 : temp[i][data.exEquip[i]].levelMax;
-                    detailSliders_setting[16 + i].minValue = 0;
-                    detailSliders_setting[16 + i].value = data.exEquipLevel[i];
-                    detailTexts_setting[16 + i].text = detailSliders_setting[16 + i].value.ToString();
+                    var equip = data.exEquip[i] == 0 ? null : temp[i][data.exEquip[i]];
+                    var slider = detailSliders_setting[16 + i];
+                    slider.maxValue = equip?.SliderMax ?? 0;
+                    slider.minValue = 0;
+                    bool breakthrough = equip?.exceedStatus != null;
+                    slider.value = breakthrough ? data.ExceedRank(i) : data.exEquipLevel[i];
+                    detailTexts_setting[16 + i].text = breakthrough ? $"R{(int)slider.value}" : slider.value.ToString();
                 }
             }
             else

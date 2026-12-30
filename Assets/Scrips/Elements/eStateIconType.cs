@@ -607,6 +607,10 @@ namespace Elements
         SHENGQIANGAI = 264,
         [Description("战乙女的圣枪·义\n武猪妹")]
         SHENGQIANGYI = 265,
+        UB_DAMAGE_UP = 801,
+        UB_DAMAGE_DOWN = 802,
+        SKILL_DAMAGE_UP = 803,
+        SKILL_DAMAGE_DOWN = 804,
         // Token: 0x0400885F RID: 34911
         EX_PASSIVE_1 = 999,
         // Token: 0x04008860 RID: 34912

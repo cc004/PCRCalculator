@@ -973,7 +973,7 @@ namespace PCRCaculator.Battle
                     {
                         exEquipSubsData = myGameCtrl.tempData.playerList[i].exEquipSubs[j];
                     }
-                    screenshootEx.SetExEquipmentIcon(myGameCtrl.tempData.playerList[i].unitId, myGameCtrl.tempData.playerList[i].exEquip[j], myGameCtrl.tempData.playerList[i].exEquipLevel[j], exEquipSubsData, j);
+                    screenshootEx.SetExEquipmentIcon(myGameCtrl.tempData.playerList[i].unitId, myGameCtrl.tempData.playerList[i].exEquip[j], myGameCtrl.tempData.playerList[i].exEquipLevel[j], exEquipSubsData, j, myGameCtrl.tempData.playerList[i].ExceedRank(j));
                     yield return null;
                     yield return new WaitForEndOfFrame();
                     byte[] equipBytes = SaveRenderTexture(screenShootTx);

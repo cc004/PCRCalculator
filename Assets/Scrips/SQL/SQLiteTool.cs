@@ -930,6 +930,7 @@ namespace PCRCaculator.SQL
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once
         public Task ParallelGetAll()
         {
+            bool useRankSnapshot = false;
             var rarityDicTask = Task.Run(() =>
             {
                 rarityDic = GetDatasDicList<unit_rarity>(a => a.unit_id, a => a.unit_id <= 499999);
@@ -1282,6 +1283,15 @@ namespace PCRCaculator.SQL
                     subStatusesData.GroupBy(x => x.group_id)
                     .ToDictionary(g => g.Key, g => g.ToDictionary(x => x.status, x => x.values)) : new Dictionary<int, Dictionary<int, int[]>>();
 
+                var exceedGroups = GetOptionalDatas<ex_equip_5_exceed_limit_group>()
+                    .ToDictionary(row => row.ex_equipment_id);
+                var exceedStatus = GetOptionalDatas<ex_equip_5_exceed_limit_status>()
+                    .GroupBy(row => row.status_group_id)
+                    .ToDictionary(group => group.Key, group => group.ToDictionary(row => row.rank));
+                var exceedSkills = GetOptionalDatas<ex_equip_5_exceed_limit_skill>()
+                    .GroupBy(row => row.group_id)
+                    .ToDictionary(group => group.Key, group => group.ToDictionary(row => row.rank, row => row.skill_id));
+
                 var categories = GetOptionalDatas<ex_equipment_data>()
                     // .Where(x => x.clan_battle_equip_flag)
                     .Select(x =>
@@ -1300,6 +1310,15 @@ namespace PCRCaculator.SQL
                                     }
                                 }
                             }
+                        }
+                        if (exceedGroups.TryGetValue(x.ex_equipment_id, out var exceed))
+                        {
+                            exceedStatus.TryGetValue(exceed.status_group_id, out x.exceedStatus);
+                            exceedSkills.TryGetValue(exceed.skill_group_id, out x.exceedSkills);
+                        }
+                        else if (x.rarity == 5 && exceedGroups.Count == 0)
+                        {
+                            useRankSnapshot |= ExEquipmentRankSnapshot.Apply(x);
                         }
                         return x.SetEnhanceLevelMax(enhanceLevel[x.rarity].max, enhanceLevel[x.rarity].count);
                     })
@@ -1328,7 +1347,10 @@ namespace PCRCaculator.SQL
                     .GroupBy(x => x.group_id)
                     .ToDictionary(g => g.Key, g => g.ToList());
             }));
-            return Task.WhenAll(tasks);
+            return DatabaseCacheContract.RunAfterSuccessAsync(Task.WhenAll(tasks), () =>
+            {
+                if (useRankSnapshot) ExEquipmentRankSnapshot.AddSkills(Dic3, Dic4);
+            });
         }
 
         private Dictionary<int, UnitRarityData> GetUnitRarityData()
