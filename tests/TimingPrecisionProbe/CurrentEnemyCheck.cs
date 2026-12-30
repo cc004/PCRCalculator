@@ -51,11 +51,46 @@ internal static class CurrentEnemyCheck
         var folder = Directory.CreateTempSubdirectory();
         try
         {
+            CheckRelicSource();
             CheckDimensionFaultEffects();
             CheckIndex(Path.Combine(folder.FullName, "enemies.db"));
             CheckCacheIsolation(folder.FullName);
         }
         finally { folder.Delete(true); }
+    }
+
+    private static void CheckRelicSource()
+    {
+        var previous = MainManager.Instance;
+        try
+        {
+            var main = MainManager.Instance = new MainManager();
+            const int relicEnemy = 770999901;
+            main.LabyrinthEnemyParameterDic[relicEnemy] = new EnemyData { enemy_id = relicEnemy };
+            main.LabyrinthDifficultyEnemyDataDic[1] = new() { difficulty = 1 };
+            var append = typeof(MyGameCtrl).GetMethod("AppendExtraEffectEnemies", BindingFlags.Static | BindingFlags.NonPublic)!
+                .CreateDelegate<Action<TempData>>();
+            int[] relicTypes = { 1, 1, 0, 0, 2, 2, 2, 0, 2 };
+            for (int id = 58; id <= 68; id++)
+            {
+                int expected = id is >= 59 and <= 67 ? relicTypes[id - 59] : 0;
+                Check((int)BattleDefine.ConvertBattleCategoryToRelicContentType((eBattleCategory)id) == expected,
+                    $"relic content category {id}");
+                var stage = new TempData
+                {
+                    guildEnemy = new(), IsLabyrinthBattle = expected == 1, LabyrinthDifficulty = 1,
+                    LabyrinthExtraEffectContentType = id
+                };
+                if (expected == 0)
+                    stage.LabyrinthRelicBattleSkillSpecs = new[] { new LabyrinthRelicBattleSkillSpec(1, 2, 3, 4, new float[] { 0 }) };
+                append(stage);
+                Check(stage.extra_effect_cnt == (expected == 0 ? 0 : 1) &&
+                    stage.LabyrinthRelicSkillEnemyId == (expected == 0 ? 0 : relicEnemy) &&
+                    (expected == 0 ? stage.guildEnemy.Count == 0 : stage.guildEnemy.Single().enemy_id == relicEnemy),
+                    $"load relic source by category, independent of the current skill list ({id})");
+            }
+        }
+        finally { MainManager.Instance = previous; }
     }
 
     private static void CheckDimensionFaultEffects()

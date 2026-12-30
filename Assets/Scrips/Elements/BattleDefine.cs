@@ -969,6 +969,17 @@ namespace Elements
     public const int DAMAGE_NUM_EFFECT_SIZE_HIDDEN = 0;
     public const int DAMAGE_NUM_EFFECT_SIZE_DEFAULT = 100;
 
+    public static eRelicContentType ConvertBattleCategoryToRelicContentType(eBattleCategory _battleCategory)
+    {
+      return _battleCategory switch
+      {
+        eBattleCategory.LABYRINTH or eBattleCategory.LABYRINTH_EX => eRelicContentType.LABYRINTH,
+        eBattleCategory.INVASION_SINGLE or eBattleCategory.INVASION_SINGLE_REHEARSAL
+          or eBattleCategory.INVASION_TRIPLE or eBattleCategory.INVASION_TRIPLE_REHEARSAL => eRelicContentType.INVASION,
+        _ => eRelicContentType.INVALID_VALUE
+      };
+    }
+
     public static eUnitRespawnPos GetUnitRespawnPos(int index, bool isEnemySide = false)
     {
       if (index < 0 || index >= UnitRespawnPosList.Count)

@@ -362,8 +362,9 @@ namespace Elements
                 battleTempData.extra_effect_cnt++;
             }
 
-            if (battleTempData.LabyrinthRelicBattleSkillSpecs != null &&
-                battleTempData.LabyrinthRelicBattleSkillSpecs.Count > 0)
+            // The stage category is resolved before BattleManager initializes the hidden units.
+            var category = (eBattleCategory)battleTempData.LabyrinthExtraEffectContentType;
+            if (BattleDefine.ConvertBattleCategoryToRelicContentType(category) != eRelicContentType.INVALID_VALUE)
             {
                 if (!TryResolveExtraEffectEnemy(LABYRINTH_RELIC_EFFECT_ENEMY_ID, out var relicEnemyData))
                 {
