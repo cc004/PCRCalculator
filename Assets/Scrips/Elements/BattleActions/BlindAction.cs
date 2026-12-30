@@ -42,14 +42,14 @@ namespace Elements
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             var randomData = new RandomData(_source, _target.Owner, ActionId, 5, 0);
             float randomNum = BattleManager.DrawRoll(ref randomData);
-            float judgeNum = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target,
+            float judgeNum = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target,
                 IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3] * 0.01f);
             randomData.targetResult = judgeNum;
             var battle = MyGameCtrl.Instance.tempData;
             bool? forced = battle.isGuildBattle ? battle.randomData?.ForcedHit(_source, _target.Owner, _skill,
                 eActionType.BLIND, BattleHeaderController.CurrentFrameCount) : null;
             bool pass = forced ?? BattleUtil.LessThanOrApproximately(randomNum, judgeNum);
-            bool byState = _target.Owner.IsForceHit(eActionType.BLIND, ActionDetail2) && !pass;
+            bool byState = _target.Owner.TryUseForceHit(eActionType.BLIND, ActionDetail2) && !pass;
             BattleManager.RecordHit(randomData, pass || byState, byState ? "状态必中" : forced.HasValue ? "指定判定" : null);
             if (pass || byState)
             {

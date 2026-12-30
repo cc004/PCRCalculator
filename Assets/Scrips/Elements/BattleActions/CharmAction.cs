@@ -30,12 +30,13 @@ namespace Elements
             }
             var randomData = new RandomData(_source, _target.Owner, ActionId, 7, 0);
             float roll = BattleManager.DrawRoll(ref randomData);
-            float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target,
+            bool forced = _target.Owner.TryUseForceHit(eActionType.CHARM, ActionDetail1);
+            bool ignoreProtect = BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_5], 1.0);
+            float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target,
                 IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
             randomData.targetResult = pp;
-            bool forced = _target.Owner.IsForceHit(eActionType.CHARM, ActionDetail1);
-            BattleManager.RecordHit(randomData, roll < pp || forced, forced && roll >= pp ? "状态必中" : null);
-            if (roll < pp || forced)
+            BattleManager.RecordHit(randomData, ignoreProtect || forced || roll < pp, forced && roll >= pp ? "状态必中" : null);
+            if (ignoreProtect || forced || roll < pp)
             {
                 AppendIsAlreadyExeced(_target.Owner, _num);
                 UnitCtrl.eAbnormalState _abnormalState = UnitCtrl.eAbnormalState.CONVERT;
@@ -55,7 +56,7 @@ namespace Elements
                         break;
                 }
                 //_target.Owner.SetAbnormalState(_source, _abnormalState, AbnormalStateFieldAction == null ? (float)_valueDictionary[eValueNumber.VALUE_1] : 90f, this, _skill);
-                _target.Owner.SetAbnormalState(_source, _abnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_1] : 90f, this, _skill, 0f, 0f, _reduceEnergy: false, _isDamageRelease: false, 1f, (float)_valueDictionary[eValueNumber.VALUE_5] == 0f);
+                _target.Owner.SetAbnormalState(_source, _abnormalState, (base.AbnormalStateFieldAction == null) ? (float)_valueDictionary[eValueNumber.VALUE_1] : 90f, this, _skill, 0f, 0f, _reduceEnergy: false, _isDamageRelease: false, 1f, (double)_valueDictionary[eValueNumber.VALUE_5] == 0.0, _isIgnoreDebuffImmune: IsIgnoreDebuffImmune());
                 action("魅惑");
             }
             else

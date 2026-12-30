@@ -67,7 +67,7 @@ bool Dot(int frame, float chance, bool blocked = false)
         "DOT always consumes exactly one roll");
     return hit;
 }
-float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(skill.Level, actor, victim, false);
+float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(skill.Level, actor, victim, false);
 Check(pp == 2f && !Dot(237, pp) && Dot(238, pp), "forced DOT miss above 100% only on the selected frame");
 Check(!Dot(238, .046f) && Dot(238, MathF.BitIncrement(.046f)), "strict natural DOT comparison");
 var dotCritical = new Rule { sourceNum = rule.sourceNum, targetNum = rule.targetNum,
@@ -80,8 +80,26 @@ settings.randomSpecialDatas.Add(rule);
 Check(!Dot(237, pp), "an explicit miss overrides the natural roll");
 settings.randomSpecialDatas.Reverse();
 Check(!Dot(237, pp), "a later critical rule cannot erase a DOT miss");
-victim.Owner.AbnormalStateForceHitData[eActionType.SLIP_DAMAGE] = new() { 1 };
+var force = (AbnormalStateForceHitAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AbnormalStateForceHitAction));
+force.ActionDetail1 = (int)eActionType.SLIP_DAMAGE;
+void Grant(int count, int first, int second)
+{
+    force.ExecAction(actor, victim, 0, null, skill, 0f, null, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = count, [eValueNumber.VALUE_4] = first, [eValueNumber.VALUE_5] = second,
+        [eValueNumber.VALUE_6] = -1, [eValueNumber.VALUE_7] = first
+    }, null);
+}
+Grant(3, 1, 2);
+Grant(2, 2, 1);
+Grant(1, 1, 3);
+Check(victim.Owner.AbnormalStateForceHitData.Count == 2 && victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 1)
+    && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, -1), "replace identical sets, ignore duplicate values and -1");
 Check(Dot(237, pp) && !Dot(237, pp, true), "state bypasses a miss but not the HP gate");
+Check(!victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 2) && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 3),
+    "all matching grants consumed, including on the HP-gated attempt");
+Grant(0, 1, 2);
+Check(Dot(237, pp) && Dot(237, pp), "non-positive count remains usable");
 victim.Owner.AbnormalStateForceHitData.Clear();
 dotCritical.resuleType = Rule.ResultType.FORCE_CRI;
 rule.resuleType = Rule.ResultType.FORCE_ACC;
@@ -531,6 +549,8 @@ void CheckStatusApplication()
     silence.AppendTargetNum(unit, 0);
     var values = new ValueDictionary { [eValueNumber.VALUE_1] = 2d, [eValueNumber.VALUE_3] = 0d };
     draws = BattleManager.randomCounter;
+    values[eValueNumber.VALUE_6] = 0d;
+    silence.Value = values;
     silence.ExecAction(unit, part, 0, null, new Skill { SkillId = 1115013, Level = 1 }, 0f, null, values);
     Check(unit.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && BattleManager.randomCounter == draws + 1,
         "guaranteed UB silence still consumes its roll");
@@ -561,7 +581,7 @@ void CheckStatusApplication()
     typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100L);
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)99L);
     values[eValueNumber.VALUE_6] = 99d;
-    unit.AbnormalStateForceHitData[eActionType.CHANGE_SPEED] = new() { speed.ActionDetail1 };
+    unit.AbnormalStateForceHitData.Add(new ForceHitData(eActionType.CHANGE_SPEED, new() { speed.ActionDetail1 }, 0));
     draws = BattleManager.randomCounter;
     message = null;
     speed.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);

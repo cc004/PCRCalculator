@@ -285,12 +285,22 @@ namespace Elements
         private bool startSkillExeced;
         private bool[] m_abnormalStateArr = new bool[(int)eAbnormalState.NUM];
         public AbnormalStateCategoryData[] m_categoryDataArr = new AbnormalStateCategoryData[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT + 1];
-        public Dictionary<eActionType, List<int>> AbnormalStateForceHitData { get; } = new Dictionary<eActionType, List<int>>();
+        public List<ForceHitData> AbnormalStateForceHitData { get; private set; } = new List<ForceHitData>();
 
-        public bool IsForceHit(eActionType actionType, int id)
+        public bool IsForceHit(eActionType _actionType, int _id)
         {
-            return AbnormalStateForceHitData.TryGetValue(actionType, out var forceHitIds)
-                && forceHitIds.Contains(id);
+            return AbnormalStateForceHitData.Any(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse);
+        }
+
+        public bool TryUseForceHit(eActionType _actionType, int _id)
+        {
+            if (!IsForceHit(_actionType, _id))
+                return false;
+            foreach (var data in AbnormalStateForceHitData.Where(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse))
+                data.Consume();
+            return true;
         }
 
         private bool GetAbnormalStateSafe(eAbnormalState state)
