@@ -232,6 +232,29 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
             Check(values[11] == 41d && values[12] == 45d, "specialized penetration column names");
             Check(rows.CalcUniqueValue(6).Def == 101, "no specialization or old level bonus on normal equipment");
         }
+        var savedManager = MainManager.Instance;
+        try
+        {
+            var main = MainManager.Instance = new MainManager();
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 4, value_1 = 10 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 1, value_1 = 20 });
+            var ranks = new ConnectRankTempData();
+            main.UnitExEquips[100101] = new Dictionary<int, ex_equipment_data>[] { new() { [1] = new() } };
+            main.UniqueEquipment2DataDic[100101] = special;
+            var ordinary = ranks.CreateRankBonusDictionaryForUnit(100101, 1);
+            Check(ordinary.Values.Single().PrimaryValue == 20, "EX gear and slot two do not unlock slot one");
+            main.UnitExEquips.Clear();
+            main.UniqueEquipment2DataDic.Clear();
+            main.UniqueEquipmentDataDic[100101] = reloaded;
+            Check(ranks.CreateRankBonusDictionaryForUnit(100101, 1).Count == 2,
+                "only the first unique equipment's specialization unlocks rank bonus 4");
+            Check(ranks.CreateRankBonusDictionaryForUnit(100102, 1).Count == 1,
+                "a different unit does not inherit the release flag");
+        }
+        finally
+        {
+            MainManager.Instance = savedManager;
+        }
         Execute("DROP TABLE ex_unique_equipment_1");
         normalRates[1] = new() { equipment_id = 1, def = 1 };
         CheckSlot(104, 105);
