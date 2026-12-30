@@ -395,8 +395,10 @@ namespace Elements
             {
                 if (battleTempData.InvasionPartyIndex < 0 || battleTempData.InvasionPartyIndex >= InvasionTempData.MAX_PARTY_COUNT)
                     throw new ArgumentOutOfRangeException(nameof(battleTempData.InvasionPartyIndex));
-                battleTempData.Invasion = new InvasionTempData(MainManager.Instance.databaseCache.EventBattles.InvasionRelics,
-                    battleTempData.InvasionRelicIds);
+                var relics = MainManager.Instance.databaseCache.EventBattles.InvasionRelics;
+                if (relics.LoadoutError(battleTempData.EventStage?.InvasionScheduleId ?? 0, battleTempData.InvasionRelicIds) is string error)
+                    throw new ArgumentException(error, nameof(battleTempData.InvasionRelicIds));
+                battleTempData.Invasion = new InvasionTempData(relics, battleTempData.InvasionRelicIds);
                 battleTempData.ContentEnhanceParameter = new ContentEnhanceParameter(battleTempData.Invasion.CalcRelicPassiveParam());
             }
             if (relicType != eRelicContentType.INVALID_VALUE)

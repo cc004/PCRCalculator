@@ -1490,14 +1490,17 @@ namespace PCRCaculator.Guild
                 {
                     bossid = Array.Empty<int>();
                 }
-                if (bossid.Length > 0 && FindEventStage(bossid[0])?.SystemId == eSystemId.INVASION &&
-                    (eventEffectIds.Any(id => !MainManager.Instance.databaseCache.EventBattles.InvasionRelics.Relics.ContainsKey(id))
-                     || eventOptions.Length > 1 || eventOptions.Any(i => i < 0 || i >= InvasionTempData.MAX_PARTY_COUNT)))
+                if (bossid.Length > 0 && FindEventStage(bossid[0]) is { SystemId: eSystemId.INVASION } invasion)
                 {
-                    MainManager.Instance.WindowConfigMessage("请检查 Invasion 遗物 ID 和队伍序号（0～2）。", null);
-                    specialEnemyid = new[] { 0 };
-                    WaveGroupId = 0;
-                    return;
+                    string message = MainManager.Instance.databaseCache.EventBattles.InvasionRelics
+                        .LoadoutError(invasion.InvasionScheduleId, eventEffectIds);
+                    if (message != null || eventOptions.Length > 1 || eventOptions.Any(i => i < 0 || i >= InvasionTempData.MAX_PARTY_COUNT))
+                    {
+                        MainManager.Instance.WindowConfigMessage(message ?? "请检查讨魔战线队伍序号（0～2）。", null);
+                        specialEnemyid = new[] { 0 };
+                        WaveGroupId = 0;
+                        return;
+                    }
                 }
                 if (bossid.Length > 0 && FindEventStage(bossid[0])?.BurstEffects is { } effects
                     && eventEffectIds.Concat(eventOptions).Any(id => !effects.ContainsKey(id)))

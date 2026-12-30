@@ -39,6 +39,21 @@ static class EventBattleChecks
         master.Effects[16] = new() { effect_type = 1, effect_value_1 = 503 };
         master.Timings[501] = new() { new() { exec_time = .1d, repeat_count = 6, repeat_interval = .1d } };
         master.Timings[503] = new() { new() { exec_time = .1d } };
+        master.ScheduleRelics[1001] = new() { 1, 2, 3, 4, 5, 6 };
+        for (int id = 3; id <= 6; ++id) master.Relics[id] = new() { effect_group_id = 1 };
+        master.Relics[30001] = new() { effect_group_id = 1 };
+        master.ScheduleRelics[1004] = new() { 30001 };
+        Check(master.LoadoutError(1001, new[] { 1, 2, 3, 4, 5, 1 }) == null &&
+              master.LoadoutError(1004, new[] { 30001 }) == null, "deduplicate before checking available slots");
+        foreach (var invalid in new[] { new[] { 30001 }, new[] { 1, 2, 3, 4, 5, 6 }, new[] { 99 } })
+        {
+            try
+            {
+                Prepare(781001151, invalid);
+                throw new Exception("invalid relics reached combat");
+            }
+            catch (TargetInvocationException e) when (e.InnerException is ArgumentException { ParamName: "InvasionRelicIds" }) { }
+        }
         var request = new BattleSimulationRequest { InvasionRelicIds = new[] { 1, 2, 1 } };
         var clone = request.DeepClone();
         request.InvasionRelicIds[0] = 2;
@@ -92,6 +107,7 @@ static class EventBattleChecks
             {
                 SystemId = eSystemId.INVASION, Category = eBattleCategory.INVASION_TRIPLE, WaveGroupId = 78100115,
                 ExtraEffect = new extra_effect_data { enemy_id_1 = 90, exec_timing_1 = 4 },
+                InvasionScheduleId = 1001,
                 InvasionDifficulty = new invasion_difficulty_enemy { difficulty = 1, enemy_id_1 = 91, exec_timing_1 = 1 }
             };
             var invasion = Prepare(781001151);

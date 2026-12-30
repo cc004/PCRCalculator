@@ -24,9 +24,32 @@ namespace PCRCaculator.SQL
     public class invasion_relic_effect : labyrinth_relic_effect { }
     public class invasion_relic_mark_effect : labyrinth_relic_mark_effect { }
 
+    public class invasion_relic_schedule
+    {
+        public int schedule_id { get; set; }
+        public int relic_id { get; set; }
+    }
+
     public sealed class InvasionRelicData
     {
         public Dictionary<int, invasion_relic> Relics = new();
+        public Dictionary<int, HashSet<int>> ScheduleRelics = new();
+
+        // Match jp's five-slot input limit without restricting raw effect aggregation.
+        private const int LoadoutSlots = 5;
+        public string LoadoutError(int scheduleId, IEnumerable<int> relicIds)
+        {
+            var ids = new HashSet<int>(relicIds);
+            if (ids.Count > LoadoutSlots)
+                return $"讨魔战线最多可装备 {LoadoutSlots} 件不同的遗物。";
+            foreach (int id in ids)
+            {
+                if (!Relics.ContainsKey(id)) return $"找不到讨魔战线遗物 {id}。";
+                if (!ScheduleRelics.TryGetValue(scheduleId, out var available) || !available.Contains(id))
+                    return $"讨魔战线第 {scheduleId} 期没有可用的遗物 {id}。";
+            }
+            return null;
+        }
         public Dictionary<int, invasion_relic_effect_group> Groups = new();
         public Dictionary<int, invasion_relic_effect> Effects = new();
         public Dictionary<int, List<invasion_relic_mark_effect>> Marks = new();
@@ -35,6 +58,7 @@ namespace PCRCaculator.SQL
 
     public class invasion_quest_data
     {
+        public int schedule_id { get; set; }
         public int quest_id { get; set; }
         public int wave_group_id { get; set; }
         public int limit_time { get; set; }
@@ -122,6 +146,7 @@ namespace PCRCaculator.SQL
         public talentFormationData Formation;
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
+        public int InvasionScheduleId;
         public miroku_special_battle Miroku;
         public Dictionary<int, sre_effective_unit> EffectiveUnits;
         public int[] BurstEnemyIds;
@@ -231,6 +256,8 @@ namespace PCRCaculator.SQL
             data.InvasionRelics = new InvasionRelicData
             {
                 Relics = GetOptionalDatasDic<invasion_relic>(row => row.relic_id),
+                ScheduleRelics = GetOptionalDatas<invasion_relic_schedule>().GroupBy(row => row.schedule_id)
+                    .ToDictionary(group => group.Key, group => new HashSet<int>(group.Select(row => row.relic_id))),
                 Groups = GetOptionalDatasDic<invasion_relic_effect_group>(row => row.effect_group_id),
                 Effects = GetOptionalDatasDic<invasion_relic_effect>(row => row.effect_id),
                 Marks = GetOptionalDatas<invasion_relic_mark_effect>().GroupBy(row => row.relic_mark_id)
@@ -246,6 +273,7 @@ namespace PCRCaculator.SQL
                     || !bosses.TryGetValue(quest.quest_id, out var boss)) continue;
                 var category = boss.position_id == 5 ? eBattleCategory.INVASION_TRIPLE : eBattleCategory.INVASION_SINGLE;
                 var stage = CreateStage(category, eSystemId.INVASION, quest.wave_group_id, quest.limit_time);
+                stage.InvasionScheduleId = quest.schedule_id;
                 stage.InvasionDifficulty = difficulty[boss.difficulty];
                 data.Stages.Add(wave.enemy_id_1, stage);
             }
