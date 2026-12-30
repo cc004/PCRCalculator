@@ -71,12 +71,12 @@ namespace Elements
             }
         }
 
-        public Dictionary<eParamType, int> CreatePassiveParameterDictionary(
+        public Dictionary<eParamType, long> CreatePassiveParameterDictionary(
             IEnumerable<int> relicIds,
             IEnumerable<PCRCaculator.UnitData> ownUnits,
             int alphaRupee)
         {
-            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || relicIds == null)
                 return result;
@@ -292,6 +292,7 @@ namespace Elements
 
             int targetValue = GetTargetValueForAdditiveType(additiveType, ownUnits, relicMarkCounts, alphaRupee);
             int cappedValue = Math.Min(targetValue, effect.effect_value_4);
+            // The client sign-extends the Int32 product only when adding it to the Int64 total.
             return unchecked(baseValue * cappedValue);
         }
 
@@ -521,9 +522,9 @@ namespace Elements
         private const int ParameterEffectType = 1;
         private const int TalentBonusEffectType = 2;
 
-        public Dictionary<eParamType, int> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
+        public Dictionary<eParamType, long> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
         {
-            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || enhancedNodeIds == null)
                 return result;

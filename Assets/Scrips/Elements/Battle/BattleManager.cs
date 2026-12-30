@@ -6370,7 +6370,7 @@ namespace Elements.Battle
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 var extra = new ExtraEnhanceParameterContainer(teamEnhance,
-                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                    !flag ? MyGameCtrl.Instance.tempData.ContentEnhanceParameter : null);
                 unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     summonType: _summonData.SummonType);
