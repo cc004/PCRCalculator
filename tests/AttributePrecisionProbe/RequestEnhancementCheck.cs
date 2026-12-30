@@ -46,6 +46,11 @@ internal static class RequestEnhancementCheck
         var talent = TalentSkillTreeManager.Instance = new TalentSkillTreeManager { skillLevels = new() { [638] = 5 } };
         var team = TeamSkillTreeManager.Instance = new TeamSkillTreeManager { skillLevels = new() { [108] = 1 } };
         RoleMasteryManager.Instance = new RoleMasteryManager { roleMastery = group.roleMastery };
+        typeof(MainManager).GetField("playerSetting", Private)!.SetValue(main, new PlayerSetting());
+        RoleMasteryManager.Instance.SaveRoleMastery(true);
+        group.roleMastery[10101] = (3, 0);
+        Check(main.PlayerSetting.roleMastery[10101] == (5, 1), "editing a slot must preserve the saved global preset");
+        group.roleMastery[10101] = (5, 1);
         main.TeamEnhanceData.talentLevelParameter[1] = 87;
         group.arenaEnemyTeamEnhance = new TeamEnhanceConfiguration { talentLevel = new() { [1] = 32 } };
         var enemy = main.ArenaEnemyTeamEnhanceData;

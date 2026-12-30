@@ -56,7 +56,7 @@ namespace PCRCaculator
 
         private void UpdateRoleMasteryData(int? level, int? star, bool isUIOperation = false)
         {
-            var playerGroup = GuildManager.Instance?.SettingData?.GetCurrentPlayerGroup();
+            var playerGroup = TalentEnhanceContext.ActiveConfiguration;
             if (playerGroup?.roleMastery == null) return;
 
             if (!playerGroup.roleMastery.ContainsKey(masteryId))
@@ -139,20 +139,13 @@ namespace PCRCaculator
             roleSlotStarText.text = star.ToString();
             roleSlotIcon.sprite = icon;
 
-            roleSlotLevelSlider.value = level;
-            roleSlotStarSlider.value = star;
+            roleSlotLevelSlider.SetValueWithoutNotify(level);
+            roleSlotStarSlider.SetValueWithoutNotify(star);
         }
 
         public void SetRoleSlotData(int level, int star, int masteryId)
         {
             this.masteryId = masteryId;
-
-            var playerGroup = GuildManager.Instance?.SettingData?.GetCurrentPlayerGroup();
-            if (playerGroup?.roleMastery != null)
-            {
-                playerGroup.roleMastery[masteryId] = (level, star);
-            }
-
             RefreshDisplayData(level, star);
         }
 

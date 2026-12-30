@@ -168,37 +168,16 @@ namespace PCRCaculator
         {
             if (MainManager.Instance?.PlayerSetting?.roleMastery != null)
             {
-                PlayerGroup.roleMastery = MainManager.Instance.PlayerSetting.roleMastery;
+                PlayerGroup.roleMastery = new(MainManager.Instance.PlayerSetting.roleMastery);
             }
             OnEnable();
         }
 
         public void SaveRoleMastery(bool global = false)
         {
-            foreach (GameObject roleSlotPrefabObj in roleSlotPrefabs)
-            {
-                if (roleSlotPrefabObj == null) continue;
-
-                RoleSlotPrefab roleSlotUI = roleSlotPrefabObj.GetComponent<RoleSlotPrefab>();
-                if (roleSlotUI == null) continue;
-
-                int masteryId = roleSlotUI.MasteryId;
-                int slotLevel = roleSlotUI.roleSlotLevelSlider != null
-                    ? Mathf.RoundToInt(roleSlotUI.roleSlotLevelSlider.value) : 0;
-
-                if (roleMastery.ContainsKey(masteryId))
-                {
-                    roleMastery[masteryId] = (slotLevel, roleMastery[masteryId].enhanceLevel);
-                }
-                else
-                {
-                    roleMastery.Add(masteryId, (slotLevel, 0));
-                }
-            }
-
             if (global && MainManager.Instance?.PlayerSetting != null)
             {
-                MainManager.Instance.PlayerSetting.roleMastery = roleMastery;
+                MainManager.Instance.PlayerSetting.roleMastery = new(PlayerGroup.roleMastery);
             }
         }
 

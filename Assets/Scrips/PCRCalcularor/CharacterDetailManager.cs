@@ -38,6 +38,61 @@ namespace PCRCaculator
         private SkeletonGraphic sa;
         private string motiontype_str;
         private UnitData data;
+        private bool loadingSliders;
+#if UNITY_5_3_OR_NEWER
+        private Button rankButton;
+        private Button plusButton;
+
+        private void RefreshTrainingButtons()
+        {
+            if (rankButton == null)
+            {
+                var panel = rankText.transform.parent;
+                var template = panel.Find("按钮").GetComponent<Button>();
+                var original = (RectTransform)template.transform;
+                original.sizeDelta = new Vector2(118, 54);
+                original.anchoredPosition = new Vector2(0, -161);
+
+                Button AddButton(string label, float x, UnityEngine.Events.UnityAction click)
+                {
+                    var button = Instantiate(template, panel, false);
+                    button.name = label;
+                    button.onClick = new Button.ButtonClickedEvent();
+                    button.onClick.AddListener(click);
+                    ((RectTransform)button.transform).anchoredPosition = new Vector2(x, -161);
+                    return button;
+                }
+
+                rankButton = AddButton("连结等级", -126, EditConnectRank);
+                plusButton = AddButton("专武一强化", 126, () =>
+                {
+                    data.uniqueEqPlus = !data.uniqueEqPlus;
+                    RefreshTraining();
+                });
+            }
+            rankButton.interactable = data.GetConnectRankLimit() > 0;
+            rankButton.GetComponentInChildren<Text>().text = $"CR {data.connectRank}";
+            plusButton.interactable = data.CanEquipUniqueEqPlus();
+            plusButton.GetComponentInChildren<Text>().text = data.uniqueEqPlus ? "专一+ 已开" : "专一+ 关闭";
+        }
+
+        private void EditConnectRank()
+        {
+            int limit = data.GetConnectRankLimit();
+            MainManager.Instance.WindowInputMessage($"输入连结等级（0～{limit}）", text =>
+            {
+                if (!int.TryParse(text, out int rank) || rank < 0 || rank > limit)
+                {
+                    MainManager.Instance.WindowMessage($"连结等级应为 0～{limit} 的整数");
+                    return;
+                }
+                data.connectRank = rank;
+                data.ClampLevel(MainManager.Instance.GetLevelMax(MainManager.Instance.IsGuildBattle ? 0 : 2, rank));
+                data.uniqueEqPlus &= data.CanEquipUniqueEqPlus();
+                RefreshTraining();
+            });
+        }
+#endif
         private UnitData data_save;
         UnitRarityData un;
         private int[] skilllist;
@@ -191,6 +246,16 @@ namespace PCRCaculator
         }
         public void SetSilders(UnitData unit)
         {
+#if UNITY_5_3_OR_NEWER
+            RefreshTrainingButtons();
+#endif
+            loadingSliders = true;
+            try { SetSliderValues(unit); }
+            finally { loadingSliders = false; }
+        }
+
+        private void SetSliderValues(UnitData unit)
+        {
             detailSetSliders[0].maxValue = MainManager.Instance.GetLevelMax(MainManager.Instance.IsGuildBattle ? 0 : 2, unit.connectRank);
             detailSetSliders[0].minValue = 1;
             detailSetSliders[0].value = unit.level;
@@ -291,8 +356,13 @@ namespace PCRCaculator
         /// </summary>
         public void OnSliderDraged()
         {
+            if (loadingSliders) return;
             ResetUnitData();
-            data = MainManager.Instance.unitDataDic[unitId];
+            RefreshTraining();
+        }
+
+        private void RefreshTraining()
+        {
             SetDetails();
             SetSilders(data);
             SetSkills();
@@ -404,11 +474,18 @@ namespace PCRCaculator
         (int)equipmentLevelSliders[5].value,(int)equipmentLevelSliders[6].value};
             int[] sklv = new int[4] {(int)detailSetSliders[3].value, (int)detailSetSliders[4].value,
         (int)detailSetSliders[5].value,(int)detailSetSliders[6].value};
-            UnitData newdata = new UnitData(unitId, (int)detailSetSliders[0].value, (int)detailSetSliders[1].value,
-                (int)detailSetSliders[2].value, (int)equipmentLevelSliders[0].value, eqlv, sklv);
-            newdata.uniqueEqLv = (int)equipmentLevelSliders[7].value;
-            newdata.uniqueEq2Lv = (int)equipmentLevelSliders[8].value;
-            MainManager.Instance.unitDataDic[unitId] = newdata;
+            var updated = data.Clone();
+            updated.level = (int)detailSetSliders[0].value;
+            updated.rarity = (int)detailSetSliders[1].value;
+            updated.rank = (int)equipmentLevelSliders[0].value;
+            updated.equipLevel = eqlv;
+            updated.skillLevel = sklv;
+            updated.ClampLevel(updated.level);
+            updated.uniqueEqLv = (int)equipmentLevelSliders[7].value;
+            updated.uniqueEq2Lv = (int)equipmentLevelSliders[8].value;
+            updated.uniqueEqPlus &= updated.CanEquipUniqueEqPlus();
+            updated.uniqueEq2Plus &= updated.uniqueEq2Lv >= 0 && updated.uniqueEqLv > 0;
+            data = MainManager.Instance.unitDataDic[unitId] = updated;
         }
         public void OnDropDownChanged()
         {
