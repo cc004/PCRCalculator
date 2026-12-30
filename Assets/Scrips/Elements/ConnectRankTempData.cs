@@ -5,6 +5,7 @@ using System.Threading;
 using PCRCaculator;
 using PCRCaculator.SQL;
 using static Elements.ConnectRankDefine;
+using static Elements.AttackActionBase;
 
 namespace Elements
 {
@@ -39,7 +40,7 @@ namespace Elements
 #endif
 
         private readonly Dictionary<int, IReadOnlyDictionary<eBonusType, ConnectRankBonusParameter>> bonusCache = new();
-        private readonly Dictionary<(int rank, int attackType, int roleId), IReadOnlyDictionary<eParamType, long>> statusCache = new();
+        private readonly Dictionary<(int roleId, int rank, eAttackType attackType), IReadOnlyDictionary<eParamType, long>> statusCache = new();
 #if ENABLE_THREADING
         private int localCacheGeneration;
 #endif
@@ -54,21 +55,21 @@ namespace Elements
             bonusCache.Clear();
         }
 
-        public IReadOnlyDictionary<eParamType, long> CreateRankStatusDictionary(int roleId, int rank, int attackType)
+        public IReadOnlyDictionary<eParamType, long> CreateRankStatusDictionary(int roleId, int rank, eAttackType attackType)
         {
 #if ENABLE_THREADING
             EnsureCurrentCache();
 #endif
-            rank = Math.Max(0, rank);
-            var key = (rank, attackType, roleId);
+            var key = (roleId, rank, attackType);
             if (statusCache.TryGetValue(key, out var cached))
                 return cached;
 
             if (rank == 0)
             {
-                var zeroDictionary = CreateRankStatusDictionary(roleId, 1, attackType)
-                    .ToDictionary(pair => pair.Key, pair => 0L);
-                statusCache[key] = zeroDictionary;
+                var zeroDictionary = new Dictionary<eParamType, long>(CreateRankStatusDictionary(roleId, 1, attackType));
+                foreach (var type in zeroDictionary.Keys.ToList())
+                    zeroDictionary[type] = 0L;
+                statusCache[key] = new Dictionary<eParamType, long>(zeroDictionary, new eParamType_DictComparer());
                 return zeroDictionary;
             }
 
@@ -77,10 +78,7 @@ namespace Elements
             if (manager == null ||
                 manager.ConnectRankStatusDic == null ||
                 !manager.ConnectRankStatusDic.TryGetValue(roleId, out var statusList))
-            {
-                statusCache[key] = result;
                 return result;
-            }
 
             foreach (var status in statusList.OrderBy(x => x.rank_from))
             {
@@ -88,24 +86,20 @@ namespace Elements
                     break;
 
                 int endRank = Math.Min(rank, status.rank_to);
-                int effectCount = endRank - status.rank_from + 1;
-                if (effectCount <= 0)
-                    continue;
-
-                foreach (var parameter in status.Parameters)
+                var endKey = (roleId, endRank, attackType);
+                if (statusCache.TryGetValue(endKey, out var snapshot))
                 {
-                    if (!TryConvertParamType(parameter.paramType, attackType, out var paramType))
-                        continue;
-
-                    long value = (long)effectCount * parameter.value;
-                    if (result.TryGetValue(paramType, out var current))
-                        result[paramType] = current + value;
-                    else
-                        result[paramType] = value;
+                    result = new Dictionary<eParamType, long>(snapshot, new eParamType_DictComparer());
+                    continue;
                 }
+
+                int totalRank = unchecked(endRank - status.rank_from + 1);
+                foreach (var parameter in status.Parameters)
+                    addParameterToDictionary(attackType, parameter, result, totalRank);
+
+                statusCache[endKey] = new Dictionary<eParamType, long>(result, new eParamType_DictComparer());
             }
 
-            statusCache[key] = result;
             return result;
         }
 
@@ -113,20 +107,31 @@ namespace Elements
             int roleId,
             int fromRank,
             int toRank,
-            int attackType)
+            eAttackType attackType)
         {
             var before = CreateRankStatusDictionary(roleId, fromRank, attackType);
             var after = CreateRankStatusDictionary(roleId, toRank, attackType);
-            return before.Keys
-                .Union(after.Keys)
-                .Select(paramType =>
-                {
-                    before.TryGetValue(paramType, out var beforeValue);
-                    after.TryGetValue(paramType, out var afterValue);
-                    return (paramType, beforeValue, afterValue);
-                })
-                .Where(x => x.afterValue > x.beforeValue)
-                .ToDictionary(x => x.paramType, x => (x.beforeValue, x.afterValue));
+            var result = new Dictionary<eParamType, (long, long)>();
+            foreach (var pair in after)
+            {
+                if (!before.TryGetValue(pair.Key, out long previous))
+                    result[pair.Key] = (0L, pair.Value);
+                else if (unchecked(pair.Value - previous) > 0)
+                    result[pair.Key] = (previous, pair.Value);
+            }
+            return result;
+        }
+
+        private void addParameterToDictionary(eAttackType attackType, (int paramType, int value) parameter,
+            Dictionary<eParamType, long> dictionary, int totalRank)
+        {
+            if (!TryConvertParamType(parameter.paramType, attackType, out var type))
+                return;
+
+            if (dictionary.ContainsKey(type))
+                dictionary[type] = unchecked(dictionary[type] + (long)totalRank * parameter.value);
+            else
+                dictionary[type] = unchecked((long)totalRank * parameter.value);
         }
 
         public int GetConnectRankBonusLevel(int connectRank)
@@ -201,7 +206,7 @@ namespace Elements
             int systemId,
             bool applyBoost = true)
         {
-            var statusDictionary = CreateRankStatusDictionary(roleId, rank, attackType);
+            var statusDictionary = CreateRankStatusDictionary(roleId, rank, (eAttackType)attackType);
             var coefficient = 100;
             var boostDic = MainManager.Instance?.ConnectRankBoostDic;
             if (applyBoost && boostDic != null && boostDic.TryGetValue(systemId, out var boost))
@@ -223,7 +228,7 @@ namespace Elements
         }
 #endif
 
-        private static bool TryConvertParamType(int connectRankParamType, int attackType, out eParamType paramType)
+        private static bool TryConvertParamType(int connectRankParamType, eAttackType attackType, out eParamType paramType)
         {
             switch (connectRankParamType)
             {
@@ -231,7 +236,7 @@ namespace Elements
                     paramType = eParamType.HP;
                     return true;
                 case 2:
-                    paramType = attackType == 2 ? eParamType.MAGIC_ATK : eParamType.ATK;
+                    paramType = attackType == eAttackType.MAGIC ? eParamType.MAGIC_ATK : eParamType.ATK;
                     return true;
                 case 3:
                     paramType = eParamType.DEF;
