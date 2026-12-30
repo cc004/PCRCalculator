@@ -464,6 +464,7 @@ namespace Elements
                 tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
                 tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                 tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
+                tempData.TrialClanBattleInfinityHpModeKey = playerGroup.trialClanBattleInfinityHpModeKey;
                 tempData.TrialBattleInfinityHpActiveQuestIds = playerGroup.trialBattleInfinityHpActiveQuestIds ?? Array.Empty<int>();
                 tempData.SekaiCurrentBossHp = playerGroup.sekaiCurrentBossHp;
                 tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
@@ -557,6 +558,7 @@ namespace Elements
                     tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
                     tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                     tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
+                    tempData.TrialClanBattleInfinityHpModeKey = playerGroup.trialClanBattleInfinityHpModeKey;
                     tempData.TrialBattleInfinityHpActiveQuestIds = playerGroup.trialBattleInfinityHpActiveQuestIds ?? Array.Empty<int>();
                     tempData.SekaiCurrentBossHp = playerGroup.sekaiCurrentBossHp;
                     tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
