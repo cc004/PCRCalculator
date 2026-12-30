@@ -352,6 +352,22 @@ Check(statOwner.MoveSpeedOrMin == 0f, "stationary unit floors at zero");
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
 Check(statOwner.MoveSpeedOrMin == 90f, "stationary unit retains positive buff");
 
+var specialized = new PCRCaculator.UnitSkillData
+{
+    skill_1 = 1061002, skill_1_ev = 1061012, skill_1_rev = 1061022,
+    SPskill_1 = 1061101, SPskill_1_ev = 1061111, SPskill_1_rev = 1061121, SPskill_2 = 1061102
+};
+var skillOwner = new PCRCaculator.UnitData { uniqueEqLv = 1, uniqueEqPlus = true, skillLevel = new[] { 1, 100, 100, 1 } };
+var listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061022 && listed[4] == 1061121 && listed[5] == 1061102, "specialized first skill and matching SP");
+skillOwner.uniqueEqPlus = false;
+listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061012 && listed[4] == 1061111, "first skill and SP evolve without specialization");
+specialized.SPskill_1 = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061111, "select the evolved SP before filtering empty base IDs");
+skillOwner.skillLevel[1] = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061102, "a locked main skill does not activate the evolved SP");
+
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
 Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
