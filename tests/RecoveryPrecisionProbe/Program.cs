@@ -62,6 +62,26 @@ void CheckInvertedHeal()
             typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
             BattleManager.Instance = battle;
             EnvironmentSlipCheck.Run(battle);
+            {
+                var target = new UnitCtrl();
+                typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, battle);
+                var events = new List<(int, bool)>();
+                target.OnChangeState = (_, icon, enable) => events.Add(((int)icon, enable));
+                var convert = new ConvertDamageOverTimeAction { SkipAppendIsAlreadyExeced = true };
+                var values = new ValueDictionary
+                {
+                    [eValueNumber.VALUE_1] = 30d, [eValueNumber.VALUE_2] = 180d, [eValueNumber.VALUE_3] = 9d
+                };
+                foreach (int icon in new[] { 0, 204 })
+                {
+                    convert.ActionDetail1 = icon;
+                    convert.ExecAction(unit, new BasePartsData { Owner = target }, 0, null, new Skill(), 0f, null, values, null);
+                }
+                convert.ActionDetail1 = 1;
+                target.ConvertDamageOverTimeData.Disable(false);
+                Check(events.SequenceEqual(new[] { (0, true), (0, false), (204, true), (204, false) }),
+                    "damage conversion disables the icon captured on each application");
+            }
             var marker = new UnitCtrl { IsOther = true };
             typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
             marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
