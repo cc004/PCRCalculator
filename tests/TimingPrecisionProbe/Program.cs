@@ -389,6 +389,7 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 }
 
 BattleFrameBoundaryCheck.Run();
+SpineTrackCheck.Run();
 
 var beforeAction = BattleManager.Instance;
 var flying = new UnitCtrl();

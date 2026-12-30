@@ -179,33 +179,33 @@ namespace Elements
             RealLateUpdate();
         }
 
-        public void LightUpdate(float deltaTime)
+        public void LightUpdate(float deltaTime, bool needVisual)
         {
-			if (valid)
-			{
-				deltaTime *= timeScale;
-#if UNITY_5_3_OR_NEWER
-				skeleton.Update(deltaTime);
-#endif
-				state.Update(deltaTime);
-#if UNITY_5_3_OR_NEWER
-				state.LightApply(skeleton);
-#endif
-			}
-		}
+            if (!valid)
+                return;
 
-        public void RealUpdate(bool light=false)
+            deltaTime *= timeScale;
+            skeleton.Update(deltaTime);
+            state.Update(deltaTime);
+            state.LightApply(skeleton, needVisual);
+        }
+
+        public void RealUpdate(bool light = false)
         {
             if (!isActiveAndEnabled)
                 return;
-            if (battleManager != null){
-                if (light)
-                    LightUpdate(IsConstantVelocity ? BattleManager.DeltaTime_60fps / Time.timeScale : BattleManager.DeltaTime_60fps);
-                else
-                    Update(IsConstantVelocity ? BattleManager.DeltaTime_60fps / Time.timeScale : BattleManager.DeltaTime_60fps);
+            if (battleManager == null)
+            {
+                base.Update();
+                return;
             }
-            else 
-             base.Update();
+
+            float delta = IsConstantVelocity ? battleManager.DeltaTime / Time.timeScale : battleManager.DeltaTime;
+            bool skipping = battleManager.skipping;
+            if (skipping || light)
+                LightUpdate(delta, light && !skipping);
+            else
+                Update(delta);
         }
 
         public override void LateUpdate()

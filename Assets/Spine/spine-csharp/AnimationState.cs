@@ -265,48 +265,60 @@ namespace Spine
 			return result;
 		}
 
-		public void LightApply(Skeleton skeleton)
+		public bool LightApply(Skeleton skeleton, bool needVisual)
 		{
-			TrackEntry[] items = tracks.Items;
-			int i = 0;
-			for (int count = tracks.Count; i < count; i++)
+			if (skeleton == null)
+				throw new ArgumentNullException(nameof(skeleton));
+			if (animationsChanged)
+				AnimationsChanged();
+
+			bool applied = false;
+			var items = tracks.Items;
+			for (int i = 0, count = tracks.Count; i < count; ++i)
 			{
-				TrackEntry trackEntry = items[i];
-				if (trackEntry != null && !(trackEntry.delay > 0f))
+				var entry = items[i];
+				if (entry == null || entry.delay > 0f)
+					continue;
+
+				applied = true;
+				float time = entry.AnimationTime;
+				if (needVisual)
 				{
-					float animationTime;
-
-                    if (trackEntry.loop)
-                    {
-                        float num_ = trackEntry.animationEnd - trackEntry.animationStart;
-                        if (num_ == 0f)
-                        {
-                            animationTime = trackEntry.animationStart;
-                        }
-                        else
-                            animationTime = trackEntry.trackTime % num_ + trackEntry.animationStart;
-
-                        float num = trackEntry.animationEnd - trackEntry.animationStart;
-                        float num2 = trackEntry.trackLast % num;
-
-                        if (num2 > trackEntry.trackTime % num)
-                        {
-                            OnComplete(trackEntry);
-                        }
-                    }
-                    else
-                    {
-                        animationTime = Math.Min(trackEntry.trackTime + trackEntry.animationStart, trackEntry.animationEnd);
-
-                        if (trackEntry.trackTime + trackEntry.animationStart >= trackEntry.animationEnd && trackEntry.animationLast < trackEntry.animationEnd)
-                        {
-                            OnComplete(trackEntry);
-                        }
-                    }
-					trackEntry.nextAnimationLast = animationTime;
-					trackEntry.nextTrackLast = trackEntry.trackTime;
+					if (entry.mixingFrom != null)
+						ApplyMixingFromLight(entry, skeleton);
+					ApplyAttachments(entry, skeleton, time, 1f, MixDirection.In);
 				}
+				QueueEvents(entry, time);
+				events.Clear(clearArray: false);
+				entry.nextAnimationLast = time;
+				entry.nextTrackLast = entry.trackTime;
 			}
+
+			queue.Drain();
+			return applied;
+		}
+
+		private void ApplyMixingFromLight(TrackEntry to, Skeleton skeleton)
+		{
+			var from = to.mixingFrom;
+			if (from.mixingFrom != null)
+				ApplyMixingFromLight(from, skeleton);
+
+			float time = from.AnimationTime;
+			ApplyAttachments(from, skeleton, time, 0f, MixDirection.Out);
+			if (to.mixDuration > 0f)
+				QueueEvents(from, time);
+			events.Clear(clearArray: false);
+			from.nextAnimationLast = time;
+			from.nextTrackLast = from.trackTime;
+		}
+
+		private static void ApplyAttachments(TrackEntry entry, Skeleton skeleton, float time, float alpha, MixDirection direction)
+		{
+			var timelines = entry.animation.timelines;
+			for (int i = 0; i < timelines.Count; ++i)
+				if (timelines.Items[i] is AttachmentTimeline attachment)
+					attachment.Apply(skeleton, entry.animationLast, time, null, alpha, MixPose.Setup, direction);
 		}
 
 		private float ApplyMixingFrom(TrackEntry to, Skeleton skeleton, MixPose currentPose)
