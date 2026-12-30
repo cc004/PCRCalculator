@@ -1,4 +1,6 @@
-"""角色 10067700、Boss 10067000、国服 202612111840，useJP=true。"""
+"""useJP=true。姬塔用国服 202612301934、角色和 Boss 10067500，特化为手动输入。
+环奈原用例使用国服 202612111840、角色 10067700、Boss 10067000。
+"""
 import json
 import sys
 import unittest
@@ -14,13 +16,13 @@ def member(uid, rarity=5, rank=39):
 class UnitConversionTests(unittest.TestCase):
     url = None
 
-    def simulate(self, players, maximum=False):
+    def simulate(self, players, maximum=False, ally=None):
         if not self.url:
             self.skipTest("需要本机模拟服务")
         requests = [
             dict(IsGuildBattle=False, IsAutoMode=False, ToMaxUnitAttr=maximum, BattleTime=90,
                  CalcStats=1919, RepeatCount=1, Settings=dict(UseFixedRandomSeed=True, RandomSeed=666),
-                 PlayerList=[unit], EnemyList=[member(100101)])
+                 PlayerList=[unit] if ally is None else [unit, ally], EnemyList=[member(100101)])
             for unit in players
         ]
         post = urllib.request.Request(self.url + "/simulate", json.dumps(requests).encode(),
@@ -33,12 +35,31 @@ class UnitConversionTests(unittest.TestCase):
         return results
 
     def test_djeeta_rarity(self):
-        stars = [5, 6, 3, 6, 5]
-        results = self.simulate([member(105701, star) for star in stars])
-        for star, row in zip(stars, results):
-            with self.subTest(rarity=star):
+        players = [member(105701, star) for star in [5, 6, 3, 6, 5]]
+        players.extend(dict(member(105701, star), uniqueEqPlus=True) for star in [3, 5])
+        for unit, row in zip(players, self.simulate(players)):
+            with self.subTest(rarity=unit["rarity"], specialized=unit.get("uniqueEqPlus", False)):
                 skills = [e["SkillId"] for e in row["Stats"]["SkillExecEvents"] if e["UnitId"] == 105701]
-                self.assertEqual(skills[:1], [1703012] if star == 6 else [1057012])
+                expected = 1703012 if unit["rarity"] == 6 else 1057022 if unit.get("uniqueEqPlus") else 1057012
+                self.assertEqual(skills[:1], [expected])
+
+    def test_djeeta_opening_and_tp(self):
+        # Leave enough HP on the enemy for both TP actions and the next skill.
+        players = [dict(member(105701, 6, 32), level=300, skillLevel=[300] * 4, uniqueEqPlus=plus)
+                   for plus in [False, True]]
+        ally = dict(member(100101, 5, 22), level=210, skillLevel=[210] * 4)
+        for first, row in zip([1703012, 1703022], self.simulate(players, ally=ally)):
+            with self.subTest(first=first):
+                stats = row["Stats"]
+                skills = [e for e in stats["SkillExecEvents"] if e["UnitId"] == 105701]
+                self.assertEqual([e["SkillId"] for e in skills[:2]], [first, 1703003])
+                start = skills[0]["StartFrame"]
+                hits = [e["Frame"] - start for e in stats["HitTraceEvents"] if e["SkillId"] == first]
+                self.assertEqual(hits[:4], [18, 66, 95, 115])
+                tp = [(e["Frame"] - start, e["TargetUnitId"]) for e in stats["TpChangeEvents"]
+                      if e["SkillId"] == first and e["SetEnergyTypeName"] == "BY_CHANGE_ENERGY"]
+                targets = [105701, 100101] if first == 1703012 else [100101, 105701]
+                self.assertEqual(tp[:2], [(119, targets[0]), (120, targets[1])])
 
     def test_kanna_bonds(self):
         players = [dict(member(uid), playLoveDic={"170101": 4, "170201": 5})

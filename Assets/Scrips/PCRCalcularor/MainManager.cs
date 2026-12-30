@@ -886,6 +886,9 @@ namespace PCRCaculator
                                 databaseCache.tpRecoveryAttenuation = masterRef.TpRecoveryAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.lifeStealAttenuation = masterRef.LifeStealAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.rbs = masterRef.rbs ?? databaseCache.rbs;
+                                // The original Djeeta row also references CN skills (e.g. 1057022).
+                                static bool IsCnSkill(int id) => id / 100000 == 17 || id / 1000 == UnitData.JitaUnitId / 100;
+
                                 // JP uses 170101 for converted Djeeta. MZQ loads the 17xxxx characters from CN.
                                 if (masterRef != dbCN)
                                 {
@@ -900,7 +903,7 @@ namespace PCRCaculator
                                     Task.WaitAll(
                                         Task.Run(() =>
                                         {
-                                            var filteredUnitRarity = dbTool3.Dic1?.Where(p => p.Key / 10000 == 17 || p.Key == 105701).ToList();
+                                            var filteredUnitRarity = dbTool3.Dic1?.Where(p => p.Key / 10000 == 17 || p.Key == UnitData.JitaUnitId).ToList();
                                             if (filteredUnitRarity != null) databaseCache.unitRarityDic.OverrideWith(filteredUnitRarity);
                                         }),
                                         Task.Run(() =>
@@ -915,19 +918,19 @@ namespace PCRCaculator
                                         }),
                                         Task.Run(() =>
                                         {
-                                            var filteredSkillData = dbTool3.Dic3?.Where(p => p.Key / 100000 == 17).ToList();
+                                            var filteredSkillData = dbTool3.Dic3?.Where(p => IsCnSkill(p.Key)).ToList();
                                             if (filteredSkillData != null) databaseCache.skillDataDic.OverrideWith(filteredSkillData);
                                         }),
                                         Task.Run(() =>
                                         {
-                                            var filteredSkillAction = dbTool3.Dic4?.Where(p => p.Key / 10000000 == 17).ToList();
+                                            var filteredSkillAction = dbTool3.Dic4?.Where(p => IsCnSkill(p.Key / 100)).ToList();
                                             if (filteredSkillAction != null) databaseCache.skillActionDic.OverrideWith(filteredSkillAction);
                                         }),
                                         Task.Run(() =>
                                         {
                                             if (dbTool3.masterUnitSkillDataRf?.dict != null)
                                             {
-                                                var filteredMasterUnitSkill = dbTool3.masterUnitSkillDataRf.dict.Where(p => p.Key / 100000 == 17).ToList();
+                                                var filteredMasterUnitSkill = dbTool3.masterUnitSkillDataRf.dict.Where(p => IsCnSkill(p.Key)).ToList();
                                                 databaseCache.masterUnitSkillDataRf.dict.Remove(1701003); // old jp data
                                                 databaseCache.masterUnitSkillDataRf.dict.OverrideWith(filteredMasterUnitSkill);
                                             }
