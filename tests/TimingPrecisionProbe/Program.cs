@@ -478,6 +478,151 @@ Check(!shot.Test(10, 1, Move.PARABORIC), "arc overlap only");
 Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
 {
+    var saved = BattleManager.Instance;
+    var savedGame = MyGameCtrl.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { firearmPrefab = new GameObject() };
+        var routines = new CoroutineManager();
+        routines.Init(new());
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+        var source = new UnitCtrl { FirearmCtrlsOnMe = new() };
+        var victim = new UnitCtrl { FirearmCtrlsOnMe = new(), ActionsTargetOnMe = new() };
+        var target = new Target { Owner = victim };
+        var pending = victim.FirearmCtrlsOnMe;
+        FirearmCtrl2 Launch(float x, bool absolute = false, Move mode = Move.LINEAR)
+        {
+            var fire = new FirearmCtrl2("probe")
+            {
+                position = new Vector3(x, 0, 0),
+                data = new FirearmCtrlData { MoveType = mode, MoveRate = 60f, HitDelay = .05f }
+            };
+            fire.Initialize(target, new(), new Skill(), new(), source, 0, false, absolute,
+                Vector3.zero, new(), eTargetBone.BOTTOM);
+            return fire;
+        }
+
+        void Tick(params FirearmCtrl2[] active)
+        {
+            foreach (var fire in active) fire._Update();
+            routines._Update();
+        }
+
+        var near = Launch(-2f);
+        var far = Launch(-6f);
+        Check(pending.Count == 2 && source.FirearmCtrlsOnMe.Count == 0 && victim.ActionsTargetOnMe.Count == 0,
+            "in-flight projectiles belong to the target independently of queued actions");
+        bool hit = false;
+        near.OnHitAction = _ =>
+        {
+            hit = true;
+            Check(pending.Count == 1 && ReferenceEquals(pending[0], far),
+                "remove only the landed projectile before invoking its hit action");
+        };
+        for (int i = 0; i < 8; ++i) Tick(near, far);
+        Check(hit && pending.Count == 0, "stopping without a hit callback releases the other projectile");
+
+        // A horizontal shot moving away from its target expires without hitting.
+        var missed = Launch(1f, false, Move.HORIZONTAL);
+        missed.OnHitAction = _ => throw new InvalidOperationException("a missed shot must not hit");
+        for (int i = 0; i < 4; ++i) Tick(missed);
+        Check(pending.Count == 0, "range expiry releases the target");
+
+        // One unit per tick. Crossing the destination sets the hit flag, not reaching it exactly.
+        var center = Launch(-3f, true);
+        int hits = 0;
+        center.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(center);
+        Check(hits == 0 && pending.Count == 1, "absolute shot waits for crossing and hit delay");
+        Tick(center);
+        Check(hits == 1 && pending.Count == 0, "absolute shot fires after crossing the destination");
+
+        var delayed = Launch(-1f, true, Move.HORIZONTAL);
+        delayed.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(delayed);
+        Check(pending.Count == 0 && hits == 1, "range expiry releases the target during hit delay");
+        Tick(delayed);
+        Check(hits == 2, "range expiry keeps the pending absolute hit");
+
+        var effects = new UnitActionController
+        {
+            Owner = source,
+            transform = new FixedTransformMonoBehavior.FixedTransform(new GameObject().transform)
+        };
+        typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(effects, battle);
+        var create = typeof(UnitActionController).GetMethod("createNormalEffectPrefab2", hidden)!;
+        void Fire(GameObject prefab)
+        {
+            var effect = new NormalSkillEffect
+            {
+                EffectBehavior = eEffectBehavior.FIREARM, EffectTarget = eEffectTarget.OWNER,
+                TargetBone = eTargetBone.BOTTOM, FireArmEndTargetBone = eTargetBone.BOTTOM,
+                Prefab = prefab, PrefabLeft = prefab
+            };
+            create.Invoke(effects, new object[] { effect, new Skill(), target, target, true, 0f, false, 0, false });
+        }
+
+        var visual = new GameObject("summon");
+        visual.AddComponent<SpineFireArm>().SetDatas(new FirearmCtrlData());
+        Fire(visual);
+        Check(pending.Count == 0, "SpineFireArm plays its own animation without reserving the target");
+
+        target.Position = new Vector3(0f, 1.75f, 0f);
+        foreach (bool left in new[] { false, true })
+        {
+            var prefab = new GameObject("cow");
+            var cow = prefab.AddComponent<SpineCowFireArm>();
+            typeof(SpineCowFireArm).GetField("isLeftDir", hidden)!.SetValue(cow, left);
+            cow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = left ? -2.5f : 2.5f, HitDelay = 0f });
+            Fire(prefab);
+            var fire = (FirearmCtrl2)pending.Single();
+            const float edge = 4.6296296f; // Client float table, 0x409425ed. Mono can keep inline division at higher precision.
+            Check(fire.position.x == (left ? edge : -edge) && fire.position.y == target.GetPosition().y,
+                "cow starts at the prefab's edge at target height");
+            int landed = 0;
+            fire.OnHitAction = _ => ++landed;
+            for (int i = 0; i < 80; ++i) Tick(fire);
+            Check(landed == 0 && pending.Count == 1, "cow must cross the stage before contact");
+            for (int i = 0; i < 40; ++i) Tick(fire);
+            Check(landed == 1 && pending.Count == 0, "cow hits once and releases its target");
+            Check(fire.OnHitAction == null && fire.IsPlaying, "cow clears its callback and returns after impact");
+            for (int i = 0; i < 140 && fire.IsPlaying; ++i) Tick(fire);
+            Check(!fire.IsPlaying && landed == 1 && (left ? fire.position.x > edge : fire.position.x < -edge),
+                "returning cow crosses its launch edge without another hit");
+        }
+
+        var delayedTurn = new FirearmCtrl2("turn") { data = new FirearmCtrlData { MoveRate = 2.5f } };
+        var attack = (System.Collections.IEnumerator)typeof(FirearmCtrl2).GetMethod("updateAttack", hidden)!
+            .Invoke(delayedTurn, new object[] { 24 * BattleManager.DeltaTime_60fps })!;
+        var velocity = typeof(FirearmCtrl2).GetProperty("speed", hidden)!;
+        for (int i = 1; i < 24; ++i)
+            Check(attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == 0f, "wait for cow attack animation");
+        Check(!attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == -2.5f, "turn on the final animation tick");
+
+        var returning = new GameObject("cow");
+        var returningCow = returning.AddComponent<SpineCowFireArm>();
+        returningCow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = 2.5f });
+        Fire(returning);
+        var flight = (FirearmCtrl2)pending.Single();
+        flight.OnHitAction = _ => throw new InvalidOperationException("returning cow must not hit");
+        for (int i = 0; i < 8; ++i) Tick(flight);
+        float atDeath = flight.position.x;
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(victim, battle);
+        victim.IsDead = true;
+        Tick(flight);
+        Check(flight.position.x < atDeath, "cow turns back when its target dies before contact");
+        for (int i = 0; i < 12; ++i) Tick(flight);
+        Check(!flight.IsPlaying, "returning cow leaves the stage at the launch edge");
+    }
+    finally
+    {
+        MyGameCtrl.Instance = savedGame;
+        BattleManager.Instance = saved;
+    }
+}
+
+{
     var routines = new CoroutineManager();
     routines.Init(new());
     var battle = new BattleManager();
@@ -806,7 +951,9 @@ Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData
 {
-    public override Vector3 GetPosition() => Vector3.zero;
+    public override Vector3 GetBottomTransformPosition() => Vector3.zero;
+    public Vector3 Position;
+    public override Vector3 GetPosition() => Position;
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);
 }
