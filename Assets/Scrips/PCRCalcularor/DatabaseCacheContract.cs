@@ -32,7 +32,8 @@ namespace PCRCaculator
         // Earlier caches do not carry event battle stages and region-specific enemy parameters.
         // v27 lacks the story raid character effects and Miroku phase rules.
         // v29 lacks the Invasion relic tables and their per-schedule availability.
-        public const int CurrentSchemaVersion = 30;
+        // v30 lacks the trial and world raid stages and their boss parameters.
+        public const int CurrentSchemaVersion = 31;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

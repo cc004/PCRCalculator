@@ -212,6 +212,7 @@ namespace Elements
             if (data == null) return (int)eSystemId.ERROR;
             if (!data.isGuildBattle) return (int)eSystemId.NORMAL_ARENA;
             if (data.EventStage != null) return (int)data.EventStage.SystemId;
+            if (data.IsTrialClanBattle) return (int)eSystemId.TRIAL_BATTLE;
             if (data.IsLabyrinthBattle) return (int)eSystemId.LABYRINTH;
             int id = data.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             var main = MainManager.Instance;
@@ -463,6 +464,8 @@ namespace Elements
                 tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
                 tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                 tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
+                tempData.TrialBattleInfinityHpActiveQuestIds = playerGroup.trialBattleInfinityHpActiveQuestIds ?? Array.Empty<int>();
+                tempData.SekaiCurrentBossHp = playerGroup.sekaiCurrentBossHp;
                 tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                 tempData.InvasionRelicIds = playerGroup.invasionRelicIds ?? Array.Empty<int>();
                 ConfigureLabyrinthContext(
@@ -554,6 +557,8 @@ namespace Elements
                     tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
                     tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                     tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
+                    tempData.TrialBattleInfinityHpActiveQuestIds = playerGroup.trialBattleInfinityHpActiveQuestIds ?? Array.Empty<int>();
+                    tempData.SekaiCurrentBossHp = playerGroup.sekaiCurrentBossHp;
                     tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                     tempData.InvasionRelicIds = playerGroup.invasionRelicIds ?? Array.Empty<int>();
                     ConfigureLabyrinthContext(
@@ -672,6 +677,9 @@ namespace Elements
             tempData.SreBurstDown = req.SreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
             tempData.SreSupportUnitId = req.SreSupportUnitId;
             tempData.SreBurstEnd = req.SreBurstEnd ?? Array.Empty<int>();
+            tempData.TrialBattleInfinityHpActiveQuestIds = req.TrialBattleInfinityHpActiveQuestIds ?? Array.Empty<int>();
+            tempData.TrialClanBattleInfinityHpModeKey = req.TrialClanBattleInfinityHpModeKey;
+            tempData.SekaiCurrentBossHp = req.SekaiCurrentBossHp;
             tempData.InvasionPartyIndex = req.InvasionPartyIndex;
             tempData.InvasionRelicIds = req.InvasionRelicIds ?? Array.Empty<int>();
 
@@ -1465,6 +1473,13 @@ namespace Elements
                 // An explicit zero marks a defeated enemy in a multi-enemy simulation.
                 return (requested, Math.Max(maximum, requested), requested == 0);
             }
+            if (EventStage?.Category == eBattleCategory.GLOBAL_RAID && enemyId == EventStage.WaveGroupId &&
+                SekaiCurrentBossHp is long currentBossHp)
+            {
+                if (currentBossHp < 0)
+                    throw new ArgumentOutOfRangeException(nameof(SekaiCurrentBossHp));
+                return (currentBossHp == 0 ? 1L : currentBossHp, maximum, false);
+            }
             if (unitId < 300000 || unitId > 399999)
                 return (maximum, maximum, false);
             if (isGuildEnemyViolent)
@@ -1499,6 +1514,12 @@ namespace Elements
         public IReadOnlyList<StoryRaidEventBurstDownParameter> SreBurstDown = Array.Empty<StoryRaidEventBurstDownParameter>();
         public IReadOnlyList<int> SreBurstEnd = Array.Empty<int>();
         public int SreSupportUnitId;
+        public int[] TrialBattleInfinityHpActiveQuestIds = Array.Empty<int>();
+        public int? TrialClanBattleInfinityHpModeKey;
+        public long? SekaiCurrentBossHp;
+
+        internal bool IsTrialClanBattle => isGuildBattle && TrialClanBattleInfinityHpModeKey.HasValue &&
+            EventStage == null && guildEnemy?.FirstOrDefault()?.enemy_id / 100000000 == 4;
 
         internal sre_effect GetSreEffect(int unitId)
         {

@@ -514,6 +514,21 @@ namespace Elements.Battle
 
         public bool IsSpecialBattle => specialBattle is miroku_special_battle;
 
+        public bool IsBossInfinityHpBattle() => BattleCategory is eBattleCategory.TRIAL_BATTLE
+            or eBattleCategory.TRIAL_CLAN_BATTLE or eBattleCategory.GLOBAL_RAID;
+
+        public bool IsBossInfinityHpMode()
+        {
+            if (BattleCategory == eBattleCategory.GLOBAL_RAID)
+                return tempData.SekaiCurrentBossHp == 0;
+            if (BattleCategory != eBattleCategory.TRIAL_BATTLE && BattleCategory != eBattleCategory.TRIAL_CLAN_BATTLE)
+                return false;
+
+            int key = BattleCategory == eBattleCategory.TRIAL_CLAN_BATTLE
+                ? tempData.TrialClanBattleInfinityHpModeKey.Value : tempData.EventStage.TrialQuestId;
+            return tempData.TrialBattleInfinityHpActiveQuestIds.Contains(key);
+        }
+
         public bool EMKDFABDFAH => BattleCategory == eBattleCategory.TOWER || BattleCategory == eBattleCategory.TOWER_EX || BattleCategory == eBattleCategory.TOWER_REHEARSAL || BattleCategory == eBattleCategory.TOWER_CLOISTER;
 
         public bool NAIOBCOHILK => BattleCategory == eBattleCategory.HIGH_RARITY;
@@ -5029,7 +5044,8 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
-            BattleCategory = tempData.EventStage?.Category ?? eBattleCategory.ARENA;
+            BattleCategory = tempData.EventStage?.Category ??
+                (tempData.IsTrialClanBattle ? eBattleCategory.TRIAL_CLAN_BATTLE : eBattleCategory.ARENA);
             InitializeAbsorber(tempData);
             DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;

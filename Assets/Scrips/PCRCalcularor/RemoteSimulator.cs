@@ -174,6 +174,8 @@ namespace PCRCaculator
             request.SreBurstDown = group.sreBurstDown;
             request.SreBurstEnd = group.sreBurstEnd;
             request.SreSupportUnitId = group.sreSupportUnitId;
+            request.TrialBattleInfinityHpActiveQuestIds = group.trialBattleInfinityHpActiveQuestIds;
+            request.SekaiCurrentBossHp = group.sekaiCurrentBossHp;
             request.LabyrinthQuestId = group.labyrinthQuestId;
             request.LabyrinthDifficulty = group.labyrinthDifficulty;
 

@@ -11110,7 +11110,7 @@ this.updateCurColor();
             bool flag2 = (long)Hp > 0L;
             bool wasAboveVoiceThreshold = (float)(long)Hp > (float)MaxHp * 0.2f;
             StatAmount hp = Hp;
-            if (!isDamageIgnore(_energyAdd))
+            if (!isDamageIgnore())
             {
 #if DONT_USE_EX
                 _hp = unchecked((long)Hp - num6 + Math.Max(0L, _overRecoverValue));
@@ -11120,8 +11120,8 @@ this.updateCurColor();
             }
             if (_onDamageHit != null & flag2)
                 _onDamageHit(num6);
-            //if ((long)this.Hp == 0L && this.battleManager.BattleCategory == eBattleCategory.GLOBAL_RAID && (SekaiUtility.IsBossDead() && this.IsBoss))
-            //    this.Hp = (long)1L;
+            if ((long)Hp == 0L && battleManager.IsBossInfinityHpBattle() && battleManager.IsBossInfinityHpMode() && IsBoss)
+                _hp = 1L;
             _hp = Hp.Max(0L);
             var hp2 = Hp;
 
@@ -11379,14 +11379,8 @@ this.updateCurColor();
 #endif
             return num6;
         }
-        private bool isDamageIgnore(bool _energyAdd)
-        {
-            //if (!battleManager.IsBossInfinityHpMode() || !IsBoss)
-            //{
-                return false;
-            //}
-            //return true;
-        }
+        private bool isDamageIgnore() => battleManager.IsBossInfinityHpMode() && IsBoss;
+
         private Tuple<StrikeBackData, List<StrikeBackData>> searchStrikeBack(DamageData _damageData)
         {
             if (_damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger || _damageData.Source == null ||

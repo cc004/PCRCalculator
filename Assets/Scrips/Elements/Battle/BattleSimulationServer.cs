@@ -340,6 +340,9 @@ namespace Elements.Battle
         public StoryRaidEventBurstDownParameter[] SreBurstDown { get; set; }
         public int[] SreBurstEnd { get; set; }
         public int SreSupportUnitId { get; set; }
+        public int[] TrialBattleInfinityHpActiveQuestIds { get; set; }
+        public int? TrialClanBattleInfinityHpModeKey { get; set; }
+        public long? SekaiCurrentBossHp { get; set; }
         public int InvasionPartyIndex { get; set; }
         public int[] InvasionRelicIds { get; set; }
         public int LabyrinthQuestId { get; set; }
@@ -457,6 +460,9 @@ namespace Elements.Battle
                     { BattleBonusId = entry.BattleBonusId, RemainTime = entry.RemainTime }).ToArray(),
                 SreBurstEnd = SreBurstEnd?.ToArray(),
                 SreSupportUnitId = SreSupportUnitId,
+                TrialBattleInfinityHpActiveQuestIds = TrialBattleInfinityHpActiveQuestIds?.ToArray(),
+                TrialClanBattleInfinityHpModeKey = TrialClanBattleInfinityHpModeKey,
+                SekaiCurrentBossHp = SekaiCurrentBossHp,
                 InvasionPartyIndex = this.InvasionPartyIndex,
                 InvasionRelicIds = InvasionRelicIds?.ToArray(),
                 LabyrinthQuestId = this.LabyrinthQuestId,
