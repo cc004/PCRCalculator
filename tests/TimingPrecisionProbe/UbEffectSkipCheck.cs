@@ -79,7 +79,17 @@ static class UbEffectSkipCheck
                 if (active.Count != before + 1) throw new Exception($"UB skip suppressed {type}");
             }
 
+            // Target scaling runs before SetSkillExeScreen adds the caster to the blackout list.
+            blackOut.Clear();
+            typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl> { owner });
+            owner.IsScaleChangeTarget = true;
+            var scaleSkill = new Skill { ScaleChangers = new() };
+            battle.StartChangeScale(scaleSkill, 0f);
+            if (!owner.IsScaleChangeTarget) throw new Exception("skipped UB touched the target scale");
             battle.IsEnemyUbOrAwakePlaying = true;
+            battle.StartChangeScale(scaleSkill, 0f);
+            if (owner.IsScaleChangeTarget) throw new Exception("enemy UB did not process target scaling");
+            blackOut.Add(owner);
             Dispatch(false, 2);
             battle.IsEnemyUbOrAwakePlaying = false;
             blackOut.Clear();

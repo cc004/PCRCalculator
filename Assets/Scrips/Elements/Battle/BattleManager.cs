@@ -2488,6 +2488,9 @@ namespace Elements.Battle
 
         public void StartChangeScale(Skill COKKKOEFNAB, float KCLCLFDDAHK)
         {
+            if (IsUbSkipModeTrueAndIsNotPlayingEnemyUb)
+                return;
+
             foreach (UnitCtrl unitCtrl in BlackoutUnitTargetList)
             {
                 if (unitCtrl.IsScaleChangeTarget)
