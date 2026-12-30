@@ -45,11 +45,13 @@ class UnitConversionTests(unittest.TestCase):
 
     def test_djeeta_opening_and_tp(self):
         # Leave enough HP on the enemy for both TP actions and the next skill.
-        players = [dict(member(105701, 6, 32), level=300, skillLevel=[300] * 4, uniqueEqPlus=plus)
-                   for plus in [False, True]]
+        # The unarmed six-star is a simulator input. Conversion still selects the evolved slot.
+        players = [dict(member(105701, 6, 32), level=300, skillLevel=[300] * 4,
+                        uniqueEqLv=level, uniqueEqPlus=plus)
+                   for level, plus in [(-1, False), (1, False), (1, True)]]
         ally = dict(member(100101, 5, 22), level=210, skillLevel=[210] * 4)
-        for first, row in zip([1703012, 1703022], self.simulate(players, ally=ally)):
-            with self.subTest(first=first):
+        for first, row in zip([1703012, 1703012, 1703022], self.simulate(players, ally=ally)):
+            with self.subTest(first=first, weapon=row["PlayerList"][0]["uniqueEqLv"]):
                 stats = row["Stats"]
                 skills = [e for e in stats["SkillExecEvents"] if e["UnitId"] == 105701]
                 self.assertEqual([e["SkillId"] for e in skills[:2]], [first, 1703003])
@@ -60,6 +62,17 @@ class UnitConversionTests(unittest.TestCase):
                       if e["SkillId"] == first and e["SetEnergyTypeName"] == "BY_CHANGE_ENERGY"]
                 targets = [105701, 100101] if first == 1703012 else [100101, 105701]
                 self.assertEqual(tp[:2], [(119, targets[0]), (120, targets[1])])
+
+    def test_djeeta_charge_before_conversion(self):
+        for star, row in zip((3, 5), self.simulate([member(105701, star) for star in (3, 5)])):
+            with self.subTest(star=star):
+                stats = row["Stats"]
+                first = next(e for e in stats["SkillExecEvents"] if e["UnitId"] == 105701)
+                self.assertEqual(first["SkillId"], 1057012)
+                tp = [e["Frame"] - first["StartFrame"] for e in stats["TpChangeEvents"]
+                      if e["SkillId"] == 1057012 and e["TargetUnitId"] == 105701 and
+                      e["SetEnergyTypeName"] == "BY_CHANGE_ENERGY"]
+                self.assertEqual(tp[:2], [62, 63])
 
     def test_kanna_bonds(self):
         players = [dict(member(uid), playLoveDic={"170101": 4, "170201": 5})
