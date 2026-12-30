@@ -312,12 +312,15 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 BattleFrameBoundaryCheck.Run();
 
 var beforeAction = BattleManager.Instance;
+var flying = new UnitCtrl();
+var flyingBattle = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;
+var beforeFlyingBattle = flyingBattle.GetValue(flying);
 try
 {
     BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
     var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
         .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
-    var flying = new UnitCtrl();
+    flyingBattle.SetValue(flying, BattleManager.Instance);
     var air = new BasePartsData { Owner = flying };
     var ground = new BasePartsData { Owner = new UnitCtrl() };
     var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(flying)!;
@@ -377,7 +380,11 @@ try
     reflectionController.ExecExSkill(normal);
     Check(!normal.Cancel, "normal start still clears cancel");
 }
-finally { BattleManager.Instance = beforeAction; }
+finally
+{
+    flyingBattle.SetValue(flying, beforeFlyingBattle);
+    BattleManager.Instance = beforeAction;
+}
 
 var shot = new Shot();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
