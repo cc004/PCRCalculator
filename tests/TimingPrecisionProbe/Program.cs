@@ -212,6 +212,7 @@ UnitGroupCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 IdleOnlyUnionBurstCheck.Run();
+WalkTargetCheck.Run();
 
 foreach (int type in new[] { 1, 2 })
 {
