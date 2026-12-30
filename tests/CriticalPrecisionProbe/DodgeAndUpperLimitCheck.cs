@@ -37,6 +37,7 @@ static class DodgeAndUpperLimitCheck
             CheckHpFloor();
             CheckLifeStealSplit();
             CheckDamageReplay();
+            CheckFieldPercent();
             CheckConvertedTicks();
             CheckFieldReplay();
         }
@@ -517,6 +518,29 @@ static class DodgeAndUpperLimitCheck
                 "replay damage TP through recovery rate and a capped percentage change");
         }
         Check(samples.SetEquals(new long[] { 50, 150, 250 }), "replay both critical rolls");
+    }
+
+    private static void CheckFieldPercent()
+    {
+        var battle = NewBattle(1d);
+        var source = NewUnit(battle);
+        source.DummyPartsData = new BasePartsData { Owner = source };
+        source.TalentIds = new() { 1 };
+        foreach (var type in new[] { DamageData.eDamageType.ATK, DamageData.eDamageType.MGC, DamageData.eDamageType.NONE })
+        {
+            var target = NewUnit(battle);
+            target.DummyPartsData = new DodgePart(target, 0) { DodgeRate = 0f, talentWeaknessPercent = new() { [1] = 100 } };
+            typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+            typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { source, target });
+            var field = new AttackFieldData
+            {
+                Source = source, Value = 200d, DamageType = type, TargetList = new() { target.DummyPartsData },
+                Skill = new Skill { ActionParameters = new(), AweValue = 1d }
+            };
+            field.OnRepeat();
+            Check(InitialHp - (long)target.Hp == (type == DamageData.eDamageType.NONE ? 2L : 200L),
+                $"field damage uses one shared percentage conversion for {type}");
+        }
     }
 
     private static void CheckConvertedTicks()
