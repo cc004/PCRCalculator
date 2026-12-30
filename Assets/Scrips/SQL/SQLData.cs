@@ -931,6 +931,39 @@ namespace PCRCaculator.SQL
         public int equipment_id { get; set; }
     }
 
+    public class reference_chara_type_group
+    {
+        public int target_id { get; set; }
+        public int group_id { get; set; }
+        public int chara_type { get; set; }
+    }
+
+    public class chara_identity
+    {
+        public int unit_id { get; set; }
+        public int chara_type { get; set; }
+        public int chara_type_2 { get; set; }
+        public int chara_type_3 { get; set; }
+
+        private List<int> charaTypes;
+
+        [Ignore, Newtonsoft.Json.JsonIgnore]
+        public List<int> CharaTypes
+        {
+            get
+            {
+                if (charaTypes == null)
+                {
+                    charaTypes = new List<int>();
+                    if (chara_type != 0) charaTypes.Add(chara_type);
+                    if (chara_type_2 != 0) charaTypes.Add(chara_type_2);
+                    if (chara_type_3 != 0) charaTypes.Add(chara_type_3);
+                }
+                return charaTypes;
+            }
+        }
+    }
+
     public class extra_effect_unit_group : DbBaseData
     {
         public int target_id { get; set; }

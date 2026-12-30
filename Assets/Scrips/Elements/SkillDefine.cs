@@ -731,6 +731,10 @@ namespace Elements
                 typeof(IfContainsUnitGroupAction)
             },
             {
+                eActionType.IF_CONTAINS_CHARA_TYPE_GROUP,
+                typeof(IfContainsCharaTypeGroupAction)
+            },
+            {
                 eActionType.LIMIT_ENERGY_RECOVER_RATE,
                 typeof(LimitEnergyRecoveryRateAction)
             },
