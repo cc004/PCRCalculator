@@ -9,7 +9,11 @@ namespace Elements
         public override void ExecActionOnStart(
           Skill _skill,
           UnitCtrl _source,
-          UnitActionController _sourceActionController) => base.ExecActionOnStart(_skill, _source, _sourceActionController);
+          UnitActionController _sourceActionController)
+        {
+            base.ExecActionOnStart(_skill, _source, _sourceActionController);
+            IgnoreProtect = IsIgnoreDebuffImmune();
+        }
 
         public override void ExecAction(
           UnitCtrl _source,
@@ -31,12 +35,12 @@ namespace Elements
             var randomData = new RandomData(_source, _target.Owner, ActionId, 7, 0);
             float roll = BattleManager.DrawRoll(ref randomData);
             bool forced = _target.Owner.TryUseForceHit(eActionType.CHARM, ActionDetail1);
-            bool ignoreProtect = BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_5], 1.0);
+            bool forceByValue = BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_5], 1.0);
             float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target,
                 IsExEquipSkillAction, (float)_valueDictionary[eValueNumber.VALUE_3]);
             randomData.targetResult = pp;
-            BattleManager.RecordHit(randomData, ignoreProtect || forced || roll < pp, forced && roll >= pp ? "状态必中" : null);
-            if (ignoreProtect || forced || roll < pp)
+            BattleManager.RecordHit(randomData, forceByValue || forced || roll < pp, forced && roll >= pp ? "状态必中" : null);
+            if (forceByValue || forced || roll < pp)
             {
                 AppendIsAlreadyExeced(_target.Owner, _num);
                 UnitCtrl.eAbnormalState _abnormalState = UnitCtrl.eAbnormalState.CONVERT;

@@ -1734,7 +1734,7 @@ namespace Elements
                     action.SkipAppendIsAlreadyExeced = true;
                 }
 
-                if (SkillDefine.ProtectEnableDic[action.ActionType] && (int)action.TargetAssignment == 1 && !_ignoreProtect && currentTarget != null)
+                if (SkillDefine.ProtectEnableDic[action.ActionType] && (int)action.TargetAssignment == 1 && !_ignoreProtect && !action.IgnoreProtect && currentTarget != null)
                 {
                     if (skill.ProtectParts.ContainsKey(currentTarget))
                     {
@@ -1941,19 +1941,14 @@ namespace Elements
                 //    AppendCoroutine(ExecActionWithDelayAndTarget(skill.ActionParameters[actionChildrenIndex], skill, target, starttime), ePauseType.SYSTEM, skill.BlackOutTime > 0.0 ? Owner : null);
                 ActionParameter actionParameter = skill.ActionParameters[action.ActionChildrenIndexes[index]];
 
+                BasePartsData childProtectedTarget = null;
                 if (protectedTarget != null)
                 {
-                    bool protectEnabled = SkillDefine.ProtectEnableDic.TryGetValue(actionParameter.ActionType, out bool ok) && ok;
-                    if (protectEnabled)
-                    {
-                    }
+                    if (SkillDefine.ProtectEnableDic[actionParameter.ActionType] && !actionParameter.IgnoreProtect)
+                        childProtectedTarget = protectedTarget;
                     else
-                    {
                         target = protectedTarget;
-                        protectedTarget = null;
-                    }
                 }
-
                 if ((actionParameter.ActionType == eActionType.MODE_CHANGE && actionParameter.ActionDetail1 == 3) || (enabledChildAction.ContainsKey(actionParameter.ActionId) && !enabledChildAction[actionParameter.ActionId]) || (action.ActionType == eActionType.ATTACK && num != action.ExecTime.Length - 1) || (action.ActionType == eActionType.ENVIRONMENT)) // TODO fix real logic
                 {
                     continue;
@@ -1963,11 +1958,11 @@ namespace Elements
 
                     if (!_execNoFrame)
                     {
-                        AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, target, starttime, false, true, false, protectedTarget), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
+                        AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, target, starttime, false, true, false, childProtectedTarget), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
                         continue;
                     }
                     actionParameter.AppendTargetNum(target.Owner, 0);
-                    ExecAction(actionParameter, skill, target, 0, starttime, true, protectedTarget);
+                    ExecAction(actionParameter, skill, target, 0, starttime, true, childProtectedTarget);
 
                     //AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, target, starttime), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
                 }
@@ -1983,11 +1978,11 @@ namespace Elements
                         {
                             if (!_execNoFrame)
                             {
-                                AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, item, starttime), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
+                                AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, item, starttime, false, true, false, childProtectedTarget), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
                                 continue;
                             }
                             actionParameter.AppendTargetNum(target.Owner, 0);
-                            ExecAction(actionParameter, skill, target, 0, starttime, true, protectedTarget);
+                            ExecAction(actionParameter, skill, target, 0, starttime, true, childProtectedTarget);
                             // AppendCoroutine(ExecActionWithDelayAndTarget(actionParameter, skill, item, starttime), ePauseType.SYSTEM, (skill.BlackOutTime > 0f) ? Owner : null);
                         }
                     }

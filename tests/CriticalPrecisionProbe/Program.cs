@@ -540,6 +540,19 @@ void CheckStatusApplication()
     unit.IsBoss = true;
 
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
+    var charm = (CharmAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(CharmAction));
+    charm.Value = new ValueDictionary { [eValueNumber.VALUE_5] = 1d, [eValueNumber.VALUE_6] = 0d };
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "guaranteed charm hit does not bypass protection");
+    charm.Value[eValueNumber.VALUE_5] = 0d;
+    charm.Value[eValueNumber.VALUE_6] = Math.BitDecrement(1d);
+    charm.ExecActionOnStart(null, unit, null);
+    Check(charm.IgnoreProtect && charm.IsIgnoreDebuffImmune(), "charm snapshots ignore-protect from VALUE_6");
+    charm.Value[eValueNumber.VALUE_6] = 1d + 1e-8;
+    Check(charm.IgnoreProtect && !charm.IsIgnoreDebuffImmune(), "ignore-protect is captured at start");
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "next charm refreshes its double precision flag");
+
     var silence = (SilenceAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SilenceAction));
     silence.Initialize();
     silence.ActionEffectList = new();
