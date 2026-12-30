@@ -394,6 +394,30 @@ typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, ne
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
 var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
 {
+    var role = new TeamEnhanceParameter();
+    role.roleBuffParameter[1] = new() { [eRoleParamType.DAMAGE_UP_PERCENT] = 125 };
+    var locks = MasterContentReleaseData.LockContentList;
+    try
+    {
+        foreach (bool locked in new[] { false, true })
+        {
+            MasterContentReleaseData.LockContentList = locked ? new() { 999010 } : new() { 999009 };
+            foreach (int atkType in new[] { 1, 2 })
+            {
+                var owner = new UnitCtrl { RoleId = 1 };
+                typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(owner, new BattleManager());
+                typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(owner, atkType);
+                typeof(UnitCtrl).GetMethod("setRoleEnhance", members)!.Invoke(owner, new object[] { role });
+                typeof(UnitCtrl).GetMethod("applyRoleEnhance", members)!.Invoke(owner, new object[] { true });
+                Check(owner.AdditionalWholeDamageUpPermyriad == (locked ? 0 : 125), "role mixed damage lock");
+                Check(owner.PhysicalDamageUpPercentOrMin == (locked && atkType == 2 ? 100d : 101.25d) &&
+                    owner.MagicDamageUpPercentOrMin == (locked && atkType == 1 ? 100d : 101.25d), "role damage targets");
+            }
+        }
+    }
+    finally { MasterContentReleaseData.LockContentList = locks; }
+}
+{
     var key = eParamType.PHYSICAL_PENETRATE;
     const long nodeSum = (long)int.MaxValue + 1;
     var content = new LabyrinthEnhanceParameter(new() { [key] = nodeSum }, new() { [key] = 7 });
