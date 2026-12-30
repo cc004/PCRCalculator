@@ -134,6 +134,9 @@ namespace PCRCaculator.Guild
         private readonly List<int> labyrinthStageTypes = new();
         private readonly List<int> labyrinthWaveGroupIds = new();
         private readonly List<int[]> labyrinthWaveGroupOptionIcons = new();
+        private int[] eventEffectIds = Array.Empty<int>();
+        private int[] eventEndIds = Array.Empty<int>();
+        private int eventSupportUnitId;
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -1470,8 +1473,31 @@ namespace PCRCaculator.Guild
         {
             if (!toggles_ChooseType[0].isOn)
             {
-                var bossid = specialInput.text.Split(',').Select(x => int.Parse(x, NumberStyles.Any)).ToArray();
-                if (bossid.All(enemyId => TowerEnemyParameterDic.ContainsKey(enemyId)
+                // Boss IDs | active burst effects | burst-end effects | support unit ID
+                var fields = specialInput.text.Split('|');
+                int[] ReadIds(int index) => index >= fields.Length || string.IsNullOrWhiteSpace(fields[index])
+                    ? Array.Empty<int>() : fields[index].Split(',').Select(int.Parse).ToArray();
+                int[] bossid;
+                try
+                {
+                    bossid = ReadIds(0);
+                    eventEffectIds = ReadIds(1);
+                    eventEndIds = ReadIds(2);
+                    eventSupportUnitId = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? int.Parse(fields[3]) : 0;
+                }
+                catch (Exception error) when (error is FormatException || error is OverflowException)
+                {
+                    bossid = Array.Empty<int>();
+                }
+                if (bossid.Length > 0 && FindEventStage(bossid[0])?.BurstEffects is { } effects
+                    && eventEffectIds.Concat(eventEndIds).Any(id => !effects.ContainsKey(id)))
+                {
+                    MainManager.Instance.WindowConfigMessage("当前波组没有指定的剧情团战效果。", null);
+                    specialEnemyid = new[] { 0 };
+                    WaveGroupId = 0;
+                    return;
+                }
+                if (bossid.Length > 0 && bossid.All(enemyId => TowerEnemyParameterDic.ContainsKey(enemyId)
                     || MainManager.Instance.databaseCache.EventBattles.Enemies.ContainsKey(enemyId)
                     || EnemyDataDic.ContainsKey(enemyId)))
                 {
@@ -1548,7 +1574,16 @@ namespace PCRCaculator.Guild
 
             group.selectedEnemyIDs = toggles_ChooseType[0].isOn ? enemyId : specialEnemyid;
             if (group.selectedEnemyIDs?.Length > 0 && FindEventStage(group.selectedEnemyIDs[0]) is { } stage)
+            {
                 SettingData.limitTime = stage.LimitTime;
+                if (stage.Category == eBattleCategory.LEGION_BATTLE_SUB)
+                {
+                    group.sreBurstDown = eventEffectIds.Select(id =>
+                        new StoryRaidEventBurstDownParameter { BattleBonusId = id }).ToArray();
+                    group.sreBurstEnd = eventEndIds.ToArray();
+                    group.sreSupportUnitId = eventSupportUnitId;
+                }
+            }
             group.isSpecialBoss = false;//!isGuildBoss;
             group.talentQuestMap = dropdowns_ChooseTalentQuestBoss[0].value;
             group.talentQuestArea = dropdowns_ChooseTalentQuestBoss[1].value;
@@ -3908,6 +3943,9 @@ namespace PCRCaculator.Guild
         public Dictionary<int, int> labyrinthOwnedUnitTalentCounts = new();
         public int labyrinthQuestId;
         public int labyrinthDifficulty;
+        public StoryRaidEventBurstDownParameter[] sreBurstDown;
+        public int[] sreBurstEnd;
+        public int sreSupportUnitId;
         public int invasionPartyIndex;
         public int labyrinthFloor;
         public int labyrinthBossType;

@@ -254,6 +254,9 @@ namespace PCRCaculator
         }
 
         public BaseData GetBaseData(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
+            => GetBattleBaseData(a, 0, usedic_save, jjc_otherside);
+
+        internal BaseData GetBattleBaseData(UnitData a, int levelBonus, bool usedic_save = false, bool jjc_otherside = false)
         {
             try
             {
@@ -274,7 +277,7 @@ namespace PCRCaculator
 
                 MainManager.Instance.Rbs.TryGetValue(a.unitId, out var bonuses);
                 var rankBonus = bonuses != null && bonuses.TryGetValue(a.rank, out var row) ? row.GetRawValues() : null;
-                BaseData result = CalcBaseParameters(a.rarity, a.level, a.rank, rankBonus);
+                BaseData result = CalcBaseParameters(a.rarity, unchecked(a.level + levelBonus), a.rank, rankBonus);
                 result += CalcEquipParameter(a);
                 BaseData d1 = new BaseData();
 

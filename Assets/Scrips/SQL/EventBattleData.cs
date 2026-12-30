@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Elements.Battle;
 using Elements;
 
 namespace PCRCaculator.SQL
@@ -32,6 +33,71 @@ namespace PCRCaculator.SQL
         public int difficulty { get; set; }
     }
 
+    public class sre_enemy_parameter : labyrinth_enemy_parameter { }
+    public class sre_wave_group_data : labyrinth_wave_group_data { }
+    public class sre_quest_difficulty_data
+    {
+        public int sre_boss_id { get; set; }
+        public int wave_group_id { get; set; }
+    }
+
+    public class sre_boss_data
+    {
+        public int sre_boss_id { get; set; }
+        public int limit_time { get; set; }
+    }
+
+    public class miroku_boss_data : sre_boss_data { }
+    public class miroku_special_battle : hatsune_special_battle
+    {
+        public int sre_boss_id { get; set; }
+        public double action_start_second { get; set; }
+        public int trigger_hp { get; set; }
+    }
+
+    public class sre_effective_unit
+    {
+        public int sre_boss_id { get; set; }
+        public int unit_id { get; set; }
+        public int effect_id { get; set; }
+        public int support_effect_id { get; set; }
+    }
+
+    public class sre_effect
+    {
+        public int effect_id { get; set; }
+        public int bonus_1 { get; set; }
+        public int bonus_2 { get; set; }
+        public int bonus_3 { get; set; }
+        public int bonus_4 { get; set; }
+        public int bonus_5 { get; set; }
+
+        public void ApplySkillBonuses(Elements.UnitData unit)
+        {
+            static void Add(SkillLevelInfo skill, int value) =>
+                skill.SetSkillLevel(unchecked(skill.SkillLevel + value));
+
+            Add(unit.UnionBurst[0], bonus_2);
+            if (unit.MainSkill.Count > 0) Add(unit.MainSkill[0], bonus_3);
+            if (unit.MainSkill.Count > 1) Add(unit.MainSkill[1], bonus_4);
+            if (unit.ExSkill.Count > 0) Add(unit.ExSkill[0], bonus_5);
+        }
+    }
+
+    public class sre_battle_bonus_effect
+    {
+        public int sre_battle_effect_id { get; set; }
+        public int enemy_id { get; set; }
+        public int skill_id { get; set; }
+    }
+
+    [Serializable]
+    public sealed class StoryRaidEventBurstDownParameter
+    {
+        public int BattleBonusId;
+        public int RemainTime = -1;
+    }
+
     // One configured encounter. Keep the lookup keys from the selected region together.
     public sealed class EventBattleStage
     {
@@ -42,6 +108,34 @@ namespace PCRCaculator.SQL
         public talentFormationData Formation;
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
+        public miroku_special_battle Miroku;
+        public Dictionary<int, sre_effective_unit> EffectiveUnits;
+        public int[] BurstEnemyIds;
+        public Dictionary<int, sre_battle_bonus_effect> BurstEffects;
+
+        public List<BattleManager.BonusEnemyData> GetBurstEnemyData(
+            IEnumerable<StoryRaidEventBurstDownParameter> burstDown, IEnumerable<int> burstEnd)
+        {
+            var result = new List<BattleManager.BonusEnemyData>();
+            void Add(int id)
+            {
+                if (!BurstEffects.TryGetValue(id, out var effect))
+                    throw new ArgumentException($"波组 {WaveGroupId} 没有剧情团战效果 {id}。");
+                var enemy = result.Find(item => item.Id == effect.enemy_id);
+                if (enemy == null)
+                {
+                    enemy = new BattleManager.BonusEnemyData { Id = effect.enemy_id, SkillIdAndBonusIdList = new() };
+                    result.Add(enemy);
+                }
+                var pair = (effect.skill_id, effect.sre_battle_effect_id);
+                if (!enemy.SkillIdAndBonusIdList.Contains(pair)) enemy.SkillIdAndBonusIdList.Add(pair);
+            }
+
+            foreach (var entry in burstDown)
+                if (entry.RemainTime > -2) Add(entry.BattleBonusId);
+            foreach (var id in burstEnd) Add(id);
+            return result;
+        }
 
         public long GetTalentBonusPermyriad(int talentId, int count)
         {
@@ -55,6 +149,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EnemyData> Enemies = new();
         public Dictionary<int, EventBattleStage> Stages = new();
         public Dictionary<int, int> MissingUnits = new();
+        public Dictionary<int, sre_effect> SreEffects = new();
 
         public string MissingUnitMessage(int enemyId) => MissingUnits.TryGetValue(enemyId, out int unitId)
             ? $"活动敌人 {enemyId} 缺少单位 {unitId} 的基础数据、技能或行动循环。" : null;
@@ -76,7 +171,44 @@ namespace PCRCaculator.SQL
             }
             AddEventEnemies<hunt_enemy_parameter>(data);
             ReadInvasion(data);
+            ReadStoryRaid(data);
             return data;
+        }
+
+        private void ReadStoryRaid(EventBattleData data)
+        {
+            var bosses = GetOptionalDatasDic<sre_boss_data>(row => row.sre_boss_id);
+            var quests = GetOptionalDatasDic<sre_quest_difficulty_data>(row => row.wave_group_id);
+            data.SreEffects = GetOptionalDatasDic<sre_effect>(row => row.effect_id);
+            var units = GetOptionalDatas<sre_effective_unit>().ToLookup(row => row.sre_boss_id);
+            var effects = GetOptionalDatas<sre_battle_bonus_effect>().ToLookup(row => row.enemy_id);
+            var main = GetOptionalDatasDic<miroku_boss_data>(row => row.sre_boss_id);
+            var modes = GetOptionalDatasDic<miroku_special_battle>(row => row.wave_group_id);
+            foreach (var wave in GetOptionalDatas<sre_wave_group_data>())
+            {
+                if (quests.TryGetValue(wave.wave_group_id, out var quest)
+                    && bosses.TryGetValue(quest.sre_boss_id, out var boss))
+                {
+                    var stage = CreateStage(eBattleCategory.LEGION_BATTLE_SUB, eSystemId.STORY_RAID_EVENT,
+                        wave.wave_group_id, boss.limit_time);
+                    stage.EffectiveUnits = units[quest.sre_boss_id].ToDictionary(row => row.unit_id);
+                    // Only bonus actors are implicit. A second real boss remains a user selection.
+                    stage.BurstEnemyIds = new[] { wave.enemy_id_2, wave.enemy_id_3, wave.enemy_id_4, wave.enemy_id_5 }
+                        .Where(id => id != 0 && effects.Contains(id)).Distinct().ToArray();
+                    stage.BurstEffects = stage.BurstEnemyIds.SelectMany(id => effects[id])
+                        .ToDictionary(effect => effect.sre_battle_effect_id);
+                    data.Stages.Add(wave.enemy_id_1, stage);
+                }
+                else if (modes.TryGetValue(wave.wave_group_id, out var mode)
+                    && main.TryGetValue(mode.sre_boss_id, out var miroku))
+                {
+                    var stage = CreateStage(eBattleCategory.MIROKU_BATTLE, eSystemId.STORY_RAID_EVENT,
+                        wave.wave_group_id, miroku.limit_time);
+                    stage.Miroku = mode;
+                    data.Stages.Add(wave.enemy_id_1, stage);
+                }
+            }
+            AddEventEnemies<sre_enemy_parameter>(data);
         }
 
         private void ReadInvasion(EventBattleData data)
