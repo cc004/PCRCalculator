@@ -14,6 +14,11 @@ static void Check(bool ok, string label)
 Check((int)UnitCtrl.ActionState.UNION_BURST == 2 && (int)UnitCtrl.ActionState.SUMMON == 6 &&
       (int)UnitCtrl.ActionState.DIE == 7 && (int)UnitCtrl.ActionState.GAME_START == 8, "battle action IDs");
 Check(BattleDefine.MAX_DAMAGE == 9_999_999d, "damage limit");
+{
+    var color = new Skill().BlackoutColor;
+    Check(color.r == 0f && color.g == 0f && color.b == 0f && BitConverter.SingleToInt32Bits(color.a) == 0x3F75F5F6,
+        "skill uses the default blackout color with the client alpha bits");
+}
 string Describe(UnitCtrl.ActionState state) =>
     new PCRCaculator.Guild.UnitStateChangeData(0, UnitCtrl.ActionState.IDLE, state).GetMainDescribe();
 Check(Describe(UnitCtrl.ActionState.DAMAGE) == "切换到无法行动状态" && Describe(UnitCtrl.ActionState.SUMMON) == "切换到召唤状态" &&
