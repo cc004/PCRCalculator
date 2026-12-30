@@ -10696,7 +10696,7 @@ this.updateCurColor();
                 _damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK ||
                 _damageData.ActionType == eActionType.ATTACK_FIELD ||
                 _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
-            if (battleManager.isReleaseSlipDamageLogBarrier ? logTarget && !_damageData.IgnoreLogBarrier : usesSegmentSnapshot)
+            if (logTarget && !_damageData.IgnoreLogBarrier)
             {
                 DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
 #if DONT_USE_EX
