@@ -94,6 +94,16 @@ static class AutoRevivalCheck
             Expect(!waiting.MoveNext() && !walking.IsAutoRevivalSkillExecuting && !walking.IsUnbeatableForAutoRevival,
                 "death releases both flags while waiting for charge");
 
+            var changing = Body();
+            changing.unitActionController.ModeChanging = true;
+            var closing = (IEnumerator)typeof(BattleManager).GetMethod("waitForModeChangeAndSetIdleOnly", Hidden)!
+                .Invoke(battle, new object[] { new List<UnitCtrl> { changing } })!;
+            Expect(closing.MoveNext() && !changing.IdleOnly, "defer idle-only while changing mode");
+            changing.MotionPrefix = 1;
+            Expect(closing.MoveNext() && changing.IdleOnly, "request idle while transformed, keep waiting for reversion");
+            changing.IsDead = true;
+            Expect(!closing.MoveNext(), "death ends the wave-end wait");
+
             var damage = typeof(UnitCtrl).GetMethod("updateDamage", Hidden)!;
             foreach (var (state, paused) in new[]
             {
