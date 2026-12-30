@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
+using Evolution = Elements.SkillDefine.eSkillEvolutionType;
 
 
 static void Check(bool ok, string label)
@@ -63,9 +64,95 @@ Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "sta
 baseData.realhp = 99_999_999;
 var enemyParameter = new MasterEnemyParameter.EnemyParameter(hp: 5_000_000_000L);
 Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
+{
+    var original = MainManager.Instance;
+    var path = Path.GetTempFileName();
+    try
+    {
+        var main = MainManager.Instance = new MainManager();
+        using var db = new SQLite4Unity3d.SQLiteConnection(path);
+        db.Execute("CREATE TABLE connect_rank_bonus (bonus_level INTEGER, bonus_number INTEGER, bonus_type INTEGER, value_1 INTEGER, value_2 INTEGER)");
+        db.Execute("INSERT INTO connect_rank_bonus VALUES (3,1,2,2,4), (1,1,2,9007199254740993,4294967299), (0,1,2,99,99)");
+        main.ConnectRankBonusList.AddRange(db.Table<connect_rank_bonus>().ToArray());
+        var data = new ConnectRankTempData();
+        const ConnectRankDefine.eBonusType type = ConnectRankDefine.eBonusType.TRANSCEND_DAMAGE;
+        var first = data.CreateRankBonusDictionary(1)[type];
+        var last = data.CreateRankBonusDictionary(3)[type];
+        Check(last.PrimaryValue == 9_007_199_254_740_995L && last.SecondaryValue == 4_294_967_303L &&
+            last.MaxBonusLevel == 3, "rank bonus SQLite columns accumulate as Int64");
+        Check(first.PrimaryValue == 9_007_199_254_740_993L && data.CreateRankBonusDictionary(2)[type].MaxBonusLevel == 1,
+            "adding a higher bonus does not mutate a cached lower level");
+
+        main.ConnectRankBoostDic[401] = new() { coefficient = 50 };
+        main.ConnectRankChartDic[3] = new() { bonus_level = 3 };
+        var member = new Elements.UnitData(100101, default, 1, 1, 1, 1, 1, default,
+            new(), new(), new(), new(), 0, 0) { ConnectRank = 3 };
+        var party = new PartyEnhanceParameter(new() { member }, data, 401);
+        var partyBonus = party.TranscendDamageParameterList.Single();
+        Check(partyBonus.TranscendDamageRate == 13_510_798_882_111_492L && partyBonus.TranscendDamageLimit == 6_442_450_954L,
+            "party scaling multiplies Int64 before signed division by 100");
+        main.ConnectRankBonusList.Clear();
+        data.ClearCache();
+        Check(data.CreateRankBonusDictionary(3).Count == 0, "data reload invalidates rank bonus snapshots");
+    }
+    finally
+    {
+        MainManager.Instance = original;
+        File.Delete(path);
+    }
+}
+
 var talent = new TalentLevelInfo();
 talent.SetTotalPoint(5_000_000_001L);
 Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits");
+
+{
+    var original = MainManager.Instance;
+    try
+    {
+        var main = MainManager.Instance = new MainManager();
+        var ranks = new ConnectRankTempData();
+        const AttackActionBase.eAttackType physical = AttackActionBase.eAttackType.PHYSICAL;
+        const AttackActionBase.eAttackType magic = AttackActionBase.eAttackType.MAGIC;
+        main.ConnectRankChartDic[0] = new() { bonus_level = 5 };
+        main.ConnectRankChartDic[-1] = new() { bonus_level = 7 };
+        Check(ranks.GetConnectRankBonusLevel(0) == 0 && ranks.GetConnectRankBonusLevel(-1) == 7,
+            "only rank zero bypasses the bonus chart");
+        main.ConnectRankStatusDic[1] = new()
+        {
+            new() { rank_from = 3, rank_to = 5, param_type_1 = 2, value_1 = 4,
+                param_type_2 = 3, value_2 = -1, param_type_3 = 4, value_3 = 0 },
+            new() { rank_from = 1, rank_to = 2, param_type_1 = 2, value_1 = int.MaxValue }
+        };
+        Check(ranks.CreateRankStatusDictionary(1, -1, physical).Count == 0 &&
+            ranks.CreateRankStatusDictionary(1, 0, physical).Single().Value == 0,
+            "only rank zero inherits the first rank's keys");
+        var last = ranks.CreateRankStatusDictionary(1, 5, physical);
+        var first = ranks.CreateRankStatusDictionary(1, 2, physical);
+        Check(last[eParamType.ATK] == 4_294_967_306L && first[eParamType.ATK] == 4_294_967_294L &&
+            ranks.CreateRankStatusDictionary(1, 3, magic)[eParamType.MAGIC_ATK] == 4_294_967_298L,
+            "segment snapshots preserve widened products and separate attack types");
+        var diff = ranks.CreateRankStatusDiffDictionary(1, 2, 3, physical);
+        Check(diff[eParamType.DEF] == (0L, -1L) && diff[eParamType.MAGIC_DEF] == (0L, 0L) &&
+            ranks.CreateRankStatusDiffDictionary(1, 3, 2, physical).Count == 0,
+            "new keys are unconditional and removed keys are not visited");
+
+        main.ConnectRankStatusDic[2] = new()
+        {
+            new() { rank_from = 1, rank_to = int.MaxValue, param_type_1 = 1, value_1 = int.MaxValue,
+                param_type_2 = 1, value_2 = int.MaxValue, param_type_3 = 1, value_3 = int.MaxValue }
+        };
+        const int rankBoundary = 1_431_655_766;
+        var wrapped = ranks.CreateRankStatusDiffDictionary(2, rankBoundary, rankBoundary + 1, physical);
+        Check(wrapped[eParamType.HP] == (long.MaxValue - 1, -9_223_372_030_412_324_869L) &&
+            ranks.CreateRankStatusDiffDictionary(2, rankBoundary + 1, rankBoundary, physical).Count == 0,
+            "compare the signed Int64 difference after wraparound");
+    }
+    finally
+    {
+        MainManager.Instance = original;
+    }
+}
 
 var panelUnit = new UnitCtrl();
 long cap(long value, long buff)
@@ -138,10 +225,10 @@ unique.bonuses = new[]
 Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
 Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
 var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
-    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int, bool>>();
 var uniqueSum = new[] { .01d };
 addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
-    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2, false);
 Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
 var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
 {
@@ -162,6 +249,12 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
     };
     Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
         "combine both unique slots before rounding");
+    fractionalUnique[0].baseData.specialization = new() { hp = 10 };
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId][0].baseData.specialization = new() { hp = 30 };
+    wearer.uniqueEqPlus = wearer.uniqueEq2Plus = true;
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 111,
+        "only slot one contributes specialization");
+    fractionalUnique[0].baseData.specialization = null;
     wearer = new PCRCaculator.UnitData { unitId = 100101, rank = 1, equipLevel = new[] { 0, -1, -1, -1, -1, -1 } };
     equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
     equipmentManager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
@@ -242,6 +335,45 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
             "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
         CheckSlot(102, 107);
+        Execute("CREATE TABLE ex_unique_equipment_1 (equipment_id INTEGER, hp INTEGER, def INTEGER, " +
+                "penetration INTEGER, magic_penetration INTEGER)",
+            "INSERT INTO ex_unique_equipment_1 VALUES (1, 16777217, 23, 41, 45)");
+        var special = getSlot(1)[100101];
+        db.CloseDB();
+        var reloaded = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(special))!;
+        foreach (var rows in new[] { special, reloaded })
+        {
+            var values = new double[17];
+            addUnique(values, rows, 6, true);
+            Check(values[0] == 16_777_217d && values[2] == 124d, "specialization adds Int32 after growth ceil");
+            Check(values[11] == 41d && values[12] == 45d, "specialized penetration column names");
+            Check(rows.CalcUniqueValue(6).Def == 101, "no specialization or old level bonus on normal equipment");
+        }
+        var savedManager = MainManager.Instance;
+        try
+        {
+            var main = MainManager.Instance = new MainManager();
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 4, value_1 = 10 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 1, value_1 = 20 });
+            var ranks = new ConnectRankTempData();
+            main.UnitExEquips[100101] = new Dictionary<int, ex_equipment_data>[] { new() { [1] = new() } };
+            main.UniqueEquipment2DataDic[100101] = special;
+            var ordinary = ranks.CreateRankBonusDictionaryForUnit(100101, 1);
+            Check(ordinary.Values.Single().PrimaryValue == 20, "EX gear and slot two do not unlock slot one");
+            main.UnitExEquips.Clear();
+            main.UniqueEquipment2DataDic.Clear();
+            main.UniqueEquipmentDataDic[100101] = reloaded;
+            Check(ranks.CreateRankBonusDictionaryForUnit(100101, 1).Count == 2,
+                "only the first unique equipment's specialization unlocks rank bonus 4");
+            Check(ranks.CreateRankBonusDictionaryForUnit(100102, 1).Count == 1,
+                "a different unit does not inherit the release flag");
+        }
+        finally
+        {
+            MainManager.Instance = savedManager;
+        }
+        Execute("DROP TABLE ex_unique_equipment_1");
         normalRates[1] = new() { equipment_id = 1, def = 1 };
         CheckSlot(104, 105);
         normalRates.Clear();
@@ -252,6 +384,20 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         CheckSlot(104, 105);
         normalRates.Clear();
         CheckSlot(100, 100);
+
+        Execute("CREATE TABLE skill_data (skill_id INTEGER, skill_cast_time REAL, boss_ub_cool_time REAL, action_11 INTEGER, depend_action_11 INTEGER)",
+            "INSERT INTO skill_data VALUES (3127001, 1.0000000000000002, 5.55, 17, 12)");
+        var loaded = typeof(SQLData).GetMethod("GetSkillDataDic", hidden)!
+            .CreateDelegate<Func<Dictionary<int, PCRCaculator.SkillData>>>(db)()[3127001];
+        db.CloseDB();
+        var cachedSkill = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SkillData>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(loaded))!;
+        foreach (var row in new[] { loaded, cachedSkill, new PCRCaculator.SkillData(loaded.ToString()) })
+        {
+            Check(row.casttime == Math.BitIncrement(1d) && row.boss_ub_cool_time == 5.55d,
+                "skill data keeps both SQLite REAL times before skill registration");
+            Check(row.skillactions[10] == 17 && row.dependactions[10] == 12, "times do not shift action slots");
+        }
     }
     finally
     {
@@ -456,6 +602,22 @@ Check(statOwner.MoveSpeedOrMin == 0f, "stationary unit floors at zero");
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
 Check(statOwner.MoveSpeedOrMin == 90f, "stationary unit retains positive buff");
 
+var specialized = new PCRCaculator.UnitSkillData
+{
+    skill_1 = 1061002, skill_1_ev = 1061012, skill_1_rev = 1061022,
+    SPskill_1 = 1061101, SPskill_1_ev = 1061111, SPskill_1_rev = 1061121, SPskill_2 = 1061102
+};
+var skillOwner = new PCRCaculator.UnitData { uniqueEqLv = 1, uniqueEqPlus = true, skillLevel = new[] { 1, 100, 100, 1 } };
+var listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061022 && listed[4] == 1061121 && listed[5] == 1061102, "specialized first skill and matching SP");
+skillOwner.uniqueEqPlus = false;
+listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061012 && listed[4] == 1061111, "first skill and SP evolve without specialization");
+specialized.SPskill_1 = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061111, "select the evolved SP before filtering empty base IDs");
+skillOwner.skillLevel[1] = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061102, "a locked main skill does not activate the evolved SP");
+
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
 Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
@@ -468,6 +630,30 @@ const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic | Bi
 typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, new BattleManager { skipping = true });
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
 var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
+{
+    var role = new TeamEnhanceParameter();
+    role.roleBuffParameter[1] = new() { [eRoleParamType.DAMAGE_UP_PERCENT] = 125 };
+    var locks = MasterContentReleaseData.LockContentList;
+    try
+    {
+        foreach (bool locked in new[] { false, true })
+        {
+            MasterContentReleaseData.LockContentList = locked ? new() { 999010 } : new() { 999009 };
+            foreach (int atkType in new[] { 1, 2 })
+            {
+                var owner = new UnitCtrl { RoleId = 1 };
+                typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(owner, new BattleManager());
+                typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(owner, atkType);
+                typeof(UnitCtrl).GetMethod("setRoleEnhance", members)!.Invoke(owner, new object[] { role });
+                typeof(UnitCtrl).GetMethod("applyRoleEnhance", members)!.Invoke(owner, new object[] { true });
+                Check(owner.AdditionalWholeDamageUpPermyriad == (locked ? 0 : 125), "role mixed damage lock");
+                Check(owner.PhysicalDamageUpPercentOrMin == (locked && atkType == 2 ? 100d : 101.25d) &&
+                    owner.MagicDamageUpPercentOrMin == (locked && atkType == 1 ? 100d : 101.25d), "role damage targets");
+            }
+        }
+    }
+    finally { MasterContentReleaseData.LockContentList = locks; }
+}
 {
     var key = eParamType.PHYSICAL_PENETRATE;
     const long nodeSum = (long)int.MaxValue + 1;
@@ -707,6 +893,7 @@ try
 }
 finally { File.Delete(file); }
 
+ConversionCheck.Run();
 EnhancementExpansionCheck.Run();
 RequestEnhancementCheck.Run();
 {
@@ -804,7 +991,7 @@ RequestEnhancementCheck.Run();
         settings.exDivisionFixed = useEx;
         var scenario = $"{summonType} rank={rank} stars={stars} inherit={inherit} useEx={useEx}";
         var input = new PCRCaculator.UnitData(425801, 150, stars, rank);
-        var summonData = TempData.CreateSummonUnitParameter(input, inherit, false).UniqueData;
+        var summonData = TempData.CreateSummonUnitParameter(input, inherit, Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         bool hasEx = inherit && rank == 7;
         Check(summonData.ExSkill.Count == (hasEx ? 1 : 0), $"EX slots: {scenario}");
         if (hasEx)
@@ -836,7 +1023,7 @@ RequestEnhancementCheck.Run();
     }
 
     manager.UnitRarityDic[425801].skillData.EXskill_ev = 0;
-    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, false)
+    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, Evolution.NORMAL, Evolution.NORMAL)
         .UniqueData.ExSkill.Count == 0, "no placeholder for a missing summon EX");
 
     var summonSkills = manager.UnitRarityDic[425801].skillData;
@@ -848,7 +1035,8 @@ RequestEnhancementCheck.Run();
     {
         // An equipped item alone does not determine the owner's active skill.
         var input = new PCRCaculator.UnitData(425801, 150, 5, 7) { uniqueEqLv = evolved ? 0 : 1 };
-        var skills = TempData.CreateSummonUnitParameter(input, true, evolved).UniqueData;
+        var skills = TempData.CreateSummonUnitParameter(input, true,
+            evolved ? Evolution.EVOLUTION : Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         Check(skills.MainSkill.Single().SkillId == (evolved ? 14 : 13) && skills.MainSkill[0].SkillLevel == 150,
             "summons keep only the selected first skill");
         var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON };
@@ -863,14 +1051,27 @@ RequestEnhancementCheck.Run();
     summonSkills.skill_2 = 15;
     summonSkills.skill_2_ev = 16;
     var lowRank = new PCRCaculator.UnitData(425801, 150, 5, 3) { uniqueEq2Lv = 1 };
-    var selected = TempData.CreateSummonUnitParameter(lowRank, false, true).UniqueData.MainSkill;
+    var selected = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.EVOLUTION, Evolution.NORMAL).UniqueData.MainSkill;
     Check(selected.Select(skill => (skill.SkillId, skill.SkillLevel)).SequenceEqual(new[] { (14, 150), (15, 0) }),
         "substitute the first skill before filtering empty slots, keep the second base skill locked");
-    var second = TempData.CreateSummonUnitParameter(lowRank, false, false).UniqueData.MainSkill.Single();
+    var second = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single();
     Check(second.SkillId == 15 && second.SkillLevel == 0, "empty first slot does not move the second unlock rank");
 
+    summonSkills.skill_1_rev = 17;
+    summonSkills.skill_2_rev = 18;
+    var mixed = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.EVOLUTION);
+    Check(mixed.UniqueData.MainSkill.Select(s => (s.SkillId, s.SkillLevel)).SequenceEqual(new[] { (17, 150), (16, 0) }),
+        "summon inherits the owner's two evolution types independently before rank gating");
+    summonSkills.skill_1_rev = 0;
+    var revolved = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.REVOLUTION);
+    Check(revolved.UniqueData.MainSkill.Single().SkillId == 18,
+        "missing revolution falls back to the original slot, never its evolution");
+    summonSkills.skill_2_rev = 0;
+    Check(TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.REVOLUTION)
+        .UniqueData.MainSkill.Single().SkillId == 15, "missing second revolution keeps its nonzero base skill");
+
     manager.databaseCache.unlockSkillRanks[202] = 3;
-    Check(TempData.CreateSummonUnitParameter(lowRank, true, false).UniqueData.MainSkill.Single().SkillLevel == 150,
+    Check(TempData.CreateSummonUnitParameter(lowRank, true, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single().SkillLevel == 150,
         "use the unlock rank of the original slot from the master table");
     manager.databaseCache.unlockSkillRanks[202] = 4;
 

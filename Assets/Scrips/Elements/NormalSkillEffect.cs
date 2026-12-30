@@ -29,6 +29,8 @@ namespace Elements
         public int FireActionId = -1;
         public int TargetMotionIndex;
         public eEffectBehavior EffectBehavior;
+        [JsonIgnore]
+        public bool IgnoreUbSkip { get; set; }
         public eEffectTarget EffectTarget;
         public eTargetBone TargetBone;
         public eEffectTarget FireArmEndTarget = eEffectTarget.ALL_TARGET;

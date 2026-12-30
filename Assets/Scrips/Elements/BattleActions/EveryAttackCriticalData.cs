@@ -1,42 +1,32 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using UnityEngine;
-using PCRCaculator;
-using Elements.Battle;
 
 namespace Elements
 {
-
-    public class EveryAttackCriticalData 
+    public class EveryAttackCriticalData
     {
-        public float Timer; 
+        public float Timer;
         public eStateIconType IconType { get; set; }
         public bool Enable { get; set; }
 
-        public void StartTimer(UnitCtrl _owner) 
-        { 
-            var enumerator = updateTimer(_owner);
-            if (_owner != null && enumerator != null)
-            {
-                _owner.AppendCoroutine(enumerator, ePauseType.SYSTEM);
-            }
+        public void StartTimer(UnitCtrl _owner)
+        {
+            _owner.AppendCoroutine(updateTimer(_owner), ePauseType.SYSTEM);
         }
 
-        private IEnumerator updateTimer(UnitCtrl _owner) 
-        { 
-            while (Enable && Timer > 0f)
+        private IEnumerator updateTimer(UnitCtrl _owner)
+        {
+            while (Enable)
             {
-                Timer -= _owner != null ? _owner.DeltaTimeForPause : BattleManager.DeltaTime_60fps;
+                if (_owner.IdleOnly || _owner.IsDead || Timer <= 0f)
+                {
+                    Timer = 0f;
+                    Enable = false;
+                    _owner.OnChangeState?.Invoke(_owner, IconType, false);
+                    yield break;
+                }
+                Timer -= _owner.DeltaTimeForPause;
                 yield return null;
             }
-            Timer = 0f;
-            Enable = false;
-            _owner?.OnChangeState?.Invoke(_owner, IconType, false);
         }
-
     }
-
-
 }

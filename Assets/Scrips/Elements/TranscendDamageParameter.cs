@@ -69,6 +69,8 @@ namespace Elements
         private readonly List<TranscendDamageCalcurateParameter> transcendDamageParameters =
             new List<TranscendDamageCalcurateParameter>();
 
+        public void Reset() => transcendDamageParameters.Clear();
+
         public void AddParameter(TranscendDamageParameter _parameter)
         {
             foreach (var entry in transcendDamageParameters)

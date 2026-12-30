@@ -82,6 +82,11 @@ namespace PCRCaculator
         public UnitRankData rankData;
         public UnitDetailData detailData;
         public UnitSkillData skillData;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public UnitSkillData conversionSkillData;
+
+        internal UnitSkillData GetSkillData(int rarity)
+            => rarity >= 6 && conversionSkillData != null ? conversionSkillData : skillData;
 
         public SQL.unlock_rarity_6[] unlockRarity6;
 
@@ -160,7 +165,7 @@ namespace PCRCaculator
                 MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
             if (unitId <= 200000 && unit.uniqueEq2Lv >= 0)
                 MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(unit.unitId, out second);
-            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
+            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv, unit.uniqueEqPlus);
         }
 
         public UnitRarityData() { }
@@ -397,7 +402,16 @@ namespace PCRCaculator
         }
         public int[] GetSkillList(UnitData a)
         {
-            return skillData.GetSkillList(a);
+            var data = GetSkillData(a?.rarity ?? 0);
+            var skills = data.GetSkillList(a);
+            if (data == conversionSkillData)
+            {
+                skills[0] = data.UB_ev;
+                skills[1] = a.uniqueEqPlus ? data.skill_1_rev : data.skill_1_ev;
+                skills[2] = a.uniqueEq2Lv >= 0 ? data.skill_2_ev : data.skill_2;
+                skills[3] = data.EXskill_ev;
+            }
+            return skills;
         }
         public int[] GetFullSkillList()
         {
@@ -442,14 +456,14 @@ namespace PCRCaculator
         public BaseData GetBattleValuesApplyedEX(UnitData a, bool jjc_otherside = false)
         {
             var panel = GetBaseData(a, false, jjc_otherside);
-            return panel + GetEXSkillBonus(a, skillData.GetSkillList(a)[3], panel, jjc_otherside);
+            return panel + GetEXSkillBonus(a, GetSkillList(a)[3], panel, jjc_otherside);
         }
 
         public BaseData GetEXSkillValue(UnitData a, bool jjc_otherside = false)
-            => GetEXSkillBonus(a, skillData.GetSkillList(a)[3], null, jjc_otherside);
+            => GetEXSkillBonus(a, GetSkillList(a)[3], null, jjc_otherside);
 
         public BaseData GetEXSkillValueNoEv(UnitData a, bool jjc_otherside = false)
-            => GetEXSkillBonus(a, skillData.EXskill, null, jjc_otherside);
+            => GetEXSkillBonus(a, GetSkillData(a.rarity).EXskill, null, jjc_otherside);
 
         private BaseData GetEXSkillBonus(UnitData unit, int skillId, BaseData panel, bool otherSide)
         {
@@ -483,6 +497,7 @@ namespace PCRCaculator
             unitName = other.unitName;
             detailData = other.detailData;
             skillData = other.skillData;
+            conversionSkillData = other.conversionSkillData;
             while (rankData.datas.Count < other.rankData.datas.Count)
             {
                 rankData.datas.Add(new double[17]);
@@ -770,8 +785,7 @@ namespace PCRCaculator
                 && MainManager.Instance.JudgeWeatherAllowUniqueEq(unitId)
                 && uniqueEqLv > 0
                 && MainManager.Instance.UnitRarityDic.TryGetValue(unitId, out var unitRarityData)
-                && unitRarityData.skillData != null
-                && unitRarityData.skillData.skill_1_rev > 0;
+                && unitRarityData.GetSkillData(rarity)?.skill_1_rev > 0;
         }
 
         /*
@@ -1425,25 +1439,31 @@ namespace PCRCaculator
 
             if (rarity >= 5) { skills[3] = EXskill_ev; }
             if (rarity == 6 && UB_ev != 0) { skills[0] = UB_ev; }
-            if (isUnitEquipPlus)
+            if (isUnitEquipPlus && skill_1_rev != 0)
             {
-                skills[1] = skill_1_ev == 0 ? skills[1] : skill_1_ev;
+                skills[1] = skill_1_rev;
             }
             else if (isUnitEquip)
             {
                 skills[1] = skill_1_ev == 0 ? skills[1] : skill_1_ev;
             }
-            if (isUnitEquip2Plus)
-            {
-                skills[2] = skill_2_ev == 0 ? skills[2] : skill_2_ev;
-            }
-            else if (isUnitEquip2)
+            if (isUnitEquip2)
             {
                 skills[2] = skill_2_ev == 0 ? skills[2] : skill_2_ev;
             }
 
-            if (SPskill_1 > 0) skills.Add(SPskill_1);
-            if (SPskill_2 > 0) skills.Add(SPskill_2);
+            int sp1 = SPskill_1;
+            if (SPskill_1_rev != 0 && skill_1_rev != 0 && isUnitEquipPlus && unitData.skillLevel[1] != 0)
+                sp1 = SPskill_1_rev;
+            else if (SPskill_1_ev != 0 && skill_1_ev != 0 && isUnitEquip && unitData.skillLevel[1] != 0)
+                sp1 = SPskill_1_ev;
+            int sp2 = SPskill_2;
+            if (SPskill_2_rev != 0 && skill_2_rev != 0 && isUnitEquip2Plus && unitData.skillLevel[2] != 0)
+                sp2 = SPskill_2_rev;
+            else if (SPskill_2_ev != 0 && skill_2_ev != 0 && isUnitEquip2 && unitData.skillLevel[2] != 0)
+                sp2 = SPskill_2_ev;
+            if (sp1 > 0) skills.Add(sp1);
+            if (sp2 > 0) skills.Add(sp2);
 
             return skills.ToArray();
         }
@@ -1467,7 +1487,9 @@ namespace PCRCaculator
         public string name = "空技能";
         public int type;
         public int areawidth;
-        public float casttime;
+        public double casttime;
+        [JsonRequired] // 旧缓存缺少冷却时间，需要从技能表重建。
+        public double boss_ub_cool_time;
         public int[] skillactions = new int[20] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };//长度为20
         public int[] dependactions = new int[20] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };//长度为20
         public string describes = "";
@@ -1485,17 +1507,20 @@ namespace PCRCaculator
         /// <param name="ty"></param>
         /// <param name="area"></param>
         /// <param name="time"></param>
+        /// <param name="bossUbCoolTime">Boss UB 冷却秒数</param>
         /// <param name="actions">长度为20</param>
         /// <param name="deactions">长度为20</param>
         /// <param name="des"></param>
         /// <param name="ir">图标</param>
-        public SkillData(int id, string name, int ty, int area, float time, int[] actions, int[] deactions, string des, int ir)
+        public SkillData(int id, string name, int ty, int area, double time, double bossUbCoolTime,
+            int[] actions, int[] deactions, string des, int ir)
         {
             skillid = id;
             this.name = name;
             type = ty;
             areawidth = area;
             casttime = time;
+            boss_ub_cool_time = bossUbCoolTime;
             skillactions = actions;
             dependactions = deactions;
             describes = des;
@@ -1508,7 +1533,8 @@ namespace PCRCaculator
             name = data0[1];
             type = int.Parse(data0[2]);
             areawidth = int.Parse(data0[3]);
-            casttime = float.Parse(data0[4]);
+            casttime = double.Parse(data0[4]);
+            boss_ub_cool_time = data0.Length > 9 ? double.Parse(data0[9]) : 0d;
             skillactions = JsonConvert.DeserializeObject<int[]>(data0[5]);
             dependactions = JsonConvert.DeserializeObject<int[]>(data0[6]);
             describes = data0[7];
@@ -1558,13 +1584,13 @@ namespace PCRCaculator
 
         public override string ToString()
         {
-            string[] da = new string[9]
+            string[] da = new string[10]
             {
             skillid+"",name,
             type+"",areawidth+"",
-            casttime+"",JsonConvert.SerializeObject(skillactions),
+            casttime.ToString("R"),JsonConvert.SerializeObject(skillactions),
             JsonConvert.SerializeObject(dependactions),describes,
-            icon+""
+            icon+"",boss_ub_cool_time.ToString("R")
             };
             return string.Join("@", da);
         }

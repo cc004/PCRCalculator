@@ -62,6 +62,7 @@ namespace Elements
             {
                 if (_oneToZero)
                 {
+                    battleManager.QueueUpdateSkillTarget();
                     switch (_targetAttackType)
                     {
                         case eTargetAttackType.PHYSICAL:
