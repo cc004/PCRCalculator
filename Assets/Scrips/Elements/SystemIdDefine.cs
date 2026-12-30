@@ -489,10 +489,15 @@
       VERY_HARD = 13, // 0x0000000D
       UNIQUE_EQUIP = 18, // 0x00000012
       HIGH_RARITY_EQUIP = 19, // 0x00000013
+      DUNGEON = 31,
+      SECRET_DUNGEON = 32,
+      HUNT = 41,
       HATSUNE_NORMAL = 100, // 0x00000064
       HATSUNE_HARD = 200, // 0x000000C8
+      SEVEN = 300,
       RUPEE = 21001, // 0x00005209
       EXP = 21002, // 0x0000520A
+      NEMESIS = 30000,
     }
 
     public enum eMissionConditionType
