@@ -212,6 +212,30 @@ SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 IdleOnlyUnionBurstCheck.Run();
 
+foreach (int type in new[] { 1, 2 })
+{
+    var owner = new UnitCtrl { PlayingNoCutinMotion = true };
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(owner, new BattleManager());
+    var part = new BasePartsData { Owner = owner };
+    int Count() => type == 1 ? part.AbnormalResistIdSetCount : part.DebuffResistIdSetCount;
+    var action = (ChangeResistIdAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ChangeResistIdAction));
+    action.ActionDetail1 = type;
+    action.Value = new();
+    var resistTimer = typeof(ChangeResistIdAction).GetMethod("updateResistId", hidden)!
+        .CreateDelegate<Func<BasePartsData, int, System.Collections.IEnumerator>>(action);
+    action.Value[eValueNumber.VALUE_1] = (double)BattleManager.DeltaTime_60fps + 1e-10;
+    var shortTimer = resistTimer(part, Count());
+    Check(shortTimer.MoveNext() && !shortTimer.MoveNext() && Count() == 1, "resist duration uses float");
+
+    action.Value[eValueNumber.VALUE_1] = 30;
+    var stale = resistTimer(part, 0);
+    var active = resistTimer(part, Count());
+    Check(stale.MoveNext() && active.MoveNext() && active.MoveNext(), "resist active before idle");
+    owner.IdleOnly = true;
+    Check(!stale.MoveNext() && Count() == 1, "old timer must not overwrite newer resistance");
+    Check(!active.MoveNext() && Count() == 2, "idle restores battle start resistance");
+}
+
 lists[UnitCtrl.eAbnormalState.SLOW].Add(2);
 lists[UnitCtrl.eAbnormalState.HASTE].Add(3);
 lists[UnitCtrl.eAbnormalState.HASTE_OVERLAP].Add(4);
