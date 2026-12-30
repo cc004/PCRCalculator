@@ -266,14 +266,15 @@ namespace PCRCaculator.Guild
         }
         private const int SpecialBossPrefixDivisor = 10000000;
         public int BossType => selectedBossEnemyids[0] / 100000000;
-        public bool IsGuildBoss { get => BossType == 4; }
+        public bool IsGuildBoss => IsGuildBossId(selectedBossEnemyids[0]);
         public bool IsDungeonBoss { get => BossType == 5; }
         public bool IsMirageBoss { get => IsMirageBossId(selectedBossEnemyids[0]); }
-        public bool IsTalentQuestBoss { get => BossType == 8; }
+        public bool IsTalentQuestBoss => IsTalentQuestBossId(selectedBossEnemyids[0]);
         public bool IsAbyssBoss { get => BossType == 9; }
         public bool IsLabyrinthBoss { get => IsLabyrinthBossId(selectedBossEnemyids[0]); }
-        public bool IsGuildBossId(int id) => id / 100000000 == 4;
-        public bool IsTalentQuestBossId(int id) => id / 100000000 == 8;
+        private static EventBattleStage FindEventStage(int id) => MainManager.Instance?.databaseCache.EventBattles.Find(id);
+        public bool IsGuildBossId(int id) => id / 100000000 == 4 && FindEventStage(id) == null;
+        public bool IsTalentQuestBossId(int id) => id / 100000000 == 8 && FindEventStage(id) == null;
         public bool IsAbyssBossId(int id) => id / 100000000 == 9;
         public bool IsDungeonBossId(int id) => id / 100000000 == 5;
         public bool IsMirageBossId(int id)
@@ -306,6 +307,7 @@ namespace PCRCaculator.Guild
         {
             if (enemyIds == null)
                 return 0;
+            if (enemyIds.Length > 0 && FindEventStage(enemyIds[0]) is { } stage) return stage.WaveGroupId;
             return specialEnemyIds.Values
                 .FirstOrDefault(selection => selection.WaveGroupId != 0 && selection.EnemyIds.SequenceEqual(enemyIds))
                 .WaveGroupId;
@@ -1470,19 +1472,23 @@ namespace PCRCaculator.Guild
             {
                 var bossid = specialInput.text.Split(',').Select(x => int.Parse(x, NumberStyles.Any)).ToArray();
                 if (bossid.All(enemyId => TowerEnemyParameterDic.ContainsKey(enemyId)
+                    || MainManager.Instance.databaseCache.EventBattles.Enemies.ContainsKey(enemyId)
                     || EnemyDataDic.ContainsKey(enemyId)))
                 {
                     var inputEnemyDataDic = bossid.Distinct().ToDictionary(
                         enemyId => enemyId,
                         enemyId => TowerEnemyParameterDic.TryGetValue(enemyId, out var enemyData)
-                            ? enemyData : EnemyDataDic[enemyId]);
+                            ? enemyData : MainManager.Instance.databaseCache.EventBattles.Enemies.TryGetValue(enemyId, out var battleEnemy)
+                                ? battleEnemy : EnemyDataDic[enemyId]);
                     specialEnemyid = bossid;
                     WaveGroupId = GetSpecialEnemyWaveGroupId(bossid);
                     SetBossImages(specialEnemyid, inputEnemyDataDic);
                 }
                 else
                 {
-                    MainManager.Instance.WindowConfigMessage("bossID无效！", null);
+                    var message = bossid.Select(MainManager.Instance.databaseCache.EventBattles.MissingUnitMessage)
+                        .FirstOrDefault(reason => reason != null);
+                    MainManager.Instance.WindowConfigMessage(message ?? "bossID无效！", null);
                     specialEnemyid = new[] { 0 };
                     WaveGroupId = 0;
                 }
@@ -1541,6 +1547,8 @@ namespace PCRCaculator.Guild
             }
 
             group.selectedEnemyIDs = toggles_ChooseType[0].isOn ? enemyId : specialEnemyid;
+            if (group.selectedEnemyIDs?.Length > 0 && FindEventStage(group.selectedEnemyIDs[0]) is { } stage)
+                SettingData.limitTime = stage.LimitTime;
             group.isSpecialBoss = false;//!isGuildBoss;
             group.talentQuestMap = dropdowns_ChooseTalentQuestBoss[0].value;
             group.talentQuestArea = dropdowns_ChooseTalentQuestBoss[1].value;
@@ -1777,7 +1785,10 @@ namespace PCRCaculator.Guild
             bool isAbyssBoss = boss_id == -1 ? IsAbyssBoss : IsAbyssBossId(boss_id);
             bool isMirageBoss = boss_id == -1 ? IsMirageBoss : IsMirageBossId(boss_id);
 
+            var events = MainManager.Instance.databaseCache.EventBattles;
+            if (events.MissingUnitMessage(enemy_id) is string message) throw new InvalidOperationException(message);
             return SettingData.changedEnemyDataDic.TryGetValue(enemy_id, out EnemyData data) ? data :
+                   events.Enemies.TryGetValue(enemy_id, out var eventEnemy) ? eventEnemy :
                    isTalentQuestBoss ? TalentQuestEnemyParameterDic[enemy_id] :
                    isAbyssBoss ? AbyssEnemyParameterDic[enemy_id] :
                    LabyrinthEnemyParameterDic.ContainsKey(enemy_id) ? LabyrinthEnemyParameterDic[enemy_id] :
@@ -2104,7 +2115,9 @@ namespace PCRCaculator.Guild
                 if (selectedBossEnemyids[i] > 0)
                 {
                     EnemyData enemyParam = null;
-                    if (IsTalentQuestBoss && TalentQuestEnemyParameterDic != null && TalentQuestEnemyParameterDic.ContainsKey(selectedBossEnemyids[i]))
+                    if (MainManager.Instance.databaseCache.EventBattles.Enemies.TryGetValue(selectedBossEnemyids[i], out var eventEnemy))
+                        enemyParam = eventEnemy;
+                    else if (IsTalentQuestBoss && TalentQuestEnemyParameterDic != null && TalentQuestEnemyParameterDic.ContainsKey(selectedBossEnemyids[i]))
                     {
                         enemyParam = TalentQuestEnemyParameterDic[selectedBossEnemyids[i]];
                     }
@@ -2179,7 +2192,9 @@ namespace PCRCaculator.Guild
 #if UNITY_5_3_OR_NEWER
             RefreshOpeningHpEnemies(data);
 #endif
-            if (IsGuildBoss)
+            if (FindEventStage(selectedBossEnemyids[0]) is { } stage)
+                BossText.text = $"{stage.Category} {GetEnemyDataByID(selectedBossEnemyids[0]).name}";
+            else if (IsGuildBoss)
             {
                 string des = "";
                 switch (data.currentTurn)
@@ -3541,23 +3556,11 @@ namespace PCRCaculator.Guild
         /// </summary>
         public void CalcTalentFormationBonus(bool isBattle = false)
         {
-            // 如果未开启"骑士增强"功能，则直接返回
-            // if (!_IsReleasedKnightEnhance)
-            //     return;
-
-            // 创建一个字典来统计每个天赋ID的出现次数
-            Dictionary<int, int> talentCountDict = new Dictionary<int, int>();
-            // List<int> talentIds = new List<int>();
-            // 遍历当前我方编队中的所有单位
-            var unitList = SettingData.GetCurrentPlayerGroup().playerData.playrCharacters;
-            if (isBattle)
-            {
-                unitList = MyGameCtrl.Instance.tempData.playerList;
-            }
-            for (int i = 1; i <= 5; i++)
-            {
-                talentCountDict[i] = 0;
-            }
+            UnitTalentFormationBonusDictionary.Clear();
+            var talentCountDict = new Dictionary<int, int>();
+            var unitList = isBattle
+                ? MyGameCtrl.Instance.tempData.playerList
+                : SettingData.GetCurrentPlayerGroup().playerData.playrCharacters;
             if (unitList != null)
             {
                 for (int i = 0; i < unitList.Count; i++)
@@ -3584,23 +3587,15 @@ namespace PCRCaculator.Guild
                 }
             }
 
-            // 遍历统计好的天赋次数字典
             foreach (var pair in talentCountDict)
-            {
-                int talentId = pair.Key;
-                int count = pair.Value;
-
-                long bonus = 0;
-                bonus = GetTalentBonusPermyriad(talentId, count, isBattle);
-                if (UnitTalentFormationBonusDictionary != null)
-                {
-                    UnitTalentFormationBonusDictionary[talentId] = bonus;
-                }
-            }
+                UnitTalentFormationBonusDictionary[pair.Key] = GetTalentBonusPermyriad(pair.Key, pair.Value, isBattle);
         }
+
         public long GetTalentBonusPermyriad(int talentId, int count, bool isBattle = false) // present
         {
             var bossId = isBattle ? MyGameCtrl.Instance.tempData.guildEnemy[0].enemy_id : selectedBossEnemyids[0];
+            if (FindEventStage(bossId) is { } stage)
+                return stage.GetTalentBonusPermyriad(talentId, count);
             var waveGroupId = isBattle ? MyGameCtrl.Instance.tempData.waveGroupId : WaveGroupId;
             var formationData = IsTalentQuestBossId(bossId) || IsAbyssBossId(bossId) || IsMirageBossId(bossId)
                 || (waveGroupId != 0 && specialEnemyIds.Values.Any(selection => selection.WaveGroupId == waveGroupId))
@@ -3805,6 +3800,8 @@ namespace PCRCaculator.Guild
         {
             string des = "";
             var data = GetCurrentPlayerGroup();
+            if (MainManager.Instance.databaseCache.EventBattles.Find(data.selectedEnemyIDs[0]) is { } stage)
+                return $"{stage.Category} {data.selectedEnemyIDs[0]}";
             if (data.selectedEnemyIDs[0] / 100000000 == 8)
             {
                 des += data.talentQuestMap switch

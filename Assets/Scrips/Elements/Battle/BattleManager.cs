@@ -5021,6 +5021,7 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            BattleCategory = tempData.EventStage?.Category ?? eBattleCategory.ARENA;
             InitializeAbsorber(tempData);
             DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;

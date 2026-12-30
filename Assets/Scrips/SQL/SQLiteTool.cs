@@ -733,7 +733,7 @@ namespace PCRCaculator.SQL
 
     }
 
-    public sealed class SQLData : SQLiteTool
+    public sealed partial class SQLData : SQLiteTool
     {
         private Dictionary<int, List<unit_rarity>> rarityDic;
         internal Dictionary<int, int> UnlockSkillRanks { get; private set; }
@@ -1011,7 +1011,7 @@ namespace PCRCaculator.SQL
             tasks.Add(
                 DatabaseCacheContract.RunAfterSuccessAsync(
                     Task.WhenAll(dic1Task, unitSkillDataDicTask, unitAttackPatternDicTask),
-                    () => LabyrinthEnemyParameterDic = GetLabyrinthEnemyDataDic()));
+                    () => LabyrinthEnemyParameterDic = GetEventEnemyDataDic<labyrinth_enemy_parameter>()));
             tasks.Add(
                 DatabaseCacheContract.RunAfterSuccessAsync(
                     Task.WhenAll(dic1Task, unitSkillDataDicTask, unitAttackPatternDicTask),
@@ -1891,17 +1891,21 @@ namespace PCRCaculator.SQL
             }
             return dic;
         }
-        private Dictionary<int, EnemyData> GetLabyrinthEnemyDataDic()
+        private Dictionary<int, EnemyData> GetEventEnemyDataDic<T>(Dictionary<int, int> missingUnits = null) where T : labyrinth_enemy_parameter, new()
         {
             Dictionary<int, EnemyData> dic = new Dictionary<int, EnemyData>();
 
-            var list = GetOptionalDatas<labyrinth_enemy_parameter>();
+            var list = GetOptionalDatas<T>();
             if (list is not null)
             {
                 foreach (var dd in list)
                 {
-                    if (!dic1.ContainsKey(dd.unit_id))
+                    if (!dic1.ContainsKey(dd.unit_id) || !unitSkillDataDic.ContainsKey(dd.unit_id)
+                        || !unitAttackPatternDic.ContainsKey(dd.unit_id))
+                    {
+                        missingUnits?.Add(dd.enemy_id, dd.unit_id);
                         continue;
+                    }
 
                     EnemyData e = new EnemyData();
                     e.enemy_id = dd.enemy_id;
@@ -1943,8 +1947,6 @@ namespace PCRCaculator.SQL
                     detailData.comment = tp2.comment;
                     e.detailData = detailData;
                     EnemySkillData skillData = new EnemySkillData();
-
-                    if (!unitSkillDataDic.ContainsKey(e.unit_id) || !unitAttackPatternDic.ContainsKey(e.unit_id)) continue;
 
                     var skList = unitSkillDataDic[e.unit_id];
                     skillData.UB = skList.union_burst;
