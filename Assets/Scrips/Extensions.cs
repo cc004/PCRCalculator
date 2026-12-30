@@ -10,10 +10,10 @@ public static class Extensions
         => CalcEquipParameter(new double[17], rates, level, null, 0);
 
     internal static BaseData CalcEquipParameter(this double[] totals, unique_equip_enhance_rate[] first, int firstLevel,
-        unique_equip_enhance_rate[] second, int secondLevel)
+        unique_equip_enhance_rate[] second, int secondLevel, bool firstSpecialized = false)
     {
-        if (first != null) AddUniqueValues(totals, first, firstLevel);
-        if (second != null) AddUniqueValues(totals, second, secondLevel);
+        if (first != null) AddUniqueValues(totals, first, firstLevel, firstSpecialized);
+        if (second != null) AddUniqueValues(totals, second, secondLevel, false);
 
         var equipment = new BaseData();
         // 两件专武的基础值和成长都计入后，才对整套装备的属性取整。
@@ -22,7 +22,7 @@ public static class Extensions
         return equipment;
     }
 
-    private static void AddUniqueValues(double[] totals, unique_equip_enhance_rate[] rates, int level)
+    private static void AddUniqueValues(double[] totals, unique_equip_enhance_rate[] rates, int level, bool isSpecialized)
     {
         var item = rates[0].baseData;
         var normal = item.normalRate;
@@ -55,7 +55,10 @@ public static class Extensions
                 int offset = normal == null ? -1 : 0;
                 addition = Math.Ceiling(rate == null ? 0d : ConvertFloatToDouble(rate.GetFloatValue(type)) * (level + offset));
             }
-            totals[i] += baseValue + addition;
+            double value = baseValue + addition;
+            if (current != null && isSpecialized && item.specialization != null)
+                value += (double)item.specialization.GetValue(type);
+            totals[i] += value;
         }
     }
 

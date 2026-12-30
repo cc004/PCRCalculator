@@ -160,7 +160,7 @@ namespace PCRCaculator
                 MainManager.Instance.UniqueEquipmentDataDic.TryGetValue(unit.unitId, out first);
             if (unitId <= 200000 && unit.uniqueEq2Lv >= 0)
                 MainManager.Instance.UniqueEquipment2DataDic.TryGetValue(unit.unitId, out second);
-            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv);
+            return totals.CalcEquipParameter(first, unit.uniqueEqLv, second, unit.uniqueEq2Lv, unit.uniqueEqPlus);
         }
 
         public UnitRarityData() { }

@@ -881,8 +881,55 @@ namespace PCRCaculator.SQL
         public int equipment_id { get; set; }
         public int min_lv { get; set; }
     }
+    public class ex_unique_equipment_1
+    {
+        [PrimaryKey]
+        public int equipment_id { get; set; }
+        public int hp { get; set; }
+        public int atk { get; set; }
+        public int def { get; set; }
+        public int magic_str { get; set; }
+        public int magic_def { get; set; }
+        public int physical_critical { get; set; }
+        public int magic_critical { get; set; }
+        public int dodge { get; set; }
+        public int life_steal { get; set; }
+        public int wave_hp_recovery { get; set; }
+        public int wave_energy_recovery { get; set; }
+        public int penetration { get; set; }
+        public int magic_penetration { get; set; }
+        public int energy_recovery_rate { get; set; }
+        public int hp_recovery_rate { get; set; }
+        public int energy_reduce_rate { get; set; }
+        public int accuracy { get; set; }
+
+        public int GetValue(eParamType type) => type switch
+        {
+            eParamType.HP => hp,
+            eParamType.ATK => atk,
+            eParamType.DEF => def,
+            eParamType.MAGIC_ATK => magic_str,
+            eParamType.MAGIC_DEF => magic_def,
+            eParamType.PHYSICAL_CRITICAL => physical_critical,
+            eParamType.MAGIC_CRITICAL => magic_critical,
+            eParamType.DODGE => dodge,
+            eParamType.LIFE_STEAL => life_steal,
+            eParamType.WAVE_HP_RECOVERY => wave_hp_recovery,
+            eParamType.WAVE_ENERGY_RECOVERY => wave_energy_recovery,
+            eParamType.PHYSICAL_PENETRATE => penetration,
+            eParamType.MAGIC_PENETRATE => magic_penetration,
+            eParamType.ENERGY_RECOVERY_RATE => energy_recovery_rate,
+            eParamType.HP_RECOVERY_RATE => hp_recovery_rate,
+            eParamType.ENERGY_REDUCE_RATE => energy_reduce_rate,
+            eParamType.ACCURACY => accuracy,
+            _ => 0
+        };
+    }
+
     public class unique_equipment_data : DbBaseData
     {
+        [Newtonsoft.Json.JsonProperty(Required = Newtonsoft.Json.Required.AllowNull)]
+        public ex_unique_equipment_1 specialization;
         public equipment_enhance_rate normalRate;
         public unique_equipment_bonus[] bonuses;
 
