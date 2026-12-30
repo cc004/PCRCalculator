@@ -1456,7 +1456,7 @@ namespace PCRCaculator.SQL
             foreach (var dd in list)
             {
                 SkillData sk = new SkillData(dd.skill_id, dd.name, dd.skill_type,
-                    dd.skill_area_width, (float)dd.skill_cast_time, dd.GetAllActionIDs().ToArray(),
+                    dd.skill_area_width, dd.skill_cast_time, dd.boss_ub_cool_time, dd.GetAllActionIDs().ToArray(),
                     dd.GetAllDependActionIDs().ToArray(), dd.description, dd.icon_type);
                 dic.Add(sk.skillid, sk);
             }

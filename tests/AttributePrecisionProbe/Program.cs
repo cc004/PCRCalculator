@@ -296,6 +296,20 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         CheckSlot(104, 105);
         normalRates.Clear();
         CheckSlot(100, 100);
+
+        Execute("CREATE TABLE skill_data (skill_id INTEGER, skill_cast_time REAL, boss_ub_cool_time REAL, action_11 INTEGER, depend_action_11 INTEGER)",
+            "INSERT INTO skill_data VALUES (3127001, 1.0000000000000002, 5.55, 17, 12)");
+        var loaded = typeof(SQLData).GetMethod("GetSkillDataDic", hidden)!
+            .CreateDelegate<Func<Dictionary<int, PCRCaculator.SkillData>>>(db)()[3127001];
+        db.CloseDB();
+        var cachedSkill = Newtonsoft.Json.JsonConvert.DeserializeObject<PCRCaculator.SkillData>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(loaded))!;
+        foreach (var row in new[] { loaded, cachedSkill, new PCRCaculator.SkillData(loaded.ToString()) })
+        {
+            Check(row.casttime == Math.BitIncrement(1d) && row.boss_ub_cool_time == 5.55d,
+                "skill data keeps both SQLite REAL times before skill registration");
+            Check(row.skillactions[10] == 17 && row.dependactions[10] == 12, "times do not shift action slots");
+        }
     }
     finally
     {

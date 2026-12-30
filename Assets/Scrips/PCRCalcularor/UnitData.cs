@@ -1484,7 +1484,9 @@ namespace PCRCaculator
         public string name = "空技能";
         public int type;
         public int areawidth;
-        public float casttime;
+        public double casttime;
+        [JsonRequired] // 旧缓存缺少冷却时间，需要从技能表重建。
+        public double boss_ub_cool_time;
         public int[] skillactions = new int[20] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };//长度为20
         public int[] dependactions = new int[20] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };//长度为20
         public string describes = "";
@@ -1502,17 +1504,20 @@ namespace PCRCaculator
         /// <param name="ty"></param>
         /// <param name="area"></param>
         /// <param name="time"></param>
+        /// <param name="bossUbCoolTime">Boss UB 冷却秒数</param>
         /// <param name="actions">长度为20</param>
         /// <param name="deactions">长度为20</param>
         /// <param name="des"></param>
         /// <param name="ir">图标</param>
-        public SkillData(int id, string name, int ty, int area, float time, int[] actions, int[] deactions, string des, int ir)
+        public SkillData(int id, string name, int ty, int area, double time, double bossUbCoolTime,
+            int[] actions, int[] deactions, string des, int ir)
         {
             skillid = id;
             this.name = name;
             type = ty;
             areawidth = area;
             casttime = time;
+            boss_ub_cool_time = bossUbCoolTime;
             skillactions = actions;
             dependactions = deactions;
             describes = des;
@@ -1525,7 +1530,8 @@ namespace PCRCaculator
             name = data0[1];
             type = int.Parse(data0[2]);
             areawidth = int.Parse(data0[3]);
-            casttime = float.Parse(data0[4]);
+            casttime = double.Parse(data0[4]);
+            boss_ub_cool_time = data0.Length > 9 ? double.Parse(data0[9]) : 0d;
             skillactions = JsonConvert.DeserializeObject<int[]>(data0[5]);
             dependactions = JsonConvert.DeserializeObject<int[]>(data0[6]);
             describes = data0[7];
@@ -1575,13 +1581,13 @@ namespace PCRCaculator
 
         public override string ToString()
         {
-            string[] da = new string[9]
+            string[] da = new string[10]
             {
             skillid+"",name,
             type+"",areawidth+"",
-            casttime+"",JsonConvert.SerializeObject(skillactions),
+            casttime.ToString("R"),JsonConvert.SerializeObject(skillactions),
             JsonConvert.SerializeObject(dependactions),describes,
-            icon+""
+            icon+"",boss_ub_cool_time.ToString("R")
             };
             return string.Join("@", da);
         }
