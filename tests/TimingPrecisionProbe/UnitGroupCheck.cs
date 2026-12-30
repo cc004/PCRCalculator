@@ -30,6 +30,25 @@ internal static class UnitGroupCheck
             Check(action, 170301, true);
             Check(action, 100301, false);
             Check(action, 100301, false, callback: true);
+
+            main.databaseCache.charaIdentities = db.Query<chara_identity>(
+                "SELECT 180801 AS unit_id, 4 AS chara_type, 36 AS chara_type_3, 20 AS chara_type_2 " +
+                "UNION ALL SELECT 105701, 57, 0, 0").ToDictionary(row => row.unit_id);
+            if (!main.databaseCache.charaIdentities[180801].CharaTypes.SequenceEqual(new[] { 4, 20, 36 }))
+                throw new Exception("Character types must follow slot order");
+            var type = new IfContainsCharaTypeGroupAction { ActionDetail1 = 12, ActionDetail2 = 13 };
+            main.databaseCache.charaTypeGroups[13] = new() { new() { chara_type = 57 } };
+            Check(type, 170301, false);
+            foreach (var slot in new[] { 4, 20, 36 })
+            {
+                main.databaseCache.charaTypeGroups[12] = new() { new() { chara_type = slot }, new() { chara_type = 0 } };
+                Check(type, 180801, true, callback: true);
+                Check(type, 170301, false);
+                Check(type, 100301, false);
+            }
+            type.ActionDetail1 = 13;
+            Check(type, 170301, true);
+            Check(type, 180801, false);
         }
         finally
         {

@@ -800,6 +800,8 @@ namespace PCRCaculator.SQL
             public int original_unit_id { get; set; }
         }
 
+        public Dictionary<int, chara_identity> charaIdentities { get; private set; }
+        public Dictionary<int, List<reference_chara_type_group>> charaTypeGroups { get; private set; }
         public Dictionary<int, int> originalUnitIds { get; private set; }
         public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic { get; private set; }
         public Dictionary<int, TalentSkillNode> TalentSkillNodeDic { get; private set; }
@@ -1316,6 +1318,10 @@ namespace PCRCaculator.SQL
                             categories.TryGetValue(x.slot_category_3, out var val3) ? val3 : empty,
                         });
 
+                charaIdentities = GetOptionalDatasDic<chara_identity>(row => row.unit_id);
+                charaTypeGroups = GetOptionalDatas<reference_chara_type_group>()
+                    .GroupBy(row => row.group_id)
+                    .ToDictionary(g => g.Key, g => g.ToList());
                 originalUnitIds = GetOptionalDatas<UnitConversionRow>()
                     .ToDictionary(x => x.unit_id, x => x.original_unit_id);
                 extraEffectUnitGroupDic = GetOptionalDatas<extra_effect_unit_group>()

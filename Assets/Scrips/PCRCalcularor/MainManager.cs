@@ -73,6 +73,8 @@ namespace PCRCaculator
         public Battle.MasterResistVariationData resistVariationData;
             public Dictionary<int, EquipmentData> equipmentDic = new Dictionary<int, EquipmentData>();//装备类与装备id的对应字典
             public Dictionary<int, UnitRarityData> unitRarityDic = new Dictionary<int, UnitRarityData>();//角色基础数据与角色id的对应字典 
+            [JsonRequired] public Dictionary<int, chara_identity> charaIdentities = new Dictionary<int, chara_identity>();
+            [JsonRequired] public Dictionary<int, List<reference_chara_type_group>> charaTypeGroups = new Dictionary<int, List<reference_chara_type_group>>();
             [JsonRequired] public Dictionary<int, int> originalUnitIds = new Dictionary<int, int>();
             public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic = new Dictionary<int, List<extra_effect_unit_group>>();//特别角色组(技能角色存在判断)
             public Dictionary<int, UnitStoryData> unitStoryDic = new Dictionary<int, UnitStoryData>();//角色羁绊奖励列表
@@ -794,6 +796,8 @@ namespace PCRCaculator
                                 databaseCache.unitRarityDic = dbTool.Dic1 ?? databaseCache.unitRarityDic;
                                 if (dbTool.UnlockSkillRanks.Count != 0)
                                     databaseCache.unlockSkillRanks = dbTool.UnlockSkillRanks;
+                                databaseCache.charaIdentities = dbTool.charaIdentities;
+                                databaseCache.charaTypeGroups = dbTool.charaTypeGroups;
                                 databaseCache.originalUnitIds = dbTool.originalUnitIds;
                                 databaseCache.extraEffectUnitGroupDic = dbTool.extraEffectUnitGroupDic ?? databaseCache.extraEffectUnitGroupDic;
                                 if (dbTool.Pair.Item1 != null) (databaseCache.unitStoryDic, databaseCache.unitStoryEffectDic, databaseCache.unitStoryLoveDic) = dbTool.Pair;
