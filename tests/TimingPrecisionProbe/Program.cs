@@ -390,6 +390,46 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 var previousManager = BattleManager.Instance;
 try
 {
+    foreach (var icon in new[] { eStateIconType.SWORD_SEAL, eStateIconType.NONE, eStateIconType.INVALID_VALUE })
+    {
+        var ticks = new CoroutineManager();
+        ticks.Init(new());
+        var sealBattle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(sealBattle, ticks);
+        var owner = new UnitCtrl();
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(owner, sealBattle);
+        typeof(UnitCtrl).GetProperty("SealDictionary")!.SetValue(owner, new Dictionary<eStateIconType, SealData>());
+        int changes = 0, counts = 0;
+        owner.OnChangeState += (_, _, _) => changes++;
+        owner.OnChangeStateNum += (_, _, _) => counts++;
+        var seal = new SealAction { ActionDetail1 = 1, ActionDetail3 = 1 };
+        seal.Initialize();
+        seal.AppendTargetNum(owner, 0);
+        void ApplySeal(double amount, double flag) => seal.ExecAction(owner, new BasePartsData { Owner = owner },
+            0, null, new Skill(), 0, new(), new ValueDictionary
+            {
+                [eValueNumber.VALUE_1] = 4, [eValueNumber.VALUE_2] = (int)icon, [eValueNumber.VALUE_3] = 30,
+                [eValueNumber.VALUE_4] = amount, [eValueNumber.VALUE_5] = flag
+            });
+        ApplySeal(1, Math.BitDecrement(3d));
+        var data = owner.SealDictionary[icon];
+        var cancel = (SealDamageCountCancelData)data.SealCancelData;
+        cancel.OnDamage();
+        ApplySeal(1, 9);
+        Check(cancel == data.SealCancelData && data.Count == 2, "additional seals keep the damage counter");
+        cancel.OnDamage();
+        Check(data.Count == 1, "damage threshold truncates to int");
+        ApplySeal(Math.BitIncrement(-1d), Math.BitDecrement(1d));
+        Check(data.Count == 0, "passive removal advances the timer immediately");
+        Check(icon == eStateIconType.SWORD_SEAL ? changes == 2 && counts == 4 : changes == 0 && counts == 0,
+            "icon notifications are independent of seal effects");
+        ApplySeal(1, 9);
+        ApplySeal(-1, 0);
+        Check(data.Count == 1, "normal removal waits for the timer");
+        ticks._Update();
+        Check(data.Count == 0, "normal removal on the next tick");
+    }
+
     // A reused worker can arrive here after a boss occupied MAIN_POS_1.
     // Check the actual assignment and the X coordinate used by WaveStartProcess.
     var manager = new BattleManager { EnemyList = new(), HasBoss = true };
