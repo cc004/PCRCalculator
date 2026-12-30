@@ -45,7 +45,7 @@ namespace Elements
         public bool BlackoutEndWithMotion;
         public bool ForceComboDamage;
         [JsonIgnore]
-        public Color BlackoutColor = new Color32(0, 0, 0, 245);
+        public Color BlackoutColor = BattleDefine.DEFAULT_BLACK_OUT_COLOR;
         public float CutInMovieFadeStartTime = 1.9f;
         public float CutInMovieFadeDurationTime = 0.1f;
         public float CutInSkipTime;
