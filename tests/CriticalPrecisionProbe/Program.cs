@@ -568,6 +568,17 @@ void CheckStatusApplication()
     observer.OnSlipDamageForEnemy = (_, _) => notifications++;
     battle.CallTriggerSlipDamageForEnemy(unit, null);
     Check(notifications == 0, "a missing action cannot participate in trigger deduplication");
+    bool invalidLimit = false;
+    try
+    {
+        unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.STACKABLE_SLIP, 2f, dot, skill, _stackMax: 0);
+    }
+    catch (ArgumentException)
+    {
+        invalidLimit = true;
+    }
+    Check(invalidLimit, "CN Math.Clamp rejects a stack upper bound below one");
+
 
     var trigger = (TriggerAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TriggerAction));
     typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(trigger, battle);

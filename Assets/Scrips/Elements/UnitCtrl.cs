@@ -5769,7 +5769,7 @@ this.updateCurColor();
                     stateCategoryData.ActionDetail2 = _action?.ActionDetail2 ?? 0;
                     stateCategoryData.IsEnvironmentAbnormalState = _isEnvironmentAbnormalState;
             if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
-                stateCategoryData.StackNum = Mathf.Clamp(stateCategoryData.StackNum, 1, _stackMax);
+                stateCategoryData.StackNum = Math.Clamp(stateCategoryData.StackNum, 1, _stackMax);
 
                     if (_action != null)
                         stateCategoryData.EnergyChargeMultiple = _action.EnergyChargeMultiple;
