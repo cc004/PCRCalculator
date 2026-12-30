@@ -2,6 +2,7 @@ using System.Reflection;
 using Elements;
 using Elements.Battle;
 using PCRCaculator;
+using PCRCaculator.Guild;
 using State = Elements.UnitCtrl.eAbnormalState;
 using Category = Elements.UnitCtrl.eAbnormalStateCategory;
 
@@ -13,6 +14,7 @@ static class DodgeAndUpperLimitCheck
     public static void Run()
     {
         var oldGame = MyGameCtrl.Instance;
+        var oldGuild = GuildManager.Instance;
         var oldMain = MainManager.Instance;
         var oldBattle = BattleManager.Instance;
         var log = typeof(UnitCtrl).GetField("staticBattleLog", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -24,6 +26,7 @@ static class DodgeAndUpperLimitCheck
             log.SetValue(null, BattleLogIntreface.Instance);
             MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
             MainManager.Instance = new MainManager();
+            GuildManager.Instance = new GuildManager();
             typeof(MainManager).GetField("playerSetting", Private)!.SetValue(
                 MainManager.Instance, new PlayerSetting { tpCalculationChanged = true });
             UnityEngine.Random.InitState(8128);
@@ -49,6 +52,7 @@ static class DodgeAndUpperLimitCheck
             log.SetValue(null, oldLog);
             BattleManager.Instance = oldBattle;
             MainManager.Instance = oldMain;
+            GuildManager.Instance = oldGuild;
             MyGameCtrl.Instance = oldGame;
         }
     }
@@ -324,8 +328,35 @@ static class DodgeAndUpperLimitCheck
             Check((double)container.CalcTranscendDamage(7d, 23d) == 2d * (4999d / 10000d * 23d * 7d / 23d),
                 "rate, total, segment, division, count in that order");
         }
+        source.AdditionalWholeDamageCutPermyriad = source.AdditionalWholeDamageUpPermyriad = 123;
+        source.IsOther = false;
+        ally.IsOther = false;
+        ally.UnitParameter.UniqueData = Member(0);
+        foreach (var unit in battle.UnitList)
+        {
+            typeof(BattleManager).GetMethod("PrepareNextUnitWave", Private)!.Invoke(battle, new object[] { unit });
+            typeof(UnitCtrl).GetMethod("initPartyParameters", Private)!.Invoke(unit, null);
+            typeof(UnitCtrl).GetMethod("applyPartyEnhance", Private)!.Invoke(unit, new object[] { false });
+            Check(unit.AdditionalTalentBonusPermyriad == 12, "wave adds the new team bonus to the passive dictionary once");
+            Check(unit.AdditionalWholeDamageCutPermyriad == 0 && unit.AdditionalWholeDamageUpPermyriad == 0, "reset whole damage before passives");
+            Check((double)unit.TranscendDamageParameterContainer.CalcTranscendDamage(7d, 93d) == 16d * 7d / 93d,
+                "wave replaces the transcend list and clears the previous application count");
+        }
+        main.UnitRoleDataDic[member.Id] = new() { unit_role_id = 4 };
+        main.ConnectRankStatusDic[4] = new() { new() { rank_from = 1, rank_to = 2, param_type_1 = 2, value_1 = 3 } };
+        source.UnitParameter.MasterData = new(AtkType: 2);
+        var summon = NewUnit(battle);
+        summon.SetPartyEnhance(null);
+        summon.SetConnectRankStatus(source.UnitParameter, 401, id => id != member.Id);
+        var buffs = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("connectRankBuffParameter", Private)!.GetValue(summon)!;
+        Check(buffs[eParamType.MAGIC_ATK] == 6, "summon uses unboosted owner rank and attack type");
+        summon.SetConnectRankStatus(source.UnitParameter, 401, id => id == member.Id);
+        Check(buffs[eParamType.MAGIC_ATK] == 9, "eligible owner applies the system coefficient");
+
         var wide = new TranscendDamageCalcurateParameter(new TranscendDamageParameter(10000, 5_000_000_000L));
         Check((double)wide.CalcTranscendDamage(8_000_000_000d, 8_000_000_000d) == 5_000_000_000d, "64-bit damage limit");
+        typeof(TranscendDamageCalcurateParameter).GetField("transcendDamageApplyCount", Private)!.SetValue(wide, 4_294_967_297L);
+        Check((double)wide.CalcTranscendDamage(1d, 1d) == 4_294_967_297d, "convert the full 64-bit application count");
     }
 
     private static void CheckDodgeEnergyDefense()

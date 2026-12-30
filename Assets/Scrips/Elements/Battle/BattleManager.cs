@@ -1762,11 +1762,24 @@ namespace Elements.Battle
             }
         }
 
+        internal Func<int, bool> IsEnhanceTargetUnit { get; set; }
+
+        // CN starts a wave in UnitList order, with one team recalculation before the first member.
+        internal void PrepareNextUnitWave(UnitCtrl unit)
+        {
+            if (UnitList[0] == unit)
+            {
+                RefreshTalentFormationBonus(MyGameCtrl.Instance.tempData.isGuildBattle);
+                calcAndApplyUnitPartyEnhanceParameter();
+            }
+            unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
+        }
+
         private void calcAndApplyUnitPartyEnhanceParameter()
         {
             var units = UnitList.Select(unit => unit.UnitParameter.UniqueData).ToList();
             unitPartyEnhanceParameter = new PartyEnhanceParameter(units, ConnectRankTempData.Instance,
-                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData));
+                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData), IsEnhanceTargetUnit);
             foreach (var unit in UnitList)
                 unit.SetPartyEnhance(unitPartyEnhanceParameter);
         }
@@ -5179,6 +5192,9 @@ namespace Elements.Battle
                 _unitIdToSlot[UnitList[i].UnitId] = i;
             }
 #endif
+            RefreshTalentFormationBonus(tempData.isGuildBattle);
+            foreach (var unit in UnitList)
+                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
             battleManager.calcAndApplyUnitPartyEnhanceParameter();
             battleManager.InitializeEnemyFirst();
             battleManager.AMLOLHFMOPP = true;
@@ -5195,11 +5211,6 @@ namespace Elements.Battle
                 (battleManager.UnitUiCtrl).SetUnitListForDefenceMode((battleManager.EnemyList));
             }*/
             battleManager.setupEnemyProcess();
-            RefreshTalentFormationBonus(tempData.isGuildBattle);
-            foreach(var unit in UnitList)
-            {
-                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
-            }
             // ISSUE: explicit non-virtual call
             for (int index = 0; index < (battleManager.EnemyList).Count; ++index)
             {
@@ -6366,9 +6377,10 @@ namespace Elements.Battle
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
-                if (!flag)
-                    unitCtrl.SetTalentFormationBonus(_this.UnitTalentFormationBonusDictionary);
+                unitCtrl.SetTalentFormationBonus(flag ? null : _this.UnitTalentFormationBonusDictionary);
                 unitCtrl.SetPartyEnhance(flag ? _this.enemyPartyEnhanceParameter : _this.unitPartyEnhanceParameter);
+                unitCtrl.SetConnectRankStatus(_summonData.Owner.UnitParameter,
+                    MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData), _this.IsEnhanceTargetUnit);
                 unitCtrl.ApplyPassiveSkill(true, _summonData.ConsiderEquipmentAndBonus);
 
                 // this logic maybe in unitCtrl Initialize

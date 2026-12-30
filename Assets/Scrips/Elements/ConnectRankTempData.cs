@@ -178,18 +178,16 @@ namespace Elements
             int roleId,
             int rank,
             int attackType,
-            int systemId)
+            int systemId,
+            bool applyBoost = true)
         {
             var statusDictionary = CreateRankStatusDictionary(roleId, rank, attackType);
             var coefficient = 100;
             var boostDic = MainManager.Instance?.ConnectRankBoostDic;
-            if (boostDic != null && boostDic.TryGetValue(systemId, out var boost))
+            if (applyBoost && boostDic != null && boostDic.TryGetValue(systemId, out var boost))
                 coefficient += boost.coefficient;
 
-            if (coefficient == 100)
-                return statusDictionary;
-
-            return statusDictionary.ToDictionary(pair => pair.Key, pair => pair.Value * coefficient / 100);
+            return statusDictionary.ToDictionary(pair => pair.Key, pair => unchecked(pair.Value * coefficient) / 100);
         }
 
 #if ENABLE_THREADING

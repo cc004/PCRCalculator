@@ -2887,6 +2887,7 @@ this.updateCurColor();
             AdditionalPhysicalDamageUpPercent = (StartPhysicalDamageUpPercent = 0);
             AdditionalMagicDamageUpPercent = (StartMagicDamageUpPercent = 0);
             TalentBonusEnhancePercent = (StartTalentBonusEnhancePercent = 0);
+            TranscendDamageParameterContainer.Reset();
             AdditionalWholeDamageUpPermyriad = (StartAdditionalWholeDamageUpPermyriad = 0);
             AdditionalWholeDamageCutPermyriad = (StartAdditionalWholeDamageCutPermyriad = 0);
 
@@ -3076,7 +3077,7 @@ this.updateCurColor();
             var labyrinth = _extraEnhanceParameterContainer.LabyrinthEnhanceParameter;
             SetContentsEnhanceData(labyrinth);
             SetTeamEnhanceData(labyrinth);
-            SetConnectRankStatus(_data, MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance?.tempData));
+            SetConnectRankStatus(_data, MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance?.tempData), battleManager.IsEnhanceTargetUnit);
         }
 
         private void SetEnhanceData(TeamEnhanceParameter _enhanceParameter)
@@ -3230,29 +3231,24 @@ this.updateCurColor();
             }
         }
 
-        public void SetConnectRankStatus(UnitParameter unitParameter, int systemId)
+        public void SetConnectRankStatus(UnitParameter unitParameter, int systemId, Func<int, bool> funcEnhanceTargetUnitCheck = null)
         {
-            connectRankBuffParameter.Clear();
-
             if (unitParameter?.UniqueData == null || unitParameter.UniqueData.ConnectRank < 1)
                 return;
 
-            int roleId = RoleId;
-            if (MainManager.Instance?.UnitRoleDataDic != null &&
-                MainManager.Instance.UnitRoleDataDic.TryGetValue(unitParameter.UniqueData.Id, out var roleData))
-            {
-                roleId = roleData.unit_role_id;
-            }
-
-            if (roleId <= 0)
+            if (!MainManager.Instance.UnitRoleDataDic.TryGetValue(unitParameter.UniqueData.Id, out var roleData)
+                || roleData.unit_role_id == -1)
                 return;
 
+            int roleId = roleData.unit_role_id;
+            bool boost = funcEnhanceTargetUnitCheck == null || funcEnhanceTargetUnitCheck(unitParameter.UniqueData.Id);
             var statusDictionary = ConnectRankTempData.Instance.CreateScaledRankStatusDictionary(
                 roleId,
                 unitParameter.UniqueData.ConnectRank,
                 unitParameter.MasterData.AtkType,
-                systemId);
+                systemId, boost);
 
+            connectRankBuffParameter.Clear();
             foreach (var pair in statusDictionary)
             {
                 connectRankBuffParameter[pair.Key] = pair.Value;
@@ -3261,12 +3257,14 @@ this.updateCurColor();
 
         public void SetPartyEnhance(PartyEnhanceParameter _enhanceParameter)
         {
+            if (_enhanceParameter == null)
+                return;
             foreach (var pair in _enhanceParameter.ConnectRankBuffParameterDictionary)
             {
                 partyBuffParameter.TryGetValue(pair.Key, out long current);
                 partyBuffParameter[pair.Key] = current + pair.Value;
             }
-            partyTranscendDamageParameters = _enhanceParameter.TranscendDamageParameterList;
+            partyTranscendDamageParameters = _enhanceParameter.TranscendDamageParameterList.ToList();
         }
 
         public void ApplyTranscendDamageParameter(TranscendDamageParameter _parameter) =>
@@ -3908,6 +3906,15 @@ this.updateCurColor();
                 SetSortOrderBack();
         }
 
+        private void initPartyParameters()
+        {
+            AdditionalTalentBonusPermyriad = StartTalentFormationBonus;
+            TalentBonusEnhancePercent = StartTalentBonusEnhancePercent;
+            TranscendDamageParameterContainer.Reset();
+            AdditionalWholeDamageCutPermyriad = 0;
+            AdditionalWholeDamageUpPermyriad = 0;
+        }
+
         public void WaveStartProcess(bool _first)
         {
             if (IsBonusEnemy) // temp fix for bonus enemy position
@@ -3915,6 +3922,9 @@ this.updateCurColor();
                 resetPosForEnemyUnit(RespawnPos);
                 return;
             }
+            if (!_first && !IsOther)
+                battleManager.PrepareNextUnitWave(this);
+            initPartyParameters();
             ApplyPassiveSkill(_first, true);
             resetActionPatternAndCastTime();
             if (IsOther)
@@ -10011,18 +10021,11 @@ this.updateCurColor();
                 talentBonusEnhancePercent = _source.TalentBonusEnhancePercentZero;
             }
 
+            double talentBonus = ((double)talentBonusPermyriad + 10000.0) / 10000.0;
+            double talentBonusEnhance = ((double)talentBonusEnhancePercent + 100.0) / 100.0;
             double formationBonus = getTalentFormationBonusPermyriad(_actionType, _targetIncludeMyTeam, _source, _isIgnoreTalentBonusForRatioSlip);
-            double talentBonusEnhance = (talentBonusEnhancePercent + 100.0) / 100.0;
-
-            // 最终伤害率计算
-            // 1. 基础加成部分：(talentBonusPermyriad + 10000) / 10000
-            // 2. 阵型加成部分：formationBonus
-            // 3. 天赋加成强化部分：(talentBonusEnhancePercent + 100) / 100
-            // 4. 弱点百分比部分：weaknessPercent
-            // 全部相乘后除以1000000得到最终倍率
-            return weaknessPercent * (((talentBonusPermyriad + 10000.0) / 10000.0) * formationBonus * talentBonusEnhance + 10000.0) / 1000000.0;
-    }
-
+            return (formationBonus * talentBonus * talentBonusEnhance + 10000.0) * weaknessPercent / 1000000.0;
+        }
 
         public long SetDamage(
           DamageData _damageData,
