@@ -168,7 +168,7 @@ namespace PCRCaculator
         {
             if (MainManager.Instance?.PlayerSetting?.roleMastery != null)
             {
-                PlayerGroup.roleMastery = MainManager.Instance.PlayerSetting.roleMastery;
+                PlayerGroup.roleMastery = new(MainManager.Instance.PlayerSetting.roleMastery);
             }
             OnEnable();
         }
@@ -177,7 +177,7 @@ namespace PCRCaculator
         {
             if (global && MainManager.Instance?.PlayerSetting != null)
             {
-                MainManager.Instance.PlayerSetting.roleMastery = PlayerGroup.roleMastery;
+                MainManager.Instance.PlayerSetting.roleMastery = new(PlayerGroup.roleMastery);
             }
         }
 
