@@ -39,6 +39,8 @@ namespace Elements
 
         public int ConnectRankLimit { get; set; }
 
+        public int GetConnectRankBonusLevel() => ConnectRankTempData.Instance.GetConnectRankBonusLevel(ConnectRank);
+
         public UnitParam UnitParam { get; private set; }
 
         public StatusParamShort BonusParam { get; private set; }

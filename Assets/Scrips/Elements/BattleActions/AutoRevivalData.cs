@@ -132,7 +132,7 @@ namespace Elements
         private bool judgeReleaseTargetState(UnitCtrl.eAbnormalState _state)
         {
             if (!UnitCtrl.IsUnableAbnormalState(_state))
-                return _state == UnitCtrl.eAbnormalState.SILENCE;
+                return _state == UnitCtrl.eAbnormalState.SILENCE || _state == UnitCtrl.eAbnormalState.BERSERK;
             var state = owner.GetCategoryDataSafe(UnitCtrl.GetAbnormalStateCategory(_state));
             if (state != null)
             {

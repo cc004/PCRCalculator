@@ -580,13 +580,16 @@ namespace Elements
                 case eEffectBehavior.FIREARM:
                 case eEffectBehavior.SERIES_FIREARM:
                     var prefab = Owner.IsLeftDir || Owner.IsForceLeftDirOrPartsBoss ? _skillEffect.PrefabLeft : _skillEffect.Prefab;
+                    var controller = prefab == null ? null : prefab.GetComponent<FirearmCtrl>();
+                    // SpineFireArm runs its own animation without base.Initialize or a hit callback.
+                    if (controller is SpineFireArm)
+                        return;
                     var firearmCtrl = battleManager.GetFirearmCtrl2FromPool(Owner, prefab == null ? "null" : prefab.name);
                     firearmCtrl.SetPossitionAppearanceType(_skillEffect, _target, Owner, _skill);
 #if UNITY_5_3_OR_NEWER
                     try
                     {
-                        firearmCtrl.data = prefab
-                            .GetComponent<FirearmCtrl>().GetPrefabData();
+                        firearmCtrl.data = controller.GetPrefabData();
                         firearmCtrl.position += firearmCtrl.data.initialPosition;
                         SetPrefabDataBySkillid(_skill.SkillId, firearmCtrl.data);
                     }
@@ -596,33 +599,38 @@ namespace Elements
                         firearmCtrl.data = GetPrefabDataBySkillid(_skill.SkillId);
                     }
 #else
-                    firearmCtrl.data = prefab
-                        .GetComponent<FirearmCtrl>().GetPrefabData();
+                    firearmCtrl.data = controller.GetPrefabData();
                     firearmCtrl.position += firearmCtrl.data.initialPosition;
 #endif
+                    if (controller is SpineCowFireArm cow)
+                        firearmCtrl.SetCowPosition(cow, _firearmEndTarget);
                     List<ActionParameter> _actions = new List<ActionParameter>();
                     if (_skillEffect.FireActionId != -1 & actionStart)
                         _actions.Add(_skillEffect.FireAction);
-                    Vector3 _targetPosition = transform.position + (Owner.IsLeftDir ? -1f : 1f) * new Vector3(_skillEffect.AbsoluteFireDistance, 0.0f);
+                    Vector3 _targetPosition;
                     bool IsAbsoluteFireArm = _skillEffect.IsAbsoluteFireArm;
                     if (_skillEffect.FireArmEndTarget == eEffectTarget.TARGET_CENTER_FOR_FIREARM)
                     {
+                        var action = _skillEffect.TargetAction;
                         float minx = float.MaxValue;
                         float maxx = float.MinValue;
-                        foreach (var targetAction in _skillEffect.TargetAction.TargetList)
+                        // Zero means all targets. The first target also counts for negative limits.
+                        for (int i = 0; i < action.TargetList.Count; ++i)
                         {
-                            float x = targetAction.GetPosition().x;
-                            if (x < minx)
-                                minx = x;
-                            if (x > maxx)
-                                maxx = x;
+                            if (i >= action.TargetNum && i != 0 && action.TargetNum != 0)
+                                break;
+                            var part = action.TargetList[i];
+                            maxx = Mathf.Max(maxx, part.GetPosition().x);
+                            minx = Mathf.Min(minx, part.GetPosition().x);
                         }
-                        _targetPosition.x = (minx + maxx) / 2.0f;
-                        // _targetPosition.y = 0.0f;
-                        _targetPosition.z = 0.0f;
+                        _targetPosition = new Vector3((minx + maxx) * 0.5f, transform.position.y, 0f);
                         IsAbsoluteFireArm = true;
                     }
-                    firearmCtrl.Initialize(_firearmEndTarget, _actions, _skill, actionStart ? _skillEffect.FireArmEndEffects : new List<NormalSkillEffect>(), Owner, _skillEffect.Height, _skill.BlackOutTime > 0.0, IsAbsoluteFireArm, _targetPosition, _skillEffect.ShakeEffects, _skillEffect.FireArmEndTargetBone);
+                    else
+                    {
+                        _targetPosition = transform.position + (Owner.IsLeftDir ? -1f : 1f) * new Vector3(_skillEffect.AbsoluteFireDistance, 0.0f);
+                    }
+                    firearmCtrl.Initialize(_firearmEndTarget, _actions, _skill, actionStart ? _skillEffect.FireArmEndEffects : new List<NormalSkillEffect>(), Owner, _skillEffect.Height, _skill.BlackOutTime > 0.0, IsAbsoluteFireArm, _targetPosition, _skillEffect.ShakeEffects, _skillEffect.FireArmEndTargetBone, prefab);
                     firearmCtrl.OnHitAction = _skillEffect.EffectBehavior != eEffectBehavior.FIREARM ? fctrl =>
                     {
                         for (int index1 = 0; index1 < fctrl.ShakeEffects.Count; ++index1)
@@ -754,6 +762,16 @@ namespace Elements
 
         public bool _Update()
         {
+            if (cow != null)
+            {
+                if (initialPosistion.x > 0f ? position.x > initialPosistion.x : position.x < initialPosistion.x)
+                    timeToDie = true;
+                if (!turn && FireTarget.Owner.IsDead)
+                {
+                    turn = true;
+                    speed = new Vector3(-data.MoveRate, 0f, 0f);
+                }
+            }
             if (timeToDie)
             {
                 // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm set to die @{GetHashCode():x}.");
@@ -815,6 +833,15 @@ namespace Elements
         }
 
         public bool activeSelf = true;
+
+        private SpineCowFireArm cow;
+        private bool turn;
+
+        internal void SetCowPosition(SpineCowFireArm cow, BasePartsData target)
+        {
+            this.cow = cow;
+            position = cow.GetInitialPosition(target);
+        }
 
         public FirearmCtrlData data;
         private GameObject obj;
@@ -891,6 +918,8 @@ namespace Elements
             IsPlaying = true;
             activeSelf = true;
             stopFlag = false;
+            cow = null;
+            turn = false;
             timeToDie = false;
             obj.transform.localPosition = MyGameCtrl.Instance.firearmPrefab.transform.localPosition;
             this._position = obj.transform.position;
@@ -908,7 +937,8 @@ namespace Elements
   bool _isAbsolute,
   Vector3 _targetPosition,
   List<ShakeEffect> _shakes,
-  eTargetBone _targetBone)
+  eTargetBone _targetBone,
+  GameObject prefab = null)
         {
             battleManager.AddEffectToUpdateList(this);
 
@@ -930,7 +960,8 @@ namespace Elements
                         TargetPos = _target.GetBottomTransformPosition();
                         break;
                     case eTargetBone.HEAD:
-                        TargetPos = getHeadBonePos(_target);
+                        var controller = prefab == null ? null : prefab.GetComponent<FirearmCtrl>();
+                        TargetPos = controller == null ? getHeadBonePos(_target) : controller.getHeadBonePos(_target);
                         break;
                     case eTargetBone.CENTER:
                     case eTargetBone.FIXED_CENETER:
@@ -939,7 +970,7 @@ namespace Elements
                 }
             }
             FireTarget = _target;
-            //_target.Owner.FirearmCtrlsOnMe.Add(this);
+            _target.Owner.FirearmCtrlsOnMe.Add(this);
             EndActions = _actions;
             SkillHitEffects = _skillEffect;
             owner = _owner;
@@ -1026,18 +1057,18 @@ namespace Elements
                         stopFlag = true;
                         if (OnHitAction != null)
                         {
-                            //FireTarget.Owner.FirearmCtrlsOnMe.Remove(data);
+                            FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                             OnHitAction(this);
                         }
-                        //onCowHit.Call();
-                        //onCowHit = (Action)null;
+                        if (cow != null && !turn)
+                            stopAndTurn();
                     }
                 }
 
                 if (getStopFlag())
                 {
                     activeSelf = false;
-                    //data.FireTarget.Owner.FirearmCtrlsOnMe.Remove(data);
+                    FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                     timeToDie = true;
                 }
                 else
@@ -1064,12 +1095,19 @@ namespace Elements
                             break;
                     }
                     position = b;
-                    var moveType = (eMoveTypes) data.MoveType;
-                    if ((moveType == eMoveTypes.LINEAR || moveType == eMoveTypes.HORIZONTAL) && Vector3.Distance(this.initialPosistion, b) > _lifeDistance)
+                    var moveType = (eMoveTypes)data.MoveType;
+                    if (moveType == eMoveTypes.LINEAR || moveType == eMoveTypes.HORIZONTAL)
                     {
-                        // this.FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
-                        // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm hit set to die due to out of distance {name}@{GetHashCode():x}.");
-                        this.timeToDie = true;
+                        float distance = Vector3.Distance(initialPosistion, b);
+                        // Initialize adds one unit past the destination. The hit delay can outlast that range.
+                        if (IsAbsolute && distance > _lifeDistance - 1f)
+                            hitFlag = true;
+                        if (distance > _lifeDistance)
+                        {
+                            FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
+                            if (!IsAbsolute)
+                                timeToDie = true;
+                        }
                     }
                 }
                 if (!IsAbsolute)
@@ -1080,7 +1118,29 @@ namespace Elements
             updatePositionRunning = false;
             // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm update position exit @{GetHashCode():x}.");
         }
-        protected virtual bool getStopFlag() => stopFlag;
+        protected virtual bool getStopFlag() => cow == null && stopFlag;
+
+        private void stopAndTurn()
+        {
+            OnHitAction = null;
+            speed = Vector3.zero;
+            battleManager.AppendCoroutine(updateAttack(cow.GetAttackDuration()), ePauseType.SYSTEM, owner);
+            turn = true;
+        }
+
+        // The pooled projectile has no renderer. Use the attack track's end, not the smoke effect delay.
+        private IEnumerator updateAttack(float duration)
+        {
+            float time = 0f;
+            while (true)
+            {
+                time += BattleManager.DeltaTime_60fps;
+                if (time > duration || BattleUtil.Approximately(time, duration))
+                    break;
+                yield return null;
+            }
+            speed = new Vector3(-data.MoveRate, 0f, 0f);
+        }
         private bool collisionDetectionForLinear()
         {
             float num1 = position.x + data.ColliderBoxCentre[0];

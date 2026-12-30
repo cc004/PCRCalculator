@@ -9,6 +9,21 @@ namespace Elements
   {
     private const int DEFAULT_RARITY_MAX = 5;
 
+    internal static void SetConversionSkill(ref UnitData unitData, PCRCaculator.UnitSkillData conversion,
+        PCRCaculator.UnitData source)
+    {
+        var burst = unitData.UnionBurst[0];
+        burst.SetSkillId(conversion.UB_ev);
+        burst.SetSkillLevel(burst.SkillLevel);
+        burst.SetSlotNumber(burst.SlotNumber);
+        unitData.MainSkill[0].SetSkillId(source.uniqueEqPlus ? conversion.skill_1_rev : conversion.skill_1_ev);
+        unitData.MainSkill[0].SetSlotNumber(0);
+        unitData.MainSkill[1].SetSkillId(source.uniqueEq2Lv >= 0 ? conversion.skill_2_ev : conversion.skill_2);
+        unitData.MainSkill[1].SetSlotNumber(1);
+        unitData.ExSkill[0].SetSkillId(conversion.EXskill_ev);
+        unitData.ExSkill[0].SetSlotNumber(0);
+    }
+
     internal static int round(double value)
     {
         int whole = BattleUtil.TruncateToInt32(value);
@@ -150,11 +165,12 @@ namespace Elements
             {
                 return _unitId;
             }
-            throw new System.Exception("咕咕咕！");
+            return PCRCaculator.MainManager.Instance.databaseCache.originalUnitIds.TryGetValue(_unitId, out var original)
+                ? original : _unitId;
         }
         public static bool IsConversionUnit(int _unitId)
         {
-            return _unitId / 10000 == 17;
+            return unchecked((uint)(_unitId - 170300)) < 9700u;
         }
         /**
             public static UnitDefine.eUnitClassId GetMaxClassId(int _unitId) => UnitUtility.GetMaxClassIdFromCharaId(UnitUtility.GetCharaId(_unitId));
@@ -3221,12 +3237,14 @@ namespace Elements
       int _promotionLevel,
       int _level,
       bool _considerExSkill,
-      bool _mainSkill1Evolved,
+      SkillDefine.eSkillEvolutionType _mainSkill1EvolutionType,
+      SkillDefine.eSkillEvolutionType _mainSkill2EvolutionType,
       bool _exSkillEvolved)
     {
       var skills = _target.SkillData;
       _target.UniqueData.SetMainSkill(createSkillLevel(skills.MainSkillIds, _promotionLevel, _level,
-        true, _mainSkill1Evolved, skills.MainSkillEvolutionIds));
+        true, _mainSkill1EvolutionType, _mainSkill2EvolutionType,
+        skills.MainSkillEvolutionIds, skills.MainSkillRevolutionIdList));
       _target.UniqueData.SetUnionBurst(createSkillLevel(skills.UnionBurstIds, _promotionLevel, _level));
       if (!_considerExSkill || !PCRCaculator.MainManager.Instance.databaseCache.unlockSkillRanks.TryGetValue(301, out int rank)
           || rank > _promotionLevel)
@@ -3240,15 +3258,23 @@ namespace Elements
       int _promotionLevel,
       int _level,
       bool _isMainSkill = false,
-      bool _mainSkill1Evolved = false,
-      List<int> _mainSkillEvolvedIds = null)
+      SkillDefine.eSkillEvolutionType _mainSkill1EvolutionType = SkillDefine.eSkillEvolutionType.NORMAL,
+      SkillDefine.eSkillEvolutionType _mainSkill2EvolutionType = SkillDefine.eSkillEvolutionType.NORMAL,
+      List<int> _mainSkillEvolvedIds = null,
+      List<int> _mainSkillRevolvedIds = null)
     {
       var result = new List<SkillLevelInfo>();
       for (int index = 0; index < _mainSkills.Count; ++index)
       {
         int skillId = _mainSkills[index];
-        if (index == 0 && _mainSkill1Evolved && _isMainSkill && _mainSkillEvolvedIds[0] != 0)
-          skillId = _mainSkillEvolvedIds[0];
+        if (_isMainSkill && index < 2)
+        {
+          var evolutionType = index == 0 ? _mainSkill1EvolutionType : _mainSkill2EvolutionType;
+          if (evolutionType == SkillDefine.eSkillEvolutionType.REVOLUTION)
+            skillId = _mainSkillRevolvedIds[index] != 0 ? _mainSkillRevolvedIds[index] : _mainSkills[index];
+          else if (evolutionType == SkillDefine.eSkillEvolutionType.EVOLUTION)
+            skillId = _mainSkillEvolvedIds[index] != 0 ? _mainSkillEvolvedIds[index] : _mainSkills[index];
+        }
         if (skillId == 0)
           continue;
         var skill = new SkillLevelInfo();

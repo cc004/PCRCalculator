@@ -71,12 +71,12 @@ namespace Elements
             }
         }
 
-        public Dictionary<eParamType, int> CreatePassiveParameterDictionary(
+        public Dictionary<eParamType, long> CreatePassiveParameterDictionary(
             IEnumerable<int> relicIds,
             IEnumerable<PCRCaculator.UnitData> ownUnits,
             int alphaRupee)
         {
-            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || relicIds == null)
                 return result;
@@ -226,12 +226,36 @@ namespace Elements
                     continue;
                 }
 
+                var timings = new List<float>(execTimes.Count);
+                foreach (var master in execTimes)
+                    addExecTimingListForSkill(timings, master);
+
                 result.Add(new LabyrinthRelicBattleSkillSpec(
                     effectGroupId,
                     effect.effect_id,
                     effect.effect_value_1,
                     effect.effect_value_2,
-                    execTimes.Select(x => (float)x.exec_time).ToList()));
+                    timings));
+            }
+        }
+
+        private static void addExecTimingListForSkill(List<float> timings, relic_skill_exec_time master)
+        {
+            float time = (float)master.exec_time;
+            timings.Add(time);
+            int count = master.repeat_count;
+            if (count == 0)
+                return;
+
+            float interval = (float)master.repeat_interval;
+            int limit = (int)Math.Floor((180f - time) / interval);
+            if (count == -1)
+                count = limit;
+            count = Math.Min(count, limit);
+            for (int i = 0; i < count; i++)
+            {
+                time += interval;
+                timings.Add(time);
             }
         }
 
@@ -268,10 +292,11 @@ namespace Elements
 
             int targetValue = GetTargetValueForAdditiveType(additiveType, ownUnits, relicMarkCounts, alphaRupee);
             int cappedValue = Math.Min(targetValue, effect.effect_value_4);
+            // The client sign-extends the Int32 product only when adding it to the Int64 total.
             return unchecked(baseValue * cappedValue);
         }
 
-        private static int GetTargetValueForAdditiveType(
+        internal static int GetTargetValueForAdditiveType(
             int additiveType,
             IReadOnlyList<PCRCaculator.UnitData> ownUnits,
             IReadOnlyDictionary<int, int> relicMarkCounts,
@@ -497,9 +522,9 @@ namespace Elements
         private const int ParameterEffectType = 1;
         private const int TalentBonusEffectType = 2;
 
-        public Dictionary<eParamType, int> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
+        public Dictionary<eParamType, long> CreateBuffParameterDictionary(IEnumerable<int> enhancedNodeIds)
         {
-            var result = new Dictionary<eParamType, int>(new eParamType_DictComparer());
+            var result = new Dictionary<eParamType, long>(new eParamType_DictComparer());
             var manager = MainManager.Instance;
             if (manager == null || enhancedNodeIds == null)
                 return result;

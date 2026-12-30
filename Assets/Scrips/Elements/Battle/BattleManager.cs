@@ -119,6 +119,8 @@ namespace Elements.Battle
         public UnitCtrl BossUnit;
         public TeamEnhanceParameter UnitTeamEnhanceInfo { get; set; }
         public TeamEnhanceParameter EnemyTeamEnhanceInfo { get; set; }
+        private PartyEnhanceParameter unitPartyEnhanceParameter { get; set; }
+        private PartyEnhanceParameter enemyPartyEnhanceParameter { get; set; }
         private List<Vector2> questWinPositionList = new List<Vector2>();
         private List<BattleSpineController> unitSpineControllerList = new List<BattleSpineController>();
         private bool isUpdateFrameExecuted;
@@ -249,7 +251,6 @@ namespace Elements.Battle
         //private ISingletonNodeForInstanceEditing battleManagerNode;
         private bool isValid = true;
         //private StoryBattleData storyBattleDataPrefab;
-        public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
         public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
@@ -596,10 +597,7 @@ namespace Elements.Battle
                 yield return null;
             }
             checkBossBattle(currentEnemyUnitCtrlDictionary);
-            for (int i = 0; i < DJJKGCFKJNJ.Count; i++)
-            {
-                DJJKGCFKJNJ[i].WaveStartProcess(_first: false);
-            }
+            PrepareNextUnitWave();
             sortAndSetPositionOneWave(currentEnemyUnitCtrlDictionary);
             setupEnemyProcess();
             int j = 0;
@@ -1760,8 +1758,42 @@ namespace Elements.Battle
             }
         }
 
+        internal Func<int, bool> IsEnhanceTargetUnit { get; set; }
+
+        // CN starts a wave in UnitList order, with one team recalculation before the first member.
+        internal void PrepareNextUnitWave()
+        {
+            RefreshTalentFormationBonus(MyGameCtrl.Instance.tempData.isGuildBattle);
+            calcAndApplyUnitPartyEnhanceParameter();
+            for (int i = 0; i < UnitList.Count; ++i)
+            {
+                var unit = UnitList[i];
+                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
+                unit.WaveStartProcess(_first: false);
+            }
+        }
+
+        private void calcAndApplyUnitPartyEnhanceParameter()
+        {
+            var units = UnitList.Select(unit => unit.UnitParameter.UniqueData).ToList();
+            unitPartyEnhanceParameter = new PartyEnhanceParameter(units, ConnectRankTempData.Instance,
+                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData), IsEnhanceTargetUnit);
+            foreach (var unit in UnitList)
+                unit.SetPartyEnhance(unitPartyEnhanceParameter);
+        }
+
+        private void calcAndApplyEnemyPartyEnhanceParameter()
+        {
+            var enemies = EnemyList.Select(unit => unit.UnitParameter.UniqueData).ToList();
+            enemyPartyEnhanceParameter = new PartyEnhanceParameter(enemies, ConnectRankTempData.Instance,
+                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData));
+            foreach (var unit in EnemyList)
+                unit.SetPartyEnhance(enemyPartyEnhanceParameter);
+        }
+
         private void setupEnemyProcess()
         {
+            calcAndApplyEnemyPartyEnhanceParameter();
             // Only a rear boss in the current wave reserves MAIN_POS_1.
             HasBoss = EnemyList.Exists(enemy => enemy.BossSortIsBack);
             for (int index = 0; index < EnemyList.Count; ++index)
@@ -2219,6 +2251,17 @@ namespace Elements.Battle
 
         //public int GetLatestClearStarNum() => 3 - Mathf.Min(2, Array.FindAll<UnitCtrl>(this.UnitUiCtrl.UnitCtrls, (Predicate<UnitCtrl>)(JKIPJDENMKE => (UnityEngine.Object)JKIPJDENMKE != (UnityEngine.Object)null && JKIPJDENMKE.IsDead)).Length);
 
+        public void CallTriggerSlipDamageForEnemy(UnitCtrl _target, ActionParameter _action)
+        {
+            if (_action == null)
+                return;
+            foreach (UnitCtrl unit in _target.IsOther ? UnitList : EnemyList)
+            {
+                if (!unit.IdleOnly && !unit.IsDead)
+                    unit.OnSlipDamageForEnemy?.Invoke(_target, _action);
+            }
+        }
+
         public List<UnitCtrl> GetAliveUnitList() => UnitList.FindAll(IMDKENFNOMF => !IMDKENFNOMF.IsDead && !IMDKENFNOMF.IsSummonOrPhantom);
 
         public IEnumerator CallTimer(float EENBKIBPKLA, Action JMIONGNECLD) => this.Timer(EENBKIBPKLA, JMIONGNECLD);
@@ -2549,6 +2592,27 @@ namespace Elements.Battle
             set;
         }
 
+#if UNITY_5_3_OR_NEWER
+        private void showFollowUpDamage(UnitCtrl sourceUnit)
+        {
+            foreach (UnitCtrl target in BlackoutUnitTargetList)
+            {
+                if (target.IsPartsBoss)
+                {
+                    foreach (PartsData part in target.BossPartsListForBattle)
+                        if (part.UbFollowUpDamage.Count > 0)
+                            part.ShowFollowUpDamage(sourceUnit);
+                }
+                else
+                {
+                    BasePartsData part = target.GetFirstParts(true);
+                    if (part.UbFollowUpDamage.Count > 0)
+                        part.ShowFollowUpDamage(sourceUnit);
+                }
+            }
+        }
+#endif
+
         public void OnBlackOutEnd(UnitCtrl FNHGFDNICFG, bool ADJGECMDGDK = false)
         {
             if (FNHGFDNICFG == HBDACBKGHIK)
@@ -2562,6 +2626,9 @@ namespace Elements.Battle
             ChargeSkillTurn = eChargeSkillTurn.NONE;
             if (!skipping)
             {
+#if UNITY_5_3_OR_NEWER
+                showFollowUpDamage(FNHGFDNICFG);
+#endif
                 for (int i = 0; i < BlackOutUnitList.Count; ++i)
                     BlackOutUnitList[i].ShowLifeStealNum();
             }
@@ -5208,6 +5275,10 @@ namespace Elements.Battle
                 _unitIdToSlot[UnitList[i].UnitId] = i;
             }
 #endif
+            RefreshTalentFormationBonus(tempData.isGuildBattle);
+            foreach (var unit in UnitList)
+                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
+            battleManager.calcAndApplyUnitPartyEnhanceParameter();
             battleManager.InitializeEnemyFirst();
             battleManager.AMLOLHFMOPP = true;
             //battleManager.stageBgTex.SetActiveWithCheck(true);
@@ -5223,11 +5294,6 @@ namespace Elements.Battle
                 (battleManager.UnitUiCtrl).SetUnitListForDefenceMode((battleManager.EnemyList));
             }*/
             battleManager.setupEnemyProcess();
-            RefreshTalentFormationBonus(tempData.isGuildBattle);
-            foreach(var unit in UnitList)
-            {
-                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
-            }
             // ISSUE: explicit non-virtual call
             for (int index = 0; index < (battleManager.EnemyList).Count; ++index)
             {
@@ -6381,7 +6447,7 @@ namespace Elements.Battle
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
                     parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
-                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
+                        _summonData.Owner.MainSkill1EvolutionType, _summonData.Owner.MainSkill2EvolutionType);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 
@@ -6389,13 +6455,15 @@ namespace Elements.Battle
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 var extra = new ExtraEnhanceParameterContainer(teamEnhance,
-                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                    !flag ? MyGameCtrl.Instance.tempData.ContentEnhanceParameter : null);
                 unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
-                if (!flag)
-                    unitCtrl.SetTalentFormationBonus(_this.UnitTalentFormationBonusDictionary);
+                unitCtrl.SetTalentFormationBonus(flag ? null : _this.UnitTalentFormationBonusDictionary);
+                unitCtrl.SetPartyEnhance(flag ? _this.enemyPartyEnhanceParameter : _this.unitPartyEnhanceParameter);
+                unitCtrl.SetConnectRankStatus(_summonData.Owner.UnitParameter,
+                    MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData), _this.IsEnhanceTargetUnit);
                 unitCtrl.ApplyPassiveSkill(true, _summonData.ConsiderEquipmentAndBonus);
 
                 // this logic maybe in unitCtrl Initialize

@@ -61,7 +61,7 @@ namespace Elements
                     target.OnDodge += () =>
                     {
                         float num = TriggerRandom();
-                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || num > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrBerserkOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || num > (double)Value[eValueNumber.VALUE_1] / 100.0)
                             return;
                         if (_source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum))
                             _source.SetState(UnitCtrl.ActionState.SKILL, _skillId: _skill.SkillId);
@@ -75,7 +75,7 @@ namespace Elements
                         if (!byAtack)
                             return;
                         float num = TriggerRandom();
-                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || num > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrBerserkOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || num > (double)Value[eValueNumber.VALUE_1] / 100.0)
                             return;
                         if (_source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum))
                             _source.SetState(UnitCtrl.ActionState.SKILL, _skillId: _skill.SkillId);
@@ -102,12 +102,12 @@ namespace Elements
                             else
                                 actionDone = false;
                         }
-                        if (judgeSilenceOrToad(_source) || _source.IsUnableActionState() || (_source.IsDead || num > (double)Value[eValueNumber.VALUE_1] / 100.0) || (actionDone || (long)_source.Hp > (double)Value[eValueNumber.VALUE_3] / 100.0 * (long)_source.MaxHp))
+                        if (judgeSilenceOrBerserkOrToad(_source) || _source.IsUnableActionState() || (_source.IsDead || num > (double)Value[eValueNumber.VALUE_1] / 100.0) || (actionDone || (long)_source.Hp > (double)Value[eValueNumber.VALUE_3] / 100.0 * (long)_source.MaxHp))
                             return;
                         actionDone = true;
                         Action<bool> action = _waitUbTurn =>
                         {
-                            if (judgeSilenceOrToad(_source) || _source.IsUnableActionState())
+                            if (judgeSilenceOrBerserkOrToad(_source) || _source.IsUnableActionState())
                             {
                                 actionDone = false;
                             }
@@ -140,7 +140,7 @@ namespace Elements
                         break;
                     target.OnDeadForRevival += owner =>
                     {
-                        //if (target.EnemyPoint != 0 && this.battleManager.FICLPNJNOEP >= (int) HatsuneUtility.GetHatsuneSpecialBattle().purpose_count || this.judgeSilenceOrToad(_source))
+                        //if (target.EnemyPoint != 0 && this.battleManager.FICLPNJNOEP >= (int) HatsuneUtility.GetHatsuneSpecialBattle().purpose_count || this.judgeSilenceOrBerserkOrToad(_source))
                         // return;
                         _source.SkillUseCount[_skill.SkillId]++;
                         if (TriggerRandom() <= (double)Value[eValueNumber.VALUE_1] / 100.0)
@@ -168,7 +168,7 @@ namespace Elements
                 case 5:
                     target.OnDamage += (byAtack, damage, critical) =>
                     {
-                        if (_source.IsDead || _source.IdleOnly || (judgeSilenceOrToad(_source) || !critical) || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                        if (_source.IsDead || _source.IdleOnly || (judgeSilenceOrBerserkOrToad(_source) || !critical) || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
                             return;
                         if ((double)Value[eValueNumber.VALUE_4] != 1.0)
                         {
@@ -189,7 +189,7 @@ namespace Elements
                             if (!summonUnit.Value.IsDead)
                                 flag = true;
                         }
-                        if (!flag || _source.IsDead || (_source.IdleOnly || judgeSilenceOrToad(_source)) || (!critical || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0))
+                        if (!flag || _source.IsDead || (_source.IdleOnly || judgeSilenceOrBerserkOrToad(_source)) || (!critical || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0))
                             return;
                         _source.CancelByAwake = true;
                         _source.CurrentTriggerSkillId = _skill.SkillId;
@@ -200,7 +200,7 @@ namespace Elements
                     bool used = false;
                     target.OnUpdateWhenIdle = (Action<float>)Delegate.Combine(target.OnUpdateWhenIdle, (Action<float>)delegate(float _limitTime)
                     {
-                        if (!judgeSilenceOrToad(_source) && !used && _limitTime <= Value[eValueNumber.VALUE_3])
+                        if (!judgeSilenceOrBerserkOrToad(_source) && !used && _limitTime <= Value[eValueNumber.VALUE_3])
                         {
                             used = true;
                         if (TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
@@ -222,7 +222,7 @@ namespace Elements
                     _source.IsTough = (double)Value[eValueNumber.VALUE_3] == 0.0;
                     _source.OnUpdateWhenIdle += _limitTime =>
                     {
-                        if (judgeSilenceOrToad(_source) || used2 || (!_source.IsStealth || _source.ActionsTargetOnMe.Count != 0))
+                        if (judgeSilenceOrBerserkOrToad(_source) || used2 || (!_source.IsStealth || _source.ActionsTargetOnMe.Count != 0))
                             return;
                         used2 = true;
                         if (TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
@@ -239,12 +239,12 @@ namespace Elements
                     {
                         var point = parts.BreakPoint;
                         if (parts.BreakPoint != 0 || parts.IsBreak ||
-                            (judgeSilenceOrToad(_source) || battleManager.ChargeSkillTurn != eChargeSkillTurn.NONE) ||
+                            (judgeSilenceOrBerserkOrToad(_source) || battleManager.ChargeSkillTurn != eChargeSkillTurn.NONE) ||
                             TriggerRandom() >
                             (double) Value[eValueNumber.VALUE_1] / 100.0)
                         {
                             if (parts.IsBreak ||
-                                (judgeSilenceOrToad(_source) ||
+                                (judgeSilenceOrBerserkOrToad(_source) ||
                                  battleManager.ChargeSkillTurn != eChargeSkillTurn.NONE))
                                 return;
 
@@ -282,7 +282,7 @@ namespace Elements
                 case 10:
                     target.OnSlipDamage += () =>
                     {
-                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                        if (_source.TargetEnemyList.Count == 0 || judgeSilenceOrBerserkOrToad(_source) || _source.CurrentState == UnitCtrl.ActionState.SKILL && _source.CurrentSkillId == _skill.SkillId || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
                             return;
                         if ((double)Value[eValueNumber.VALUE_4] != 1.0 && _source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum))
                             _source.SetState(UnitCtrl.ActionState.SKILL, _skillId: _skill.SkillId);
@@ -293,7 +293,7 @@ namespace Elements
                 case 11:
                     target.OnBreakAll += () =>
                     {
-                        if (judgeSilenceOrToad(_source) || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                        if (judgeSilenceOrBerserkOrToad(_source) || TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
                             return;
                         if ((double)Value[eValueNumber.VALUE_4] != 1.0 && _source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum))
                             _source.SetState(UnitCtrl.ActionState.SKILL, _skillId: _skill.SkillId);
@@ -306,7 +306,7 @@ namespace Elements
                         UnitCtrl unitCtrl8 = target;
                         unitCtrl8.OnDamage = (UnitCtrl.OnDamageDelegate)Delegate.Combine(unitCtrl8.OnDamage, (UnitCtrl.OnDamageDelegate)delegate
                         {
-                            if (!_source.IsDead && !_source.IdleOnly && !judgeSilenceOrToad(_source) && TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
+                            if (!_source.IsDead && !_source.IdleOnly && !judgeSilenceOrBerserkOrToad(_source) && TriggerRandom() > (double)Value[eValueNumber.VALUE_1] / 100.0)
 
                             {
                             if (base.Value[eValueNumber.VALUE_4] != 1f)
@@ -357,7 +357,7 @@ namespace Elements
                         target.OnHpChangeForDamagedHP = delegate
                         {
                             float num5 = DamagedHpTriggerRandom();
-                            if (!judgeSilenceOrToad(_source) && !_source.IsUnableActionState() && !_source.IsDead && !(num5 > base.Value[eValueNumber.VALUE_1] / 100f))
+                            if (!judgeSilenceOrBerserkOrToad(_source) && !_source.IsUnableActionState() && !_source.IsDead && !(num5 > base.Value[eValueNumber.VALUE_1] / 100f))
                             {
                                 int iForAction = default(int);
                                 long triggerHp = default(long);
@@ -377,7 +377,7 @@ namespace Elements
                                             Action<bool> action2 = delegate (bool _waitUbTurn)
                                             {
                                                 actionDoing = false;
-                                                if (judgeSilenceOrToad(_source) || _source.IsUnableActionState())
+                                                if (judgeSilenceOrBerserkOrToad(_source) || _source.IsUnableActionState())
                                                 {
                                                     _source.DamagedTriggerHpAndActionDoneList[iForAction] = (triggerHp, false, actionId, skill);
                                                 }
@@ -473,6 +473,35 @@ namespace Elements
 
                     };
                     break;
+                case (int)eTriggerType.SLIP_DAMAGE_FOR_ENEMY:
+                    foreach (var action in _skill.ActionParameters)
+                        action.IgnoreTriggerCausedByTrigger = true;
+                    target.OnSlipDamageForEnemy += (enemy, action) =>
+                    {
+                        if ((ActionDetail3 != 0 && actionCountWaveReset == ActionDetail3)
+                            || judgeSilenceOrBerserkOrToad(_source) || !judgeNoFront(enemy, _source)
+                            || action.IgnoreTriggerCausedByTrigger)
+                            return;
+                        if (!action.AlreadyTriggeredTargetDictionary.TryGetValue(this, out var targets))
+                        {
+                            targets = new HashSet<UnitCtrl>();
+                            action.AlreadyTriggeredTargetDictionary.Add(this, targets);
+                        }
+                        else if (targets.Contains(enemy))
+                            return;
+                        if (!(TriggerRandom() <= (double)Value[eValueNumber.VALUE_1] / 100.0))
+                            return;
+                        targets.Add(enemy);
+                        actionCountWaveReset++;
+                        Action<bool> callback = _ => _source.ExecSkillWithTargetParts(_skill, enemy.GetIndexSmallestParts());
+                        if (_source.CurrentState == UnitCtrl.ActionState.UNION_BURST)
+                            _source.AppendCoroutine(waitStateIdle(callback, _source), ePauseType.SYSTEM, _source);
+                        else if (battleManager.ChargeSkillTurn == eChargeSkillTurn.NONE)
+                            callback(false);
+                        else
+                            _source.AppendCoroutine(waitChargeSkillTurnNone(callback, _source), ePauseType.SYSTEM, _source);
+                    };
+                    break;
                 default:
                     UnityEngine.Debug.LogError("未知的Trigger类型: " + ActionDetail1);
                     return;
@@ -480,7 +509,58 @@ namespace Elements
             }
         }
 
-        private bool judgeSilenceOrToad(UnitCtrl _unitCtrl) => _unitCtrl.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE) || _unitCtrl.ToadDatas.Count > 0;
+        private bool judgeSilenceOrBerserkOrToad(UnitCtrl _unitCtrl) => _unitCtrl.IsSilenceOrBerserk() || _unitCtrl.ToadDatas.Count > 0;
+
+        private bool judgeNoFront(UnitCtrl _target, UnitCtrl _source)
+        {
+            var sourcePart = _source.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE);
+            float scale = _source.transform.parent.lossyScale.x;
+            float sourcePos = sourcePart.GetPosition().x / scale;
+            var first = _target.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE);
+            float targetPos = first.GetPosition().x / scale;
+            if (_source.IsLeftDir ? targetPos > sourcePos : targetPos < sourcePos)
+                return false;
+
+            foreach (var unit in _target.IsOther ? battleManager.EnemyList : battleManager.UnitList)
+            {
+                if (unit == _target || !judgeIsCountTarget(unit))
+                    continue;
+                if (unit.IsPartsBoss)
+                {
+                    foreach (var part in unit.BossPartsListForBattle)
+                        if (isInFrontOfSource(part, sourcePos, _source.IsLeftDir)
+                            && !compareXForFrontmost(first, part, _source.IsLeftDir))
+                            return false;
+                }
+                else if (isInFrontOfSource(unit.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE), sourcePos, _source.IsLeftDir)
+                    && !compareXForFrontmost(first, unit.GetFirstParts(), _source.IsLeftDir))
+                    return false;
+            }
+            return true;
+        }
+
+        private bool judgeIsCountTarget(UnitCtrl _unit) => (long)_unit.Hp != 0 && !_unit.IsStealth;
+
+        private bool isInFrontOfSource(BasePartsData _parts, float _sourcePos, bool _isLeftDir)
+        {
+            float x = _parts.GetPosition().x / _parts.Owner.transform.parent.lossyScale.x;
+            return _isLeftDir ? x < _sourcePos : x > _sourcePos;
+        }
+
+        private bool compareXForFrontmost(BasePartsData _target1, BasePartsData _target2, bool _isLeftDir)
+        {
+            float scale = _target1.Owner.transform.parent.lossyScale.x;
+            float x1 = _target1.GetPosition().x / scale + (_isLeftDir ? _target1.GetBodyWidth() : -_target1.GetBodyWidth()) * 0.5f;
+            float x2 = _target2.GetPosition().x / scale;
+            float halfWidth = _target2.GetBodyWidth() * 0.5f;
+            x2 = _isLeftDir ? x2 + halfWidth : x2 - halfWidth;
+            if (BattleUtil.Approximately(x1, x2))
+                return compareUnitInstanceIdForFrontmost(_target1.Owner, _target2.Owner);
+            return _isLeftDir ? x1 > x2 : x1 < x2;
+        }
+
+        private bool compareUnitInstanceIdForFrontmost(UnitCtrl _target1, UnitCtrl _target2) =>
+            _target1.UnitInstanceId <= _target2.UnitInstanceId;
 
         private IEnumerator waitStateIdle(Action<bool> _callback, UnitCtrl _source)
         {
@@ -560,7 +640,8 @@ namespace Elements
             ALL_BREAK = 11, // 0x0000000B
             DAMAGED_2 = 12,
             DAMAGED_HP = 13,
-            DAMAGED_FOR_EXEC_TO_SOURCE = 14
+            DAMAGED_FOR_EXEC_TO_SOURCE = 14,
+            SLIP_DAMAGE_FOR_ENEMY = 15
         }
     }
 }

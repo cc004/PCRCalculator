@@ -104,7 +104,7 @@ namespace Elements
             
             _target.Owner.lastBarrier = null;
             
-            if (owner.SetDamage(_damageData, true, actionId, _onDamageHit, _skill: _skill1,
+            if (owner.SetDamage(_damageData, true, actionId, _onDamageHit, _skill: _skill1, _onDefeat: OnDefeatEnemy,
                     _damageWeight: weight, _damageWeightSum: actionWeightSum,
                     _energyChargeMultiple: energyChargeMultiple, callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) !=
                 0L) HitOnceDic[_target] = true;

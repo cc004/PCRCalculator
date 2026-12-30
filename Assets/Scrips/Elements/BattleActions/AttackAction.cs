@@ -10,6 +10,17 @@ namespace Elements
 {
     public class AttackAction : AttackActionBase
     {
+#if DONT_USE_EX
+        public Dictionary<BasePartsData, long> TotalDamageDictionaryForFollowUpDamage { get; private set; } = new();
+#else
+        public Dictionary<BasePartsData, LongWithEx> TotalDamageDictionaryForFollowUpDamage { get; private set; } = new();
+#endif
+        public override void ReadyAction(UnitCtrl _source, UnitActionController _sourceActionController, Skill _skill)
+        {
+            base.ReadyAction(_source, _sourceActionController, _skill);
+            TotalDamageDictionaryForFollowUpDamage.Clear();
+        }
+
         private const int DAMAGE_BASE = 100;
         private enum eDecideTargetAtkType
         {
@@ -268,6 +279,40 @@ namespace Elements
             if (_target.Owner.SetDamage(damageData, true, ActionId, OnDamageHit, _skill: _skill, _onDefeat: OnDefeatEnemy, _damageWeight: ActionExecTimeList[_num].Weight, _damageWeightSum: ActionWeightSum, _energyChargeMultiple: EnergyChargeMultiple, callBack: action, _usedChargeEnergyByReceiveDamage: UsedChargeEnergyByReceiveDamage) != 0L)
                 HitOnceDic[_target] = true;
             HitOnceProbDic[_target] = _target.Owner.lastBarrier;
+
+            if (ExecTime.Length - 1 != _num)
+                return;
+            var effects = isPhysicalForTarget ? _source.PhysicalFollowUpDamageDataList : _source.MagicFollowUpDamageDataList;
+            if (!TotalDamageDictionaryForFollowUpDamage.TryGetValue(_target, out var accumulated) || (long)accumulated <= 0L)
+                return;
+#if DONT_USE_EX
+            double followUp = 0.0;
+            foreach (var effect in effects)
+                followUp += effect.CalcFollowUpDamage((double)accumulated);
+#else
+            DoubleWithEx followUp = 0.0;
+            foreach (var effect in effects)
+                followUp += ((DoubleWithEx)accumulated).Select(effect.CalcFollowUpDamage, "FollowUpDamage");
+#endif
+            if ((double)followUp > 0.0)
+            {
+                int blackOutCount = battleManager.GetBlackOutUnitLength();
+                var extra = new DamageData
+                {
+                    Damage = BattleUtil.DoubleToLong(followUp),
+                    DamageType = damageData.DamageType,
+                    Source = _source,
+                    ActionType = eActionType.FOLLOW_UP_DAMAGE,
+                    SourceForDamageNumEffect = _source,
+                    Target = _target,
+                    IgnoreDef = true,
+                    LifeSteal = damageData.LifeSteal
+                };
+                long dealt = _target.Owner.SetDamage(extra, false, ActionId, null, blackOutCount == 0,
+                    _skill, false, OnDefeatEnemy, false, 1.0, 1.0, null, EnergyChargeMultiple, UsedChargeEnergyByReceiveDamage);
+                if (blackOutCount != 0)
+                    _target.UbFollowUpDamage.Add(dealt);
+            }
             //if (_skill.AnimId != eSpineCharacterAnimeId.ATTACK)
             //    return;
             //_target.ShowHitEffect(_source.ToadDatas.Count > 0 ? _skill.WeaponType : _source.WeaponSeType, _skill, _source.IsLeftDir);
