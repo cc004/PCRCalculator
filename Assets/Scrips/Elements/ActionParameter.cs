@@ -432,8 +432,7 @@ namespace Elements
                     num2 = value1;
                 DoubleWithEx num3 = 1;
                 if (divideValue != null && divideValue.TryGetValue(_type, out var value2))
-                    if ((double) value2 != 0.0)
-                        num3 = value2;
+                    num3 = value2.Select(x => x == 0d ? 1d : x, "NonzeroTotal");
                 DoubleWithEx num4 = 0.0;
                 // _action.Value.TryGetValue(_type, out num4);
                 num4 = _action.GetActionBaseValue(_owner, _type);

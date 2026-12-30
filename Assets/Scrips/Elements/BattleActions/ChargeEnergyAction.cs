@@ -40,30 +40,37 @@ namespace Elements
           break;
       }
 
-            UnitCtrl owner = _target.Owner;
-            if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE))
-            {
+      _energy = ApplyEnergyDamageReduction(_target.Owner, _energy);
+      _target.Owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, _energy,
+          _hasEffect: ActionDetail1 == 1 || ActionDetail1 == 4, _source: _source, _effectType: EffectType,
+          action: action, _useRecoveryRate: ActionDetail1 != 4);
+    }
+
+    internal static DoubleWithEx ApplyEnergyDamageReduction(UnitCtrl owner, DoubleWithEx _energy)
+    {
+      if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE))
+      {
 #if DONT_USE_EX
-                if (_energy < 0d)
-                    _energy *= owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE);
+          if (_energy < 0d)
+              _energy *= owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE);
 #else
-                var negative = _energy.Select(x => x < 0d ? 1d : 0d, "lt:0");
-                if (!negative.StrictlyEquals(0d))
-                    _energy = negative.SelectCritical(_energy * owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE), _energy);
+          var negative = _energy.Select(x => x < 0d ? 1d : 0d, "lt:0");
+          if (!negative.StrictlyEquals(0d))
+              _energy = negative.SelectCritical(_energy * owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE), _energy);
 #endif
-            }
-            if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT))
-            {
+      }
+      if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT))
+      {
 #if DONT_USE_EX
-                if (_energy < 0d)
-                    _energy = _energy.Max(-owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT));
+          if (_energy < 0d)
+              _energy = _energy.Max(-owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT));
 #else
-                var negative = _energy.Select(x => x < 0d ? 1d : 0d, "lt:0");
-                if (!negative.StrictlyEquals(0d))
-                    _energy = negative.SelectCritical(_energy.Max(-owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT)), _energy);
+          var negative = _energy.Select(x => x < 0d ? 1d : 0d, "lt:0");
+          if (!negative.StrictlyEquals(0d))
+              _energy = negative.SelectCritical(_energy.Max(-owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT)), _energy);
 #endif
-            }
-            _target.Owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, _energy, _hasEffect: ActionDetail1 == 1 || ActionDetail1 == 4, _source: _source, _effectType: EffectType,action:action, _useRecoveryRate: ActionDetail1 != 4);
+      }
+      return _energy;
     }
 
     public override void SetLevel(int _level)

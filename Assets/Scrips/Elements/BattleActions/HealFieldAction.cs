@@ -33,12 +33,12 @@ namespace Elements
       ValueDictionary _valueDictionary)
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-      double flat = _valueDictionary[eValueNumber.VALUE_1];
-      double coefficient = _valueDictionary[eValueNumber.VALUE_3];
+      var flat = _valueDictionary[eValueNumber.VALUE_1];
+      var coefficient = _valueDictionary[eValueNumber.VALUE_3];
       bool isMagic = ActionDetail1 % 2 == 0;
-      long stat = isMagic
-          ? (_source.IsPartsBoss ? parts.GetMagicStrZero() : (long)_source.MagicStrZero)
-          : (_source.IsPartsBoss ? parts.GetAtkZero() : (long)_source.AtkZero);
+      LongWithEx stat = _source.IsPartsBoss
+          ? (LongWithEx)(isMagic ? parts.GetMagicStrZero() : parts.GetAtkZero())
+          : (isMagic ? _source.MagicStrZero : _source.AtkZero);
       long healEnhance = IsExEquipSkillAction ? 0 : _source.HealEnhanceZero;
       HealFieldData healFieldData = new HealFieldData();
       healFieldData.FildType = eFieldType.HEAL;
@@ -52,7 +52,7 @@ namespace Elements
       healFieldData.EffectType = (HealFieldData.eEffectType) ActionDetail3;
       healFieldData.TargetList = new List<BasePartsData>();
             healFieldData.TargetSet = new HashSet<BasePartsData>();
-      healFieldData.Value = (flat + coefficient * stat) * (healEnhance + 10000.0) / 10000.0;
+      healFieldData.Value = (flat + coefficient * (DoubleWithEx)stat) * (healEnhance + 10000.0) / 10000.0;
       healFieldData.Source = _source;
       healFieldData.IsMagic = isMagic;
       healFieldData.Cache();

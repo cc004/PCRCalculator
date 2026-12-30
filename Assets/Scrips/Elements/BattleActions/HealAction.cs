@@ -30,17 +30,19 @@ namespace Elements
       Action<string> action = null)
     {
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-      long baseHeal = 0;
+      LongWithEx baseHeal = 0;
       bool flag = ActionDetail1 == 1;
       switch ((eValueType)BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]))
       {
         case eValueType.FIXED:
-          long attack = _source.IsPartsBoss ? (flag ? parts.GetAtkZero() : parts.GetMagicStrZero()) : (long)(flag ? _source.AtkZero : _source.MagicStrZero);
-          baseHeal = BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_2])
-              + BattleUtil.DoubleToLong(attack * (double)_valueDictionary[eValueNumber.VALUE_4]);
+          LongWithEx attack = _source.IsPartsBoss
+              ? (LongWithEx)(flag ? parts.GetAtkZero() : parts.GetMagicStrZero())
+              : (flag ? _source.AtkZero : _source.MagicStrZero);
+          baseHeal = BattleUtil.DoubleToLong(_valueDictionary[eValueNumber.VALUE_2])
+              + BattleUtil.DoubleToLong((DoubleWithEx)attack * _valueDictionary[eValueNumber.VALUE_4]);
           break;
         case eValueType.PERCENTAGE:
-          baseHeal = BattleUtil.DoubleToLong((double)_target.Owner.MaxHp * (double)_valueDictionary[eValueNumber.VALUE_2] / 100.0);
+          baseHeal = BattleUtil.DoubleToLong((double)_target.Owner.MaxHp * _valueDictionary[eValueNumber.VALUE_2] / 100.0);
           break;
       }
 
@@ -50,8 +52,9 @@ namespace Elements
         healEnhance = _source.HealEnhanceZero;
       }
       long recoveryRate = _source.IsPartsBoss ? parts.GetHpRecoverRateZero() : _source.HpRecoveryRateZero;
-      long totalHeal = BattleUtil.DoubleToLong((recoveryRate + 100.0) * baseHeal * (healEnhance + 10000.0) / 100.0 / 10000.0);
-      long healPerHit = BattleUtil.DoubleToLong((totalHeal / ExecTime.Length) * (double)_skill.AweValue);
+      var totalHeal = BattleUtil.DoubleToLong((recoveryRate + 100.0) * (DoubleWithEx)baseHeal * (healEnhance + 10000.0) / 100.0 / 10000.0);
+      // The client divides in Int64 before applying awe in double.
+      var healPerHit = BattleUtil.DoubleToLong((DoubleWithEx)(totalHeal / (LongWithEx)ExecTime.Length) * _skill.AweValue);
       _target.Owner.SetRecovery(healPerHit, 0, flag ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC, _source, _healDownValue: _source.GetHealDownValue(), _isEffect: EffectType == eEffectType.COMMON, _target: _target, _releaseToad: true, action: action);
 
     }

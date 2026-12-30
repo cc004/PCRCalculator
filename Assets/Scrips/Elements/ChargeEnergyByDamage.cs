@@ -37,11 +37,11 @@ namespace Elements
 			}
 			sealData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_5], targetUnit, actionDetail, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]));
 			eChargeType chargeType = (eChargeType)base.ActionDetail1;
-			double chargeValue = 0.0;
+			DoubleWithEx chargeValue = 0.0;
 			eChargeType eChargeType = chargeType;
 			if (eChargeType == eChargeType.INCREASE)
 			{
-				chargeValue = Math.Min(1000, _valueDictionary[eValueNumber.VALUE_1]);
+				chargeValue = _valueDictionary[eValueNumber.VALUE_1].Min(1000d);
 			}
 			targetUnit.ChargeEnergyByReceiveDamageDictionary[actionDetail] = delegate
 			{

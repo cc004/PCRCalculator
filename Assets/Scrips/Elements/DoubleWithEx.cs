@@ -275,6 +275,12 @@ namespace Elements
         {
             if (pure) return selector(value);
             double a = selector(min), b = selector(max);
+            // Replacing zero by one is not monotonic: [0, 1] can still contain fractional divisors.
+            if (select == "NonzeroTotal" && min <= 0d && max >= 0d)
+            {
+                a = min;
+                b = Math.Max(1d, max);
+            }
             return new DoubleWithEx(selector(value), selector(avg), root: hash => selector(Emulate(hash)),
                 min: Math.Min(a, b), max: Math.Max(a, b))
             {

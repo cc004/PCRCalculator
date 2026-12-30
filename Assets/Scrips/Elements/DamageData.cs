@@ -18,6 +18,9 @@ namespace Elements
 
     public void Return()
     {
+#if !DONT_USE_EX
+        FollowUpActive = null;
+#endif
         Target = null;
         Source = null;
         StrikeBackSource = null;
@@ -50,6 +53,10 @@ namespace Elements
 
     public eDamageSoundType DamageSoundType { get; set; }
     public DoubleWithEx critVar;
+#if !DONT_USE_EX
+    internal DoubleWithEx FollowUpActive;
+    internal bool IsReplayOnlyFollowUp => FollowUpActive is { } && (double)FollowUpActive == 0d;
+#endif
     public BasePartsData Target { get; set; }
 
     public LongWithEx TotalDamageForLogBarrier { get; set; }

@@ -222,8 +222,9 @@ namespace Elements
                 case (int)eAdditiveValueType.DAMAGE_RATE:
                     {
                         long num = _target.Owner.MaxHp;
-                        double value = (num - (long)_target.Owner.Hp) / (double)num * _valueDictionary[eValueNumber.VALUE_2];
-                        _addValue[_evalue] = BattleUtil.DoubleToPerMile(value);
+                        var value = (DoubleWithEx)((LongWithEx)num - _target.Owner.Hp) / (double)num * _valueDictionary[eValueNumber.VALUE_2];
+                        _addValue[_evalue] = (DoubleWithEx)BattleUtil.DoubleToLong(value * BattleDefine.TRANCATION_DIGIT)
+                            / (double)BattleDefine.TRANCATION_DIGIT;
                         return;
                     }
                 case (int)eAdditiveValueType.MAX_HP:
