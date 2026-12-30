@@ -2191,9 +2191,13 @@ namespace Elements
         public double MagicReceiveDamagePercentOrMin =>
             Math.Max(0d, (AdditionalMagicReceiveDamagePercent + AdditionalPhysicalAndMagicReceiveDamagePercent) + 100d);
 
-        public double PhysicalDamageUpPercentOrMin => Math.Max(0.0, (AdditionalPhysicalDamageUpPercent * 100.0 + AdditionalPhysicalDamageUpPermyriadByRole + AdditionalWholeDamageUpPermyriad + 10000.0) / 100.0);
+        public double PhysicalDamageUpPercentOrMin =>
+            Math.Max(0.0, (double)AdditionalWholeDamageUpPermyriad
+                + ((double)AdditionalPhysicalDamageUpPermyriadByRole + (double)AdditionalPhysicalDamageUpPercent * 100.0) + 10000.0) / 100.0;
 
-        public double MagicDamageUpPercentOrMin => Math.Max(0.0, (AdditionalMagicDamageUpPercent * 100.0 + AdditionalMagicDamageUpPermyriadByRole + AdditionalWholeDamageUpPermyriad + 10000.0) / 100.0);
+        public double MagicDamageUpPercentOrMin =>
+            Math.Max(0.0, (double)AdditionalWholeDamageUpPermyriad
+                + ((double)AdditionalMagicDamageUpPermyriadByRole + (double)AdditionalMagicDamageUpPercent * 100.0) + 10000.0) / 100.0;
 
         public double WholeDamageCutPercentOrMin => Math.Max(0.0, AdditionalWholeDamageCutPermyriad / 100.0);
 
@@ -3072,7 +3076,7 @@ this.updateCurColor();
             var labyrinth = _extraEnhanceParameterContainer.LabyrinthEnhanceParameter;
             SetContentsEnhanceData(labyrinth);
             SetTeamEnhanceData(labyrinth);
-            SetConnectRankStatus(_data, 0);
+            SetConnectRankStatus(_data, MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance?.tempData));
         }
 
         private void SetEnhanceData(TeamEnhanceParameter _enhanceParameter)
@@ -3164,6 +3168,10 @@ this.updateCurColor();
         private Dictionary<eParamType, long> talentBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> roleBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> connectRankBuffParameter = new Dictionary<eParamType, long>();
+        private readonly Dictionary<eParamType, long> partyBuffParameter = new Dictionary<eParamType, long>();
+        private IReadOnlyList<TranscendDamageParameter> partyTranscendDamageParameters = Array.Empty<TranscendDamageParameter>();
+        public TranscendDamageParameterContainer TranscendDamageParameterContainer { get; private set; } =
+            new TranscendDamageParameterContainer();
         private Dictionary<eParamType, long> labyrinthBuffParameter = new Dictionary<eParamType, long>();
         private LabyrinthEnhanceParameter relicEnhanceParameter;
 
@@ -3251,6 +3259,27 @@ this.updateCurColor();
             }
         }
 
+        public void SetPartyEnhance(PartyEnhanceParameter _enhanceParameter)
+        {
+            foreach (var pair in _enhanceParameter.ConnectRankBuffParameterDictionary)
+            {
+                partyBuffParameter.TryGetValue(pair.Key, out long current);
+                partyBuffParameter[pair.Key] = current + pair.Value;
+            }
+            partyTranscendDamageParameters = _enhanceParameter.TranscendDamageParameterList;
+        }
+
+        public void ApplyTranscendDamageParameter(TranscendDamageParameter _parameter) =>
+            TranscendDamageParameterContainer.AddParameter(_parameter);
+
+        private void applyPartyEnhance(bool _isFirst)
+        {
+            foreach (var pair in partyBuffParameter)
+                ApplyEnhanceValue(pair.Key, pair.Value, _isFirst, IsClanBattleOrSekaiEnemy, UnitDefine.eParameterEnhanceType.PARTY);
+            foreach (var parameter in partyTranscendDamageParameters)
+                ApplyTranscendDamageParameter(parameter);
+        }
+
         private void SetContentsEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
         {
             setLabyrinthEnhance(_enhanceParameter);
@@ -3295,9 +3324,11 @@ this.updateCurColor();
 
             applyRoleEnhance(_isFirst);
 
+            applyLabyrinthEnchnce(_isFirst);
+
             applyConnectRankEnhance(_isFirst);
 
-            applyLabyrinthEnchnce(_isFirst);
+            applyPartyEnhance(_isFirst);
 
             ApplyRelicPassiveSkill(_isFirst, _considerEquipmentAndBonus);
 
@@ -3388,7 +3419,7 @@ this.updateCurColor();
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    UnitDefine.eParameterEnhanceType.ROLE
+                    UnitDefine.eParameterEnhanceType.CONNECT_LEVEL
                 );
             }
         }
@@ -3431,12 +3462,12 @@ this.updateCurColor();
 
         private static bool UsesFixedEnhanceValue(UnitDefine.eParameterEnhanceType enhanceType)
         {
-            return (((int)enhanceType) & ~1) == 2;
+            return enhanceType == UnitDefine.eParameterEnhanceType.LABYRINTH || enhanceType == UnitDefine.eParameterEnhanceType.RELIC;
         }
 
         private static bool UsesPermyriadEnhanceField(UnitDefine.eParameterEnhanceType enhanceType)
         {
-            return (((int)enhanceType) | 2) == 3;
+            return enhanceType == UnitDefine.eParameterEnhanceType.ROLE || enhanceType == UnitDefine.eParameterEnhanceType.RELIC;
         }
 
         // RVA: 0x284D25C Offset: 0x284D25C VA: 0x284D25C
@@ -9830,16 +9861,17 @@ this.updateCurColor();
             }
             if (_damageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
-                num *= 1.0 - GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ATK_DAMAGE) / 100.0;
+                num *= GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ATK_DAMAGE) / -100.0 + 1.0;
             }
             else if (_damageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.CUT_MGC_DAMAGE))
             {
-                num *= 1.0 - GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_MGC_DAMAGE) / 100.0;
+                num *= GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_MGC_DAMAGE) / -100.0 + 1.0;
             }
             if (IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE))
             {
-                num *= 1.0 - GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / 100.0;
+                num *= GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ALL_DAMAGE) / -100.0 + 1.0;
             }
+            num *= WholeDamageCutPercentOrMin / -100.0 + 1.0;
             if (!_ignoreStrikeBackAndAllUnitDamageCutTrigger)
             {
                 num *= 1.0 - battleManager.TryApplyAllUnitDamageSeal(IsOther, _source, this, _sourceAction);
@@ -10596,12 +10628,9 @@ this.updateCurColor();
                 b *= rate;
             }
 
-            double wholeDamageCutRate = WholeDamageCutPercentOrMin / 100.0;
-            if (wholeDamageCutRate > 0.0)
-            {
-                a *= 1.0 - wholeDamageCutRate;
-                b *= 1.0 - wholeDamageCutRate;
-            }
+            double wholeDamageCutRate = WholeDamageCutPercentOrMin / -100.0 + 1.0;
+            a *= wholeDamageCutRate;
+            b *= wholeDamageCutRate;
 
             if (_skill != null && _damageData.Source != null && _byAttack && !_damageData.IgnoreStrikeBackAndAllUnitDamageCutTrigger)
             {
@@ -10746,11 +10775,12 @@ this.updateCurColor();
 #endif
                 {
                     DoubleWithEx transcendDamage = transcendSource.CalcTranscendDamageForSkillAction(a, total);
+                    transcendDamage += transcendSource.TranscendDamageParameterContainer.CalcTranscendDamage(a, total);
 #if !DONT_USE_EX
                     transcendDamage = transcend.SelectCritical(transcendDamage, 0d);
 #endif
                     a += transcendDamage;
-                    b += transcendDamage;
+                    b = transcendDamage + b;
                 }
             }
 

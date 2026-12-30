@@ -119,6 +119,8 @@ namespace Elements.Battle
         public UnitCtrl BossUnit;
         public TeamEnhanceParameter UnitTeamEnhanceInfo { get; set; }
         public TeamEnhanceParameter EnemyTeamEnhanceInfo { get; set; }
+        private PartyEnhanceParameter unitPartyEnhanceParameter { get; set; }
+        private PartyEnhanceParameter enemyPartyEnhanceParameter { get; set; }
         private List<Vector2> questWinPositionList = new List<Vector2>();
         private List<BattleSpineController> unitSpineControllerList = new List<BattleSpineController>();
         private bool isUpdateFrameExecuted;
@@ -1760,8 +1762,27 @@ namespace Elements.Battle
             }
         }
 
+        private void calcAndApplyUnitPartyEnhanceParameter()
+        {
+            var units = UnitList.Select(unit => unit.UnitParameter.UniqueData).ToList();
+            unitPartyEnhanceParameter = new PartyEnhanceParameter(units, ConnectRankTempData.Instance,
+                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData));
+            foreach (var unit in UnitList)
+                unit.SetPartyEnhance(unitPartyEnhanceParameter);
+        }
+
+        private void calcAndApplyEnemyPartyEnhanceParameter()
+        {
+            var enemies = EnemyList.Select(unit => unit.UnitParameter.UniqueData).ToList();
+            enemyPartyEnhanceParameter = new PartyEnhanceParameter(enemies, ConnectRankTempData.Instance,
+                MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance.tempData));
+            foreach (var unit in EnemyList)
+                unit.SetPartyEnhance(enemyPartyEnhanceParameter);
+        }
+
         private void setupEnemyProcess()
         {
+            calcAndApplyEnemyPartyEnhanceParameter();
             // Only a rear boss in the current wave reserves MAIN_POS_1.
             HasBoss = EnemyList.Exists(enemy => enemy.BossSortIsBack);
             for (int index = 0; index < EnemyList.Count; ++index)
@@ -5158,6 +5179,7 @@ namespace Elements.Battle
                 _unitIdToSlot[UnitList[i].UnitId] = i;
             }
 #endif
+            battleManager.calcAndApplyUnitPartyEnhanceParameter();
             battleManager.InitializeEnemyFirst();
             battleManager.AMLOLHFMOPP = true;
             //battleManager.stageBgTex.SetActiveWithCheck(true);
@@ -6346,6 +6368,7 @@ namespace Elements.Battle
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
                 if (!flag)
                     unitCtrl.SetTalentFormationBonus(_this.UnitTalentFormationBonusDictionary);
+                unitCtrl.SetPartyEnhance(flag ? _this.enemyPartyEnhanceParameter : _this.unitPartyEnhanceParameter);
                 unitCtrl.ApplyPassiveSkill(true, _summonData.ConsiderEquipmentAndBonus);
 
                 // this logic maybe in unitCtrl Initialize

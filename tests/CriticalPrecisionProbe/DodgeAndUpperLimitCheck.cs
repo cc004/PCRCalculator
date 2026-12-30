@@ -31,6 +31,7 @@ static class DodgeAndUpperLimitCheck
             CheckPreRollPrecision();
             CheckUpperLimit();
             CheckDodgeEnergyDefense();
+            CheckPartyEnhance();
             CheckRatioAndReference();
             CheckTriggeredCounter();
             CheckLimitDamageReread();
@@ -38,7 +39,8 @@ static class DodgeAndUpperLimitCheck
             CheckLifeStealSplit();
             CheckDamageReplay();
             CheckConvertedTicks();
-            CheckFieldReplay();
+            CheckFieldReplay(false);
+            CheckFieldReplay(true);
         }
         finally
         {
@@ -291,6 +293,41 @@ static class DodgeAndUpperLimitCheck
             "effectively zero dodge TP stops before the ordinary critical pre-roll");
     }
 
+    private static void CheckPartyEnhance()
+    {
+        var battle = NewBattle(1d);
+        var main = MainManager.Instance;
+        main.ConnectRankBoostDic[401] = new() { system_id = 401, coefficient = 50 };
+        main.ConnectRankChartDic[2] = new() { rank = 2, bonus_level = 2 };
+        main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 1, value_1 = 3 });
+        main.ConnectRankBonusList.Add(new() { bonus_level = 2, bonus_type = 2, value_1 = 3333, value_2 = 11 });
+        main.ConnectRankBonusList.Add(new() { bonus_level = 2, bonus_type = 3, value_1 = 100 });
+        Elements.UnitData Member(int rank) => new(100101, default, 1, 1, 1, 1, 1, default,
+            new(), new(), new(), new(), 0, 0) { ConnectRank = rank };
+        var member = Member(2);
+        var units = new List<Elements.UnitData> { member, member, Member(0) };
+        var normal = new PartyEnhanceParameter(units, ConnectRankTempData.Instance, 401, _ => false);
+        Check(normal.ConnectRankBuffParameterDictionary[eParamType.TALENT_BONUS] == 6, "ineligible members retain base bonuses");
+        var source = NewUnit(battle);
+        source.UnitParameter = new() { UniqueData = member };
+        var ally = NewUnit(battle);
+        ally.UnitParameter = new() { UniqueData = member };
+        battle.UnitList = new() { source, ally };
+        typeof(BattleManager).GetMethod("calcAndApplyUnitPartyEnhanceParameter", Private)!.Invoke(battle, null);
+        foreach (var unit in battle.UnitList)
+        {
+            typeof(UnitCtrl).GetMethod("applyPartyEnhance", Private)!.Invoke(unit, new object[] { true });
+            Check(unit.AdditionalTalentBonusPermyriad == 8, "truncate the boosted bonus separately per member");
+            var container = unit.TranscendDamageParameterContainer;
+            Check((double)container.CalcTranscendDamage(7d, 0d) == 0d, "zero total");
+            Check((double)container.CalcTranscendDamage(7d, 93d) == 2d * (16d * 7d / 93d), "group identical capped parameters");
+            Check((double)container.CalcTranscendDamage(7d, 23d) == 2d * (4999d / 10000d * 23d * 7d / 23d),
+                "rate, total, segment, division, count in that order");
+        }
+        var wide = new TranscendDamageCalcurateParameter(new TranscendDamageParameter(10000, 5_000_000_000L));
+        Check((double)wide.CalcTranscendDamage(8_000_000_000d, 8_000_000_000d) == 5_000_000_000d, "64-bit damage limit");
+    }
+
     private static void CheckDodgeEnergyDefense()
     {
         var battle = NewBattle(.5d);
@@ -305,6 +342,10 @@ static class DodgeAndUpperLimitCheck
             unit.RecoverDodgeTP(type, 1200, action.ActionType, false, 0, 0, false, source,
                 false, part, 0, null, skill, 1d, false, action);
             Check((double)unit.Energy == 15d, $"{type} dodge TP uses energy defense");
+            unit.AdditionalWholeDamageCutPermyriad = 2000;
+            unit.RecoverDodgeTP(type, 1200, action.ActionType, false, 0, 0, false, source,
+                false, part, 0, null, skill, 1d, false, action);
+            Check((double)unit.Energy == 27d, $"{type} dodge TP also includes whole damage cut");
         }
     }
 
@@ -563,7 +604,7 @@ static class DodgeAndUpperLimitCheck
         }
     }
 
-    private static void CheckFieldReplay()
+    private static void CheckFieldReplay(bool withParty)
     {
         if (typeof(DoubleWithEx).IsValueType) return;
         var battle = NewBattle(1d);
@@ -572,6 +613,11 @@ static class DodgeAndUpperLimitCheck
         var source = NewUnit(battle);
         source.TalentIds = new() { 1 };
         source.TranscendDamageListForSkillAction.Add(new() { TranscendRate = 1, TranscendLimit = 1000 });
+        if (withParty)
+        {
+            source.ApplyTranscendDamageParameter(new(4999, 16));
+            source.ApplyTranscendDamageParameter(new(4999, 16));
+        }
         var target = NewUnit(battle);
         var part = new DodgePart(target, 0) { DodgeRate = 0f, talentWeaknessPercent = new() { [1] = 100 } };
         target.DummyPartsData = part;
@@ -591,8 +637,8 @@ static class DodgeAndUpperLimitCheck
             bool above = roll.Emulate(seed) != 0d;
             long damage = InitialHp - target.Hp.Emulate(seed);
             samples.Add(damage);
-            Check(damage == (above ? 190L : 50L), "field transcend eligibility follows the pre-cut roll");
-            Check(Math.Abs(target.Energy.Emulate(seed) - (above ? 19.054d : 5d)) < 1e-9, "field damage TP follows the roll");
+            Check(damage == (above ? (withParty ? 206L : 190L) : 50L), "field transcend eligibility follows the pre-cut roll");
+            Check(Math.Abs(target.Energy.Emulate(seed) - (above ? (withParty ? 20.654d : 19.054d) : 5d)) < 1e-9, "field damage TP follows the roll");
         }
         Check(samples.Count == 2, "field replay exercised both sides of the log barrier");
     }

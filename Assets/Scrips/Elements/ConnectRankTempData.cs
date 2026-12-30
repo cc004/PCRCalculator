@@ -134,7 +134,8 @@ namespace Elements
             if (targetBonusLevel <= 0 || bonusList == null)
                 return result;
 
-            foreach (var bonus in bonusList.Where(x => x.bonus_level <= targetBonusLevel).OrderBy(x => x.bonus_level))
+            foreach (var bonus in bonusList.Where(x => x.bonus_level >= 1 && x.bonus_level <= targetBonusLevel)
+                .OrderBy(x => x.bonus_level).ThenBy(x => x.bonus_number))
             {
                 if (!result.TryGetValue(bonus.bonus_type, out var parameter))
                 {
