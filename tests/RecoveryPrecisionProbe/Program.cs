@@ -157,17 +157,17 @@ void CheckInvertedHeal()
                 $"barrier HP {before - unit.Hp}, TP {(double)unit.Energy - energy:R}");
         }
         newGlobal.SetValue(battle, false);
-        battle.isReleaseSlipDamageLogBarrier = false;
-        BarrierHit(69, 1.386d); // Legacy attacks bypass IgnoreLogBarrier.
-        snapshot.IgnoreDef = true;
-        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
-        BarrierHit(100, 2d); // The two initial snapshots survive, but the new action bypasses the legacy barrier.
-        unit.OnDamageForUIShake = null;
-        snapshot.ActionType = eActionType.ATTACK;
-        battle.isReleaseSlipDamageLogBarrier = true;
-        BarrierHit(100, 2d);
+        BarrierHit(100, 2d); // IgnoreLogBarrier also applies before the global barrier order switch.
         snapshot.IgnoreLogBarrier = false;
         BarrierHit(69, 1.386d);
+        snapshot.IgnoreDef = true;
+        unit.OnDamageForUIShake = () => snapshot.ActionType = eActionType.RATIO_DAMAGE;
+        BarrierHit(100, 2d); // The action is checked again after the damage callback.
+        unit.OnDamageForUIShake = null;
+        snapshot.ActionType = eActionType.ATTACK;
+        snapshot.TotalDamageForLogBarrier = 1L << 32;
+        BarrierHit(1, 0d); // The Int64 snapshot brings HP down to minimum damage and TP to zero.
+        snapshot.TotalDamageForLogBarrier = 100;
         newGlobal.SetValue(battle, true);
         BarrierHit(138, 2.079d);
 
