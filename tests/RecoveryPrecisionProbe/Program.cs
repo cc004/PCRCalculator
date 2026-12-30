@@ -590,7 +590,7 @@ var healed = Target();
     cleared.AccumulativeDamageSourceDataDictionary[1] = source;
     cleared.AccumulativeDamageDataForAllEnemyDictionary[source] = new();
     cleared.AddAbnormalEffectTimeDataDictionary[UnitCtrl.eAbnormalState.SLOW] = new();
-    cleared.AbnormalStateForceHitData[eActionType.ATTACK] = new() { 1 };
+    cleared.AbnormalStateForceHitData.Add(new ForceHitData(eActionType.ATTACK, new() { 1 }, 0));
     var critical = new EveryAttackCriticalData { Enable = true, Timer = 10f };
     cleared.everyAttackCriticalData = new() { [EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH] = critical };
     var overlaps = (Dictionary<UnitCtrl.eAbnormalState, List<int>>)typeof(UnitCtrl)

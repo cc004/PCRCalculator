@@ -184,6 +184,7 @@ namespace Elements
         public eEffectType EffectType { get; set; }
 
         public bool IgnoreDecoy { get; set; }
+        public bool IgnoreProtect { get; set; }
         public bool IsExEquipSkillAction { get; set; }
         public List<UnitCtrl> ExecedMultiBossList { get; set; } = new List<UnitCtrl>();
         public Dictionary<UnitCtrl, double> AllSealDamageCutExecValueDic { get; set; } = new Dictionary<UnitCtrl, double>();
