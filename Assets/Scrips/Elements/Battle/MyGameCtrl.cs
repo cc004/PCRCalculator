@@ -636,6 +636,7 @@ namespace Elements
             }
 
             tempData.skipping = req.IsSkipping;
+            tempData.IsUbSkipMode = req.IsUbSkipMode;
 
             if (req.IsGuildBattle)
             {
@@ -1436,6 +1437,7 @@ namespace Elements
         public Dictionary<int, BaseData> playerUnitBaseDataDic;
         public GuildRandomData randomData;
         public bool skipping;
+        public bool IsUbSkipMode;
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
         public bool IsLabyrinthBattle;

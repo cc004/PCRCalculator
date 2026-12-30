@@ -391,6 +391,7 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 BattleFrameBoundaryCheck.Run();
 SpineTrackCheck.Run();
 
+UbEffectSkipCheck.Run();
 var beforeAction = BattleManager.Instance;
 var flying = new UnitCtrl();
 var flyingBattle = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;

@@ -15053,6 +15053,8 @@ this.updateCurColor();
 
         public void StartCutIn()
         {
+            if (IsOther || IsGuest)
+                battleManager.IsEnemyUbOrAwakePlaying = true;
             battleManager.semanubmanager.UbExecCallback(battleManager.UnitList.IndexOf(this));
             battleManager.ubmanager.UbExecCallback(this, battleManager.UnitList.IndexOf(this));
             battleManager.scriptMgr?.UbExecCallback(UnitId);
