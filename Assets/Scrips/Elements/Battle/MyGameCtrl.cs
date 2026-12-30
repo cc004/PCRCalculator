@@ -211,6 +211,7 @@ namespace Elements
         {
             if (data == null) return (int)eSystemId.ERROR;
             if (!data.isGuildBattle) return (int)eSystemId.NORMAL_ARENA;
+            if (data.EventStage != null) return (int)data.EventStage.SystemId;
             if (data.IsLabyrinthBattle) return (int)eSystemId.LABYRINTH;
             int id = data.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             var main = MainManager.Instance;
@@ -225,6 +226,7 @@ namespace Elements
 
         public static extra_effect_data GetExtraEffectEnemyData(TempData _tempData)
         {
+            if (_tempData?.EventStage != null) return _tempData.EventStage.ExtraEffect;
             var mainManager = MainManager.Instance;
             Dictionary<int, extra_effect_data> extra_effect_enemy = mainManager.ExtraEffectDataDic;
             int enemy_id = _tempData?.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
@@ -338,6 +340,10 @@ namespace Elements
 
         private static void AppendExtraEffectEnemies(TempData battleTempData)
         {
+            var bossId = battleTempData.guildEnemy.FirstOrDefault()?.enemy_id ?? 0;
+            battleTempData.EventStage = MainManager.Instance.databaseCache.EventBattles.Find(bossId);
+            if (battleTempData.EventStage != null)
+                battleTempData.waveGroupId = battleTempData.EventStage.WaveGroupId;
             var slots = BuildExtraEffectEnemySlots(battleTempData);
             var resolvedSlots = new List<ExtraEffectEnemySlot>(slots.Count);
             battleTempData.extra_effect_cnt = 0;
@@ -363,7 +369,8 @@ namespace Elements
             }
 
             // The stage category is resolved before BattleManager initializes the hidden units.
-            var category = (eBattleCategory)battleTempData.LabyrinthExtraEffectContentType;
+            var category = battleTempData.EventStage?.Category
+                ?? (eBattleCategory)battleTempData.LabyrinthExtraEffectContentType;
             if (BattleDefine.ConvertBattleCategoryToRelicContentType(category) != eRelicContentType.INVALID_VALUE)
             {
                 if (!TryResolveExtraEffectEnemy(LABYRINTH_RELIC_EFFECT_ENEMY_ID, out var relicEnemyData))
@@ -386,6 +393,7 @@ namespace Elements
         {
             var manager = MainManager.Instance;
             return manager.LabyrinthEnemyParameterDic.TryGetValue(enemyId, out enemyData)
+                || manager.databaseCache.EventBattles.Enemies.TryGetValue(enemyId, out enemyData)
                 || manager.EnemyDataDic.TryGetValue(enemyId, out enemyData)
                 || manager.TalentQuestEnemyParameterDic.TryGetValue(enemyId, out enemyData)
                 || manager.AbyssEnemyParameterDic.TryGetValue(enemyId, out enemyData)
@@ -1434,6 +1442,7 @@ namespace Elements
         public bool skipping;
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
+        public EventBattleStage EventStage;
         public bool IsLabyrinthBattle;
         public int LabyrinthQuestId;
         public int LabyrinthDifficulty;

@@ -28,7 +28,8 @@ namespace PCRCaculator
         // v22 rounded initial and promotion values to hundredths before calculating stats.
         // v23 did not cache labyrinth skill action replacements.
         // v24 cached only ABSORBER waves and lost the other special battle purposes.
-        public const int CurrentSchemaVersion = 25;
+        // Earlier caches do not carry event battle stages and region-specific enemy parameters.
+        public const int CurrentSchemaVersion = 27;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

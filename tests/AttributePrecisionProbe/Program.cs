@@ -14,6 +14,8 @@ static void Check(bool ok, string label)
     if (!ok) throw new InvalidOperationException(label);
 }
 
+EventBattleChecks.Run();
+
 Check(BitConverter.DoubleToInt64Bits(BattleDefine.UNIT_MIN_SPEED) == 0x3fb99999a0000000L,
     "minimum speed widens the single-precision literal");
 Check(BitConverter.SingleToInt32Bits(BattleDefine.DEFAULT_BLACK_OUT_COLOR.a) == 0x3f75f5f6 &&
