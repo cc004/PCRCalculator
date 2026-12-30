@@ -450,6 +450,7 @@ namespace Elements
                     tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                 tempData.waveGroupId = playerGroup.waveGroupId;
                 tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+                tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                 tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                 tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                 ConfigureLabyrinthContext(
@@ -539,6 +540,7 @@ namespace Elements
                         tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                     tempData.waveGroupId = playerGroup.waveGroupId;
                     tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+                    tempData.SreSupportUnitId = playerGroup.sreSupportUnitId;
                     tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                     tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                     ConfigureLabyrinthContext(
@@ -655,6 +657,7 @@ namespace Elements
             tempData.ShieldEffectList = req.ShieldEffectList;
             tempData.waveGroupId = req.WaveGroupId;
             tempData.SreBurstDown = req.SreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+            tempData.SreSupportUnitId = req.SreSupportUnitId;
             tempData.SreBurstEnd = req.SreBurstEnd ?? Array.Empty<int>();
             tempData.InvasionPartyIndex = req.InvasionPartyIndex;
 
@@ -1479,6 +1482,16 @@ namespace Elements
         public EventBattleStage EventStage;
         public IReadOnlyList<StoryRaidEventBurstDownParameter> SreBurstDown = Array.Empty<StoryRaidEventBurstDownParameter>();
         public IReadOnlyList<int> SreBurstEnd = Array.Empty<int>();
+        public int SreSupportUnitId;
+
+        internal sre_effect GetSreEffect(int unitId)
+        {
+            if (EventStage?.EffectiveUnits == null || !EventStage.EffectiveUnits.TryGetValue(unitId, out var unit))
+                return null;
+
+            int effectId = unitId == SreSupportUnitId ? unit.support_effect_id : unit.effect_id;
+            return MainManager.Instance.databaseCache.EventBattles.SreEffects[effectId];
+        }
         public int InvasionPartyIndex;
         public bool ShouldStartWithIdleMotion =>
             (EventStage?.Category is eBattleCategory.INVASION_TRIPLE or eBattleCategory.INVASION_TRIPLE_REHEARSAL)
@@ -1511,6 +1524,8 @@ namespace Elements
             foreach (PCRCaculator.UnitData unitData in playerList)
             {
                 UnitParameter parameter = CreateUnitParameter(unitData);
+                // Only the new battle parameter is modified. Saved units and summons keep their own skills.
+                GetSreEffect(unitData.unitId)?.ApplySkillBonuses(parameter.UniqueData);
                 PlayerParameters.Add(parameter);
             }
             if (!isGuildBattle)
