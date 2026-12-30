@@ -335,6 +335,11 @@ namespace Elements
                             owner.BuffEnhance = owner.BuffEnhance + _value;
                             break;
                         }
+                    case UnitCtrl.BuffParamKind.DEBUFF_ENHANCE:
+                        {
+                            owner.DebuffEnhance = owner.DebuffEnhance + _value;
+                            break;
+                        }
                     case UnitCtrl.BuffParamKind.MAX_HP:
                         if (Owner.MaxHp + (long)_value > 0L)
                         {
