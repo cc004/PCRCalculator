@@ -7,6 +7,14 @@ namespace Elements
         public const int MAX_PARTY_COUNT = 3;
     }
 
+    public partial class MasterInvasionDifficultyLabel : AbstractMasterData
+    {
+        public partial class InvasionDifficultyLabel
+        {
+            private const string DIFFICULTY_TEXTICON_SPRITE_BASE_NAME = "common_texticon_difficulty_";
+        }
+    }
+
     public partial class MasterInvasionDifficultyScore : AbstractMasterData
     {
         public partial class InvasionDifficultyScore
