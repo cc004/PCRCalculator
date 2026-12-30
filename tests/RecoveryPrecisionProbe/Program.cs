@@ -140,7 +140,7 @@ void CheckInvertedHeal()
             Damage = 100, LogBarrierExpectedDamage = 100, LogBarrierExpectedDamageForEnergyCalc = 200,
             TotalDamageForLogBarrier = 100, IgnoreLogBarrier = true, IgnoreStrikeBackAndAllUnitDamageCutTrigger = true
         };
-        var attack = (AttackAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AttackAction));
+        var attack = new AttackAction();
         unit.SetDamage(snapshot, true, 0, _skill: new Skill { AweValue = .75d, ActionParameters = new() { attack } });
         Check((long)unit.Hp == 9925 && (double)unit.Energy == 1.5d, "awe scales both damage snapshots");
 
