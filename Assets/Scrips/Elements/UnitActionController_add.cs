@@ -603,26 +603,30 @@ namespace Elements
                     List<ActionParameter> _actions = new List<ActionParameter>();
                     if (_skillEffect.FireActionId != -1 & actionStart)
                         _actions.Add(_skillEffect.FireAction);
-                    Vector3 _targetPosition = transform.position + (Owner.IsLeftDir ? -1f : 1f) * new Vector3(_skillEffect.AbsoluteFireDistance, 0.0f);
+                    Vector3 _targetPosition;
                     bool IsAbsoluteFireArm = _skillEffect.IsAbsoluteFireArm;
                     if (_skillEffect.FireArmEndTarget == eEffectTarget.TARGET_CENTER_FOR_FIREARM)
                     {
+                        var action = _skillEffect.TargetAction;
                         float minx = float.MaxValue;
                         float maxx = float.MinValue;
-                        foreach (var targetAction in _skillEffect.TargetAction.TargetList)
+                        // Zero means all targets. The first target also counts for negative limits.
+                        for (int i = 0; i < action.TargetList.Count; ++i)
                         {
-                            float x = targetAction.GetPosition().x;
-                            if (x < minx)
-                                minx = x;
-                            if (x > maxx)
-                                maxx = x;
+                            if (i >= action.TargetNum && i != 0 && action.TargetNum != 0)
+                                break;
+                            var part = action.TargetList[i];
+                            maxx = Mathf.Max(maxx, part.GetPosition().x);
+                            minx = Mathf.Min(minx, part.GetPosition().x);
                         }
-                        _targetPosition.x = (minx + maxx) / 2.0f;
-                        // _targetPosition.y = 0.0f;
-                        _targetPosition.z = 0.0f;
+                        _targetPosition = new Vector3((minx + maxx) * 0.5f, transform.position.y, 0f);
                         IsAbsoluteFireArm = true;
                     }
-                    firearmCtrl.Initialize(_firearmEndTarget, _actions, _skill, actionStart ? _skillEffect.FireArmEndEffects : new List<NormalSkillEffect>(), Owner, _skillEffect.Height, _skill.BlackOutTime > 0.0, IsAbsoluteFireArm, _targetPosition, _skillEffect.ShakeEffects, _skillEffect.FireArmEndTargetBone);
+                    else
+                    {
+                        _targetPosition = transform.position + (Owner.IsLeftDir ? -1f : 1f) * new Vector3(_skillEffect.AbsoluteFireDistance, 0.0f);
+                    }
+                    firearmCtrl.Initialize(_firearmEndTarget, _actions, _skill, actionStart ? _skillEffect.FireArmEndEffects : new List<NormalSkillEffect>(), Owner, _skillEffect.Height, _skill.BlackOutTime > 0.0, IsAbsoluteFireArm, _targetPosition, _skillEffect.ShakeEffects, _skillEffect.FireArmEndTargetBone, prefab);
                     firearmCtrl.OnHitAction = _skillEffect.EffectBehavior != eEffectBehavior.FIREARM ? fctrl =>
                     {
                         for (int index1 = 0; index1 < fctrl.ShakeEffects.Count; ++index1)
@@ -908,7 +912,8 @@ namespace Elements
   bool _isAbsolute,
   Vector3 _targetPosition,
   List<ShakeEffect> _shakes,
-  eTargetBone _targetBone)
+  eTargetBone _targetBone,
+  GameObject prefab = null)
         {
             battleManager.AddEffectToUpdateList(this);
 
@@ -930,7 +935,8 @@ namespace Elements
                         TargetPos = _target.GetBottomTransformPosition();
                         break;
                     case eTargetBone.HEAD:
-                        TargetPos = getHeadBonePos(_target);
+                        var controller = prefab == null ? null : prefab.GetComponent<FirearmCtrl>();
+                        TargetPos = controller == null ? getHeadBonePos(_target) : controller.getHeadBonePos(_target);
                         break;
                     case eTargetBone.CENTER:
                     case eTargetBone.FIXED_CENETER:

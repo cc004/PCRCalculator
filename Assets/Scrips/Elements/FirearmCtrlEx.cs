@@ -5,6 +5,6 @@ namespace Elements
   [ExecuteAlways]
   public class FirearmCtrlEx : FirearmCtrl
   {
-    protected override Vector3 getHeadBonePos(BasePartsData _target) => BattleUnitBaseSpineController.BoneWorldToGlobalPosConsiderRotate(_target.GetStateBone(), _target.Owner.RotateCenter, _target.GetBottomLossyScale());
+    protected internal override Vector3 getHeadBonePos(BasePartsData _target) => BattleUnitBaseSpineController.BoneWorldToGlobalPosConsiderRotate(_target.GetStateBone(), _target.Owner.RotateCenter, _target.GetBottomLossyScale());
   }
 }
