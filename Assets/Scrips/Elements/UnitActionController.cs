@@ -714,6 +714,7 @@ namespace Elements
                         case 1:
                             if (actionParameter.TargetList.Count == 0)
                             {
+                                clearChildrenTarget(actionParameter, _skill);
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
@@ -726,6 +727,7 @@ namespace Elements
                         case 4:
                             if (actionParameter.TargetList.Count == 0)
                             {
+                                clearChildrenTarget(actionParameter, _skill);
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
@@ -746,6 +748,14 @@ namespace Elements
                 {
                     _hasNoTarget = false;
                 }
+            }
+        }
+
+        private void clearChildrenTarget(ActionParameter actionParameter, Skill skill)
+        {
+            foreach (int index in actionParameter.ActionChildrenIndexes)
+            {
+                skill.ActionParameters[index].TargetList.Clear();
             }
         }
 
