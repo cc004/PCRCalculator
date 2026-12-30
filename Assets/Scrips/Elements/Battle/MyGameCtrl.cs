@@ -1500,13 +1500,14 @@ namespace Elements
         }
 
         public static UnitParameter CreateSummonUnitParameter(PCRCaculator.UnitData unitData,
-            bool considerEquipmentAndBonus, bool mainSkill1Evolved)
+            bool considerEquipmentAndBonus, SkillDefine.eSkillEvolutionType mainSkill1EvolutionType,
+            SkillDefine.eSkillEvolutionType mainSkill2EvolutionType)
         {
             var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
             var parameter = CreateCharacterParameter(unitData, rarityData,
                 new List<SkillLevelInfo>(), new List<SkillLevelInfo>(), new List<SkillLevelInfo>());
             UnitUtility.calcurateSkillLevelInfo(parameter, unitData.rank, unitData.level,
-                considerEquipmentAndBonus, mainSkill1Evolved, unitData.rarity >= 5);
+                considerEquipmentAndBonus, mainSkill1EvolutionType, mainSkill2EvolutionType, unitData.rarity >= 5);
             return parameter;
         }
 

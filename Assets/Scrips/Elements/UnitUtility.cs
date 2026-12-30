@@ -3221,12 +3221,14 @@ namespace Elements
       int _promotionLevel,
       int _level,
       bool _considerExSkill,
-      bool _mainSkill1Evolved,
+      SkillDefine.eSkillEvolutionType _mainSkill1EvolutionType,
+      SkillDefine.eSkillEvolutionType _mainSkill2EvolutionType,
       bool _exSkillEvolved)
     {
       var skills = _target.SkillData;
       _target.UniqueData.SetMainSkill(createSkillLevel(skills.MainSkillIds, _promotionLevel, _level,
-        true, _mainSkill1Evolved, skills.MainSkillEvolutionIds));
+        true, _mainSkill1EvolutionType, _mainSkill2EvolutionType,
+        skills.MainSkillEvolutionIds, skills.MainSkillRevolutionIdList));
       _target.UniqueData.SetUnionBurst(createSkillLevel(skills.UnionBurstIds, _promotionLevel, _level));
       if (!_considerExSkill || !PCRCaculator.MainManager.Instance.databaseCache.unlockSkillRanks.TryGetValue(301, out int rank)
           || rank > _promotionLevel)
@@ -3240,15 +3242,23 @@ namespace Elements
       int _promotionLevel,
       int _level,
       bool _isMainSkill = false,
-      bool _mainSkill1Evolved = false,
-      List<int> _mainSkillEvolvedIds = null)
+      SkillDefine.eSkillEvolutionType _mainSkill1EvolutionType = SkillDefine.eSkillEvolutionType.NORMAL,
+      SkillDefine.eSkillEvolutionType _mainSkill2EvolutionType = SkillDefine.eSkillEvolutionType.NORMAL,
+      List<int> _mainSkillEvolvedIds = null,
+      List<int> _mainSkillRevolvedIds = null)
     {
       var result = new List<SkillLevelInfo>();
       for (int index = 0; index < _mainSkills.Count; ++index)
       {
         int skillId = _mainSkills[index];
-        if (index == 0 && _mainSkill1Evolved && _isMainSkill && _mainSkillEvolvedIds[0] != 0)
-          skillId = _mainSkillEvolvedIds[0];
+        if (_isMainSkill && index < 2)
+        {
+          var evolutionType = index == 0 ? _mainSkill1EvolutionType : _mainSkill2EvolutionType;
+          if (evolutionType == SkillDefine.eSkillEvolutionType.REVOLUTION)
+            skillId = _mainSkillRevolvedIds[index] != 0 ? _mainSkillRevolvedIds[index] : _mainSkills[index];
+          else if (evolutionType == SkillDefine.eSkillEvolutionType.EVOLUTION)
+            skillId = _mainSkillEvolvedIds[index] != 0 ? _mainSkillEvolvedIds[index] : _mainSkills[index];
+        }
         if (skillId == 0)
           continue;
         var skill = new SkillLevelInfo();
