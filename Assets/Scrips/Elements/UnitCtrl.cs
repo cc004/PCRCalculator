@@ -5660,7 +5660,6 @@ this.updateCurColor();
                     case eAbnormalState.HEX:
                     case eAbnormalState.COMPENSATION:
                     case eAbnormalState.POISON_BY_BEHAVIOUR:
-                    case eAbnormalState.WORLD_LIGHTNING:
                     case eAbnormalState.POISON2:
                     case eAbnormalState.CURSE2:
                     case eAbnormalState.BLACK_FRAME:
@@ -6645,8 +6644,13 @@ this.updateCurColor();
 
             eStateIconType iDAFJHFJKOL = (abnormalStateCategoryData.ShowsIcon ? ABNORMAL_CONST_DATA[_abnormalState].IconType : eStateIconType.NONE);
             OnChangeState.Call(this, iDAFJHFJKOL, _enable);
-            if (iDAFJHFJKOL == eStateIconType.STACKABLE_SLIP && !_enable && !_switch)
-                abnormalStateCategoryData.StackNum = 0;
+            if (iDAFJHFJKOL == eStateIconType.STACKABLE_SLIP)
+            {
+                if (_enable)
+                    OnChangeStateNum?.Invoke(this, iDAFJHFJKOL, abnormalStateCategoryData.StackNum);
+                else if (!_switch)
+                    abnormalStateCategoryData.StackNum = 0;
+            }
 
             // lanly: both enable or disable will invoke, to separate ?
             SemanOnEventCallback?.Invoke(UnitId, eSemanEvent.ABNORMAL);
@@ -7287,6 +7291,20 @@ this.updateCurColor();
                 count++;
             if (debuffCounterDictionary[BuffParamKind.DEBUFF_ENHANCE] > 0)
                 count++;
+
+            // CN 0602DBEC evaluates the caps here, but returns the unscaled count.
+            foreach (var data in debuffDamageUpDataList)
+            {
+                switch (data.EffectType)
+                {
+                    case DebuffDamageUpData.eEffectType.ADD:
+                        _ = Math.Min(data.DebuffDamageUpValue * (double)count + 1.0, data.DebuffDamageUpLimitValue);
+                        break;
+                    case DebuffDamageUpData.eEffectType.SUBTRACT:
+                        _ = Math.Max(1.0 - data.DebuffDamageUpValue * (double)count, data.DebuffDamageUpLimitValue);
+                        break;
+                }
+            }
             return count;
         }
 
@@ -9199,7 +9217,7 @@ this.updateCurColor();
                 switch (debuffDamageUpData.EffectType)
                 {
                     case DebuffDamageUpData.eEffectType.ADD:
-                        num3 = Math.Min(1.0 + debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);
+                        num3 = Math.Min(debuffDamageUpData.DebuffDamageUpValue * (double)num + 1.0, debuffDamageUpData.DebuffDamageUpLimitValue);
                         break;
                     case DebuffDamageUpData.eEffectType.SUBTRACT:
                         num3 = Math.Max(1.0 - debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);

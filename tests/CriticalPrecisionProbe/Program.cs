@@ -514,6 +514,11 @@ void CheckStatusApplication()
     dot.ActionDetail2 = 2;
     dot.Value[eValueNumber.VALUE_5] = 0.25d;
     dot.Value[eValueNumber.VALUE_7] = 2;
+    var stackEvents = new List<int>();
+    unit.OnChangeStateNum = (_, icon, value) =>
+    {
+        if (icon == eStateIconType.STACKABLE_SLIP) stackEvents.Add(value);
+    };
     foreach (int expectedStacks in new[] { 1, 2, 2 })
     {
         dot.AlreadyExecedData.Clear();
@@ -523,6 +528,7 @@ void CheckStatusApplication()
         Check(stacks.StackNum == expectedStacks && unit.IsSlipDamageState()
             && unit.GetNegativeEffectCount() == count + 1, "stackable DOT caps and counts as one effect");
     }
+    Check(stackEvents.SequenceEqual(new[] { 1, 2, 2 }), "stack icon receives the capped layer count on each application");
     Check(triggers == 3 && unit.IsReleaseSlipDamageDic[UnitCtrl.eAbnormalState.STACKABLE_SLIP] == null,
         "stack limit replaces the HP gate and notifies the opposing side");
     var tick = (System.Collections.IEnumerator)typeof(UnitCtrl).GetMethod("UpdateSlipDamage", instance)!
@@ -554,6 +560,29 @@ void CheckStatusApplication()
         Check(effect.AlreadyExecedData[unit][0].AlreadyExeced == (detail == 10), "only world lightning ignores level dodge");
         Check(BattleManager.randomCounter == before + 1, "consume exactly one behaviour damage roll");
     }
+    Check(triggers == 3, "world lightning does not notify opposing slip triggers");
+    int notifications = 0;
+    observer.OnSlipDamageForEnemy = (_, _) => notifications++;
+    battle.CallTriggerSlipDamageForEnemy(unit, null);
+    Check(notifications == 0, "a missing action cannot participate in trigger deduplication");
+
+    var trigger = (TriggerAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(TriggerAction));
+    typeof(ActionParameter).GetField("staticBattleManager", instance)!.SetValue(trigger, battle);
+    var noFront = typeof(TriggerAction).GetMethod("judgeNoFront", instance)!
+        .CreateDelegate<Func<UnitCtrl, UnitCtrl, bool>>(trigger);
+    var source = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(source);
+    source.transform.parent = new UnityEngine.GameObject().transform;
+    source.transform.parent.localScale = UnityEngine.Vector3.one;
+    source.DummyPartsData = new BasePartsData { Owner = source };
+    var boss = new UnitCtrl();
+    new UnityEngine.GameObject().AddComponent(boss);
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = -540 });
+    boss.BossPartsList.Add(new PartsData { Owner = boss, PositionX = 54 });
+    boss.BossPartsListForBattle = boss.BossPartsList;
+    Check(!noFront(boss, source), "front check selects the part nearest the left field boundary");
+    source.IsLeftDir = true;
+    Check(noFront(boss, source), "left-facing source accepts that same part");
     unit.IsBoss = true;
 
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());

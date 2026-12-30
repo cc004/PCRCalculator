@@ -2221,6 +2221,8 @@ namespace Elements.Battle
 
         public void CallTriggerSlipDamageForEnemy(UnitCtrl _target, ActionParameter _action)
         {
+            if (_action == null)
+                return;
             foreach (UnitCtrl unit in _target.IsOther ? UnitList : EnemyList)
             {
                 if (!unit.IdleOnly && !unit.IsDead)

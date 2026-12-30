@@ -513,9 +513,10 @@ namespace Elements
 
         private bool judgeNoFront(UnitCtrl _target, UnitCtrl _source)
         {
+            var sourcePart = _source.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE);
             float scale = _source.transform.parent.lossyScale.x;
-            float sourcePos = _source.GetFirstParts().GetPosition().x / scale;
-            var first = _target.GetFirstParts();
+            float sourcePos = sourcePart.GetPosition().x / scale;
+            var first = _target.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE);
             float targetPos = first.GetPosition().x / scale;
             if (_source.IsLeftDir ? targetPos > sourcePos : targetPos < sourcePos)
                 return false;
@@ -531,7 +532,7 @@ namespace Elements
                             && !compareXForFrontmost(first, part, _source.IsLeftDir))
                             return false;
                 }
-                else if (isInFrontOfSource(unit.GetFirstParts(), sourcePos, _source.IsLeftDir)
+                else if (isInFrontOfSource(unit.GetFirstParts(false, -BattleDefine.BATTLE_FIELD_SIZE), sourcePos, _source.IsLeftDir)
                     && !compareXForFrontmost(first, unit.GetFirstParts(), _source.IsLeftDir))
                     return false;
             }
