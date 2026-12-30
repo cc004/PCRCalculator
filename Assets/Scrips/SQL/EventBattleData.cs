@@ -19,6 +19,20 @@ namespace PCRCaculator.SQL
     public class invasion_enemy_parameter : labyrinth_enemy_parameter { }
     public class invasion_wave_group_data : labyrinth_wave_group_data { }
     public class invasion_difficulty_enemy : labyrinth_difficulty_enemy_data { }
+    public class invasion_relic : labyrinth_relic { }
+    public class invasion_relic_effect_group : labyrinth_relic_effect_group { }
+    public class invasion_relic_effect : labyrinth_relic_effect { }
+    public class invasion_relic_mark_effect : labyrinth_relic_mark_effect { }
+
+    public sealed class InvasionRelicData
+    {
+        public Dictionary<int, invasion_relic> Relics = new();
+        public Dictionary<int, invasion_relic_effect_group> Groups = new();
+        public Dictionary<int, invasion_relic_effect> Effects = new();
+        public Dictionary<int, List<invasion_relic_mark_effect>> Marks = new();
+        public Dictionary<int, List<relic_skill_exec_time>> Timings = new();
+    }
+
     public class invasion_quest_data
     {
         public int quest_id { get; set; }
@@ -117,6 +131,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EnemyData> Enemies = new();
         public Dictionary<int, EventBattleStage> Stages = new();
         public Dictionary<int, int> MissingUnits = new();
+        public InvasionRelicData InvasionRelics = new();
 
         public string MissingUnitMessage(int enemyId) => MissingUnits.TryGetValue(enemyId, out int unitId)
             ? $"活动敌人 {enemyId} 缺少单位 {unitId} 的基础数据、技能或行动循环。" : null;
@@ -177,6 +192,15 @@ namespace PCRCaculator.SQL
 
         private void ReadInvasion(EventBattleData data)
         {
+            data.InvasionRelics = new InvasionRelicData
+            {
+                Relics = GetOptionalDatasDic<invasion_relic>(row => row.relic_id),
+                Groups = GetOptionalDatasDic<invasion_relic_effect_group>(row => row.effect_group_id),
+                Effects = GetOptionalDatasDic<invasion_relic_effect>(row => row.effect_id),
+                Marks = GetOptionalDatas<invasion_relic_mark_effect>().GroupBy(row => row.relic_mark_id)
+                    .ToDictionary(group => group.Key, group => group.ToList()),
+                Timings = RelicSkillExecTimeDic
+            };
             var quests = GetOptionalDatasDic<invasion_quest_data>(row => row.wave_group_id);
             var bosses = GetOptionalDatasDic<invasion_boss_difficulty>(row => row.quest_id);
             var difficulty = GetOptionalDatasDic<invasion_difficulty_enemy>(row => row.difficulty);

@@ -135,7 +135,7 @@ namespace PCRCaculator.Guild
         private readonly List<int> labyrinthWaveGroupIds = new();
         private readonly List<int[]> labyrinthWaveGroupOptionIcons = new();
         private int[] eventEffectIds = Array.Empty<int>();
-        private int[] eventEndIds = Array.Empty<int>();
+        private int[] eventOptions = Array.Empty<int>();
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -1472,7 +1472,8 @@ namespace PCRCaculator.Guild
         {
             if (!toggles_ChooseType[0].isOn)
             {
-                // Boss IDs | active burst effects | burst-end effects
+                // StoryRaid: Boss IDs | active burst effects | burst-end effects
+                // Invasion: Boss IDs | equipped relic IDs | zero-based party index
                 var fields = specialInput.text.Split('|');
                 int[] ReadIds(int index) => index >= fields.Length || string.IsNullOrWhiteSpace(fields[index])
                     ? Array.Empty<int>() : fields[index].Split(',').Select(int.Parse).ToArray();
@@ -1481,14 +1482,23 @@ namespace PCRCaculator.Guild
                 {
                     bossid = ReadIds(0);
                     eventEffectIds = ReadIds(1);
-                    eventEndIds = ReadIds(2);
+                    eventOptions = ReadIds(2);
                 }
                 catch (Exception error) when (error is FormatException || error is OverflowException)
                 {
                     bossid = Array.Empty<int>();
                 }
+                if (bossid.Length > 0 && FindEventStage(bossid[0])?.SystemId == eSystemId.INVASION &&
+                    (eventEffectIds.Any(id => !MainManager.Instance.databaseCache.EventBattles.InvasionRelics.Relics.ContainsKey(id))
+                     || eventOptions.Length > 1 || eventOptions.Any(i => i < 0 || i >= InvasionTempData.MAX_PARTY_COUNT)))
+                {
+                    MainManager.Instance.WindowConfigMessage("请检查 Invasion 遗物 ID 和队伍序号（0～2）。", null);
+                    specialEnemyid = new[] { 0 };
+                    WaveGroupId = 0;
+                    return;
+                }
                 if (bossid.Length > 0 && FindEventStage(bossid[0])?.BurstEffects is { } effects
-                    && eventEffectIds.Concat(eventEndIds).Any(id => !effects.ContainsKey(id)))
+                    && eventEffectIds.Concat(eventOptions).Any(id => !effects.ContainsKey(id)))
                 {
                     MainManager.Instance.WindowConfigMessage("当前波组没有指定的剧情团战效果。", null);
                     specialEnemyid = new[] { 0 };
@@ -1578,7 +1588,12 @@ namespace PCRCaculator.Guild
                 {
                     group.sreBurstDown = eventEffectIds.Select(id =>
                         new StoryRaidEventBurstDownParameter { BattleBonusId = id }).ToArray();
-                    group.sreBurstEnd = eventEndIds.ToArray();
+                    group.sreBurstEnd = eventOptions.ToArray();
+                }
+                else if (stage.SystemId == eSystemId.INVASION)
+                {
+                    group.invasionRelicIds = eventEffectIds.ToArray();
+                    group.invasionPartyIndex = eventOptions.FirstOrDefault();
                 }
             }
             group.isSpecialBoss = false;//!isGuildBoss;
@@ -3965,6 +3980,7 @@ namespace PCRCaculator.Guild
         public StoryRaidEventBurstDownParameter[] sreBurstDown;
         public int[] sreBurstEnd;
         public int invasionPartyIndex;
+        public int[] invasionRelicIds = Array.Empty<int>();
         public int labyrinthFloor;
         public int labyrinthBossType;
         public int labyrinthWaveGroupId;

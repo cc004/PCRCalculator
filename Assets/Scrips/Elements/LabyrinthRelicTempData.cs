@@ -200,12 +200,14 @@ namespace Elements
             return CreateRelicMarkCounts(normalizedRelicIds, manager.LabyrinthRelicDic);
         }
 
-        private static void AddBattleSkillSpecs(
+        internal static void AddBattleSkillSpecs<TGroup, TEffect>(
             ICollection<LabyrinthRelicBattleSkillSpec> result,
             int effectGroupId,
-            IReadOnlyDictionary<int, labyrinth_relic_effect_group> effectGroupDictionary,
-            IReadOnlyDictionary<int, labyrinth_relic_effect> effectDictionary,
+            IReadOnlyDictionary<int, TGroup> effectGroupDictionary,
+            IReadOnlyDictionary<int, TEffect> effectDictionary,
             IReadOnlyDictionary<int, List<relic_skill_exec_time>> relicSkillExecTimeDictionary)
+            where TGroup : labyrinth_relic_effect_group
+            where TEffect : labyrinth_relic_effect
         {
             if (!effectGroupDictionary.TryGetValue(effectGroupId, out var effectGroup))
                 return;
@@ -428,21 +430,28 @@ namespace Elements
             LabyrinthRelicBattleSkillSpec spec,
             out LabyrinthRelicBattleSkillData skillData)
         {
+            return TryCreateGroup(unitController, new[] { spec }, out skillData);
+        }
+
+        internal static bool TryCreateGroup(
+            UnitCtrl unitController,
+            IReadOnlyList<LabyrinthRelicBattleSkillSpec> specs,
+            out LabyrinthRelicBattleSkillData skillData)
+        {
             skillData = null;
-            if (unitController?.unitActionController == null || spec == null || spec.ExecTimes.Count == 0)
-                return false;
+            if (unitController?.unitActionController == null) return false;
 
-            var skill = unitController.unitActionController.CreateLabyrinthRelicSkill(
-                spec.SkillId,
-                spec.SkillLevel);
-            if (skill == null)
-                return false;
-
-            var sortedSkills = spec.ExecTimes
-                .Select(execTime => (execTime, skill))
-                .OrderBy(x => x.execTime)
-                .ToList();
-            skillData = new LabyrinthRelicBattleSkillData(unitController, sortedSkills);
+            var timings = new List<(float execTime, Skill skill)>();
+            foreach (var spec in specs)
+            {
+                if (spec == null || spec.ExecTimes.Count == 0) continue;
+                var skill = unitController.unitActionController.CreateLabyrinthRelicSkill(spec.SkillId, spec.SkillLevel);
+                if (skill == null) continue;
+                foreach (float time in spec.ExecTimes) timings.Add((time, skill));
+            }
+            if (timings.Count == 0) return false;
+            // One queue per group. Equal times retain the original effect slot order.
+            skillData = new LabyrinthRelicBattleSkillData(unitController, timings.OrderBy(x => x.execTime));
             return true;
         }
 
@@ -486,6 +495,15 @@ namespace Elements
                     relicSkillList.Add(skillData);
             }
 
+            ResetExecedFlag();
+        }
+
+        public void InitializeInvasion(UnitCtrl unitController, InvasionTempData invasion)
+        {
+            Clear();
+            foreach (var group in invasion.ListUpRelicSkills())
+                if (LabyrinthRelicBattleSkillData.TryCreateGroup(unitController, group, out var skillData))
+                    relicSkillList.Add(skillData);
             ResetExecedFlag();
         }
 

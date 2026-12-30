@@ -340,6 +340,7 @@ namespace Elements.Battle
         public StoryRaidEventBurstDownParameter[] SreBurstDown { get; set; }
         public int[] SreBurstEnd { get; set; }
         public int InvasionPartyIndex { get; set; }
+        public int[] InvasionRelicIds { get; set; }
         public int LabyrinthQuestId { get; set; }
         public int LabyrinthDifficulty { get; set; }
         public int BattleTime { get; set; } = 90;
@@ -452,6 +453,7 @@ namespace Elements.Battle
                     { BattleBonusId = entry.BattleBonusId, RemainTime = entry.RemainTime }).ToArray(),
                 SreBurstEnd = SreBurstEnd?.ToArray(),
                 InvasionPartyIndex = this.InvasionPartyIndex,
+                InvasionRelicIds = InvasionRelicIds?.ToArray(),
                 LabyrinthQuestId = this.LabyrinthQuestId,
                 LabyrinthDifficulty = this.LabyrinthDifficulty,
             };
