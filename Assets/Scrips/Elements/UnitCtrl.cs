@@ -12564,7 +12564,8 @@ this.updateCurColor();
             {
                 PlayAndSetUpMultiTarget(_isFirst: true);
             }
-            if (IsBoss && GameStartDone || IsStartActionForExtraEffect)
+            if ((battleManager.IsSubStoryRaidBattle && IsBoss && GameStartDone) ||
+                (!battleManager.IsSubStoryRaidBattle && IsStartActionForExtraEffect))
             {
                 battleManager.StartExtraEffect(BattleDefine.eExtraEffectExecTiming.ALL_UNIT_ACTION);
                 battleManager.StartExtraEffect(IsOther ? BattleDefine.eExtraEffectExecTiming.ENEMY_ACTION : BattleDefine.eExtraEffectExecTiming.MY_TEAM_ACTION);
@@ -12795,6 +12796,7 @@ this.updateCurColor();
                 yield return null;
             }
             GameStartDone = true;
+            IsStartActionForExtraEffect = true;
             SetState(ActionState.IDLE);
         }
 
@@ -12877,6 +12879,7 @@ this.updateCurColor();
                     break;
             }
             unitCtrl.GameStartDone = true;
+            unitCtrl.IsStartActionForExtraEffect = true;
             if (!unitCtrl.IsDepthBack)
             {
                 yield break;
@@ -12887,6 +12890,7 @@ this.updateCurColor();
             yield break;
             label_18:
             unitCtrl.GameStartDone = true;
+            unitCtrl.IsStartActionForExtraEffect = true;
             if (unitCtrl.IsDepthBack)
             {
                 unitCtrl.IsDepthBack = false;

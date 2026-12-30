@@ -101,7 +101,54 @@ static class EventBattleChecks
             Check(bonus.Count == 2 && bonus[0].Id == 90 && bonus[1].Id == 91 &&
                 bonus[0].SkillIdAndBonusIdList.SequenceEqual(new[] { (123, 5), (123, 6) }) &&
                 bonus[1].SkillIdAndBonusIdList.Single() == (456, 7), "group by actor and deduplicate ordered pairs");
+            CheckStartTiming(battle, raid);
         }
         finally { MainManager.Instance = saved; }
+
+    }
+
+    private static void CheckStartTiming(BattleManager battle, TempData raid)
+    {
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        var previous = MyGameCtrl.Instance;
+        try
+        {
+            MyGameCtrl.Instance = new MyGameCtrl { tempData = raid };
+            battle.skipping = true;
+            battle.UnitList = new();
+            raid.SreBurstDown = Array.Empty<StoryRaidEventBurstDownParameter>();
+            raid.SreBurstEnd = Array.Empty<int>();
+            var timings = (Dictionary<BattleDefine.eExtraEffectExecTiming, bool>)typeof(BattleManager)
+                .GetProperty("isExtraEffectCalled", hidden)!.GetValue(battle)!;
+            var unit = new UnitCtrl { IsOther = true, ToadDatas = new(), MotionPrefix = -1 };
+            new UnityEngine.GameObject().AddComponent(unit);
+            unit.Awake();
+            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(unit, battle);
+            unit.UnitSpineCtrl = new BattleSpineController();
+            new UnityEngine.GameObject().AddComponent(unit.UnitSpineCtrl);
+            unit.UnitSpineCtrl.state = new Spine.AnimationState(new Spine.AnimationStateData(new Spine.SkeletonData()));
+            unit.unitActionController = new UnitActionController { Owner = unit };
+            typeof(UnitActionController).GetProperty("skillDictionary")!.SetValue(unit.unitActionController, new Dictionary<int, Skill>());
+            foreach (var category in new[] { eBattleCategory.LEGION_BATTLE_SUB, eBattleCategory.INVASION_TRIPLE })
+            {
+                typeof(BattleManager).GetProperty("BattleCategory")!.SetValue(battle, category);
+                raid.EventStage.Category = category;
+                foreach (bool boss in new[] { false, true })
+                foreach (bool done in new[] { false, true })
+                foreach (bool ready in new[] { false, true })
+                {
+                    timings.Clear();
+                    unit.IsBoss = boss;
+                    unit.GameStartDone = done;
+                    unit.IsStartActionForExtraEffect = ready;
+                    unit.SetState(UnitCtrl.ActionState.SKILL, _skillId: 0);
+                    bool expected = category == eBattleCategory.LEGION_BATTLE_SUB ? boss && done : ready;
+                    Check(timings.ContainsKey(BattleDefine.eExtraEffectExecTiming.ALL_UNIT_ACTION) == expected &&
+                        timings.ContainsKey(BattleDefine.eExtraEffectExecTiming.ENEMY_ACTION) == expected,
+                        $"start timing for {category}, boss={boss}, done={done}, ready={ready}");
+                }
+            }
+        }
+        finally { MyGameCtrl.Instance = previous; }
     }
 }

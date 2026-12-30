@@ -521,6 +521,7 @@ namespace Elements.Battle
 
         public bool NFDBEJOPBIJ => BattleCategory == eBattleCategory.TOWER_REPLAY || BattleCategory == eBattleCategory.TOWER_EX_REPLAY || BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY;
 
+        public bool IsSubStoryRaidBattle => BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
         public bool DOBCMFAJGCF => BattleCategory == eBattleCategory.KAISER_BATTLE_MAIN || BattleCategory == eBattleCategory.LEGION_BATTLE_SUB;
 
         public float IDFHINDNPKK { get; set; }
