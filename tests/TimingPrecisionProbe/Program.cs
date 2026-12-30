@@ -206,6 +206,31 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
     Check(failures.Count == 0, string.Join(", ", failures));
 }
 
+{
+    var oldBattle = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        var extend = new AddAbnormalEffectTimeAction { ActionDetail1 = (int)eActionType.SILENCE };
+        var selectStates = typeof(AddAbnormalEffectTimeAction).GetMethod("createTargetStateList",
+            BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<ValueDictionary, List<State>>>(extend);
+        var values = new ValueDictionary
+        {
+            [eValueNumber.VALUE_4] = 0d, [eValueNumber.VALUE_5] = 1d,
+            [eValueNumber.VALUE_6] = 2d, [eValueNumber.VALUE_7] = -1d
+        };
+        Check(selectStates(values).SequenceEqual(new[] { State.SILENCE, State.UB_SILENCE, State.BERSERK }),
+            "extend silence, UB silence and berserk in slot order");
+        values[eValueNumber.VALUE_4] = Math.BitIncrement(-1d);
+        values[eValueNumber.VALUE_5] = Math.BitDecrement(2d);
+        values[eValueNumber.VALUE_6] = 3d;
+        Check(selectStates(values).SequenceEqual(new[] { State.SILENCE, State.UB_SILENCE }),
+            "skip only exact -1 and truncate target values");
+    }
+    finally { BattleManager.Instance = oldBattle; }
+}
+
 LoopTriggerCheck.Run();
 ProtectionCheck.Run();
 SharedSpineCheck.Run();
