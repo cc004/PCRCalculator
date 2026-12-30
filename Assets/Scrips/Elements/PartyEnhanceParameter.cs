@@ -33,7 +33,7 @@ namespace Elements
         {
             foreach (var pair in connectRankTempData.CreateRankBonusDictionary(_targetBonusLevel))
             {
-                eParamType type = ConnectRankDefine.GetParamTypeFromRankBonusType((ConnectRankDefine.eBonusType)pair.Key);
+                eParamType type = ConnectRankDefine.GetParamTypeFromRankBonusType(pair.Key);
                 if (type == eParamType.NONE)
                     continue;
                 long primary = unchecked(pair.Value.PrimaryValue * _coefficient) / 100;

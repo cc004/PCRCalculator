@@ -48,7 +48,7 @@ static void Check(bool ok, string label)
     flags[(int)UnitCtrl.eAbnormalState.SILENCE] = true;
     flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
     Check(target.GetDebuffDamageUpValue() == 1.06d, "silence, UB silence and taunt count separately");
-    Check(target.GetNegativeEffectCount() == 1, "leave the GiveValue action's count unchanged");
+    Check(target.GetNegativeEffectCount() == 3, "GiveValue and damage use the same negative effect count");
     effect.DebuffDamageUpLimitValue = 1.05d;
     Check(target.GetDebuffDamageUpValue() == 1.05d, "apply the cap after counting all effects");
 
@@ -110,13 +110,17 @@ var resistance = (Dictionary<int, Dictionary<UnitCtrl.BuffParamKind, int>>)resis
 resistance[0] = new() { [UnitCtrl.BuffParamKind.ATK] = 30 };
 var absolute = BuffDebuffAction.eChangeParameterType.FIXED;
 var percent = BuffDebuffAction.eChangeParameterType.PERCENTAGE;
-Check((int)UnitCtrl.BuffParamKind.NONE == 201 && UnitCtrl.BuffParamKind.NONE == UnitCtrl.BuffParamKind.NUM,
+Check((int)UnitCtrl.BuffParamKind.NONE == 211 && UnitCtrl.BuffParamKind.NONE == UnitCtrl.BuffParamKind.NUM,
       "buff sentinel");
 var kind = BuffDebuffAction.GetChangeParamKind(210);
-Check((int)kind == 21, "210 follows the ordinary parameter encoding");
-wide.Owner.DebuffEnhance = 500;
+Check(kind == UnitCtrl.BuffParamKind.DEBUFF_ENHANCE && (int)kind == 210 &&
+      AbnormalStateDefine.IS_EFFECT_BOSS_BODY_ONLY[kind], "debuff enhancement targets the boss body");
+wide.Owner.StartDebuffEnhance = 40_407_330;
+wide.Owner.DebuffEnhance = -505;
+Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10, percent, kind, true) == 4_040_733,
+    "debuff enhancement uses the wide initial stat and bypasses resistance");
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
-    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, kind, true) == 0, "unmapped current stat is zero");
+    BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, kind, true) == 51, "current debuff enhancement uses magnitude and ceiling");
 wide.Owner.BuffEnhance = -35;
 Check((long)BuffDebuffAction.CalculateBuffDebuffParam(wide, 10,
     BuffDebuffAction.eChangeParameterType.CURRENT_VALUE_PERCENTAGE, UnitCtrl.BuffParamKind.BUFF_ENHANCE, true)
@@ -427,6 +431,34 @@ finally
         }
     }
     Check(typeof(UnitCtrl).GetMethod("setDamageImpl", instance)!.ReturnType == result, "damage result type");
+}
+
+{
+    var oldBattle = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        GiveValueAdditiveAction CountAction(int id, double kind) => new()
+        {
+            ActionId = id, ExecTime = new[] { 0f },
+            Value = new ValueDictionary { [eValueNumber.VALUE_1] = kind, [eValueNumber.VALUE_6] = 0d }
+        };
+        var hit = new ActionParameter { ActionId = 103001101, ExecTime = new[] { 0f } };
+        var first = CountAction(103001102, 2d);
+        var second = CountAction(103001104, 2d);
+        var skill = new Skill { ActionParameters = new() { hit, first, second } };
+        CountAction(1, Math.BitDecrement(2d)).ExecActionOnStart(skill, null, null);
+        Check(!skill.IsDefeatNumberCountSubscribed, "the value immediately below two does not subscribe");
+        first.ExecActionOnStart(skill, null, null);
+        second.ExecActionOnStart(skill, null, null);
+        hit.OnDefeatEnemy();
+        Check(skill.IsDefeatNumberCountSubscribed && skill.DefeatEnemyCount == 1, "one count for two consumers in 1030011");
+        skill.DefeatEnemyCount = 0;
+        second.ExecActionOnStart(skill, null, null);
+        first.OnDefeatEnemy();
+        Check(skill.DefeatEnemyCount == 1, "resetting the count preserves one subscription on every action");
+    }
+    finally { BattleManager.Instance = oldBattle; }
 }
 
 Console.WriteLine("PASS DamagePrecisionProbe");
