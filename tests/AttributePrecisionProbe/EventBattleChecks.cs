@@ -141,6 +141,9 @@ static class EventBattleChecks
         for (int id = 3; id <= 6; ++id) master.Relics[id] = new() { effect_group_id = 1 };
         master.Relics[30001] = new() { effect_group_id = 1 };
         master.ScheduleRelics[1004] = new() { 30001 };
+        Check(master.SelectRelics(1001, new[] { 30001, 2, 2, 1, 3, 4, 5, 6 }).SequenceEqual(new[] { 2, 1, 3, 4, 5 }) &&
+              master.SelectRelics(1004, new[] { 1, 30001 }).SequenceEqual(new[] { 30001 }) &&
+              master.SelectRelicsForSchedule(999).Count == 0, "event picker filters presets by schedule and slot");
         Check(master.LoadoutError(1001, new[] { 1, 2, 3, 4, 5, 1 }) == null &&
               master.LoadoutError(1004, new[] { 30001 }) == null, "deduplicate before checking available slots");
         foreach (var invalid in new[] { new[] { 30001 }, new[] { 1, 2, 3, 4, 5, 6 }, new[] { 99 } })

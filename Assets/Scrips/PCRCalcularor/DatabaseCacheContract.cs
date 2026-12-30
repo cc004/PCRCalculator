@@ -34,7 +34,8 @@ namespace PCRCaculator
         // v29 lacks the Invasion relic tables and their per-schedule availability.
         // v30 lacks the trial and world raid stages and their boss parameters.
         // v31 could cache CN Djeeta's base skill IDs without their skill and action rows.
-        public const int CurrentSchemaVersion = 32;
+        // v32 lacks the Hunt schedule, event quest numbers and relic rarity.
+        public const int CurrentSchemaVersion = 33;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
