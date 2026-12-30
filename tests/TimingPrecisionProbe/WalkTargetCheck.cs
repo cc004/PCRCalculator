@@ -183,6 +183,97 @@ internal static class WalkTargetCheck
             actor.UpdateAttackTargetImpl(actor.GetTauntSource());
             Check(!step.MoveNext(), "stop when the taunter is in range");
 
+            source.SetLocalPosX(400);
+            var front = new PartsData { Owner = source, PositionX = -300 };
+            var back = new PartsData { Owner = source };
+            front.SetBattleManager(battle);
+            back.SetBattleManager(battle);
+            source.BossPartsList.AddRange(new[] { front, back });
+            source.BossPartsListForBattle = new() { front, back };
+            bool CanReach(BasePartsData taunter)
+            {
+                actor.TauntSource = taunter;
+                actor.UpdateAttackTargetImpl(actor.GetTauntSource());
+                return (bool)tauntInRange.GetValue(actor)!;
+            }
+            actor.CurrentState = ActionState.WALK;
+            Check(!CanReach(back) && actor.TargetEnemyList.Contains(source), "search sees the boss but not the taunter");
+            var chase = Step();
+            Check(chase.MoveNext(), "chase the taunting part at 400 despite the part at 100");
+            source.SetLocalPosX(200.01f);
+            Check(!CanReach(back), "keep chasing just outside the boundary");
+            source.SetLocalPosX(200);
+            Check(CanReach(back) && !chase.MoveNext(), "stop on the exact boundary");
+            actor.IsLeftDir = false;
+            back.AttachmentNamePairList.Add(new());
+            back.IsBreak = true;
+            front.PositionX = 200;
+            battle.QueueUpdateSkillTarget();
+            Check(CanReach(back) && !actor.TargetEnemyList.Contains(source),
+                "only ordinary search filters untargetable parts");
+            actor.IsLeftDir = true;
+            source.SetLocalPosX(-210);
+            back.BodyWidthValue = 20;
+            Check(CanReach(back), "left-facing search includes half the part width");
+            source.SummonType = SummonAction.eSummonType.PHANTOM;
+            Check(!CanReach(back), "a phantom part is out of range");
+            source.SummonType = default;
+            source.IsDead = true;
+            Check(!CanReach(back), "a dead part owner cannot taunt");
+            source.HasUnDeadTime = true;
+            Check(CanReach(back), "undead time keeps the owner in range");
+            source.HasUnDeadTime = source.IsDead = actor.IsLeftDir = false;
+            // 984.07f + 50f rounds before subtracting 1024.07f. The extra precision changes Approximately.
+            actor.SearchAreaSize = 10;
+            actor.transform.positionX = 102407;
+            source.transform.positionX = 98407;
+            back.PositionX = 50f;
+            back.BodyWidthValue = 0f;
+            Check(!CanReach(back), "round the part offset before subtracting the searcher's position");
+            actor.SearchAreaSize = 200;
+            actor.transform.positionX = 0;
+            source.BossPartsList.Clear();
+            source.BossPartsListForBattle.Clear();
+
+            // Ordinary targets divide the two world positions by the searcher's parent scale.
+            var parent = new UnityEngine.GameObject().transform;
+            parent.localScale = new UnityEngine.Vector3(2f, 1f, 1f);
+            actor.transform.TargetTransform.SetParent(parent, false);
+            source.SetLocalPosX(300);
+            Check(CanReach(source.DummyPartsData), "ordinary distance accounts for distinct parents");
+            parent.localPosition = new UnityEngine.Vector3(110, 0, 0);
+            source.SetLocalPosX(510);
+            Check(CanReach(source.DummyPartsData), "include parent translation at the right edge");
+            source.SetLocalPosX(511);
+            Check(!CanReach(source.DummyPartsData), "outside translated range");
+            source.transform.TargetTransform.SetParent(parent, false);
+            parent.localPosition = UnityEngine.Vector3.zero;
+            parent.localScale = UnityEngine.Vector3.one * (1f / 540f);
+            actor.transform.positionX = 101418;
+            source.transform.positionX = 102418;
+            actor.SearchAreaSize = 10;
+            Check(!CanReach(source.DummyPartsData), "round both world divisions before subtracting");
+            actor.SearchAreaSize = 200;
+            actor.transform.positionX = 0;
+            source.transform.TargetTransform.SetParent(null, false);
+            actor.transform.TargetTransform.SetParent(null, false);
+            parent.localScale = UnityEngine.Vector3.one;
+            parent.rotation = new UnityEngine.Quaternion(0f, 0f, 1f, 0f);
+            source.transform.TargetTransform.SetParent(parent, false);
+            source.SetLocalPosX(-100);
+            Check(CanReach(source.DummyPartsData), "a rotated target parent changes the sign of X");
+            parent.rotation = UnityEngine.Quaternion.identity;
+            var root = new UnityEngine.GameObject().transform;
+            root.localPosition = new UnityEngine.Vector3(300, 0, 0);
+            parent.SetParent(root, false);
+            Check(CanReach(source.DummyPartsData), "nested target parent translates to the right edge");
+            source.SetLocalPosX(-99);
+            Check(!CanReach(source.DummyPartsData), "nested target parent translates outside range");
+            source.transform.TargetTransform.SetParent(null, false);
+            source.SetLocalPosX(400);
+            actor.TauntSource = null;
+            actor.UpdateAttackTargetImpl(null);
+            Check(!(bool)tauntInRange.GetValue(actor)!, "removing the taunt clears the cached range");
             Set(actor, State.TAUNT, false);
             Set(actor, State.CONFUSION, true);
             Set(ally, State.SPY, true);
@@ -201,6 +292,17 @@ internal static class WalkTargetCheck
                 .CreateDelegate<Func<UnitCtrl, float, bool>>(actor);
             Check(!inRange(near, 0.01f) && inRange(near, 0.01001f),
                 "subtract the separately rounded world coordinates");
+
+            actor.IsAutoRevivalSkillExecuting = true;
+            actor.CurrentState = ActionState.WALK;
+            var catchUp = typeof(UnitCtrl).GetProperty("isRunForCatchUp", Hidden)!;
+            catchUp.SetValue(actor, true);
+            Check(!Step().MoveNext() && actor.CurrentState == ActionState.WALK && (bool)catchUp.GetValue(actor)!,
+                "an executing revival ends only this iterator without clearing catch-up");
+            Check(!shouldWalk(), "revival also prevents starting a walk");
+            typeof(UnitCtrl).GetMethod("changeStateIdleFromWalk", Hidden)!.Invoke(actor, null);
+            Check(actor.CurrentState == ActionState.WALK && (bool)catchUp.GetValue(actor)!,
+                "revival blocks the walk-to-idle transition");
         }
         finally
         {
