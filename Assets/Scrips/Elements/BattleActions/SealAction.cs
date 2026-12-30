@@ -47,41 +47,31 @@ namespace Elements
                 SealData sealData = new SealData
                 {
                     Max = (int)_valueDictionary[eValueNumber.VALUE_1],
-                    DisplayCount = ActionDetail1 == 1
+                    DisplayCount = ActionDetail1 == 1,
+                    NotifyStateIcon = AbromalStateIconController.HasStatusIcon(eStateIconType)
                 };
                 _target.Owner.SealDictionary.Add(eStateIconType, sealData);
+                if (ActionDetail3 == (int)eCancelTriggerType.DAMAGED_COUNT)
+                {
+                    int releaseCount = (int)(double)_valueDictionary[eValueNumber.VALUE_5];
+                    var cancelData = new SealDamageCountCancelData(releaseCount, () => sealData.RemoveSeal(1, true));
+                    var cancelDict = _target.Owner.SealCancelDictionary;
+                    if (!cancelDict.ContainsKey(eCancelTriggerType.DAMAGED_COUNT))
+                        cancelDict[eCancelTriggerType.DAMAGED_COUNT] = new Dictionary<eStateIconType, SealCancelData>();
+                    cancelDict[eCancelTriggerType.DAMAGED_COUNT][eStateIconType] = cancelData;
+                    sealData.SealCancelData = cancelData;
+                }
             }
             else
                 _target.Owner.SealDictionary[eStateIconType].Max = Mathf.Max((int)_valueDictionary[eValueNumber.VALUE_1], _target.Owner.SealDictionary[eStateIconType].Max);
 
-            if (ActionDetail3 == (int)eCancelTriggerType.DAMAGED_COUNT)
-            {
-                _valueDictionary.TryGetValue(eValueNumber.VALUE_5, out var rawCancel);
-
-                int cancelInt = double.IsInfinity(rawCancel) ? int.MinValue : (int)rawCancel;
-                System.Action cancelAction = () =>
-                {
-                    _target.Owner.SealDictionary[eStateIconType].RemoveSeal(1, true);
-                };
-
-                var cancelData = new SealDamageCountCancelData(
-                    cancelInt, cancelAction
-                );
-
-                var sealCancelDict = _target.Owner.SealCancelDictionary;
-
-                if (!sealCancelDict.ContainsKey(eCancelTriggerType.DAMAGED_COUNT))
-                    sealCancelDict[eCancelTriggerType.DAMAGED_COUNT] = new Dictionary<eStateIconType, SealCancelData>();
-
-                sealCancelDict[eCancelTriggerType.DAMAGED_COUNT][eStateIconType] = cancelData;
-            }
-
             if ((double)_valueDictionary[eValueNumber.VALUE_4] == 0.0)
-                    return;
+                return;
             SealData seal = _target.Owner.SealDictionary[eStateIconType];
             if (seal.GetCurrentCount() == 0 && (double)_valueDictionary[eValueNumber.VALUE_4] > 0.0)
             {
-                _target.Owner.OnChangeState.Call(_target.Owner, eStateIconType, true);
+                if (seal.NotifyStateIcon)
+                    _target.Owner.OnChangeState.Call(_target.Owner, eStateIconType, true);
                 // _target.Owner.MyOnChangeAbnormalState?.Invoke(_target.Owner, eStateIconType, true, _valueDictionary[eValueNumber.VALUE_3], eStateIconType.ToString());
 
                 /*if (this.ActionEffectList.Count != 0)
@@ -95,12 +85,14 @@ namespace Elements
                   skillEffectCtrl.SetPossitionAppearanceType(actionEffect, _target, _target.Owner, _skill);
                   skillEffectCtrl.ExecAppendCoroutine();
                 }*/
+                seal.SealCancelData?.OnActivate();
             }
             if ((double)_valueDictionary[eValueNumber.VALUE_4] > 0.0)
                 seal.AddSeal((float)_valueDictionary[eValueNumber.VALUE_3], _target.Owner, eStateIconType, BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4]));
             if ((double)_valueDictionary[eValueNumber.VALUE_4] >= 0.0)
                 return;
-            seal.RemoveSeal(-BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4]), false);
+            bool isPassiveSeal = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_5]) == 1;
+            seal.RemoveSeal(-BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_4]), isPassiveSeal);
         }
     }
 }

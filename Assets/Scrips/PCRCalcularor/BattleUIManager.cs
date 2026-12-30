@@ -121,6 +121,7 @@ namespace PCRCaculator.Battle
         public void Awake()
         {
             Instance = this;
+            AbromalStateIconController.InitializeStatusIconIdSet(buffDebuffIcons);
             /*if (MainManager.Instance.UseNewBattleSystem)
             {
                 NewManager.SetActive(true);
@@ -131,6 +132,12 @@ namespace PCRCaculator.Battle
             }*/
 
         }
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                AbromalStateIconController.StaticRelease();
+        }
+
         public void Start()
         {
             m_LastUpdateShowTime = Time.realtimeSinceStartup;
