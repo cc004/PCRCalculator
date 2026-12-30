@@ -123,6 +123,8 @@ AttackAction NewCast()
     action.ActionType = eActionType.ATTACK;
     action.CriticalDataDictionary = new();
     action.TotalDamageDictionary = new();
+    var totals = typeof(AttackAction).GetProperty(nameof(AttackAction.TotalDamageDictionaryForFollowUpDamage))!;
+    totals.SetValue(action, Activator.CreateInstance(totals.PropertyType));
     return action;
 }
 
@@ -288,14 +290,23 @@ settings.randomSpecialDatas = new() { null, untimed, rule };
 Check(NeedsClock(400), "skip empty rules without losing a later override");
 settings.randomSpecialDatas = new() { rule };
 
+var followUp = new FollowUpDamageData { FollowUpDamageRate = .5, FollowUpDamageLimit = 0 };
+Check(followUp.CalcFollowUpDamage(4_294_967_299L) == 2_147_483_649.5, "follow-up keeps the 64-bit total");
+followUp.FollowUpDamageLimit = 30.5;
+Check(followUp.CalcFollowUpDamage(100) == 30.5 && followUp.CalcFollowUpDamage(0) == 0, "follow-up cap before rounding");
+followUp.FollowUpDamageLimit = -1;
+Check(followUp.CalcFollowUpDamage(65) == 32.5, "negative follow-up cap is disabled");
+
 var reset = NewCast();
 reset.ExecedMultiBossList = new();
 reset.AllSealDamageCutExecValueDic = new();
 reset.ReadyAction(actor, null, skill);
 Hit(reset, victim, 0, 400);
 var firstRolls = reset.CriticalDataDictionary[victim];
+reset.TotalDamageDictionaryForFollowUpDamage[victim] = 999;
 reset.ReadyAction(actor, null, skill);
 Check(reset.CriticalDataDictionary.Count == 0 && reset.TotalDamageDictionary.Count == 0, "reset clears both roll stores");
+Check(reset.TotalDamageDictionaryForFollowUpDamage.Count == 0, "reset clears follow-up totals");
 Hit(reset, victim, 0, 440);
 Check(!ReferenceEquals(firstRolls, reset.CriticalDataDictionary[victim]), "new cast has its own rolls");
 

@@ -48,6 +48,8 @@ namespace Elements
 
         protected BattleManager battleManager { get; set; }
 
+        public List<long> UbFollowUpDamage { get; } = new List<long>();
+
         public int UbAttackHitCount { get; set; }
 
         public bool PassiveUbIsMagic { get; set; }
@@ -206,6 +208,7 @@ namespace Elements
         {
             TotalDamage = 0;
             UbAttackHitCount = 0;
+            UbFollowUpDamage.Clear();
         }
 
         public virtual void SetBuffDebuff(

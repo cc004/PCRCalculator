@@ -2332,6 +2332,8 @@ this.updateCurColor();
             gutsDictionary = new Dictionary<eStateIconType, GutsData>();
             UbTriggerSealActionDictionary = new Dictionary<eStateIconType, Action>();
             TranscendDamageListForSkillAction = new List<TranscendDamageDataForSkillAction>();
+            PhysicalFollowUpDamageDataList = new List<FollowUpDamageData>();
+            MagicFollowUpDamageDataList = new List<FollowUpDamageData>();
             UbAbnormalDataList = new List<UbAbnormalData>();
             //UnitUnionBurstTimelineList = new List<UnitUnionBurstTimeline>();
             //this.CircleEffectList = new List<CircleEffectController>();
@@ -8567,6 +8569,9 @@ this.updateCurColor();
             set;
         } = new Dictionary<eStateIconType, Action>();
 
+        public List<FollowUpDamageData> PhysicalFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+        public List<FollowUpDamageData> MagicFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+
         public List<TranscendDamageDataForSkillAction> TranscendDamageListForSkillAction { get; private set; } =
             new List<TranscendDamageDataForSkillAction>();
 
@@ -10917,6 +10922,15 @@ this.updateCurColor();
                 _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
 
+            // Each hit is converted to an integer before the absorber and barrier stages.
+            if (_skill != null && _damageData.ActionType == eActionType.ATTACK &&
+                _skill.ActionParameters?.Find(e => e.ActionId == _actionId) is AttackAction attack)
+            {
+                var totals = attack.TotalDamageDictionaryForFollowUpDamage;
+                if (!totals.TryGetValue(_damageData.Target, out var previous))
+                    previous = 0L;
+                totals[_damageData.Target] = BattleUtil.DoubleToLong(_fDamage) + previous;
+            }
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
                 long amount = BattleUtil.DoubleToLong((double)_fDamage);
