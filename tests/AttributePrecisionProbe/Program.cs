@@ -104,6 +104,54 @@ var talent = new TalentLevelInfo();
 talent.SetTotalPoint(5_000_000_001L);
 Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits");
 
+{
+    var original = MainManager.Instance;
+    try
+    {
+        var main = MainManager.Instance = new MainManager();
+        var ranks = new ConnectRankTempData();
+        const AttackActionBase.eAttackType physical = AttackActionBase.eAttackType.PHYSICAL;
+        const AttackActionBase.eAttackType magic = AttackActionBase.eAttackType.MAGIC;
+        main.ConnectRankChartDic[0] = new() { bonus_level = 5 };
+        main.ConnectRankChartDic[-1] = new() { bonus_level = 7 };
+        Check(ranks.GetConnectRankBonusLevel(0) == 0 && ranks.GetConnectRankBonusLevel(-1) == 7,
+            "only rank zero bypasses the bonus chart");
+        main.ConnectRankStatusDic[1] = new()
+        {
+            new() { rank_from = 3, rank_to = 5, param_type_1 = 2, value_1 = 4,
+                param_type_2 = 3, value_2 = -1, param_type_3 = 4, value_3 = 0 },
+            new() { rank_from = 1, rank_to = 2, param_type_1 = 2, value_1 = int.MaxValue }
+        };
+        Check(ranks.CreateRankStatusDictionary(1, -1, physical).Count == 0 &&
+            ranks.CreateRankStatusDictionary(1, 0, physical).Single().Value == 0,
+            "only rank zero inherits the first rank's keys");
+        var last = ranks.CreateRankStatusDictionary(1, 5, physical);
+        var first = ranks.CreateRankStatusDictionary(1, 2, physical);
+        Check(last[eParamType.ATK] == 4_294_967_306L && first[eParamType.ATK] == 4_294_967_294L &&
+            ranks.CreateRankStatusDictionary(1, 3, magic)[eParamType.MAGIC_ATK] == 4_294_967_298L,
+            "segment snapshots preserve widened products and separate attack types");
+        var diff = ranks.CreateRankStatusDiffDictionary(1, 2, 3, physical);
+        Check(diff[eParamType.DEF] == (0L, -1L) && diff[eParamType.MAGIC_DEF] == (0L, 0L) &&
+            ranks.CreateRankStatusDiffDictionary(1, 3, 2, physical).Count == 0,
+            "new keys are unconditional and removed keys are not visited");
+
+        main.ConnectRankStatusDic[2] = new()
+        {
+            new() { rank_from = 1, rank_to = int.MaxValue, param_type_1 = 1, value_1 = int.MaxValue,
+                param_type_2 = 1, value_2 = int.MaxValue, param_type_3 = 1, value_3 = int.MaxValue }
+        };
+        const int rankBoundary = 1_431_655_766;
+        var wrapped = ranks.CreateRankStatusDiffDictionary(2, rankBoundary, rankBoundary + 1, physical);
+        Check(wrapped[eParamType.HP] == (long.MaxValue - 1, -9_223_372_030_412_324_869L) &&
+            ranks.CreateRankStatusDiffDictionary(2, rankBoundary + 1, rankBoundary, physical).Count == 0,
+            "compare the signed Int64 difference after wraparound");
+    }
+    finally
+    {
+        MainManager.Instance = original;
+    }
+}
+
 var panelUnit = new UnitCtrl();
 long cap(long value, long buff)
 {
