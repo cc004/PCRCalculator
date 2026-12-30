@@ -1136,11 +1136,11 @@ namespace Elements
         private IEnumerator updateAttack(float duration)
         {
             float time = 0f;
-            while (true)
+            // The attack coroutine observes completion on the update after the Spine track advances.
+            while (time < duration && !BattleUtil.Approximately(time, duration))
             {
-                time += BattleManager.DeltaTime_60fps;
-                if (time > duration || BattleUtil.Approximately(time, duration))
-                    break;
+                if (!battleManager.IsPausingEffectSkippedInThisFrame)
+                    time += battleManager.DeltaTime;
                 yield return null;
             }
             speed = new Vector3(-data.MoveRate, 0f, 0f);

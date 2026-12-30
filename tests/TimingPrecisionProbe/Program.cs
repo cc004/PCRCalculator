@@ -679,11 +679,14 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
         var delayedTurn = new FirearmCtrl2("turn") { data = new FirearmCtrlData { MoveRate = 2.5f } };
         var attack = (System.Collections.IEnumerator)typeof(FirearmCtrl2).GetMethod("updateAttack", hidden)!
-            .Invoke(delayedTurn, new object[] { 24 * BattleManager.DeltaTime_60fps })!;
+            .Invoke(delayedTurn, new object[] { 0.6666667f })!; // 1033001_effect_attack
         var velocity = typeof(FirearmCtrl2).GetProperty("speed", hidden)!;
-        for (int i = 1; i < 24; ++i)
+        battle.IsPausingEffectSkippedInThisFrame = true;
+        Check(attack.MoveNext(), "paused cow attack waits without advancing");
+        battle.IsPausingEffectSkippedInThisFrame = false;
+        for (int i = 1; i <= 40; ++i)
             Check(attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == 0f, "wait for cow attack animation");
-        Check(!attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == -2.5f, "turn on the final animation tick");
+        Check(!attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == -2.5f, "turn after the final animation tick");
 
         var returning = new GameObject("cow");
         var returningCow = returning.AddComponent<SpineCowFireArm>();
