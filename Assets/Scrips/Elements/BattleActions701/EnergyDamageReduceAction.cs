@@ -24,7 +24,7 @@ namespace Elements
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			base.AppendIsAlreadyExeced(_target.Owner, _num);
-			_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eEnergyDamageReduceType)ActionDetail1], (float)_valueDictionary[eValueNumber.VALUE_2], this, _skill, _valueDictionary[eValueNumber.VALUE_1], 0f, false, false, 1f, _valueDictionary[eValueNumber.VALUE_4] == 0f);
+			_target.Owner.SetAbnormalState(_source, abnormalStateDic[(eEnergyDamageReduceType)ActionDetail1], (float)_valueDictionary[eValueNumber.VALUE_2], this, _skill, _valueDictionary[eValueNumber.VALUE_1], 0f, false, false, 1f, BattleUtil.Approximately((double)_valueDictionary[eValueNumber.VALUE_4], 0.0));
 		}
 
 		// Token: 0x06003E98 RID: 16024 RVA: 0x00105F1C File Offset: 0x00105F1C

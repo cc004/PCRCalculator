@@ -203,6 +203,27 @@ namespace Elements
                 case eIfType.MULTI_BOSS:
                     flag = _target.Owner.IsPartsBoss;
                     break;
+                case eIfType.BARRIER_COUNT:
+                    flag = (double)_target.Owner.GetBarrierTypeCount() >= (double)_valueDictinary[eValueNumber.VALUE_3];
+                    break;
+                case eIfType.BARRIER_ATK:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK);
+                    break;
+                case eIfType.BARRIER_MGC:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK);
+                    break;
+                case eIfType.BARRIER_ATK_DRAIN:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DRAIN_ATK);
+                    break;
+                case eIfType.BARRIER_MGC_DRAIN:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DRAIN_MGC);
+                    break;
+                case eIfType.BARRIER_BOTH_ANY:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH);
+                    break;
+                case eIfType.BARRIER_BOTH_DRAIN:
+                    flag = _target.Owner.IsAbnormalState(UnitCtrl.eAbnormalState.DRAIN_BOTH);
+                    break;
                 case eIfType.BARRIER:
                     flag = _target.Owner.IsBarrierState();
                     break;

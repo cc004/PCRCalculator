@@ -459,18 +459,20 @@ namespace Elements
                     playerGroup.labyrinthDifficulty);
                 if (tempData.IsLabyrinthBattle)
                 {
+                    tempData.LabyrinthOwnedUnits = LabyrinthRelicTempData.Instance.CreateOwnedUnitList(
+                        playerGroup.labyrinthOwnedUnitsCount, playerGroup.labyrinthOwnedUnitRoleCounts,
+                        playerGroup.labyrinthOwnedUnitTalentCounts);
+                    tempData.LabyrinthAlphaRupee = playerGroup.labyrinthAlphaRupee;
                     tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                         playerGroup.labyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                         playerGroup.labyrinthRelicIds);
-                    tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                    tempData.ContentEnhanceParameter = new ContentEnhanceParameter(
                         LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
                             playerGroup.labyrinthEnhancedNodeIds),
                         LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                             playerGroup.labyrinthRelicIds,
-                            LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
-                                playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
-                            playerGroup.labyrinthAlphaRupee));
+                            tempData.LabyrinthOwnedUnits, tempData.LabyrinthAlphaRupee));
                 }
                 AppendExtraEffectEnemies(tempData);
 
@@ -547,18 +549,20 @@ namespace Elements
                         playerGroup.labyrinthDifficulty);
                     if (tempData.IsLabyrinthBattle)
                     {
+                        tempData.LabyrinthOwnedUnits = LabyrinthRelicTempData.Instance.CreateOwnedUnitList(
+                            playerGroup.labyrinthOwnedUnitsCount, playerGroup.labyrinthOwnedUnitRoleCounts,
+                            playerGroup.labyrinthOwnedUnitTalentCounts);
+                        tempData.LabyrinthAlphaRupee = playerGroup.labyrinthAlphaRupee;
                         tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                             playerGroup.labyrinthRelicIds);
                         tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                             playerGroup.labyrinthRelicIds);
-                        tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                        tempData.ContentEnhanceParameter = new ContentEnhanceParameter(
                             LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
                                 playerGroup.labyrinthEnhancedNodeIds),
                             LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                                 playerGroup.labyrinthRelicIds,
-                                LabyrinthRelicTempData.Instance.CreateOwnedUnitList(playerGroup.labyrinthOwnedUnitsCount,
-                                    playerGroup.labyrinthOwnedUnitRoleCounts, playerGroup.labyrinthOwnedUnitTalentCounts),
-                                playerGroup.labyrinthAlphaRupee));
+                                tempData.LabyrinthOwnedUnits, tempData.LabyrinthAlphaRupee));
                     }
                     AppendExtraEffectEnemies(tempData);
 
@@ -672,6 +676,7 @@ namespace Elements
             }
 
             tempData.skipping = req.IsSkipping;
+            tempData.IsUbSkipMode = req.IsUbSkipMode;
 
             if (req.IsGuildBattle)
             {
@@ -704,13 +709,14 @@ namespace Elements
                 ConfigureLabyrinthContext(tempData, req.LabyrinthQuestId, req.LabyrinthDifficulty);
                 if (tempData.IsLabyrinthBattle)
                 {
-                    tempData.LabyrinthEnhanceParameter = new LabyrinthEnhanceParameter(
+                    tempData.LabyrinthOwnedUnits = req.GetLabyrinthOwnedUnits(tempData.playerList);
+                    tempData.LabyrinthAlphaRupee = req.LabyrinthAlphaRupee;
+                    tempData.ContentEnhanceParameter = new ContentEnhanceParameter(
                         LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(
                             req.LabyrinthEnhancedNodeIds),
                         LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                             req.LabyrinthRelicIds,
-                            req.GetLabyrinthOwnedUnits(tempData.playerList),
-                            req.LabyrinthAlphaRupee));
+                            tempData.LabyrinthOwnedUnits, tempData.LabyrinthAlphaRupee));
                     tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
                         req.LabyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
@@ -1029,7 +1035,7 @@ namespace Elements
 
             var extra = new ExtraEnhanceParameterContainer(
                 isplayer ? PlayerTeamEnhanceForCurrentBattle : EnemyTeamEnhanceForCurrentBattle,
-                isplayer ? tempData.LabyrinthEnhanceParameter : null);
+                isplayer ? tempData.ContentEnhanceParameter : null);
             unitCtrl.Initialize(unitParameter, !isplayer, true, false, extra, unitData);
             unitCtrl.BattleStartProcess(respawnPos);
             //callBack.Call<UnitCtrl>(unitCtrl);
@@ -1472,6 +1478,7 @@ namespace Elements
         public Dictionary<int, BaseData> playerUnitBaseDataDic;
         public GuildRandomData randomData;
         public bool skipping;
+        public bool IsUbSkipMode;
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
         public EventBattleStage EventStage;
@@ -1495,10 +1502,20 @@ namespace Elements
         public int LabyrinthQuestId;
         public int LabyrinthDifficulty;
         public int LabyrinthExtraEffectContentType;
-        public LabyrinthEnhanceParameter LabyrinthEnhanceParameter;
+        public ContentEnhanceParameter ContentEnhanceParameter;
         public IReadOnlyList<LabyrinthRelicBattleSkillSpec> LabyrinthRelicBattleSkillSpecs = Array.Empty<LabyrinthRelicBattleSkillSpec>();
         public IReadOnlyDictionary<int, int> LabyrinthRelicMarkCounts = new Dictionary<int, int>();
+        public IReadOnlyList<PCRCaculator.UnitData> LabyrinthOwnedUnits = Array.Empty<PCRCaculator.UnitData>();
+        public int LabyrinthAlphaRupee;
         public int LabyrinthRelicSkillEnemyId;
+
+        public int GetTargetValueForGiveValueAdditiveAction(int type)
+        {
+            if ((type < 10 && type != 1) || (type > 30 && type < 100))
+                throw new InvalidOperationException($"不支持的迷宫遗物计数类型 {type}");
+            return LabyrinthRelicTempData.GetTargetValueForAdditiveType(
+                type, LabyrinthOwnedUnits, LabyrinthRelicMarkCounts, LabyrinthAlphaRupee);
+        }
 
         public void CreateAllUnitParameters(GuildPlayerGroupData.LogBarrierType useLogBarrier = GuildPlayerGroupData.LogBarrierType.NoBarrier)
         {
@@ -1538,9 +1555,22 @@ namespace Elements
         public static UnitParameter CreateUnitParameter(PCRCaculator.UnitData unitData)
         {
             var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
-            int id = rarityData.skillData.GetSkillList(unitData)[3];
+            UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
             int level = unitData.rank < ExSkillUnlockRank ? 0 : unitData.skillLevel[3];
-            UnitSkillData skillData = rarityData.skillData;
+            if (skillData == rarityData.conversionSkillData)
+            {
+                // Conversion rewrites the original slots, without creating equipment-level copies.
+                var original = rarityData.skillData;
+                return CreateCharacterParameter(unitData, rarityData,
+                    new List<SkillLevelInfo> { new SkillLevelInfo(original.UB, unitData.skillLevel[0], 0) },
+                    new List<SkillLevelInfo>
+                    {
+                        new SkillLevelInfo(original.skill_1, unitData.rank < 2 ? 0 : unitData.skillLevel[1], 0),
+                        new SkillLevelInfo(original.skill_2, unitData.rank < 4 ? 0 : unitData.skillLevel[2], 1)
+                    },
+                    new List<SkillLevelInfo> { new SkillLevelInfo(original.EXskill, level, 0) }, skillData);
+            }
+            int id = skillData.GetSkillList(unitData)[3];
             int[] skillLvEv = unitData.GetEvlotionSkillLv();
             int[] skillLvEv2 = unitData.GetRevlotionSkillLv();
             return CreateCharacterParameter(unitData, rarityData,
@@ -1560,20 +1590,22 @@ namespace Elements
         }
 
         public static UnitParameter CreateSummonUnitParameter(PCRCaculator.UnitData unitData,
-            bool considerEquipmentAndBonus, bool mainSkill1Evolved)
+            bool considerEquipmentAndBonus, SkillDefine.eSkillEvolutionType mainSkill1EvolutionType,
+            SkillDefine.eSkillEvolutionType mainSkill2EvolutionType)
         {
             var rarityData = MainManager.Instance.UnitRarityDic[unitData.unitId];
             var parameter = CreateCharacterParameter(unitData, rarityData,
                 new List<SkillLevelInfo>(), new List<SkillLevelInfo>(), new List<SkillLevelInfo>());
             UnitUtility.calcurateSkillLevelInfo(parameter, unitData.rank, unitData.level,
-                considerEquipmentAndBonus, mainSkill1Evolved, unitData.rarity >= 5);
+                considerEquipmentAndBonus, mainSkill1EvolutionType, mainSkill2EvolutionType, unitData.rarity >= 5);
             return parameter;
         }
 
         private static UnitParameter CreateCharacterParameter(PCRCaculator.UnitData unitData, UnitRarityData rarityData,
-            List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkills, List<SkillLevelInfo> exSkills)
+            List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkills, List<SkillLevelInfo> exSkills,
+            UnitSkillData conversion = null)
         {
-            UnitSkillData skillData = rarityData.skillData;
+            UnitSkillData skillData = rarityData.GetSkillData(unitData.rarity);
             UnitDetailData detailData = rarityData.detailData;
             var uniqueData = new UnitData(
                     unitData.unitId,
@@ -1586,6 +1618,8 @@ namespace Elements
                     ePromotionLevel.LEVEL_1,
                 unionBurst, mainSkills, exSkills,
                 new List<SkillLevelInfo>(), 0, 0);
+            if (conversion != null)
+                UnitUtility.SetConversionSkill(ref uniqueData, conversion, unitData);
             int connectRankLimit = unitData.connectRankLimit > 0
                 ? unitData.connectRankLimit
                 : ConnectRankTempData.Instance.GetDefaultConnectRankLimit(); // TODO may be 15 always

@@ -12,7 +12,7 @@ namespace Elements
         private const int FAILURE_MOTION = 3;
         private const int SUCCESS_MOTION = 2;
 
-        private bool triggerSuccess { get; set; }
+        private bool triggerSuccess { get; set; } = true;
 
         private bool disableCrowdControl { get; set; }
 
@@ -99,10 +99,12 @@ namespace Elements
                     _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 1, false);
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 1, _isLoop: true);
                     _sourceActionController.AppendCoroutine(updateLoopMotion(_source, _sourceActionController, _skill), ePauseType.SYSTEM, _source); // 10.8.0 fix
-                    break;
+                    yield break;
                 }
                 yield return null;
             }
+            triggerSuccess = true;
+            disableCrowdControl = false;
         }
 
         private IEnumerator updateLoopMotion(
@@ -133,17 +135,21 @@ namespace Elements
                     _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 2, false);
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 2);
                     _sourceActionController.AppendCoroutine(loopTriggerAction.updateEndMotion(_source, _sourceActionController, _skill), ePauseType.SYSTEM, _source);
-                    break;
+                    yield break;
                 }
-                timer -= BattleManager.DeltaTime_60fps;
+                if (loopTriggerAction.battleManager.GetBlackOutUnitLength() == 0)
+                    timer -= _source.DeltaTimeForPause;
                 if (timer < 0.0)
                 {
+                    loopTriggerAction.triggerSuccess = true;
                     _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 3);
                     _sourceActionController.AppendCoroutine(loopTriggerAction.updateEndMotion(_source, _sourceActionController, _skill), ePauseType.SYSTEM, _source);
-                    break;
+                    yield break;
                 }
                 yield return null;
             }
+            triggerSuccess = true;
+            disableCrowdControl = false;
         }
 
         private IEnumerator updateEndMotion(
@@ -155,8 +161,9 @@ namespace Elements
             {
                 if (!_source.UnitSpineCtrl.IsPlayAnimeBattle)
                 {
+                    disableCrowdControl = false;
                     _source.SetState(UnitCtrl.ActionState.IDLE);
-                    break;
+                    yield break;
                 }
                 yield return null;
             }

@@ -259,6 +259,7 @@ namespace Elements
         public Action OnActiveUnableState;
         public Action OnActiveCharmState;
         public Action OnSlipDamage;
+        public Action<UnitCtrl, ActionParameter> OnSlipDamageForEnemy;
         public OnDamageDelegate OnHpChange;
         public OnDeadDelegate OnDeadForRevival;
         public Dictionary<int, int> SkillLevels = new Dictionary<int, int>();
@@ -285,12 +286,22 @@ namespace Elements
         private bool startSkillExeced;
         private bool[] m_abnormalStateArr = new bool[(int)eAbnormalState.NUM];
         public AbnormalStateCategoryData[] m_categoryDataArr = new AbnormalStateCategoryData[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT + 1];
-        public Dictionary<eActionType, List<int>> AbnormalStateForceHitData { get; } = new Dictionary<eActionType, List<int>>();
+        public List<ForceHitData> AbnormalStateForceHitData { get; private set; } = new List<ForceHitData>();
 
-        public bool IsForceHit(eActionType actionType, int id)
+        public bool IsForceHit(eActionType _actionType, int _id)
         {
-            return AbnormalStateForceHitData.TryGetValue(actionType, out var forceHitIds)
-                && forceHitIds.Contains(id);
+            return AbnormalStateForceHitData.Any(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse);
+        }
+
+        public bool TryUseForceHit(eActionType _actionType, int _id)
+        {
+            if (!IsForceHit(_actionType, _id))
+                return false;
+            foreach (var data in AbnormalStateForceHitData.Where(data =>
+                data.ActionType == _actionType && data.ContainsActionValue(_id) && data.CanUse))
+                data.Consume();
+            return true;
         }
 
         private bool GetAbnormalStateSafe(eAbnormalState state)
@@ -313,8 +324,7 @@ namespace Elements
         }
 
         private static bool IsStoredCategory(eAbnormalStateCategory category) =>
-            (category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM)
-            || category == eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT;
+            category >= eAbnormalStateCategory.NONE && category < eAbnormalStateCategory.NUM;
 
         public AbnormalStateCategoryData GetCategoryDataSafe(eAbnormalStateCategory category)
         {
@@ -981,6 +991,14 @@ namespace Elements
                 }
             },
             {
+                UnitCtrl.eAbnormalState.BERSERK,
+                new AbnormalConstData { IconType = eStateIconType.BERSERK, IsBuff = false }
+            },
+            {
+                UnitCtrl.eAbnormalState.STACKABLE_SLIP,
+                new AbnormalConstData { IconType = eStateIconType.STACKABLE_SLIP, IsBuff = false }
+            },
+            {
                 UnitCtrl.eAbnormalState.RATIO_SLIP,
                 new AbnormalConstData
                 {
@@ -1087,6 +1105,10 @@ namespace Elements
             },
             {
                 UnitCtrl.eAbnormalStateCategory.BLACK_FRAME,
+                0
+            },
+            {
+                UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP,
                 0
             },
             {
@@ -1292,6 +1314,10 @@ namespace Elements
                     BuffIcon = eStateIconType.NONE,
                     DebuffIcon = eStateIconType.DEBUFF_MAX_HP
                 }
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
+                new BuffDebuffConstData { BuffIcon = eStateIconType.DEBUFF_ENHANCE, DebuffIcon = eStateIconType.NONE }
             },
             {
                 BuffParamKind.BUFF_ENHANCE,
@@ -1653,7 +1679,8 @@ namespace Elements
 
         public List<long> ActionsTargetOnMe { get; set; }
 
-        public List<FirearmCtrl> FirearmCtrlsOnMe { get; set; }
+        // FirearmCtrl and the pooled FirearmCtrl2 share this death check.
+        public List<IUpdate> FirearmCtrlsOnMe { get; set; }
 
         private int motionPrefix { get; set; }
 
@@ -1893,6 +1920,8 @@ namespace Elements
         public int BattleRarity { get; private set; }
 
         public ePromotionLevel PromotionLevel { get; private set; }
+        public int ConnectRank { get; private set; }
+        public int ConnectRankLimit { get; private set; }
 
         public int AtkType { get; protected set; }
 
@@ -1909,11 +1938,7 @@ namespace Elements
         private Dictionary<int, List<int>> attackPatternDictionary { get; set; }
 
         private Dictionary<int, List<int>> attackPatternLoopDictionary { get; set; }
-        private List<int> levelFixedSpSkillIdList
-        {
-            get;
-            set;
-        } = new List<int>();
+        public List<int> LevelFixedSpSkillIdList { get; private set; } = new List<int>();
         private LongWithEx openingHp = 0L;
         public long StartHpWithoutPassive { get => openingHp; private set => openingHp = value; }
 
@@ -2319,7 +2344,7 @@ this.updateCurColor();
             OnAwake();
             TimeToDie = false;
             ActionsTargetOnMe = new List<long>();
-            FirearmCtrlsOnMe = new List<FirearmCtrl>();
+            FirearmCtrlsOnMe = new List<IUpdate>();
             SummonUnitDictionary = new Dictionary<int, UnitCtrl>();
             skillTargetList = new List<UnitCtrl>();
             TargetEnemyList = new List<UnitCtrl>();
@@ -2336,6 +2361,8 @@ this.updateCurColor();
             gutsDictionary = new Dictionary<eStateIconType, GutsData>();
             UbTriggerSealActionDictionary = new Dictionary<eStateIconType, Action>();
             TranscendDamageListForSkillAction = new List<TranscendDamageDataForSkillAction>();
+            PhysicalFollowUpDamageDataList = new List<FollowUpDamageData>();
+            MagicFollowUpDamageDataList = new List<FollowUpDamageData>();
             UbAbnormalDataList = new List<UbAbnormalData>();
             //UnitUnionBurstTimelineList = new List<UnitUnionBurstTimeline>();
             //this.CircleEffectList = new List<CircleEffectController>();
@@ -2348,7 +2375,6 @@ this.updateCurColor();
                 AbnormalStateCategoryData stateCategoryData = new AbnormalStateCategoryData();
                 m_categoryDataArr[(int)key] = stateCategoryData;
             }
-            m_categoryDataArr[(int)eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT] = new AbnormalStateCategoryData();
             for (eAbnormalState key = eAbnormalState.GUARD_ATK; key < eAbnormalState.NUM; ++key)
                 m_abnormalStateArr[(int)key] = false;
             BossPartsListForBattle = new List<PartsData>();
@@ -2370,7 +2396,7 @@ this.updateCurColor();
             this.TargetEnemyList = (List<UnitCtrl>)null;
             this.UnitParameter = (UnitParameter)null;
             this.ActionsTargetOnMe = (List<long>)null;
-            this.FirearmCtrlsOnMe = (List<FirearmCtrl>)null;
+            this.FirearmCtrlsOnMe = (List<IUpdate>)null;
             this.SummonUnitDictionary = (Dictionary<int, UnitCtrl>)null;
             this.CutInFrameSet = (CutInFrameData)null;
             this.SkillUseCount = (Dictionary<int, int>)null;
@@ -2452,6 +2478,7 @@ this.updateCurColor();
             this.ToadDatas = (List<ToadData>)null;
             this.gutsDictionary = (Dictionary<eStateIconType, GutsData>)null;
             this.OnSlipDamage = (System.Action)null;
+            OnSlipDamageForEnemy = null;
             this.OnBreakAll = (System.Action)null;
             this.knightGuardDatas = (Dictionary<eStateIconType, List<KnightGuardData>>)null;
             this.knightGuardCoroutine = (IEnumerator)null;
@@ -2551,7 +2578,7 @@ this.updateCurColor();
             WeaponSeType = (SystemIdDefine.eWeaponSeType)(int)_data.MasterData.SeType;
             WeaponMotionType = (SystemIdDefine.eWeaponMotionType)(int)_data.MasterData.MotionType;
             UnitId = _data.UniqueData.Id;
-            //OriginalUnitId = UnitUtility.GetOriginalUnitId(UnitId);
+            OriginalUnitId = UnitUtility.GetOriginalUnitId(UnitId);
             CharacterUnitId = _data.MasterData.UnitId;
             SoundUnitId = _data.MasterData.PrefabId;
             //MasterEnemyEnableVoice.EnemyEnableVoice enemyEnableVoice = ManagerSingleton<MasterDataManager>.Instance.masterEnemyEnableVoice.Get(this.CharacterUnitId);
@@ -2562,6 +2589,8 @@ this.updateCurColor();
             BattleRarity = _data.UniqueData.BattleRarity;
             //this.IconSkin = UnitUtility.GetSetSkinNo(_data.UniqueData, UnitDefine.eSkinType.Icon);
             PromotionLevel = _data.UniqueData.PromotionLevel;
+            ConnectRank = _data.UniqueData.ConnectRank;
+            ConnectRankLimit = _data.UniqueData.ConnectRankLimit;
             PrefabId = _data.MasterData.PrefabId;
             IsBoss = UnitUtility.JudgeIsBoss(UnitId);
             IsClanBattleOrSekaiEnemy = _isOther && (jiliicmhlch == eBattleCategory.CLAN_BATTLE || jiliicmhlch == eBattleCategory.GLOBAL_RAID);
@@ -2748,16 +2777,7 @@ this.updateCurColor();
             SetSkill(_data.SkillData.MainSkillEvolutionIds, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
             SetSkill(_data.SkillData.MainSkillRevolutionIdList, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
 
-            List<SkillLevelInfo> skillLevelInfoList1 = new List<SkillLevelInfo>();
-            for (int index = 0; index < _data.SkillData.SpSkillIds.Count; ++index)
-            {
-                SkillLevelInfo skillLevelInfo = new SkillLevelInfo();
-                skillLevelInfo.SetSkillId(_data.SkillData.SpSkillIds[index]);
-                skillLevelInfo.SetSkillLevel(Level);
-                skillLevelInfoList1.Add(skillLevelInfo);
-            }
-            //action(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
-            //action(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
+            var skillLevelInfoList1 = createSpSkillLevels(_data);
             SetSkill(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpecialSkillRevolutionIdList, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
@@ -2890,6 +2910,7 @@ this.updateCurColor();
             AdditionalPhysicalDamageUpPercent = (StartPhysicalDamageUpPercent = 0);
             AdditionalMagicDamageUpPercent = (StartMagicDamageUpPercent = 0);
             TalentBonusEnhancePercent = (StartTalentBonusEnhancePercent = 0);
+            TranscendDamageParameterContainer.Reset();
             AdditionalWholeDamageUpPermyriad = (StartAdditionalWholeDamageUpPermyriad = 0);
             AdditionalWholeDamageCutPermyriad = (StartAdditionalWholeDamageCutPermyriad = 0);
 
@@ -3071,10 +3092,10 @@ this.updateCurColor();
             }
 
             SetEnhanceData(_extraEnhanceParameterContainer.TeamEnhanceParameter);
-            var labyrinth = _extraEnhanceParameterContainer.LabyrinthEnhanceParameter;
-            SetContentsEnhanceData(labyrinth);
-            SetTeamEnhanceData(labyrinth);
-            SetConnectRankStatus(_data, MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance?.tempData));
+            SetConnectRankStatus(_data, MyGameCtrl.GetBattleSystemId(MyGameCtrl.Instance?.tempData), battleManager.IsEnhanceTargetUnit);
+            var content = _extraEnhanceParameterContainer.ContentEnhanceParameter;
+            SetContentsEnhanceData(content);
+            SetTeamEnhanceData(content);
         }
 
         private void SetEnhanceData(TeamEnhanceParameter _enhanceParameter)
@@ -3170,8 +3191,9 @@ this.updateCurColor();
         private IReadOnlyList<TranscendDamageParameter> partyTranscendDamageParameters = Array.Empty<TranscendDamageParameter>();
         public TranscendDamageParameterContainer TranscendDamageParameterContainer { get; private set; } =
             new TranscendDamageParameterContainer();
-        private Dictionary<eParamType, long> labyrinthBuffParameter = new Dictionary<eParamType, long>();
-        private LabyrinthEnhanceParameter relicEnhanceParameter;
+        private Dictionary<eParamType, long> contentBuffParameter = new Dictionary<eParamType, long>();
+        private UnitDefine.eParameterEnhanceType contentBuffParameterEnhanceType { get; set; }
+        private ContentEnhanceParameter relicEnhanceParameter;
 
         // RVA: 0x2851D88 Offset: 0x2851D88 VA: 0x2851D88
         private void setKnightEnhance(TeamEnhanceParameter _teamEnhanceParameter)
@@ -3228,29 +3250,24 @@ this.updateCurColor();
             }
         }
 
-        public void SetConnectRankStatus(UnitParameter unitParameter, int systemId)
+        public void SetConnectRankStatus(UnitParameter unitParameter, int systemId, Func<int, bool> funcEnhanceTargetUnitCheck = null)
         {
-            connectRankBuffParameter.Clear();
-
             if (unitParameter?.UniqueData == null || unitParameter.UniqueData.ConnectRank < 1)
                 return;
 
-            int roleId = RoleId;
-            if (MainManager.Instance?.UnitRoleDataDic != null &&
-                MainManager.Instance.UnitRoleDataDic.TryGetValue(unitParameter.UniqueData.Id, out var roleData))
-            {
-                roleId = roleData.unit_role_id;
-            }
-
-            if (roleId <= 0)
+            if (!MainManager.Instance.UnitRoleDataDic.TryGetValue(unitParameter.UniqueData.Id, out var roleData)
+                || roleData.unit_role_id == -1)
                 return;
 
+            int roleId = roleData.unit_role_id;
+            bool boost = funcEnhanceTargetUnitCheck == null || funcEnhanceTargetUnitCheck(unitParameter.UniqueData.Id);
             var statusDictionary = ConnectRankTempData.Instance.CreateScaledRankStatusDictionary(
                 roleId,
                 unitParameter.UniqueData.ConnectRank,
                 unitParameter.MasterData.AtkType,
-                systemId);
+                systemId, boost);
 
+            connectRankBuffParameter.Clear();
             foreach (var pair in statusDictionary)
             {
                 connectRankBuffParameter[pair.Key] = pair.Value;
@@ -3259,12 +3276,14 @@ this.updateCurColor();
 
         public void SetPartyEnhance(PartyEnhanceParameter _enhanceParameter)
         {
+            if (_enhanceParameter == null)
+                return;
             foreach (var pair in _enhanceParameter.ConnectRankBuffParameterDictionary)
             {
                 partyBuffParameter.TryGetValue(pair.Key, out long current);
                 partyBuffParameter[pair.Key] = current + pair.Value;
             }
-            partyTranscendDamageParameters = _enhanceParameter.TranscendDamageParameterList;
+            partyTranscendDamageParameters = _enhanceParameter.TranscendDamageParameterList.ToList();
         }
 
         public void ApplyTranscendDamageParameter(TranscendDamageParameter _parameter) =>
@@ -3278,24 +3297,28 @@ this.updateCurColor();
                 ApplyTranscendDamageParameter(parameter);
         }
 
-        private void SetContentsEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
+        private void SetContentsEnhanceData(ContentEnhanceParameter _enhanceParameter)
         {
-            setLabyrinthEnhance(_enhanceParameter);
+            setContentEnhance(_enhanceParameter);
         }
 
-        private void setLabyrinthEnhance(LabyrinthEnhanceParameter _enhanceParameter)
+        private void setContentEnhance(ContentEnhanceParameter _enhanceParameter)
         {
             if (_enhanceParameter == null)
                 return;
 
-            foreach (var pair in _enhanceParameter.LabyrinthBuffParameterDictionary)
+            contentBuffParameterEnhanceType = _enhanceParameter.BuffParameterEnhanceType;
+            if (_enhanceParameter.BuffParameterDictionary == null)
+                return;
+
+            foreach (var pair in _enhanceParameter.BuffParameterDictionary)
             {
-                labyrinthBuffParameter.TryGetValue(pair.Key, out long current);
-                labyrinthBuffParameter[pair.Key] = unchecked(current + (long)pair.Value);
+                contentBuffParameter.TryGetValue(pair.Key, out long current);
+                contentBuffParameter[pair.Key] = unchecked(current + pair.Value);
             }
         }
 
-        private void SetTeamEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
+        private void SetTeamEnhanceData(ContentEnhanceParameter _enhanceParameter)
         {
             // Relics keep the source until passive application, unlike the copied node values.
             relicEnhanceParameter = _enhanceParameter;
@@ -3322,7 +3345,7 @@ this.updateCurColor();
 
             applyRoleEnhance(_isFirst);
 
-            applyLabyrinthEnchnce(_isFirst);
+            applyContentEnhance(_isFirst);
 
             applyConnectRankEnhance(_isFirst);
 
@@ -3422,20 +3445,20 @@ this.updateCurColor();
             }
         }
 
-        private void applyLabyrinthEnchnce(bool _first)
+        private void applyContentEnhance(bool _first)
         {
-            if (labyrinthBuffParameter == null)
+            if (contentBuffParameter == null)
                 return;
 
             bool isClanBattleOrSekaiEnemy = IsClanBattleOrSekaiEnemy;
-            foreach (KeyValuePair<eParamType, long> pair in labyrinthBuffParameter)
+            foreach (KeyValuePair<eParamType, long> pair in contentBuffParameter)
             {
                 ApplyEnhanceValue(
                     pair.Key,
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    UnitDefine.eParameterEnhanceType.LABYRINTH
+                    contentBuffParameterEnhanceType
                 );
             }
         }
@@ -3446,7 +3469,7 @@ this.updateCurColor();
                 return;
 
             bool isClanBattleOrSekaiEnemy = IsClanBattleOrSekaiEnemy;
-            foreach (var pair in relicEnhanceParameter.LabyrinthRelicPassiveParameter)
+            foreach (var pair in relicEnhanceParameter.RelicPassiveParameter)
             {
                 ApplyEnhanceValue(
                     pair.Key,
@@ -3906,6 +3929,15 @@ this.updateCurColor();
                 SetSortOrderBack();
         }
 
+        private void initPartyParameters()
+        {
+            AdditionalTalentBonusPermyriad = StartTalentFormationBonus;
+            TalentBonusEnhancePercent = StartTalentBonusEnhancePercent;
+            TranscendDamageParameterContainer.Reset();
+            AdditionalWholeDamageCutPermyriad = 0;
+            AdditionalWholeDamageUpPermyriad = 0;
+        }
+
         public void WaveStartProcess(bool _first)
         {
             if (IsBonusEnemy) // temp fix for bonus enemy position
@@ -3913,6 +3945,7 @@ this.updateCurColor();
                 resetPosForEnemyUnit(RespawnPos);
                 return;
             }
+            initPartyParameters();
             ApplyPassiveSkill(_first, true);
             resetActionPatternAndCastTime();
             if (IsOther)
@@ -4064,6 +4097,10 @@ this.updateCurColor();
                 vector3.y += BossDeltaY * 540f;
                 vector3.x -= -34f;
             }
+            else if (IsBonusEnemy)
+            {
+                vector3.x = 1500f;
+            }
             else if (jiliicmhlch == eBattleCategory.TUTORIAL && battleManager.CurrentWave == 0)
             {
                 //vector3.x = TutorialDefine.HIKARITAKE_POS;
@@ -4072,8 +4109,7 @@ this.updateCurColor();
             {
                 vector3.x += 200f * num;
                 // Special event opening positions are not supported by this loader.
-                if (battleManager.IsBossBattle && !IsBonusEnemy &&
-                    jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
+                if (battleManager.IsBossBattle && jiliicmhlch != eBattleCategory.HATSUNE_SPECIAL_BATTLE)
                 {
                     if (IsShadow)
                     {
@@ -4171,7 +4207,8 @@ this.updateCurColor();
 
             if (distance == lastSearchDistance && !battleManager.PositionChanged(skillTargetCacheKey))
             {
-                skillTargetList = (IsOther ? targetPlayerList : TargetEnemyList).ToList();
+                skillTargetList.Clear();
+                skillTargetList.AddRange(TargetEnemyList);
                 lastSearchDistanceForSkillReady = distance;
                 return;
             }
@@ -4195,50 +4232,36 @@ this.updateCurColor();
         {
             if (_target.IsPartsBoss)
                 return judgeFrontAreaTargetForBossParts(_target, _distance);
-            double x = lossyx;
-            float _a = (float)((_target.transformCache.positionX - transformCache.positionX) / FixedTransform.DIGID * m00 / x);
-            var num = (_target.BodyWidth + BodyWidth) * 0.5;
-            /*
-            if (this.UnitId == 209000 && _target.UnitId == 180501)
-            {
-                File.AppendAllText(@"D:\rnd.log", $"[{BattleHeaderController.CurrentFrameCount}] " +
-                                                  $"target={_target.transformCache.positionX / FixedTransform.DIGID * m00 / x}, " +
-                                                  $"source={transformCache.positionX / FixedTransform.DIGID * m00 / x}, " +
-                                                  $"distance={_a}\n");
-            }*/
-            if (IsLeftDir)
-            {
-                var _b1 = (float)(-_distance - num);
-                var _b2 = (float)(num);
-                return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this));
-            }
-            else
-            {
-                var _b1 = (float)(- num);
-                var _b2 = (float)( _distance + num);
-                return (_a >= _b1 && _a <= _b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) &&
-                    (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && (!_target.IsPhantom && !_target.IsStealth && !_target.JudgeIsEtherialization(this));
-            }
+            float scale = transform.parent == null ? lossyx : transform.parent.lossyScale.x;
+            float offset = _target.transform.position.x / scale - transform.position.x / scale;
+            float halfWidth = (_target.BodyWidth + BodyWidth) * 0.5f;
+            float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
+            float right = halfWidth + (IsLeftDir ? 0f : _distance);
+            return (offset >= left && offset <= right || BattleUtil.Approximately(offset, left) || BattleUtil.Approximately(offset, right)) &&
+                (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) &&
+                !_target.IsPhantom && !_target.JudgeIsEtherialization(this) && !_target.IsStealth &&
+                (!_target.IsAbnormalState(eAbnormalState.SPY) || _target == this);
         }
 
         private bool judgeFrontAreaTargetForBossParts(UnitCtrl _target, float _distance)
         {
             for (int index = 0; index < _target.BossPartsListForBattle.Count; ++index)
             {
-                PartsData partsData = _target.BossPartsListForBattle[index];
-                float _a = _target.transform.localPosition.x + partsData.PositionX - transform.localPosition.x;
-                float bodyWidthValue = partsData.BodyWidthValue;
-                if (partsData.GetTargetable())
-                {
-                    float num = bodyWidthValue + BodyWidth;
-                    float _b1 = (float)((IsLeftDir ? -(double)_distance : 0.0) - num * 0.5);
-                    float _b2 = (float)((IsLeftDir ? 0.0 : _distance) + num * 0.5);
-                    if ((_a >= (double)_b1 && _a <= (double)_b2 || (BattleUtil.Approximately(_a, _b1) || BattleUtil.Approximately(_a, _b2))) && (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && !_target.IsPhantom)
-                        return true;
-                }
+                PartsData part = _target.BossPartsListForBattle[index];
+                if (part.GetTargetable() && judgePartsInDistance(_target, _distance, part))
+                    return true;
             }
             return false;
+        }
+
+        private bool judgePartsInDistance(UnitCtrl _target, float _distance, PartsData _data)
+        {
+            float offset = _target.transform.localPosition.x + _data.PositionX - transform.localPosition.x;
+            float halfWidth = (_data.BodyWidthValue + BodyWidth) * 0.5f;
+            float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
+            float right = halfWidth + (IsLeftDir ? 0f : _distance);
+            return (offset >= left && offset <= right || BattleUtil.Approximately(offset, left) || BattleUtil.Approximately(offset, right)) &&
+                (!_target.IsDead && (long)_target.Hp > 0L || _target.HasUnDeadTime) && !_target.IsPhantom;
         }
 
         public bool IsTauntState()
@@ -4297,6 +4320,7 @@ this.updateCurColor();
         // RVA: 0x35DE838 Offset: 0x35DE838 VA: 0x35DE838
         public void AddEtherealizationCount(EtherealizationAction.eTargetAttackType _targetAttackType)
         {
+            battleManager.QueueUpdateSkillTarget();
             switch (_targetAttackType)
             {
                 case EtherealizationAction.eTargetAttackType.PHYSICAL:
@@ -4333,24 +4357,12 @@ this.updateCurColor();
                 }
             }
 
-            //var test = false;
+            IsTauntSourceInSearchArea = _tauntSource is PartsData part
+                ? judgePartsInDistance(part.Owner, _distance, part)
+                : _tauntSource != null && judgeFrontAreaTarget(_tauntSource.Owner, _distance);
 
             if (_distance == lastSearchDistance && !battleManager.PositionChanged(ref skillTargetCacheKey))
                 return;
-                //test = true;
-            /*
-            var t1 = TargetEnemyList.ToList();
-            var t2 = targetPlayerList.ToList();
-            */
-
-            if (_tauntSource != null)
-            {
-                IsTauntSourceInSearchArea = judgeFrontAreaTarget(_tauntSource.Owner, _distance);
-            }
-            else
-            {
-                IsTauntSourceInSearchArea = false;
-            }
 
             TargetEnemyList.Clear();
             targetPlayerList.Clear();
@@ -4468,10 +4480,7 @@ this.updateCurColor();
             {
                 DestroyAndCoroutineRemove();
             }
-            if (UnionBurstCoolDownTime > 0f && battleManager.GetBlackOutUnitLength() == 0)
-            {
-                UnionBurstCoolDownTime -= BattleManager.DeltaTime_60fps;
-            }
+            SubtractCoolDownTime(battleManager.DeltaTime, battleManager.GetBlackOutUnitLength() != 0);
             /*else
             {
                 if ((double)this.sortOffsetResetTimer <= 0.0)
@@ -4659,6 +4668,71 @@ this.updateCurColor();
             GetCurrentSpineCtrl().Pause();
         }
 
+        private List<SkillLevelInfo> createSpSkillLevels(UnitParameter data)
+        {
+            var skills = data.SkillData;
+            var baseIds = MainManager.Instance.databaseCache.SpSkillBaseIds;
+            var levels = new List<SkillLevelInfo>();
+            for (int index = 0; index < skills.SpSkillIds.Count; index++)
+            {
+                int id = skills.SpSkillIds[index];
+                bool fixedLevel = baseIds.TryGetValue(id, out int baseId) && SkillLevels.ContainsKey(baseId);
+
+                void AddLevel(int skillId)
+                {
+                    if (fixedLevel)
+                        LevelFixedSpSkillIdList.Add(skillId);
+                    var info = new SkillLevelInfo();
+                    info.SetSkillId(skillId);
+                    info.SetSkillLevel(fixedLevel ? searchSpSkillLevel(baseId, data) : Level);
+                    levels.Add(info);
+                }
+
+                if (index < skills.SpecialSkillRevolutionIdList.Count)
+                    AddLevel(skills.SpecialSkillRevolutionIdList[index]);
+                if (index < skills.SpSkillEvolutionIds.Count)
+                    AddLevel(skills.SpSkillEvolutionIds[index]);
+                AddLevel(id);
+            }
+            return levels;
+        }
+
+        private int searchSpSkillLevel(int _baseSkillId, UnitParameter _unitParameter)
+        {
+            var skills = _unitParameter.SkillData;
+            int index = skills.UnionBurstIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.UnionBurstEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            index = skills.MainSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                if (index < skills.MainSkillRevolutionIdList.Count)
+                {
+                    int id = skills.MainSkillRevolutionIdList[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+                if (index < skills.MainSkillEvolutionIds.Count)
+                {
+                    int id = skills.MainSkillEvolutionIds[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+            }
+            index = skills.ExSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.ExSkillEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            return SkillLevels[_baseSkillId];
+        }
+
         public void ChangeAttackPattern(int _attackPatternId, int _spSkillLevel, float _limitTime = -1f)
         {
             // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] attack pattern changed to {_attackPatternId}");
@@ -4666,10 +4740,17 @@ this.updateCurColor();
             this.currentActionPatternId = _attackPatternId;
             attackPatternIndex = 0;
             attackPatternIsLoop = attackPatternDictionary[_attackPatternId].Count == 0;
-            for (int index = 0; index < unitActionController.SpecialSkillList.Count; ++index)
-                unitActionController.SpecialSkillList[index].SetLevel(_spSkillLevel);
-            foreach (Skill specialSkillEvolution in unitActionController.SpecialSkillEvolutionList)
-                specialSkillEvolution.SetLevel(_spSkillLevel);
+            var fixedIds = LevelFixedSpSkillIdList;
+            foreach (Skill skill in unitActionController.SpecialSkillList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            foreach (Skill skill in unitActionController.SpecialSkillEvolutionList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            if (unitActionController.SpecialSkillRevolutionList != null)
+                foreach (Skill skill in unitActionController.SpecialSkillRevolutionList)
+                    if (!fixedIds.Contains(skill.SkillId))
+                        skill.SetLevel(_spSkillLevel);
             if (_limitTime <= 0.0)
                 return;
             AppendCoroutine(updateChangeActionPattern(currentActionPatternId, _limitTime), ePauseType.SYSTEM, this);
@@ -5482,6 +5563,12 @@ this.updateCurColor();
                 case UnitCtrl.eAbnormalState.HP_LOWER_LIMIT:
                     result = UnitCtrl.eAbnormalStateCategory.HP_LOWER_LIMIT;
                     break;
+                case UnitCtrl.eAbnormalState.BERSERK:
+                    result = UnitCtrl.eAbnormalStateCategory.BERSERK;
+                    break;
+                case UnitCtrl.eAbnormalState.STACKABLE_SLIP:
+                    result = UnitCtrl.eAbnormalStateCategory.STACKABLE_SLIP;
+                    break;
                 case UnitCtrl.eAbnormalState.RATIO_SLIP:
                     result = UnitCtrl.eAbnormalStateCategory.RATIO_SLIP;
                     break;
@@ -5552,11 +5639,16 @@ this.updateCurColor();
             {
                 if (overlapAbnormalStateIndexList.TryGetValue(eAbnormalState.HASTE, out var indexList7) && indexList7.Count > 0)
                 {
-                    foreach (var index in indexList7)
-                    {
-                        button?.SetAbnormalIcons(this, eStateIconType.HASTE, false, extraKey: overlapAbnormalStateData[index]);
-                    }
+                    var previous = new List<int>(indexList7);
                     indexList7.Clear();
+                    foreach (var index in previous)
+                    {
+                        var data = overlapAbnormalStateData[index];
+                        data.DisableBySwitch = true;
+                        data.SwitchingAbnormalState = _abnormalState;
+                        data.UpdateCoroutine.MoveNext();
+                        button?.SetAbnormalIcons(this, eStateIconType.HASTE, false, extraKey: data);
+                    }
                 }
 
                 if (_showsIcon)
@@ -5571,12 +5663,16 @@ this.updateCurColor();
             {
                 if (overlapAbnormalStateIndexList.TryGetValue(eAbnormalState.SLOW, out var indexList11) && indexList11.Count > 0)
                 {
-                    foreach (var index in indexList11)
-                    {
-
-                        button?.SetAbnormalIcons(this, eStateIconType.SLOW, false, extraKey: overlapAbnormalStateData[index]);
-                    }
+                    var previous = new List<int>(indexList11);
                     indexList11.Clear();
+                    foreach (var index in previous)
+                    {
+                        var data = overlapAbnormalStateData[index];
+                        data.DisableBySwitch = true;
+                        data.SwitchingAbnormalState = _abnormalState;
+                        data.UpdateCoroutine.MoveNext();
+                        button?.SetAbnormalIcons(this, eStateIconType.SLOW, false, extraKey: data);
+                    }
                 }
 
                 if (_showsIcon)
@@ -5618,7 +5714,8 @@ this.updateCurColor();
           double _reduceEnergyRate = 1f,
           bool _showsIcon = true,
           bool _isEnvironmentAbnormalState = false,
-          bool _isIgnoreDebuffImmune = false)
+          bool _isIgnoreDebuffImmune = false,
+          int _stackMax = 0)
         {
             if (battleManager.GameState != eBattleGameState.PLAY)
                 return;
@@ -5666,11 +5763,12 @@ this.updateCurColor();
                     case eAbnormalState.HEX:
                     case eAbnormalState.COMPENSATION:
                     case eAbnormalState.POISON_BY_BEHAVIOUR:
-                    case eAbnormalState.WORLD_LIGHTNING:
                     case eAbnormalState.POISON2:
                     case eAbnormalState.CURSE2:
                     case eAbnormalState.BLACK_FRAME:
                     case eAbnormalState.RATIO_SLIP:
+                    case eAbnormalState.STACKABLE_SLIP:
+                        battleManager.CallTriggerSlipDamageForEnemy(this, _action);
                         OnSlipDamage.Call();
                         break;
                     case eAbnormalState.CONVERT:
@@ -5751,12 +5849,13 @@ this.updateCurColor();
 
                         int idx = prepareForUpdateOverlapAbnormalState(_abnormalState, data, _showsIcon);
 
-                        battleManager.AppendCoroutine(updateOverlapAbnormalState(_abnormalState, idx, _effectTime), ePauseType.SYSTEM);
+                        data.UpdateCoroutine = updateOverlapAbnormalState(_abnormalState, idx, _effectTime);
+                        battleManager.AppendCoroutine(data.UpdateCoroutine, ePauseType.SYSTEM);
                         return;
                     }
                     bool isAlreadyAbnormalState = IsAbnormalState(abnormalStateCategory);
                     if (isAlreadyAbnormalState)
-                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon);
+                        switchAbnormalState(_abnormalState, abnormalEffectData, _showsIcon, _stackMax);
                     stateCategoryData.Duration = _effectTime;
                     stateCategoryData.Time = _effectTime;
                     stateCategoryData.MainValue = _value;
@@ -5773,6 +5872,8 @@ this.updateCurColor();
                     stateCategoryData.ActionDetail1 = _action?.ActionDetail1 ?? 0;
                     stateCategoryData.ActionDetail2 = _action?.ActionDetail2 ?? 0;
                     stateCategoryData.IsEnvironmentAbnormalState = _isEnvironmentAbnormalState;
+            if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
+                stateCategoryData.StackNum = Math.Clamp(stateCategoryData.StackNum, 1, _stackMax);
 
                     if (_action != null)
                         stateCategoryData.EnergyChargeMultiple = _action.EnergyChargeMultiple;
@@ -5910,7 +6011,7 @@ this.updateCurColor();
             overlapAbnormalStateIndexList[_abnormalState].Remove(currentBehaviourIndex);
             overlapAbnormalStateData[currentBehaviourIndex].enable = false;
             var disableBySwitch = overlapAbnormalStateData[currentBehaviourIndex].DisableBySwitch;
-            // var switchAbnormalState = overlapAbnormalStateData[currentBehaviourIndex].SwitchAbnormalState;
+            var switchingAbnormalState = overlapAbnormalStateData[currentBehaviourIndex].SwitchingAbnormalState;
 
             overlapAbnormalStateData.Remove(currentBehaviourIndex);
 
@@ -5922,7 +6023,7 @@ this.updateCurColor();
             }
             else if (disableBySwitch)
             {
-                battleManager.RestartAbnormalStateField(this, _abnormalState, true); // TODO replace _abnormalState with switchAbnormalState
+                battleManager.RestartAbnormalStateField(this, switchingAbnormalState, true);
             }
             /*
             if (_abnormalState == eAbnormalState.SLOW_OVERLAP || _abnormalState == eAbnormalState.HASTE_OVERLAP)
@@ -6035,9 +6136,11 @@ this.updateCurColor();
         }
         private void switchAbnormalState(
           eAbnormalState abnormalState,
-          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch)
+          AbnormalStateEffectPrefabData _specialEffectData, bool _showsIconAfterSwitch, int _stackMax)
         {
             AbnormalStateCategoryData stateCategoryData = GetCategoryDataSafe(GetAbnormalStateCategory(abnormalState));
+            if (abnormalState == eAbnormalState.STACKABLE_SLIP)
+                stateCategoryData.StackNum = Math.Min(stateCategoryData.StackNum + 1, _stackMax);
             EnableAbnormalState(stateCategoryData.CurrentAbnormalState, _enable: false, _reduceEnergy: false, _switch: true);
             stateCategoryData.ShowsIcon = _showsIconAfterSwitch;
             EnableAbnormalState(abnormalState, true);
@@ -6195,6 +6298,9 @@ this.updateCurColor();
             }
             GetCategoryDataSafe(abnormalStateCategory).enable = _enable;
             SetAbnormalStateSafe(_abnormalState, _enable);
+            if (_abnormalState == eAbnormalState.SPY || _abnormalState == eAbnormalState.NO_DAMAGE_MOTION ||
+                _abnormalState == eAbnormalState.NO_DAMAGE_MOTION2)
+                battleManager.QueueUpdateSkillTarget();
             string describe = $"{GetCategoryDataSafe(abnormalStateCategory).MainValue}";
             /*switch (_abnormalState)
             {
@@ -6534,6 +6640,7 @@ this.updateCurColor();
                 case eAbnormalState.CURSE2:
                 case eAbnormalState.BLACK_FRAME:
                 case eAbnormalState.RATIO_SLIP:
+                case eAbnormalState.STACKABLE_SLIP:
                     if (_enable)
                     {
                         AppendCoroutine(UpdateSlipDamage(_abnormalState, ++slipDamageIdDictionary[abnormalStateCategory]), ePauseType.SYSTEM);
@@ -6644,6 +6751,13 @@ this.updateCurColor();
 
             eStateIconType iDAFJHFJKOL = (abnormalStateCategoryData.ShowsIcon ? ABNORMAL_CONST_DATA[_abnormalState].IconType : eStateIconType.NONE);
             OnChangeState.Call(this, iDAFJHFJKOL, _enable);
+            if (iDAFJHFJKOL == eStateIconType.STACKABLE_SLIP)
+            {
+                if (_enable)
+                    OnChangeStateNum?.Invoke(this, iDAFJHFJKOL, abnormalStateCategoryData.StackNum);
+                else if (!_switch)
+                    abnormalStateCategoryData.StackNum = 0;
+            }
 
             // lanly: both enable or disable will invoke, to separate ?
             SemanOnEventCallback?.Invoke(UnitId, eSemanEvent.ABNORMAL);
@@ -6908,7 +7022,12 @@ this.updateCurColor();
             float time = 0f;
             LongWithEx damage = 0;
             LongWithEx incrementDamage = 0;
-            if (_abnormalState == eAbnormalState.RATIO_SLIP)
+            if (_abnormalState == eAbnormalState.STACKABLE_SLIP)
+            {
+                damage = BattleUtil.DoubleToLong((double)(categoryData.StackNum - 1)
+                    * (categoryData.SubValue * categoryData.MainValue) + categoryData.MainValue);
+            }
+            else if (_abnormalState == eAbnormalState.RATIO_SLIP)
             {
                 var maxHp = this.MaxHp;
                 damage = BattleUtil.DoubleToLong(categoryData.MainValue / 100.0 * (double)maxHp);
@@ -7205,6 +7324,10 @@ this.updateCurColor();
                 count++;
             if (IsAbnormalState(eAbnormalState.SILENCE))
                 count++;
+            if (IsAbnormalState(eAbnormalState.BERSERK))
+                count++;
+            if (IsAbnormalState(eAbnormalState.UB_SILENCE))
+                count++;
             if (IsAbnormalState(eAbnormalState.COUNT_BLIND))
                 count++;
             if (IsAbnormalState(eAbnormalState.INHIBIT_HEAL))
@@ -7226,6 +7349,10 @@ this.updateCurColor();
             if (IsAbnormalState(eAbnormalState.CRYSTALIZE))
                 count++;
             if (IsAbnormalState(eAbnormalState.ALL_FEAR))
+                count++;
+            if (IsAbnormalState(eAbnormalState.TAUNT))
+                count++;
+            if (IsAbnormalState(eAbnormalState.STACKABLE_SLIP))
                 count++;
             if (debuffCounterDictionary[BuffParamKind.ATK] > 0)
                 count++;
@@ -7261,10 +7388,30 @@ this.updateCurColor();
                 count++;
             if (debuffCounterDictionary[BuffParamKind.RECEIVE_MAGIC_DAMAGE_PERCENT] > 0)
                 count++;
+            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_DAMAGE_UP_PERCENT] > 0)
+                count++;
+            if (debuffCounterDictionary[BuffParamKind.MAGIC_DAMAGE_UP_PERCENT] > 0)
+                count++;
             if (debuffCounterDictionary[BuffParamKind.MAX_HP] > 0)
                 count++;
             if (debuffCounterDictionary[BuffParamKind.BUFF_ENHANCE] > 0)
                 count++;
+            if (debuffCounterDictionary[BuffParamKind.DEBUFF_ENHANCE] > 0)
+                count++;
+
+            // CN 0602DBEC evaluates the caps here, but returns the unscaled count.
+            foreach (var data in debuffDamageUpDataList)
+            {
+                switch (data.EffectType)
+                {
+                    case DebuffDamageUpData.eEffectType.ADD:
+                        _ = Math.Min(data.DebuffDamageUpValue * (double)count + 1.0, data.DebuffDamageUpLimitValue);
+                        break;
+                    case DebuffDamageUpData.eEffectType.SUBTRACT:
+                        _ = Math.Max(1.0 - data.DebuffDamageUpValue * (double)count, data.DebuffDamageUpLimitValue);
+                        break;
+                }
+            }
             return count;
         }
 
@@ -7309,6 +7456,9 @@ this.updateCurColor();
             return true;
         }
         //public bool IsSlipDamageState() => m_abnormalState[eAbnormalState.BURN] || m_abnormalState[eAbnormalState.POISON] || (m_abnormalState[eAbnormalState.VENOM] || m_abnormalState[eAbnormalState.CURSE]) || (m_abnormalState[eAbnormalState.DETAIN] || m_abnormalState[eAbnormalState.HEX]) || m_abnormalState[eAbnormalState.COMPENSATION];
+        public bool IsSilenceOrBerserk() =>
+            IsAbnormalState(eAbnormalState.SILENCE) || IsAbnormalState(eAbnormalState.BERSERK);
+
         public bool IsSlipDamageState()
         {
             return GetAbnormalStateSafe(eAbnormalState.BURN)
@@ -7322,7 +7472,8 @@ this.updateCurColor();
                 || GetAbnormalStateSafe(eAbnormalState.POISON2)
                 || GetAbnormalStateSafe(eAbnormalState.CURSE2)
                 || GetAbnormalStateSafe(eAbnormalState.BLACK_FRAME)
-                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP);
+                || GetAbnormalStateSafe(eAbnormalState.RATIO_SLIP)
+                || GetAbnormalStateSafe(eAbnormalState.STACKABLE_SLIP);
         }
         public bool IsBarrierState()
         {
@@ -7332,6 +7483,15 @@ this.updateCurColor();
             }
             return true;
         }
+        public int GetBarrierTypeCount()
+        {
+            int count = 0;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK)) ++count;
+            if (IsAbnormalState(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)) ++count;
+            return count;
+        }
+
         public bool IsAbnormalState(eAbnormalStateCategory abnormalStateCategory)
         {
             return GetCategoryDataSafe(abnormalStateCategory).enable;
@@ -8596,6 +8756,9 @@ this.updateCurColor();
             set;
         } = new Dictionary<eStateIconType, Action>();
 
+        public List<FollowUpDamageData> PhysicalFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+        public List<FollowUpDamageData> MagicFollowUpDamageDataList { get; private set; } = new List<FollowUpDamageData>();
+
         public List<TranscendDamageDataForSkillAction> TranscendDamageListForSkillAction { get; private set; } =
             new List<TranscendDamageDataForSkillAction>();
 
@@ -8616,7 +8779,19 @@ this.updateCurColor();
         public int EtherealizationBothCount { get; set; }
 
         public AutoRevivalData AutoRevivalData { get; set; }
-        public bool IsUnbeatableForAutoRevival { get; set; }
+        private bool _isUnbeatableForAutoRevival;
+        public bool IsUnbeatableForAutoRevival
+        {
+            get => _isUnbeatableForAutoRevival;
+            set
+            {
+                if (_isUnbeatableForAutoRevival == value)
+                    return;
+                _isUnbeatableForAutoRevival = value;
+                battleManager?.QueueUpdateSkillTarget();
+            }
+        }
+        public bool IsAutoRevivalSkillExecuting { get; set; }
 
         private Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>> passiveSealDictionary { get; set; } = new Dictionary<PassiveSealAction.ePassiveTiming, List<PassiveSealData>>();
 
@@ -8624,7 +8799,7 @@ this.updateCurColor();
 
         private List<DebuffDamageUpData> debuffDamageUpDataList { get; set; } = new List<DebuffDamageUpData>();
 
-        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; }
+        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; } = new();
 
         public ProtectionData ProtectionTargetData { get; set; }
 
@@ -8714,6 +8889,10 @@ this.updateCurColor();
             },
             {
                 BuffParamKind.BUFF_ENHANCE,
+                0
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
                 0
             }
     };
@@ -9161,76 +9340,7 @@ this.updateCurColor();
                 return 1.0;
 
             // GiveValue 的取值 17 使用独立的计数规则。这里按国服增伤顺序读取状态。
-            int num = 0;
-            if (IsAbnormalState(eAbnormalState.SLOW)) num++;
-            if (overlapAbnormalStateIndexList[eAbnormalState.SLOW_OVERLAP].Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.PARALYSIS)) num++;
-            if (IsAbnormalState(eAbnormalState.FREEZE)) num++;
-            if (IsAbnormalState(eAbnormalState.CHAINED)) num++;
-            if (IsAbnormalState(eAbnormalState.CHAINED_ACN)) num++;
-            if (IsAbnormalState(eAbnormalState.SLEEP)) num++;
-            if (IsAbnormalState(eAbnormalState.STUN)) num++;
-            if (IsAbnormalState(eAbnormalState.STUN2)) num++;
-            if (IsAbnormalState(eAbnormalState.STONE)) num++;
-            if (IsAbnormalState(eAbnormalState.DETAIN)) num++;
-            if (IsAbnormalState(eAbnormalState.FAINT)) num++;
-            if (IsAbnormalState(eAbnormalState.PAUSE_ACTION)) num++;
-            if (IsAbnormalState(eAbnormalState.NPC_STUN)) num++;
-            if (IsAbnormalState(eAbnormalState.NO_EFFECT_SLIP_DAMAGE)) num++;
-
-            if (IsAbnormalState(eAbnormalState.POISON)) num++;
-            if (IsAbnormalState(eAbnormalState.POISON2)) num++;
-            if (IsAbnormalState(eAbnormalState.RATIO_SLIP)) num++;
-            if (IsAbnormalState(eAbnormalState.BURN)) num++;
-            if (IsAbnormalState(eAbnormalState.BLACK_FRAME)) num++;
-            if (IsAbnormalState(eAbnormalState.CURSE)) num++;
-            if (IsAbnormalState(eAbnormalState.CURSE2)) num++;
-            if (IsAbnormalState(eAbnormalState.VENOM)) num++;
-            if (IsAbnormalState(eAbnormalState.HEX)) num++;
-            if (IsAbnormalState(eAbnormalState.COMPENSATION)) num++;
-
-            if (IsAbnormalState(eAbnormalState.CONVERT)) num++;
-            if (IsAbnormalState(eAbnormalState.CONFUSION)) num++;
-            if (IsAbnormalState(eAbnormalState.CONFUSION2)) num++;
-            if (IsAbnormalState(eAbnormalState.PUPPET)) num++;
-            if (IsAbnormalState(eAbnormalState.MAGIC_DARK)) num++;
-            if (IsAbnormalState(eAbnormalState.PHYSICS_DARK)) num++;
-            if (IsAbnormalState(eAbnormalState.SILENCE)) num++;
-            if (IsAbnormalState(eAbnormalState.UB_SILENCE)) num++;
-            if (UbAbnormalDataList.Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.COUNT_BLIND)) num++;
-            if (IsAbnormalState(eAbnormalState.INHIBIT_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.DISABLE_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.FEAR)) num++;
-            if (IsAbnormalState(eAbnormalState.DECREASE_HEAL)) num++;
-            if (IsAbnormalState(eAbnormalState.TAUNT)) num++;
-            if (aweDatas.Count > 0) num++;
-            if (ToadDatas.Count > 0) num++;
-            if (IsAbnormalState(eAbnormalState.HEAL_DOWN)) num++;
-            if (IsAbnormalState(eAbnormalState.POISON_BY_BEHAVIOUR)) num++;
-            if (IsAbnormalState(eAbnormalState.CRYSTALIZE)) num++;
-            if (IsAbnormalState(eAbnormalState.ALL_FEAR)) num++;
-
-            if (debuffCounterDictionary[BuffParamKind.ATK] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.DEF] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_STR] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_DEF] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.DODGE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_CRITICAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_CRITICAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.ENERGY_RECOVER_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.LIFE_STEAL] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MOVE_SPEED] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.PHYSICAL_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAGIC_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.ACCURACY] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_PHYSICAL_AND_MAGIC_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_PHYSICAL_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.RECEIVE_MAGIC_DAMAGE_PERCENT] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.MAX_HP] > 0) num++;
-            if (debuffCounterDictionary[BuffParamKind.BUFF_ENHANCE] > 0) num++;
-
+            int num = GetNegativeEffectCount();
             double num2 = 1.0;
             foreach (DebuffDamageUpData debuffDamageUpData in debuffDamageUpDataList)
             {
@@ -9238,7 +9348,7 @@ this.updateCurColor();
                 switch (debuffDamageUpData.EffectType)
                 {
                     case DebuffDamageUpData.eEffectType.ADD:
-                        num3 = Math.Min(1.0 + debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);
+                        num3 = Math.Min(debuffDamageUpData.DebuffDamageUpValue * (double)num + 1.0, debuffDamageUpData.DebuffDamageUpLimitValue);
                         break;
                     case DebuffDamageUpData.eEffectType.SUBTRACT:
                         num3 = Math.Max(1.0 - debuffDamageUpData.DebuffDamageUpValue * (double)num, debuffDamageUpData.DebuffDamageUpLimitValue);
@@ -9266,7 +9376,7 @@ this.updateCurColor();
 
             var key = isPhysical
                 ? EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL
-                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGICAL;
+                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGIC;
 
             if (everyAttackCriticalData.ContainsKey(key))
             {
@@ -9452,6 +9562,10 @@ this.updateCurColor();
             },
             {
                 BuffParamKind.BUFF_ENHANCE,
+                0
+            },
+            {
+                BuffParamKind.DEBUFF_ENHANCE,
                 0
             }
         };
@@ -10009,18 +10123,11 @@ this.updateCurColor();
                 talentBonusEnhancePercent = _source.TalentBonusEnhancePercentZero;
             }
 
+            double talentBonus = ((double)talentBonusPermyriad + 10000.0) / 10000.0;
+            double talentBonusEnhance = ((double)talentBonusEnhancePercent + 100.0) / 100.0;
             double formationBonus = getTalentFormationBonusPermyriad(_actionType, _targetIncludeMyTeam, _source, _isIgnoreTalentBonusForRatioSlip);
-            double talentBonusEnhance = (talentBonusEnhancePercent + 100.0) / 100.0;
-
-            // 最终伤害率计算
-            // 1. 基础加成部分：(talentBonusPermyriad + 10000) / 10000
-            // 2. 阵型加成部分：formationBonus
-            // 3. 天赋加成强化部分：(talentBonusEnhancePercent + 100) / 100
-            // 4. 弱点百分比部分：weaknessPercent
-            // 全部相乘后除以1000000得到最终倍率
-            return weaknessPercent * (((talentBonusPermyriad + 10000.0) / 10000.0) * formationBonus * talentBonusEnhance + 10000.0) / 1000000.0;
-    }
-
+            return (formationBonus * talentBonus * talentBonusEnhance + 10000.0) * weaknessPercent / 1000000.0;
+        }
 
         public long SetDamage(
           DamageData _damageData,
@@ -10123,7 +10230,8 @@ this.updateCurColor();
                 long lifeSteal = _damageData.LifeSteal;
                 int skillLifeSteal = 0;
                 bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
-                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK
+                    || _damageData.ActionType == eActionType.FOLLOW_UP_DAMAGE);
                 if (split)
                 {
                     skillLifeSteal = _skill.LifeSteal;
@@ -10196,7 +10304,9 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
+                if (_damageData.ActionType != eActionType.FOLLOW_UP_DAMAGE)
+                    _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = _damageData.Target.TotalDamage.Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
@@ -10723,7 +10833,7 @@ this.updateCurColor();
                 _damageData.ActionType == eActionType.ENCHANT_STRIKE_BACK ||
                 _damageData.ActionType == eActionType.ATTACK_FIELD ||
                 _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
-            if (battleManager.isReleaseSlipDamageLogBarrier ? logTarget && !_damageData.IgnoreLogBarrier : usesSegmentSnapshot)
+            if (logTarget && !_damageData.IgnoreLogBarrier)
             {
                 DoubleWithEx total = usesSegmentSnapshot ? (DoubleWithEx)_damageData.TotalDamageForLogBarrier : totalForBarrier;
 #if DONT_USE_EX
@@ -10945,6 +11055,15 @@ this.updateCurColor();
                 _fDamage = ((DoubleWithEx)_damageData.Damage).Abs().Above(0d).SelectCritical(_fDamage, 0d);
 #endif
 
+            // Each hit is converted to an integer before the absorber and barrier stages.
+            if (_skill != null && _damageData.ActionType == eActionType.ATTACK &&
+                _skill.ActionParameters?.Find(e => e.ActionId == _actionId) is AttackAction attack)
+            {
+                var totals = attack.TotalDamageDictionaryForFollowUpDamage;
+                if (!totals.TryGetValue(_damageData.Target, out var previous))
+                    previous = 0L;
+                totals[_damageData.Target] = BattleUtil.DoubleToLong(_fDamage) + previous;
+            }
             if (battleManager.GetPurpose() == eSpecialBattlePurpose.ABSORBER && battleManager.AbsorberValue != 0L && IsBoss)
             {
                 long amount = BattleUtil.DoubleToLong((double)_fDamage);
@@ -12572,6 +12691,8 @@ this.updateCurColor();
 
             }*/
             setStateCalled = true;
+            if (_state == ActionState.WALK && IsAutoRevivalSkillExecuting)
+                return;
             if (!MultiTargetByTime && GameStartDone && IsPartsBoss && !multiTargetDone)
             {
                 PlayAndSetUpMultiTarget(_isFirst: true);
@@ -12918,7 +13039,7 @@ this.updateCurColor();
                 return;
             CurrentState = ActionState.SKILL;
             CurrentSkillId = skillId;
-            if ((IsAbnormalState(eAbnormalState.SILENCE) || ToadDatas.Count > 0) && AttackWhenSilence)
+            if ((IsSilenceOrBerserk() && AttackWhenSilence) || ToadDatas.Count > 0)
                 SetState(ActionState.ATK);
             else if (unitActionController.StartAction(skillId) || IsBoss)
             {
@@ -13831,8 +13952,23 @@ this.updateCurColor();
             CancelByToad = false;
         }
 
+        public void StopWalkForAutoRevival()
+        {
+            ++walkCoroutineId;
+            isRunForCatchUp = false;
+            if (runSmokeEffect != null)
+            {
+                runSmokeEffect.SetTimeToDie(true);
+                runSmokeEffect = null;
+            }
+            if (CurrentState == ActionState.WALK)
+                CurrentState = ActionState.IDLE;
+        }
+
         private void setStateWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return;
             /*if (CurrentState != ActionState.IDLE)
                 return;
             SetDirectionAuto();
@@ -13855,6 +13991,8 @@ this.updateCurColor();
 
         private void changeStateIdleFromWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return;
             isRunForCatchUp = false;
             if (!IsBoss && !IsBonusEnemy && !IsStartActionForExtraEffect)
                 IsStartActionForExtraEffect = true;
@@ -13865,70 +14003,64 @@ this.updateCurColor();
         private IEnumerator updateWalk(int coroutineId)
         {
             UnitCtrl unitCtrl = this;
-            //MyOnChangeState?.Invoke(UnitId,CurrentState, BattleHeaderController.CurrentFrameCount,"");
-            while (coroutineId == unitCtrl.walkCoroutineId)
+            while (!unitCtrl.judgeWalkEnd(coroutineId))
             {
-                switch (unitCtrl.CurrentState)
+                List<UnitCtrl> unitCtrlList1 = unitCtrl.IsOther ? unitCtrl.battleManager.UnitList : unitCtrl.battleManager.EnemyList;
+                bool flag1 = unitCtrlList1.FindIndex(e => (long)e.Hp > 0L) == -1;
+                bool flag2 = unitCtrlList1.TrueForAll(e => e.IsStealth || (long)e.Hp == 0L || e.IsSpyOrEtherialization(this));
+                if (unitCtrl.battleManager.GameState == eBattleGameState.NEXT_WAVE_PROCESS)
                 {
-                    case ActionState.UNION_BURST:
-                    case ActionState.DAMAGE:
-                    case ActionState.DIE:
-                        unitCtrl.isRunForCatchUp = false;
-                        yield break;
-                    default: // judgeWalkEnd
-                        if (!unitCtrl.IsConfusionOrConvert())
-                        {
-                            if (unitCtrl.TargetEnemyList.Count > 0 || unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
-                            {
-                                unitCtrl.changeStateIdleFromWalk();
-                                yield break;
-                            }
-                        }
-                        else
-                        {
-                            int num = 0;
-                            List<UnitCtrl> unitCtrlList = unitCtrl.IsOther ? unitCtrl.battleManager.EnemyList : unitCtrl.battleManager.UnitList;
-                            for (int index = 0; index < unitCtrlList.Count; ++index)
-                            {
-                                if (!unitCtrlList[index].IsDead && !unitCtrlList[index].IsStealth && !unitCtrlList[index].isRevivaling && !unitCtrlList[index].IsSpyOrEtherialization(this))
-                                    ++num;
-                            }
-                            if (num == 1)
-                            {
-                                unitCtrl.changeStateIdleFromWalk();
-                                yield break;
-                            }
-
-                            if (unitCtrl.targetPlayerList.Count > 1 || unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
-                            {
-                                unitCtrl.SetState(ActionState.IDLE);
-                                yield break;
-                            }
-                        }
-                        List<UnitCtrl> unitCtrlList1 = unitCtrl.IsOther ? unitCtrl.battleManager.UnitList : unitCtrl.battleManager.EnemyList;
-                        bool flag1 = unitCtrlList1.FindIndex(e => (long)e.Hp > 0L) == -1;
-                        bool flag2 = unitCtrlList1.TrueForAll(e => e.IsStealth || (long)e.Hp <= 0L || e.IsSpyOrEtherialization(this));
-                        if (unitCtrl.battleManager.GameState == eBattleGameState.NEXT_WAVE_PROCESS)
-                        {
-                            flag1 = false;
-                            flag2 = false;
-                        }
-                        BattleSpineController currentSpineCtrl = unitCtrl.GetCurrentSpineCtrl();
-                        Vector3 localPosition = unitCtrl.transform.localPosition;
-                        localPosition.x += (float)(unitCtrl.moveRate * (double)unitCtrl.DeltaTimeForPause * (unitCtrl.isRunForCatchUp ? 1.0 : 1.60000002384186));
-                        if (!(flag1 | flag2))
-                        {
-                            if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix) && unitCtrl.moveRate != 0.0)
-                                unitCtrl.PlayAnime(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix);
-                            unitCtrl.transform.localPosition = localPosition;
-                        }
-                        else if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix))
-                            unitCtrl.PlayAnime(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix);
-                        unitCtrl.SetDirectionAuto();
-                        yield return null;
-                        continue;
+                    flag1 = false;
+                    flag2 = false;
                 }
+                BattleSpineController currentSpineCtrl = unitCtrl.GetCurrentSpineCtrl();
+                Vector3 localPosition = unitCtrl.transform.localPosition;
+                localPosition.x += unitCtrl.moveRate * unitCtrl.DeltaTimeForPause * (unitCtrl.isRunForCatchUp ? 1f : 1.6f);
+                if (!(flag1 | flag2))
+                {
+                    if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix) && unitCtrl.moveRate != 0.0)
+                        unitCtrl.PlayAnime(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix);
+                    unitCtrl.transform.localPosition = localPosition;
+                }
+                else if (currentSpineCtrl.AnimationName == currentSpineCtrl.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.RUN, unitCtrl.MotionPrefix))
+                    unitCtrl.PlayAnime(eSpineCharacterAnimeId.IDLE, unitCtrl.MotionPrefix);
+                unitCtrl.SetDirectionAuto();
+                yield return null;
             }
+        }
+
+        private bool judgeWalkEnd(int _coroutineId)
+        {
+            if (_coroutineId != walkCoroutineId || IsAutoRevivalSkillExecuting || CurrentState == ActionState.UNION_BURST ||
+                CurrentState == ActionState.DAMAGE || CurrentState == ActionState.DIE)
+                return true;
+
+            if (!IsConfusionOrConvert())
+            {
+                bool inRange = IsTauntState() ? IsTauntSourceInSearchArea : TargetEnemyList.Count > 0;
+                if (!inRange && !IdleOnly && !WaveStartIdle)
+                    return false;
+                changeStateIdleFromWalk();
+                return true;
+            }
+
+            int count = 0;
+            var allies = IsOther ? battleManager.EnemyList : battleManager.UnitList;
+            for (int i = 0; i < allies.Count; ++i)
+            {
+                var ally = allies[i];
+                if (ally == this || (!ally.IsDead && !ally.IsStealth && !ally.isRevivaling && !ally.IsSpyOrEtherialization(this)))
+                    ++count;
+            }
+            if (count == 1)
+            {
+                changeStateIdleFromWalk();
+                return true;
+            }
+            if (targetPlayerList.Count <= 1 && !IdleOnly && !WaveStartIdle)
+                return false;
+            SetState(ActionState.IDLE);
+            return true;
         }
 
         private void setStateIdle()
@@ -14049,8 +14181,15 @@ this.updateCurColor();
             float fAlpha = 1f;
             while (true)
             {
-                while (!unitCtrl.ModeChangeEnd)
+                while (unitCtrl.IsAutoRevivalSkillExecuting || !unitCtrl.ModeChangeEnd)
                 {
+                    if (unitCtrl.IsAutoRevivalSkillExecuting)
+                    {
+                        if (unitCtrl.CurrentState != ActionState.IDLE)
+                            yield break;
+                        yield return null;
+                        continue;
+                    }
                     if (unitCtrl.JoyFlag)
                     {
                         unitCtrl.setStateJoy();
@@ -14198,6 +14337,8 @@ this.updateCurColor();
 
         private bool judgeStateIsWalk()
         {
+            if (IsAutoRevivalSkillExecuting)
+                return false;
             if (!IsConfusionOrConvert())
             {
                 if (IsTauntState())
@@ -14229,10 +14370,12 @@ this.updateCurColor();
                 List<UnitCtrl> unitCtrlList = IsOther ? battleManager.EnemyList : battleManager.UnitList;
                 for (int index = 0; index < unitCtrlList.Count; ++index)
                 {
-                    if (!unitCtrlList[index].IsDead)
+                    var ally = unitCtrlList[index];
+                    if (ally == this || (!ally.IsDead && !ally.IsStealth && !ally.isRevivaling &&
+                        !ally.IsAbnormalState(eAbnormalState.SPY)))
                         ++num;
                 }
-                if (num == 1)
+                if (unitCtrlList.Count > 0 && num == 1)
                     flag = false;
                 if (flag)
                 {
@@ -14249,7 +14392,8 @@ this.updateCurColor();
                 return;
             BattleSpineController currentSpineCtrl = GetCurrentSpineCtrl();
             TrackEntry current1 = currentSpineCtrl.state.GetCurrent(0);
-            if (!isIdleDamage)
+            bool wasIdleDamage = isIdleDamage;
+            if (!wasIdleDamage)
             {
                 if (current1 != null)
                     resumeTime = current1.AnimationTime;
@@ -14291,8 +14435,13 @@ this.updateCurColor();
                             return;
                         }
                     }
-                    if (_pauseStopState)
+                    else if (_pauseStopState)
+                    {
+                        // A repeated pose starts no recovery coroutine. Keep any earlier snapshot.
+                        if (!wasIdleDamage && currentSpineCtrl.AnimationName == str)
+                            isIdleDamage = false;
                         return;
+                    }
                 }
                 else
                 {
@@ -14777,10 +14926,17 @@ this.updateCurColor();
         }
 
         //public void PlayDieEffect() => this.AppendCoroutine(this.CreatePrefabWithTime(this.dieEffects, _ignorePause: true), ePauseType.IGNORE_BLACK_OUT);
+        private bool _modeChangeUnableStateBarrier;
         public bool ModeChangeUnableStateBarrier
         {
-            get;
-            set;
+            get => _modeChangeUnableStateBarrier;
+            set
+            {
+                if (_modeChangeUnableStateBarrier == value)
+                    return;
+                _modeChangeUnableStateBarrier = value;
+                battleManager?.QueueUpdateSkillTarget();
+            }
         }
 
         public bool TriggerStealthUnableStateBarrier
@@ -14807,6 +14963,14 @@ this.updateCurColor();
             get;
             set;
         }
+        public bool IsCoolDown => UnionBurstCoolDownTime > 0f;
+
+        public void SubtractCoolDownTime(float _subtractTime, bool _isBlackout)
+        {
+            if (!_isBlackout && UnionBurstCoolDownTime > 0f)
+                UnionBurstCoolDownTime -= _subtractTime;
+        }
+
         public int AnnihilationId { get; set; }
 
         public int UbCounter { get; set; }
@@ -14900,6 +15064,8 @@ this.updateCurColor();
 
         public void StartCutIn()
         {
+            if (IsOther || IsGuest)
+                battleManager.IsEnemyUbOrAwakePlaying = true;
             battleManager.semanubmanager.UbExecCallback(battleManager.UnitList.IndexOf(this));
             battleManager.ubmanager.UbExecCallback(this, battleManager.UnitList.IndexOf(this));
             battleManager.scriptMgr?.UbExecCallback(UnitId);
@@ -15052,6 +15218,7 @@ this.updateCurColor();
                      battleManager.BattleCategory == eBattleCategory.TOWER_EX_REPLAY ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY) && !StandByDone ||
+                     IsCoolDown || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
                      battleManager.IsSpecialBattle && battleManager.ActionStartTimeCounter > 0.0 ||
                      battleManager.CountIsNotPartsBossReady > 0 ||
                      battleManager.IsTalentBonusEffectPlaying ||
@@ -15062,12 +15229,12 @@ this.updateCurColor();
                     return false;
                 if (IsUnionBurstBlockedByIdleOnly())
                     return false;
-                return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) && !IsUnbeatableForAutoRevival &&
+                return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&
                        ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
-                       (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
+                       (UnionBurstSkillId != 0 && !IsSilenceOrBerserk() &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
                         (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long) Hp > 0L &&
@@ -15091,7 +15258,8 @@ this.updateCurColor();
                       battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER)
                         ? 1
                         : (battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY ? 1 : 0)) != 0 &&
-                    !StandByDone || battleManager.IsSpecialBattle &&
+                    !StandByDone || IsCoolDown || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
+                    battleManager.IsSpecialBattle &&
                     battleManager.ActionStartTimeCounter > 0.0 ||
                     (battleManager.CountIsNotPartsBossReady > 0 || skillTargetList.Count == 0 || (battleManager.GameState != eBattleGameState.PLAY || !battleManager.GetAdvPlayed())) || ModeChangeEnd)
                     return false;
@@ -15102,7 +15270,7 @@ this.updateCurColor();
                        ((CurrentState != ActionState.UNION_BURST ||
                          unitActionController.Skill1IsChargeTime) &&
                         (!IsUnableActionState() && CurrentState != ActionState.DAMAGE)) &&
-                       (UnionBurstSkillId != 0 && !IsAbnormalState(eAbnormalState.SILENCE) &&
+                       (UnionBurstSkillId != 0 && !IsSilenceOrBerserk() &&
                         (!IsDead && CurrentState != ActionState.DIE) &&
                         (!IsTauntState() || GetTauntSource().Owner.IsOther != IsOther) &&
                         (!IsConfusionOrConvert() && (long)Hp > 0L &&
@@ -15360,10 +15528,12 @@ this.updateCurColor();
             PUPPET = 78,
             DISABLE_HEAL = 79,
             RATIO_SLIP = 80,
+            BERSERK = 81,
             ALL_FEAR = 82,
             REDUCTION_ATK_DAMAGE = 83,
             REDUCTION_MGC_DAMAGE = 84,
             REDUCTION_ALL_DAMAGE = 85,
+            STACKABLE_SLIP = 86,
             ENERGY_DAMAGE_REDUCE_LIMIT = 87,
             NUM,
 
@@ -15453,15 +15623,16 @@ this.updateCurColor();
             PUPPET = 72,
             DISABLE_HEAL = 73,
             RATIO_SLIP = 74,
-            ALL_FEAR = 75,
-            REDUCTION_ATK_DAMAGE = 76,
-            REDUCTION_MGC_DAMAGE = 77,
-            REDUCTION_ALL_DAMAGE = 78,
-            NUM = 79,
+            BERSERK = 75,
+            ALL_FEAR = 76,
+            REDUCTION_ATK_DAMAGE = 77,
+            REDUCTION_MGC_DAMAGE = 78,
+            REDUCTION_ALL_DAMAGE = 79,
+            STACKABLE_SLIP = 80,
+            ENERGY_DAMAGE_REDUCE_LIMIT = 81,
+            NUM = 82,
             TOP = 0,
-            END = 78,
-            // Additional category used by JP. It does not extend the CN range.
-            ENERGY_DAMAGE_REDUCE_LIMIT = 80,
+            END = 81,
         }
         public class eAbnormalStateCategory_DictComparer : IEqualityComparer<eAbnormalStateCategory>
         {
@@ -15522,8 +15693,9 @@ this.updateCurColor();
             MAX_HP = 100, // 0x00000064
             [Description("Buff增强")]
             BUFF_ENHANCE = 200, // 0x000000C8
-            NONE = 201, // 0x000000C9
-            NUM = 201, // 0x000000C9
+            DEBUFF_ENHANCE = 210,
+            NONE = 211,
+            NUM = 211,
         }
 
         public class BuffParamKind_DictComparer : IEqualityComparer<BuffParamKind>

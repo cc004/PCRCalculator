@@ -24,7 +24,20 @@ namespace Elements
 
         public Action OnBreakEnd { get; set; }
 
-        public bool IsBreak { get; set; }
+        private bool _isBreak;
+        public bool IsBreak
+        {
+            get => _isBreak;
+            set
+            {
+                if (_isBreak == value)
+                    return;
+                bool wasTargetable = GetTargetable();
+                _isBreak = value;
+                if (wasTargetable != GetTargetable())
+                    battleManager?.QueueUpdateSkillTarget();
+            }
+        }
 
         public UnitCtrl BreakSource { get; set; }
 

@@ -16,9 +16,11 @@ namespace Elements
       UnitActionController _sourceActionController)
         {
             base.ExecActionOnStart(_skill, _source, _sourceActionController);
-            switch ((eAdditiveValueType)(float)Value[eValueNumber.VALUE_1])
+            switch ((eAdditiveValueType)BattleUtil.TruncateToInt32((double)Value[eValueNumber.VALUE_1]))
             {
                 case eAdditiveValueType.DEFEAT_NUMBER:
+                    if (_skill.IsDefeatNumberCountSubscribed)
+                        break;
                     ActionParameter actionParameter1 = _skill.ActionParameters[0];
                     int index = 0;
                     for (int count = _skill.ActionParameters.Count; index < count; ++index)
@@ -28,6 +30,7 @@ namespace Elements
                         if (actionParameter2.ActionId != ActionDetail2 && actionParameter2.ActionId != ActionDetail3)
                             actionParameter1 = actionParameter1.ExecTime[actionParameter1.ExecTime.Length - 1] > (double)actionParameter2.ExecTime[actionParameter2.ExecTime.Length - 1] ? actionParameter1 : actionParameter2;
                     }
+                    _skill.IsDefeatNumberCountSubscribed = true;
                     break;
                 case eAdditiveValueType.AHEAD_UNIT_NUM:
                 case eAdditiveValueType.BEHIND_UNIT_NUM:

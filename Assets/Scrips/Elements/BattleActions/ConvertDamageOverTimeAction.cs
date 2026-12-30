@@ -18,6 +18,7 @@ namespace Elements
             {
                 _target.Owner.ConvertDamageOverTimeData.Disable(true);
             }
+            var iconType = (eStateIconType)ActionDetail1;
             _target.Owner.ConvertDamageOverTimeData = new ConvertDamageOverTimeData
             {
                 Enable = true,
@@ -27,8 +28,9 @@ namespace Elements
                 Timer = _valueDictionary[eValueNumber.VALUE_2],
                 NumberOfDamage = BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_3]),
                 OwnerAction = this,
+                IconType = iconType,
             };
-            _target.Owner.OnChangeState?.Invoke(_target.Owner, eStateIconType.CONVERT_DAMAGE_OVER_TIME, true);
+            _target.Owner.OnChangeState?.Invoke(_target.Owner, iconType, true);
             _target.Owner.ConvertDamageOverTimeData.StartTimer();
         }
 

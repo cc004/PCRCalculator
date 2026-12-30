@@ -344,6 +344,10 @@ namespace Elements
       {
         eActionType.PASSIVE,
         calcValueSecondParam
+      },
+      {
+        eActionType.EVERY_ATTACK_CRITICAL,
+        getNoDisplay
       }
     };
         public static readonly Dictionary<eActionType, Type> SkillActionTypeDictionary = new Dictionary<eActionType, Type>
@@ -721,6 +725,10 @@ namespace Elements
                 typeof(AttackSealActionForAllEnemy)
             },
             {
+                eActionType.EVERY_ATTACK_CRITICAL,
+                typeof(EveryAttackCriticalAction)
+            },
+            {
                 eActionType.ENVIRONMENT,
                 typeof(EnvironmentAction)
             },
@@ -735,6 +743,10 @@ namespace Elements
             {
                 eActionType.IF_CONTAINS_UNIT_GROUP,
                 typeof(IfContainsUnitGroupAction)
+            },
+            {
+                eActionType.IF_CONTAINS_CHARA_TYPE_GROUP,
+                typeof(IfContainsCharaTypeGroupAction)
             },
             {
                 eActionType.LIMIT_ENERGY_RECOVER_RATE,
@@ -798,7 +810,7 @@ namespace Elements
             },
             {
                 eActionType.GIVE_VALUE_AS_LABYRINTH_ADDITIVE,
-                typeof(GiveValueAsLabyrinthAdditiveAction)
+                typeof(GiveValueAdditiveForLabyrinthAction)
             },
             {
                 eActionType.REDUCE_DAMAGE_BY_HIGHER_DEF,
@@ -819,6 +831,10 @@ namespace Elements
             {
                 eActionType.TRANSCEND_DAMAGE,
                 typeof(TranscendDamageAction)
+            },
+            {
+                eActionType.FOLLOW_UP_DAMAGE,
+                typeof(FollowUpDamageAction)
             },
             {
                 eActionType.ENCHANT_UB_TRIGGER_SEAL,
@@ -932,7 +948,7 @@ namespace Elements
           { (eActionType)114, false },
           { (eActionType)115, true },
           { (eActionType)116, false },
-          { (eActionType)117, true },
+          { (eActionType)117, false },
           { (eActionType)118, false },
           { (eActionType)119, false },
           { (eActionType)121, false },

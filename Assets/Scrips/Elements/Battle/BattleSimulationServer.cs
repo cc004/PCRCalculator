@@ -354,6 +354,8 @@ namespace Elements.Battle
         public Dictionary<int, long> BossHpByEnemyId { get; set; }
         public bool IsGuildBattle { get; set; } = true;
         public bool IsSkipping { get; set; } = true;
+        // In-game UB playback setting, independent of simulation fast-forward.
+        public bool IsUbSkipMode { get; set; }
         // Shield prefab entries in descending StartValue order, starting at 100%.
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList { get; set; }
         public int WaveGroupId { get; set; } = 0;
@@ -399,6 +401,7 @@ namespace Elements.Battle
                 BossHpByEnemyId = this.BossHpByEnemyId,
                 IsGuildBattle = this.IsGuildBattle,
                 IsSkipping = this.IsSkipping,
+                IsUbSkipMode = this.IsUbSkipMode,
                 TalentFullInfo = this.TalentFullInfo,
                 IsTalentQuest = this.IsTalentQuest,
                 ToMaxUnitAttr = this.ToMaxUnitAttr,

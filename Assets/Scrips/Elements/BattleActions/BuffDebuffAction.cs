@@ -243,6 +243,11 @@ namespace Elements
                         baseStat = owner.BuffEnhance;
                     break;
 
+                case UnitCtrl.BuffParamKind.DEBUFF_ENHANCE:
+                    if (owner != null)
+                        baseStat = owner.DebuffEnhance;
+                    break;
+
                 default:
                     return 0f;
             }
@@ -332,6 +337,9 @@ namespace Elements
                         case UnitCtrl.BuffParamKind.BUFF_ENHANCE:
                             f = (double)_target.Owner.StartBuffEnhance * num1;
                             break;
+                        case UnitCtrl.BuffParamKind.DEBUFF_ENHANCE:
+                            f = (double)_target.Owner.StartDebuffEnhance * num1;
+                            break;
                     }
                     break;
                 case eChangeParameterType.CURRENT_VALUE_PERCENTAGE:
@@ -340,7 +348,8 @@ namespace Elements
             }
 
             var result = BattleUtil.DoubleToLong(f.Abs().Ceil());
-            if (!_isDebuff || _targetChangeParamKind == UnitCtrl.BuffParamKind.BUFF_ENHANCE)
+            if (!_isDebuff || _targetChangeParamKind == UnitCtrl.BuffParamKind.BUFF_ENHANCE ||
+                _targetChangeParamKind == UnitCtrl.BuffParamKind.DEBUFF_ENHANCE)
                 return result;
             result = BattleUtil.DoubleToLong((DoubleWithEx)result *
                 (1d - _target.GetDebuffResistPercent(_targetChangeParamKind) / 100d));
@@ -353,6 +362,8 @@ namespace Elements
                 return UnitCtrl.BuffParamKind.MAX_HP;
             if (value == 200)
                 return UnitCtrl.BuffParamKind.BUFF_ENHANCE;
+            if (value == 210)
+                return UnitCtrl.BuffParamKind.DEBUFF_ENHANCE;
 
             value = value % 1000 / 10;
             return (UnitCtrl.BuffParamKind)value;

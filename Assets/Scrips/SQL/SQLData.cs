@@ -427,6 +427,12 @@ namespace PCRCaculator.SQL
         public int unlock_skill { get; set; }
         public int promotion_level { get; set; }
     }
+    public class unit_conversion
+    {
+        [PrimaryKey]
+        public int unit_id { get; set; }
+        public int original_unit_id { get; set; }
+    }
     public class unit_skill_data
     {
         [PrimaryKey]
@@ -509,7 +515,7 @@ namespace PCRCaculator.SQL
         public int skill_type { get; set; }
         public int skill_area_width { get; set; }
         public double skill_cast_time { get; set; }
-        public int boss_ub_cool_time { get; set; }
+        public double boss_ub_cool_time { get; set; }
         public int action_1 { get; set; }
         public int action_2 { get; set; }
         public int action_3 { get; set; }
@@ -881,8 +887,55 @@ namespace PCRCaculator.SQL
         public int equipment_id { get; set; }
         public int min_lv { get; set; }
     }
+    public class ex_unique_equipment_1
+    {
+        [PrimaryKey]
+        public int equipment_id { get; set; }
+        public int hp { get; set; }
+        public int atk { get; set; }
+        public int def { get; set; }
+        public int magic_str { get; set; }
+        public int magic_def { get; set; }
+        public int physical_critical { get; set; }
+        public int magic_critical { get; set; }
+        public int dodge { get; set; }
+        public int life_steal { get; set; }
+        public int wave_hp_recovery { get; set; }
+        public int wave_energy_recovery { get; set; }
+        public int penetration { get; set; }
+        public int magic_penetration { get; set; }
+        public int energy_recovery_rate { get; set; }
+        public int hp_recovery_rate { get; set; }
+        public int energy_reduce_rate { get; set; }
+        public int accuracy { get; set; }
+
+        public int GetValue(eParamType type) => type switch
+        {
+            eParamType.HP => hp,
+            eParamType.ATK => atk,
+            eParamType.DEF => def,
+            eParamType.MAGIC_ATK => magic_str,
+            eParamType.MAGIC_DEF => magic_def,
+            eParamType.PHYSICAL_CRITICAL => physical_critical,
+            eParamType.MAGIC_CRITICAL => magic_critical,
+            eParamType.DODGE => dodge,
+            eParamType.LIFE_STEAL => life_steal,
+            eParamType.WAVE_HP_RECOVERY => wave_hp_recovery,
+            eParamType.WAVE_ENERGY_RECOVERY => wave_energy_recovery,
+            eParamType.PHYSICAL_PENETRATE => penetration,
+            eParamType.MAGIC_PENETRATE => magic_penetration,
+            eParamType.ENERGY_RECOVERY_RATE => energy_recovery_rate,
+            eParamType.HP_RECOVERY_RATE => hp_recovery_rate,
+            eParamType.ENERGY_REDUCE_RATE => energy_reduce_rate,
+            eParamType.ACCURACY => accuracy,
+            _ => 0
+        };
+    }
+
     public class unique_equipment_data : DbBaseData
     {
+        [Newtonsoft.Json.JsonProperty(Required = Newtonsoft.Json.Required.AllowNull)]
+        public ex_unique_equipment_1 specialization;
         public equipment_enhance_rate normalRate;
         public unique_equipment_bonus[] bonuses;
 
@@ -931,11 +984,44 @@ namespace PCRCaculator.SQL
         public int equipment_id { get; set; }
     }
 
+    public class reference_chara_type_group
+    {
+        public int target_id { get; set; }
+        public int group_id { get; set; }
+        public int chara_type { get; set; }
+    }
+
+    public class chara_identity
+    {
+        public int unit_id { get; set; }
+        public int chara_type { get; set; }
+        public int chara_type_2 { get; set; }
+        public int chara_type_3 { get; set; }
+
+        private List<int> charaTypes;
+
+        [Ignore, Newtonsoft.Json.JsonIgnore]
+        public List<int> CharaTypes
+        {
+            get
+            {
+                if (charaTypes == null)
+                {
+                    charaTypes = new List<int>();
+                    if (chara_type != 0) charaTypes.Add(chara_type);
+                    if (chara_type_2 != 0) charaTypes.Add(chara_type_2);
+                    if (chara_type_3 != 0) charaTypes.Add(chara_type_3);
+                }
+                return charaTypes;
+            }
+        }
+    }
+
     public class extra_effect_unit_group : DbBaseData
     {
-        public int target_id { get; }
-        public int group_id { get; }
-        public int unit_id { get; }
+        public int target_id { get; set; }
+        public int group_id { get; set; }
+        public int unit_id { get; set; }
     }
     public class unit_talent
     {
@@ -1321,8 +1407,8 @@ namespace PCRCaculator.SQL
         public int bonus_level { get; set; }
         public int bonus_number { get; set; }
         public int bonus_type { get; set; }
-        public int value_1 { get; set; }
-        public int value_2 { get; set; }
+        public long value_1 { get; set; }
+        public long value_2 { get; set; }
         public int description_type { get; set; }
         public string description { get; set; }
     }
@@ -1528,6 +1614,13 @@ namespace PCRCaculator.SQL
         public int trigger_count { get; set; }
     }
 
+    public class spskill_lv_initialize_data
+    {
+        [PrimaryKey]
+        public int initialize_skill_id { get; set; }
+        public int base_skill_id { get; set; }
+    }
+
     public class relic_action_exec_time
     {
         [PrimaryKey]
@@ -1542,6 +1635,11 @@ namespace PCRCaculator.SQL
         public int id { get; set; }
         public int skill_id { get; set; }
         public double exec_time { get; set; }
+        // Old SQLite rows default to zero. Rebuild cached rows that omitted these columns.
+        [Newtonsoft.Json.JsonRequired]
+        public int repeat_count { get; set; }
+        [Newtonsoft.Json.JsonRequired]
+        public double repeat_interval { get; set; }
     }
 
     public class unit_role_mastery_id : DbBaseData
