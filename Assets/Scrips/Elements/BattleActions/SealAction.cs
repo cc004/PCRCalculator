@@ -48,8 +48,7 @@ namespace Elements
                 {
                     Max = (int)_valueDictionary[eValueNumber.VALUE_1],
                     DisplayCount = ActionDetail1 == 1,
-                    // HasStatusIcon without a loaded icon atlas excludes the two sentinel IDs.
-                    NotifyStateIcon = eStateIconType != eStateIconType.NONE && eStateIconType != eStateIconType.INVALID_VALUE
+                    NotifyStateIcon = AbromalStateIconController.HasStatusIcon(eStateIconType)
                 };
                 _target.Owner.SealDictionary.Add(eStateIconType, sealData);
                 if (ActionDetail3 == (int)eCancelTriggerType.DAMAGED_COUNT)

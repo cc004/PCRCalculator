@@ -390,7 +390,29 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 var previousManager = BattleManager.Instance;
 try
 {
-    foreach (var icon in new[] { eStateIconType.SWORD_SEAL, eStateIconType.NONE, eStateIconType.INVALID_VALUE })
+    Check(AbromalStateIconController.HasStatusIcon(eStateIconType.SWORD_SEAL) &&
+        !AbromalStateIconController.HasStatusIcon(eStateIconType.NONE) &&
+        !AbromalStateIconController.HasStatusIcon(eStateIconType.INVALID_VALUE), "no status atlas");
+    var savedUi = PCRCaculator.Battle.BattleUIManager.Instance;
+    try
+    {
+        var placeholder = new Sprite { name = "AtlasAbnormalState_placeholder" };
+        new PCRCaculator.Battle.BattleUIManager
+        {
+            buffDebuffIcons = new()
+            {
+                placeholder, new Sprite { name = "AtlasAbnormalState_0" }, placeholder,
+                new Sprite { name = "icon_status_112" }, new Sprite { name = "icon_status_113_bad" },
+                new Sprite { name = "icon_status_0" }, new Sprite { name = "icon_status_-1" }
+            }
+        }.Awake();
+        Check(AbromalStateIconController.HasStatusIcon((eStateIconType)1) &&
+            !AbromalStateIconController.HasStatusIcon((eStateIconType)2), "indexed icon and placeholder");
+    }
+    finally { PCRCaculator.Battle.BattleUIManager.Instance = savedUi; }
+
+    foreach (var icon in new[] { eStateIconType.SWORD_SEAL, eStateIconType.PHANTOMCORE_WEDGE,
+                                 eStateIconType.NONE, eStateIconType.INVALID_VALUE })
     {
         var ticks = new CoroutineManager();
         ticks.Init(new());
@@ -510,8 +532,10 @@ try
 }
 finally
 {
+    AbromalStateIconController.StaticRelease();
     BattleManager.Instance = previousManager;
 }
+Check(AbromalStateIconController.HasStatusIcon(eStateIconType.PHANTOMCORE_WEDGE), "release clears the icon set");
 
 Check(typeof(BattleManager).GetProperty("ChangeSpeedOverwriteFieldCounter")!.GetSetMethod(true)!.IsPrivate, "private field counter setter");
 
