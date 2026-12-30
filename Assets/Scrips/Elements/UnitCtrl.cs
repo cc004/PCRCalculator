@@ -4236,7 +4236,8 @@ this.updateCurColor();
             if (_target.IsPartsBoss)
                 return judgeFrontAreaTargetForBossParts(_target, _distance);
             float scale = transform.parent == null ? lossyx : transform.parent.lossyScale.x;
-            float offset = _target.transform.position.x / scale - transform.position.x / scale;
+            // Mono can keep intermediate precision. The client rounds each quotient before subtraction.
+            float offset = (float)(_target.transform.position.x / scale) - (float)(transform.position.x / scale);
             float halfWidth = (_target.BodyWidth + BodyWidth) * 0.5f;
             float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
             float right = halfWidth + (IsLeftDir ? 0f : _distance);
@@ -4259,7 +4260,7 @@ this.updateCurColor();
 
         private bool judgePartsInDistance(UnitCtrl _target, float _distance, PartsData _data)
         {
-            float offset = _target.transform.localPosition.x + _data.PositionX - transform.localPosition.x;
+            float offset = (float)(_target.transform.localPosition.x + _data.PositionX) - transform.localPosition.x;
             float halfWidth = (_data.BodyWidthValue + BodyWidth) * 0.5f;
             float left = (IsLeftDir ? -_distance : 0f) - halfWidth;
             float right = halfWidth + (IsLeftDir ? 0f : _distance);
