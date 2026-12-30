@@ -207,40 +207,24 @@ namespace Elements.Battle
         private void Updateb__83_0(BasePartsData target)
         {
             var owner = target.Owner;
-            if (TargetSet.Contains(target))
+            bool eligible = !owner.IsStealth && getClearedIndex(owner) < fieldIndex && !owner.IsDead;
+            if (eligible)
             {
-                if (owner.IsSummonOrPhantom && owner.IdleOnly || owner.IsStealth ||
-                    getClearedIndex(owner) >= fieldIndex || owner.IsDead)
-                {
-                    OnExit(target);
-                }
-                else
-                {
-                    var posx = target.GetLocalPositionX();
-                    if (!(posx <= Right &&
-                          posx >= Left || BattleUtil.Approximately(posx, Right) ||
-                          BattleUtil.Approximately(posx, Left)))
-                    {
-                        OnExit(target);
-                    }
-                }
+                float posx = target.GetLocalPositionX();
+                eligible = (posx <= Right && posx >= Left || BattleUtil.Approximately(posx, Right) ||
+                    BattleUtil.Approximately(posx, Left)) && (!owner.IsSummonOrPhantom || !owner.IdleOnly);
+                eligible &= target.GetTargetable();
+                if (TargetTalentId != 0)
+                    eligible &= owner.TalentIds.Contains(TargetTalentId);
+                eligible &= judgeWorking(owner);
             }
-            else
+            if (eligible)
             {
-                if (owner.IsSummonOrPhantom && owner.IdleOnly || owner.IsStealth ||
-                    getClearedIndex(owner) >= fieldIndex || owner.IsDead) return;
-                var posx = target.GetLocalPositionX();
-                if (posx <= Right &&
-                    posx >= Left || BattleUtil.Approximately(posx, Right) ||
-                    BattleUtil.Approximately(posx, Left))
-                {
-                    if (TargetTalentId != 0 && !owner.TalentIds.Contains(TargetTalentId))
-                        return;
-                    if (!judgeWorking(owner))
-                        return;
+                if (!TargetSet.Contains(target))
                     OnEnter(target);
-                }
             }
+            else if (TargetSet.Contains(target))
+                OnExit(target);
             /*
             var contains = TargetSet.Contains(target);
             if (owner.IsStealth)

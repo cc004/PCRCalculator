@@ -80,7 +80,7 @@ namespace Elements
             onCowHit = null;
         }
 
-        protected virtual Vector3 getHeadBonePos(BasePartsData _target) => _target.GetBottomTransformPosition() + _target.GetFixedCenterPos();
+        protected internal virtual Vector3 getHeadBonePos(BasePartsData _target) => _target.GetBottomTransformPosition() + _target.GetFixedCenterPos();
 
         public void OnDisable()
         {

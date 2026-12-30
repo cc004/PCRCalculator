@@ -91,7 +91,7 @@ namespace Elements
 
 			Action callback = () =>
 				{
-					if (!judgeSilenceOrToad(_source))
+					if (!judgeSilenceOrBerserkOrToad(_source))
 					{
 						if (effexecLimitNum == 0 || counter < effexecLimitNum)
 						{
@@ -150,9 +150,9 @@ namespace Elements
 		}
 
 		// RVA: 0x30DE8DC Offset: 0x30DE8DC VA: 0x30DE8DC
-		private bool judgeSilenceOrToad(UnitCtrl _unitCtrl)
+		private bool judgeSilenceOrBerserkOrToad(UnitCtrl _unitCtrl)
 		{
-			return _unitCtrl.IsAbnormalState(UnitCtrl.eAbnormalState.SILENCE) || _unitCtrl.ToadDatas.Count > 0;
+			return _unitCtrl.IsSilenceOrBerserk() || _unitCtrl.ToadDatas.Count > 0;
 		}
 
 	}

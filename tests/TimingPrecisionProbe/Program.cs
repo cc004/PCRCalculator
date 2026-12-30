@@ -14,6 +14,11 @@ static void Check(bool ok, string label)
 Check((int)UnitCtrl.ActionState.UNION_BURST == 2 && (int)UnitCtrl.ActionState.SUMMON == 6 &&
       (int)UnitCtrl.ActionState.DIE == 7 && (int)UnitCtrl.ActionState.GAME_START == 8, "battle action IDs");
 Check(BattleDefine.MAX_DAMAGE == 9_999_999d, "damage limit");
+{
+    var color = new Skill().BlackoutColor;
+    Check(color.r == 0f && color.g == 0f && color.b == 0f && BitConverter.SingleToInt32Bits(color.a) == 0x3F75F5F6,
+        "skill uses the default blackout color with the client alpha bits");
+}
 string Describe(UnitCtrl.ActionState state) =>
     new PCRCaculator.Guild.UnitStateChangeData(0, UnitCtrl.ActionState.IDLE, state).GetMainDescribe();
 Check(Describe(UnitCtrl.ActionState.DAMAGE) == "切换到无法行动状态" && Describe(UnitCtrl.ActionState.SUMMON) == "切换到召唤状态" &&
@@ -105,6 +110,19 @@ Check(resultSeconds(eBattleResult.LOSE, -.01f, false) == 0, "clamp negative time
 }
 
 Check(new BattleManager { BattleLeftTime = 89.993f }.GetMiliLimitTime() == 89993, "milliseconds");
+
+{
+    var raid = new BattleManager();
+    var category = typeof(BattleManager).GetProperty(nameof(BattleManager.BattleCategory))!;
+    for (int id = -1; id <= 82; id++)
+    {
+        category.SetValue(raid, (eBattleCategory)id);
+        bool main = id is 25 or 29 or 35 or 80 or 81;
+        Check(raid.IsMainStoryRaidBattle == main && raid.IsSubStoryRaidBattle == (id == 26) &&
+            raid.IsEmpressBossBattle == (id is 80 or 81), $"story raid category {id}");
+        Check(raid.IsAuraRemainBattle() == (main || id == 26), $"story raid aura {id}");
+    }
+}
 
 const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 var unit = new UnitCtrl { PlayingNoCutinMotion = true };
@@ -206,10 +224,62 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
     Check(failures.Count == 0, string.Join(", ", failures));
 }
 
+{
+    var oldBattle = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        var extend = new AddAbnormalEffectTimeAction { ActionDetail1 = (int)eActionType.SILENCE };
+        var selectStates = typeof(AddAbnormalEffectTimeAction).GetMethod("createTargetStateList",
+            BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<ValueDictionary, List<State>>>(extend);
+        var values = new ValueDictionary
+        {
+            [eValueNumber.VALUE_4] = 0d, [eValueNumber.VALUE_5] = 1d,
+            [eValueNumber.VALUE_6] = 2d, [eValueNumber.VALUE_7] = -1d
+        };
+        Check(selectStates(values).SequenceEqual(new[] { State.SILENCE, State.UB_SILENCE, State.BERSERK }),
+            "extend silence, UB silence and berserk in slot order");
+        values[eValueNumber.VALUE_4] = Math.BitIncrement(-1d);
+        values[eValueNumber.VALUE_5] = Math.BitDecrement(2d);
+        values[eValueNumber.VALUE_6] = 3d;
+        Check(selectStates(values).SequenceEqual(new[] { State.SILENCE, State.UB_SILENCE }),
+            "skip only exact -1 and truncate target values");
+    }
+    finally { BattleManager.Instance = oldBattle; }
+}
+
+LoopTriggerCheck.Run();
 ProtectionCheck.Run();
+UnitGroupCheck.Run();
 SharedSpineCheck.Run();
 CurrentEnemyCheck.Run();
 IdleOnlyUnionBurstCheck.Run();
+WalkTargetCheck.Run();
+
+foreach (int type in new[] { 1, 2 })
+{
+    var owner = new UnitCtrl { PlayingNoCutinMotion = true };
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(owner, new BattleManager());
+    var part = new BasePartsData { Owner = owner };
+    int Count() => type == 1 ? part.AbnormalResistIdSetCount : part.DebuffResistIdSetCount;
+    var action = (ChangeResistIdAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ChangeResistIdAction));
+    action.ActionDetail1 = type;
+    action.Value = new();
+    var resistTimer = typeof(ChangeResistIdAction).GetMethod("updateResistId", hidden)!
+        .CreateDelegate<Func<BasePartsData, int, System.Collections.IEnumerator>>(action);
+    action.Value[eValueNumber.VALUE_1] = (double)BattleManager.DeltaTime_60fps + 1e-10;
+    var shortTimer = resistTimer(part, Count());
+    Check(shortTimer.MoveNext() && !shortTimer.MoveNext() && Count() == 1, "resist duration uses float");
+
+    action.Value[eValueNumber.VALUE_1] = 30;
+    var stale = resistTimer(part, 0);
+    var active = resistTimer(part, Count());
+    Check(stale.MoveNext() && active.MoveNext() && active.MoveNext(), "resist active before idle");
+    owner.IdleOnly = true;
+    Check(!stale.MoveNext() && Count() == 1, "old timer must not overwrite newer resistance");
+    Check(!active.MoveNext() && Count() == 2, "idle restores battle start resistance");
+}
 
 lists[UnitCtrl.eAbnormalState.SLOW].Add(2);
 lists[UnitCtrl.eAbnormalState.HASTE].Add(3);
@@ -297,6 +367,15 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
             owner.IsOther = actor.IsOther = side;
             flags[(int)UnitCtrl.eAbnormalState.TAUNT] = false;
             Check(actor.IsSkillReady && actor.IsSkillReadyExceptEnergy, "expired taunt ignores the old source");
+            actor.UnionBurstCoolDownTime = (float)5.55d;
+            actor.SubtractCoolDownTime(1f, true);
+            Check(actor.UnionBurstCoolDownTime == (float)5.55d, "blackout freezes UB cooldown");
+            for (int frame = 0; frame < 332; ++frame)
+                actor.SubtractCoolDownTime(BattleManager.DeltaTime_60fps, false);
+            Check(!actor.IsSkillReady && !actor.IsSkillReadyExceptEnergy, "remaining cooldown blocks both UB gates");
+            actor.SubtractCoolDownTime(BattleManager.DeltaTime_60fps, false);
+            Check(actor.UnionBurstCoolDownTime == -1.7140060663223267e-05f && actor.IsSkillReady && actor.IsSkillReadyExceptEnergy,
+                "333 single-precision subtractions release both UB gates without clamping the remainder");
             flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
             Check(!actor.IsSkillReady && !actor.IsSkillReadyExceptEnergy, "same-side taunt blocks both UB gates");
             owner.IsOther = !side;
@@ -310,14 +389,63 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 }
 
 BattleFrameBoundaryCheck.Run();
+SpineTrackCheck.Run();
 
+UbEffectSkipCheck.Run();
 var beforeAction = BattleManager.Instance;
+var flying = new UnitCtrl();
+var flyingBattle = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;
+var beforeFlyingBattle = flyingBattle.GetValue(flying);
 try
 {
     BattleManager.Instance = new BattleManager { UnitList = new(), EnemyList = new(), skipping = true };
+    {
+        var owner = new UnitCtrl { gameObject = new GameObject() };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(owner, BattleManager.Instance);
+        owner.DummyPartsData = new BasePartsData { Owner = owner };
+        typeof(UnitCtrl).GetField("bottomTransform", hidden)!.SetValue(owner, owner.gameObject.transform);
+        var ctrl = new UnitActionController { Owner = owner, transform = owner.transform };
+        typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(ctrl, BattleManager.Instance);
+        var shield = new AllUnitSealDamageCutAction { ActionDetail1 = 101, ActionDetail2 = 102 };
+        var direct = new ActionParameter { ActionId = 101, ActionChildrenIndexes = new() { 3 } };
+        var buff = new ActionParameter { ActionId = 102, ActionChildrenIndexes = new() };
+        var dependent = new ActionParameter { ActionChildrenIndexes = new() { 4 } };
+        var grandchild = new ActionParameter { ActionChildrenIndexes = new() };
+        var triggered = new Skill { ActionParameters = new() { shield, direct, buff, dependent, grandchild }, HasParentIndexes = new() { 3, 4 } };
+        foreach (var param in triggered.ActionParameters)
+        {
+            param.Initialize();
+            param.ActionType = param == shield ? eActionType.ALL_UNIT_SEAL_DAMAGE_CUT : eActionType.BUFF_DEBUFF;
+            param.TargetAssignment = eTargetAssignment.OWNER_SITE;
+            param.TargetSort = PriorityPattern.FORWARD;
+            param.TargetNum = 99;
+            param.TargetList = new();
+            param.Value = new() { [eValueNumber.VALUE_1] = 0 };
+        }
+        shield.ExecActionOnStart(triggered, owner, ctrl);
+        shield.ReadyAction(owner, ctrl, triggered);
+        var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON, SummonSource = owner };
+        summon.DummyPartsData = new BasePartsData { Owner = summon };
+        summon.DummyPartsData.SetAbnormalResistId(0, true);
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(summon, BattleManager.Instance);
+        typeof(UnitCtrl).GetProperty("Hp")!.SetValue(summon, (LongWithEx)1000L);
+        var team = BattleManager.Instance.UnitList;
+        team.Add(summon);
+        ctrl.ExecSkillWithTargetPartsAndActionList(triggered, owner.DummyPartsData, new() { buff }, true);
+        Check(buff.TargetList.Count == 1 && buff.TargetList[0].Owner == summon, "a summon arriving after cast receives the triggered buff");
+        Check(direct.NoDelayExecByTriggerOnly && buff.NoDelayExecByTriggerOnly && dependent.NoDelayExecByTriggerOnly &&
+            !shield.NoDelayExecByTriggerOnly && !grandchild.NoDelayExecByTriggerOnly, "seal damage cut marks targets and direct children only");
+
+        team.Clear();
+        ctrl.ExecSkillWithTargetPartsAndActionList(triggered, owner.DummyPartsData, new() { buff }, true);
+        Check(!ctrl.ExecActionWithDelayAndTarget(buff, triggered, summon.DummyPartsData, 0).MoveNext(),
+            "a trigger-only action does not start on its own delay");
+        Check(buff.TargetList.Count == 0, "a departed summon is not targeted again");
+    }
+
     var filter = typeof(UnitActionController).GetMethod("filterTargetByFlight", hidden)!
         .CreateDelegate<Action<ActionParameter>>(new UnitActionController());
-    var flying = new UnitCtrl();
+    flyingBattle.SetValue(flying, BattleManager.Instance);
     var air = new BasePartsData { Owner = flying };
     var ground = new BasePartsData { Owner = new UnitCtrl() };
     var flags = (bool[])typeof(UnitCtrl).GetField("m_abnormalStateArr", hidden)!.GetValue(flying)!;
@@ -352,15 +480,232 @@ try
     flags[(int)UnitCtrl.eAbnormalState.FLIGHT] = false;
     reflectionController.SearchTargetByAction(1);
     Check(!child.IsFlightStateTargetByReflection, "do not retain a previous target's flight state");
+
+    air.SetAbnormalResistId(0, true);
+    ground.SetAbnormalResistId(0, true);
+    foreach (var (limit, reflected, effect, expected) in new[]
+    {
+        (-1, true, false, 0), (0, true, false, 1), (1, true, false, 1), (3, true, false, 2),
+        (2, false, false, 0), (2, true, true, 0)
+    })
+    {
+        var action = new ActionParameter
+        {
+            ActionType = eActionType.ATTACK, ActionId = 9, ActionChildrenIndexes = new(), Value = new(),
+            ReferencedByReflection = reflected, ReferencedByEffect = effect, TargetNum = limit,
+            TargetList = new() { ground, air }
+        };
+        action.Initialize();
+        var trigger = new Skill { Cancel = true, ActionParameters = new() { action }, HasParentIndexes = new() { 0 } };
+        reflectionController.ExecSkillWithTargetId(trigger, 9);
+        Check(trigger.Cancel && action.AlreadyExecedData.Count == expected &&
+            action.IsAppendTargetNum(ground.Owner) == (expected > 0), "trigger target count and cancel");
+    }
+    var normal = new Skill { Cancel = true, ActionParameters = new() };
+    reflectionController.ExecExSkill(normal);
+    Check(!normal.Cancel, "normal start still clears cancel");
 }
-finally { BattleManager.Instance = beforeAction; }
+finally
+{
+    flyingBattle.SetValue(flying, beforeFlyingBattle);
+    BattleManager.Instance = beforeAction;
+}
+
+{
+    var previous = PCRCaculator.MainManager.Instance;
+    try
+    {
+        var db = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        db.databaseCache.SpSkillBaseIds[21] = 11;
+        db.databaseCache.SpSkillBaseIds[22] = 99;
+        var data = new UnitParameter { SkillData = new MasterUnitSkillData.UnitSkillData(
+            union_burst: 1, union_burst_evolution: 2, main_skill_1: 11, main_skill_evolution_1: 12,
+            main_skill_revolution_1: 13, ex_skill_1: 31, ex_skill_evolution_1: 32,
+            sp_skill_1: 21, sp_skill_evolution_1: 23, sp_skill_revolution_1: 25,
+            sp_skill_2: 22, sp_skill_evolution_2: 24, sp_skill_revolution_2: 26) };
+        var actor = new UnitCtrl { SkillLevels = new()
+            { [1] = 1, [2] = 2, [11] = 11, [12] = 12, [13] = 13, [31] = 31, [32] = 32 } };
+        typeof(UnitCtrl).GetProperty("Level")!.SetValue(actor, 80);
+        var spLevel = typeof(UnitCtrl).GetMethod("searchSpSkillLevel", hidden)!
+            .CreateDelegate<Func<int, UnitParameter, int>>(actor);
+        Check(spLevel(1, data) == 2 && spLevel(31, data) == 32, "SP references UB and EX evolutions");
+        var levels = typeof(UnitCtrl).GetMethod("createSpSkillLevels", hidden)!
+            .CreateDelegate<Func<UnitParameter, List<SkillLevelInfo>>>(actor)(data);
+        Check(actor.LevelFixedSpSkillIdList.SequenceEqual(new[] { 25, 23, 21 }), "only mapped SP levels are fixed");
+        Skill Make(int id) => new Skill { SkillId = id, ActionParameters = new(),
+            Level = levels.Single(row => row.SkillId == id).SkillLevel };
+        var ctrl = actor.unitActionController = new UnitActionController
+        {
+            SpecialSkillList = new() { Make(21), Make(22) },
+            SpecialSkillEvolutionList = new() { Make(23), Make(24) },
+            SpecialSkillRevolutionList = new() { Make(25), Make(26) }
+        };
+        Check(ctrl.SpecialSkillRevolutionList[1].Level == 80, "missing base skill uses unit level");
+        typeof(UnitCtrl).GetProperty("attackPatternDictionary", hidden)!.SetValue(actor,
+            new Dictionary<int, List<int>> { [3] = new() });
+        actor.ChangeAttackPattern(3, 42);
+        foreach (var list in new[] { ctrl.SpecialSkillList, ctrl.SpecialSkillEvolutionList, ctrl.SpecialSkillRevolutionList })
+            Check(list[0].Level == 13 && list[1].Level == 42, "pattern changes only unfixed SP levels");
+        actor.SkillLevels[13] = 0;
+        Check(spLevel(11, data) == 12, "SP inherits main evolution when revolution is inactive");
+        actor.SkillLevels[12] = 0;
+        Check(spLevel(11, data) == 11, "SP inherits base skill when both upgrades are inactive");
+    }
+    finally { PCRCaculator.MainManager.Instance = previous; }
+}
 
 var shot = new Shot();
+FirearmTargetCheck.Run();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
 Check(!shot.Test(-10, 1) && !shot.Test(10, -1), "not reached");
 Check(!shot.Test(10, 1, Move.HORIZONTAL), "horizontal overlap only");
 Check(!shot.Test(10, 1, Move.PARABORIC), "arc overlap only");
 Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
+
+{
+    var saved = BattleManager.Instance;
+    var savedGame = MyGameCtrl.Instance;
+    try
+    {
+        MyGameCtrl.Instance = new MyGameCtrl { firearmPrefab = new GameObject() };
+        var routines = new CoroutineManager();
+        routines.Init(new());
+        var battle = BattleManager.Instance = new BattleManager { skipping = true };
+        typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, routines);
+        var source = new UnitCtrl { FirearmCtrlsOnMe = new() };
+        var victim = new UnitCtrl { FirearmCtrlsOnMe = new(), ActionsTargetOnMe = new() };
+        var target = new Target { Owner = victim };
+        var pending = victim.FirearmCtrlsOnMe;
+        FirearmCtrl2 Launch(float x, bool absolute = false, Move mode = Move.LINEAR)
+        {
+            var fire = new FirearmCtrl2("probe")
+            {
+                position = new Vector3(x, 0, 0),
+                data = new FirearmCtrlData { MoveType = mode, MoveRate = 60f, HitDelay = .05f }
+            };
+            fire.Initialize(target, new(), new Skill(), new(), source, 0, false, absolute,
+                Vector3.zero, new(), eTargetBone.BOTTOM);
+            return fire;
+        }
+
+        void Tick(params FirearmCtrl2[] active)
+        {
+            foreach (var fire in active) fire._Update();
+            routines._Update();
+        }
+
+        var near = Launch(-2f);
+        var far = Launch(-6f);
+        Check(pending.Count == 2 && source.FirearmCtrlsOnMe.Count == 0 && victim.ActionsTargetOnMe.Count == 0,
+            "in-flight projectiles belong to the target independently of queued actions");
+        bool hit = false;
+        near.OnHitAction = _ =>
+        {
+            hit = true;
+            Check(pending.Count == 1 && ReferenceEquals(pending[0], far),
+                "remove only the landed projectile before invoking its hit action");
+        };
+        for (int i = 0; i < 8; ++i) Tick(near, far);
+        Check(hit && pending.Count == 0, "stopping without a hit callback releases the other projectile");
+
+        // A horizontal shot moving away from its target expires without hitting.
+        var missed = Launch(1f, false, Move.HORIZONTAL);
+        missed.OnHitAction = _ => throw new InvalidOperationException("a missed shot must not hit");
+        for (int i = 0; i < 4; ++i) Tick(missed);
+        Check(pending.Count == 0, "range expiry releases the target");
+
+        // One unit per tick. Crossing the destination sets the hit flag, not reaching it exactly.
+        var center = Launch(-3f, true);
+        int hits = 0;
+        center.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(center);
+        Check(hits == 0 && pending.Count == 1, "absolute shot waits for crossing and hit delay");
+        Tick(center);
+        Check(hits == 1 && pending.Count == 0, "absolute shot fires after crossing the destination");
+
+        var delayed = Launch(-1f, true, Move.HORIZONTAL);
+        delayed.OnHitAction = _ => ++hits;
+        for (int i = 0; i < 4; ++i) Tick(delayed);
+        Check(pending.Count == 0 && hits == 1, "range expiry releases the target during hit delay");
+        Tick(delayed);
+        Check(hits == 2, "range expiry keeps the pending absolute hit");
+
+        var effects = new UnitActionController
+        {
+            Owner = source,
+            transform = new FixedTransformMonoBehavior.FixedTransform(new GameObject().transform)
+        };
+        typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(effects, battle);
+        var create = typeof(UnitActionController).GetMethod("createNormalEffectPrefab2", hidden)!;
+        void Fire(GameObject prefab)
+        {
+            var effect = new NormalSkillEffect
+            {
+                EffectBehavior = eEffectBehavior.FIREARM, EffectTarget = eEffectTarget.OWNER,
+                TargetBone = eTargetBone.BOTTOM, FireArmEndTargetBone = eTargetBone.BOTTOM,
+                Prefab = prefab, PrefabLeft = prefab
+            };
+            create.Invoke(effects, new object[] { effect, new Skill(), target, target, true, 0f, false, 0, false });
+        }
+
+        var visual = new GameObject("summon");
+        visual.AddComponent<SpineFireArm>().SetDatas(new FirearmCtrlData());
+        Fire(visual);
+        Check(pending.Count == 0, "SpineFireArm plays its own animation without reserving the target");
+
+        target.Position = new Vector3(0f, 1.75f, 0f);
+        foreach (bool left in new[] { false, true })
+        {
+            var prefab = new GameObject("cow");
+            var cow = prefab.AddComponent<SpineCowFireArm>();
+            typeof(SpineCowFireArm).GetField("isLeftDir", hidden)!.SetValue(cow, left);
+            cow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = left ? -2.5f : 2.5f, HitDelay = 0f });
+            Fire(prefab);
+            var fire = (FirearmCtrl2)pending.Single();
+            const float edge = 4.6296296f; // Client float table, 0x409425ed. Mono can keep inline division at higher precision.
+            Check(fire.position.x == (left ? edge : -edge) && fire.position.y == target.GetPosition().y,
+                "cow starts at the prefab's edge at target height");
+            int landed = 0;
+            fire.OnHitAction = _ => ++landed;
+            for (int i = 0; i < 80; ++i) Tick(fire);
+            Check(landed == 0 && pending.Count == 1, "cow must cross the stage before contact");
+            for (int i = 0; i < 40; ++i) Tick(fire);
+            Check(landed == 1 && pending.Count == 0, "cow hits once and releases its target");
+            Check(fire.OnHitAction == null && fire.IsPlaying, "cow clears its callback and returns after impact");
+            for (int i = 0; i < 140 && fire.IsPlaying; ++i) Tick(fire);
+            Check(!fire.IsPlaying && landed == 1 && (left ? fire.position.x > edge : fire.position.x < -edge),
+                "returning cow crosses its launch edge without another hit");
+        }
+
+        var delayedTurn = new FirearmCtrl2("turn") { data = new FirearmCtrlData { MoveRate = 2.5f } };
+        var attack = (System.Collections.IEnumerator)typeof(FirearmCtrl2).GetMethod("updateAttack", hidden)!
+            .Invoke(delayedTurn, new object[] { 24 * BattleManager.DeltaTime_60fps })!;
+        var velocity = typeof(FirearmCtrl2).GetProperty("speed", hidden)!;
+        for (int i = 1; i < 24; ++i)
+            Check(attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == 0f, "wait for cow attack animation");
+        Check(!attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == -2.5f, "turn on the final animation tick");
+
+        var returning = new GameObject("cow");
+        var returningCow = returning.AddComponent<SpineCowFireArm>();
+        returningCow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = 2.5f });
+        Fire(returning);
+        var flight = (FirearmCtrl2)pending.Single();
+        flight.OnHitAction = _ => throw new InvalidOperationException("returning cow must not hit");
+        for (int i = 0; i < 8; ++i) Tick(flight);
+        float atDeath = flight.position.x;
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(victim, battle);
+        victim.IsDead = true;
+        Tick(flight);
+        Check(flight.position.x < atDeath, "cow turns back when its target dies before contact");
+        for (int i = 0; i < 12; ++i) Tick(flight);
+        Check(!flight.IsPlaying, "returning cow leaves the stage at the launch edge");
+    }
+    finally
+    {
+        MyGameCtrl.Instance = savedGame;
+        BattleManager.Instance = saved;
+    }
+}
 
 {
     var routines = new CoroutineManager();
@@ -437,6 +782,14 @@ try
         Check(enemy.RespawnPos == BattleDefine.GetUnitRespawnPos(i, true), $"arena slot {i}");
         place(enemy, enemy.RespawnPos);
         Check(enemy.transform.localPosition.x == 560f + i * 200f, $"arena opening X {i}");
+        float slotY = enemy.transform.localPosition.y;
+        enemy.IsBonusEnemy = true;
+        place(enemy, enemy.RespawnPos);
+        var spawn = enemy.transform.localPosition;
+        Check(spawn.x == 1500f && spawn.y == slotY && spawn.z == 0f,
+            $"bonus enemy keeps its slot height at fixed X {i}");
+        enemy.IsBonusEnemy = false;
+        place(enemy, enemy.RespawnPos);
     }
 
     manager.BossUnit = manager.EnemyList[0];
@@ -481,6 +834,8 @@ finally
 }
 
 Check(typeof(BattleManager).GetProperty("ChangeSpeedOverwriteFieldCounter")!.GetSetMethod(true)!.IsPrivate, "private field counter setter");
+
+DamageResumeCheck.Run();
 
 var beforeEnvironment = BattleManager.Instance;
 try
@@ -589,6 +944,17 @@ try
     });
     var exController = new UnitActionController { Owner = unit };
     typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(exController, BattleManager.Instance);
+    main.databaseCache.masterUnitSkillDataRf = new MasterUnitSkillDataRf { dict = new() };
+    var timedSkill = new Skill { SkillMotionType = SkillMotionType.ATTACK };
+    var masterSkill = new MasterSkillData.SkillData(new PCRCaculator.SkillData
+    {
+        skillid = 3127001, casttime = Math.BitIncrement(1d), boss_ub_cool_time = 5.55d, areawidth = 100
+    });
+    typeof(UnitActionController).GetMethod("setSkillParameter", hidden)!
+        .Invoke(exController, new object[] { timedSkill, masterSkill, -1 });
+    Check(masterSkill.skill_cast_time == Math.BitIncrement(1d) && masterSkill.boss_ub_cool_time == 5.55d &&
+          timedSkill.CastTime == 1f && timedSkill.UnionBurstCoolDownTime == (float)5.55d,
+          "setSkillParameter narrows both Double timers to Single");
     var ex = new ExSkillData();
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     var skillField = typeof(ExSkillData).GetField("skill", hidden)!;
@@ -609,19 +975,53 @@ try
     typeof(BattleManager).GetField("tempData", hidden)!.SetValue(BattleManager.Instance, stage);
     main.LabyrinthSkillActionReplaceDic[7] = new PCRCaculator.SkillAction
     {
-        actionid = 7, type = (int)eActionType.ATTACK, target_range = 23,
+        actionid = 7, type = (int)eActionType.RATIO_DAMAGE, target_range = 23,
         details = new int[3], values = new[] { Math.BitIncrement(1d), 0d, 0d, 0d, 0d, 0d, 0d }
     };
+    unit.BossPartsListForBattle = new();
+    main.databaseCache.masterUnitSkillDataRf ??= new MasterUnitSkillDataRf { dict = new() };
+    data.skillactions[1] = 8;
+    data.dependactions[0] = 8;
+    main.SkillActionDic[8] = new PCRCaculator.SkillAction
+    {
+        actionid = 8, type = (int)eActionType.ATTACK, target_range = 1, details = new int[3], values = new double[7]
+    };
+    var original = new MasterSkillData.SkillData(data);
     var wasEnemy = unit.IsOther;
     foreach (bool enemy in new[] { false, true })
     {
         unit.IsOther = enemy;
         ex.Initialize(1, unit, exController, BattleManager.Instance);
-        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters.Single();
-        Check(selected.TargetWidth == (enemy ? 1f : 23f) &&
+        var selected = ((Skill)skillField.GetValue(ex)!).ActionParameters[0];
+        Check(selected.DepenedActionId == 8 && selected.TargetWidth == (enemy ? 1f : 23f) &&
               selected.MasterData.action_value_1 == (enemy ? 0d : Math.BitIncrement(1d)),
               "only allied labyrinth actions use the replacement and retain Double values");
     }
+    Skill RegisterSkill(MasterSkillData.SkillData input)
+    {
+        var skill = new Skill { SkillMotionType = SkillMotionType.ATTACK };
+        var timings = new ActionParameterOnPrefab { ActionType = eActionType.ATTACK };
+        foreach (float time in new[] { .25f, .75f })
+            timings.Details.Add(new() { ExecTimeForPrefab = new() { new ActionExecTime { Time = time } } });
+        skill.ActionParametersOnPrefab.Add(timings);
+        typeof(UnitActionController).GetMethod("setSkillParameter", hidden)!
+            .Invoke(exController, new object[] { skill, input, -1 });
+        return skill;
+    }
+    foreach (var (labyrinth, enemy) in new[] { (true, false), (true, true), (false, false) })
+    {
+        unit.IsOther = enemy;
+        stage.IsLabyrinthBattle = labyrinth;
+        var actions = RegisterSkill(original).ActionParameters;
+        bool replace = labyrinth && !enemy;
+        Check(actions[0].ActionType == (replace ? eActionType.RATIO_DAMAGE : eActionType.ATTACK) &&
+            (double)actions[0].Value[eValueNumber.VALUE_1] == (replace ? Math.BitIncrement(1d) : 0d),
+            "only allied labyrinth skills change action type and values");
+        Check(actions[1].ActionChildrenIndexes.SequenceEqual(new[] { 0 }) &&
+            actions[0].ExecTime.Single() == .25f && actions[1].ExecTime.Single() == .75f,
+            "replacement preserves the dependency and consumes the original attack's timing slot");
+    }
+    data.skillactions[1] = data.dependactions[0] = 0;
     unit.IsOther = wasEnemy;
     stage.IsLabyrinthBattle = false;
     var clocks = new CoroutineManager();
@@ -635,6 +1035,9 @@ try
         values = new[] { .01d, .0001d, 0d, 2d, Math.BitDecrement(10d), 0d, 0d }
     };
     ex.Initialize(1, unit, exController, BattleManager.Instance);
+    Check(new MasterSkillAction.SkillAction(action_type: 902).action_type == 902, "master constructor keeps UInt16");
+    Check(RegisterSkill(new MasterSkillData.SkillData(data)).ActionParameters.Single().ActionType ==
+        eActionType.EX_CONDITION_PASSIVE, "normal skill dispatch keeps UInt16 action 902");
     var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
     var clockGroups = (CoroutineData[])typeof(CoroutineManager).GetField("coroutineDataDictionary", hidden)!.GetValue(clocks)!;
     Check(clockGroups[(int)ePauseType.SYSTEM].CoroutineDataDictionary.ContainsKey(unit),
@@ -653,7 +1056,9 @@ Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData
 {
-    public override Vector3 GetPosition() => Vector3.zero;
+    public override Vector3 GetBottomTransformPosition() => Vector3.zero;
+    public Vector3 Position;
+    public override Vector3 GetPosition() => Position;
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);
 }

@@ -179,33 +179,33 @@ namespace Elements
             RealLateUpdate();
         }
 
-        public void LightUpdate(float deltaTime)
+        public void LightUpdate(float deltaTime, bool needVisual)
         {
-			if (valid)
-			{
-				deltaTime *= timeScale;
-#if UNITY_5_3_OR_NEWER
-				skeleton.Update(deltaTime);
-#endif
-				state.Update(deltaTime);
-#if UNITY_5_3_OR_NEWER
-				state.LightApply(skeleton);
-#endif
-			}
-		}
+            if (!valid)
+                return;
 
-        public void RealUpdate(bool light=false)
+            deltaTime *= timeScale;
+            skeleton.Update(deltaTime);
+            state.Update(deltaTime);
+            state.LightApply(skeleton, needVisual);
+        }
+
+        public void RealUpdate(bool light = false)
         {
             if (!isActiveAndEnabled)
                 return;
-            if (battleManager != null){
-                if (light)
-                    LightUpdate(IsConstantVelocity ? BattleManager.DeltaTime_60fps / Time.timeScale : BattleManager.DeltaTime_60fps);
-                else
-                    Update(IsConstantVelocity ? BattleManager.DeltaTime_60fps / Time.timeScale : BattleManager.DeltaTime_60fps);
+            if (battleManager == null)
+            {
+                base.Update();
+                return;
             }
-            else 
-             base.Update();
+
+            float delta = IsConstantVelocity ? battleManager.DeltaTime / Time.timeScale : battleManager.DeltaTime;
+            bool skipping = battleManager.skipping;
+            if (skipping || light)
+                LightUpdate(delta, light && !skipping);
+            else
+                Update(delta);
         }
 
         public override void LateUpdate()
@@ -306,15 +306,23 @@ namespace Elements
                 battleManager.AppendCoroutine(updateAnime(_startTime, _endTime, ++startedCoroutineId), ePauseType.SYSTEM, Owner);
         }
 
+        private float getDeltaTimeForPause()
+        {
+            if (isPause)
+                return 0f;
+            if (battleManager == null)
+                return 1f / 30f;
+            return battleManager.IsPausingEffectSkippedInThisFrame ? 0f : battleManager.DeltaTime;
+        }
+
         private IEnumerator updateAnime(float _startTime, float _endTime, int _thisId)
         {
             BattleSpineController battleSpineController = this;
-            float deltaTime = battleSpineController.battleManager != null ? BattleManager.DeltaTime_60fps : 0.03333334f;
             float time = _startTime;
             bool callDamageEvent = battleSpineController.Owner != null && battleSpineController.AnimationName == battleSpineController.ConvertAnimeIdToAnimeName(eSpineCharacterAnimeId.DAMEGE, battleSpineController.Owner.MotionPrefix);
             while (battleSpineController.startedCoroutineId == _thisId)
             {
-                time += !battleSpineController.isPause ? deltaTime : 0.0f;
+                time += battleSpineController.getDeltaTimeForPause();
                 if (callDamageEvent && time > (double)battleSpineController.StopStateTime)
                 {
                     battleSpineController.stopStateEvent.Call();

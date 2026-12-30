@@ -191,11 +191,10 @@ namespace Elements
             public string description => _description;
 
             public string level_up_disp => _level_up_disp;
-            /*
             public SkillAction(
               int action_id = 0,
               int class_id = 0,
-              byte action_type = 0,
+              ushort action_type = 0,
               int action_detail_1 = 0,
               int action_detail_2 = 0,
               int action_detail_3 = 0,
@@ -236,31 +235,16 @@ namespace Elements
                 _target_count = target_count;
                 _description = description;
                 _level_up_disp = level_up_disp;
-            }*/
-            public SkillAction(PCRCaculator.SkillAction data)
-            {
-                _action_id = data.actionid;
-                _class_id = data.classid;
-                _action_type = (ushort)data.type;
-                _action_detail_1 = data.details[0];
-                _action_detail_2 = data.details[1];
-                _action_detail_3 = data.details[2];
-                _action_value_1 = data.values[0];
-                _action_value_2 = data.values[1];
-                _action_value_3 = data.values[2];
-                _action_value_4 = data.values[3];
-                _action_value_5 = data.values[4];
-                _action_value_6 = data.values[5];
-                _action_value_7 = data.values[6];
-                _target_assignment = data.target_assigment;
-                _target_area = data.target_area;
-                _target_range = data.target_range;
-                _target_type = data.target_type;
-                _target_number = data.target_number;
-                _target_count = data.target_count;
-                _description = data.description;
-                _level_up_disp = "";
+            }
 
+            public SkillAction(PCRCaculator.SkillAction data)
+                : this(data.actionid, data.classid, (ushort)data.type,
+                    data.details[0], data.details[1], data.details[2],
+                    data.values[0], data.values[1], data.values[2], data.values[3],
+                    data.values[4], data.values[5], data.values[6],
+                    data.target_assigment, data.target_area, data.target_range, data.target_type,
+                    data.target_number, data.target_count, data.description, data.levelupdes ?? "")
+            {
             }
         }
     }

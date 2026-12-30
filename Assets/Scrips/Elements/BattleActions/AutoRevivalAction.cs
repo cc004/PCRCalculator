@@ -25,7 +25,8 @@ namespace Elements
                 _source,
                 (eStateIconType)ActionDetail2,
                 EffectType,
-                _skill
+                _skill,
+                battleManager
             );
         }
 

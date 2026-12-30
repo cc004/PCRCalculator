@@ -22,6 +22,7 @@ namespace Elements
         public int NumberOfDamage { get; set; }
         public List<TickDamage> DamageList { get; set; } = new List<TickDamage>();
         public ConvertDamageOverTimeAction OwnerAction { get; set; }
+        public eStateIconType IconType { get; set; }
 
 
         // RVA: 0x3581DF8 Offset: 0x3581DF8 VA: 0x3581DF8
@@ -50,7 +51,7 @@ namespace Elements
         {
             Timer = 0;
             Enable = false;
-            Target.OnChangeState?.Invoke(Target, eStateIconType.CONVERT_DAMAGE_OVER_TIME, false);
+            Target.OnChangeState?.Invoke(Target, IconType, false);
             if (_resetDamage)
             {
                 DamageList.Clear();

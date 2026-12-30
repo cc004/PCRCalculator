@@ -47,7 +47,7 @@ namespace Elements
 			var randomData = new PCRCaculator.Guild.RandomData(_source, _target.Owner, ActionId, 79, 0);
 			float roll = BattleManager.DrawRoll(ref randomData);
 			var state = abnormalStateDic[(eSlipDamageType)ActionDetail1];
-			float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
+			float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
 			randomData.targetResult = pp;
 			bool ignoreDodge = roll >= pp && !abnormalStateDodgeByLevel[state];
 			bool hit = roll < pp || ignoreDodge;

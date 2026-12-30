@@ -34,22 +34,21 @@ namespace Elements
                 _enabledChildAction,
                 _valueDictionary);
 
-            UnitCtrl targetOwner = _target.Owner;
-            eActionType forceHitActionType = (eActionType)ActionDetail1;
-            if (!targetOwner.AbnormalStateForceHitData.TryGetValue(forceHitActionType, out var forceHitIds))
+            var records = _target.Owner.AbnormalStateForceHitData;
+            var values = new List<int>();
+            foreach (eValueNumber number in ForceHitIdValues)
+                values.Add(BattleUtil.DoubleToInt(_valueDictionary[number]));
+            var record = new ForceHitData((eActionType)ActionDetail1, values,
+                BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]));
+            for (int i = 0; i < records.Count; ++i)
             {
-                forceHitIds = new List<int>();
-                targetOwner.AbnormalStateForceHitData.Add(forceHitActionType, forceHitIds);
-            }
-
-            foreach (eValueNumber valueNumber in ForceHitIdValues)
-            {
-                int forceHitId = BattleUtil.DoubleToInt(_valueDictionary[valueNumber]);
-                if (forceHitId != -1 && !forceHitIds.Contains(forceHitId))
+                if (records[i].IsEqualWithOtherData(record))
                 {
-                    forceHitIds.Add(forceHitId);
+                    records[i] = record;
+                    return;
                 }
             }
+            records.Add(record);
         }
     }
 }
