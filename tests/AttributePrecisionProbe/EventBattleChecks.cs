@@ -20,6 +20,67 @@ static class EventBattleChecks
         return data;
     }
 
+    private sealed class StartProbe : ActionParameter
+    {
+        public static int Initialized;
+        private int starts;
+
+        public override void ExecActionOnStart(Skill skill, UnitCtrl source, UnitActionController controller)
+        {
+            Check(skill.Level == 0 && skill.SkillId == 902 && skill.skillAreaWidth == 0f &&
+                skill.CastTime == 0f && skill.UnionBurstCoolDownTime == 0f, "relic starts with only the master skill ID");
+            Check(ExecTime.SequenceEqual(new[] { .1f, .2f }) && ActionWeightSum == 2d &&
+                ReferenceEquals(ActionExecTimeList[0], ActionExecTimeList[1]), "relic action times and repeated weight");
+            ++starts;
+        }
+
+        public override void SetLevel(int level)
+        {
+            Check(starts == 1 && level == 17, "start action and relic level");
+            if (++Initialized == 2)
+                MainManager.Instance.databaseCache.EventBattles.InvasionRelics.Timings[902] =
+                    new() { new() { exec_time = .25d } };
+        }
+    }
+
+    private static void CheckRelicStart(LabyrinthRelicBattleSkillSpec spec, InvasionRelicData master)
+    {
+        const eActionType probe = (eActionType)9999;
+        var main = MainManager.Instance;
+        var row = main.SkillDataDic[502] = new PCRCaculator.SkillData
+        {
+            skillid = 902, areawidth = 1, casttime = 1.5d, boss_ub_cool_time = 2.5d
+        };
+        main.RelicActionExecTimeDic[7] = new() { new() { exec_time = .1d }, new() { exec_time = .2d } };
+        row.skillactions[0] = 7;
+        main.SkillActionDic[7] = new PCRCaculator.SkillAction
+        {
+            actionid = 7, type = (int)probe, target_range = 1, details = new int[3], values = new double[7]
+        };
+        var owner = new UnitCtrl();
+        var controller = owner.unitActionController = new UnitActionController { Owner = owner };
+        typeof(UnitActionController).GetProperty(nameof(UnitActionController.skillDictionary))!
+            .SetValue(controller, new Dictionary<int, Skill>());
+        var saved = BattleManager.Instance;
+        SkillDefine.SkillActionTypeDictionary.Add(probe, typeof(StartProbe));
+        try
+        {
+            BattleManager.Instance = new BattleManager();
+            StartProbe.Initialized = 0;
+            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var empty) &&
+                empty.ExecSkillRemainCount == 0 && controller.skillDictionary.Count == 0 && StartProbe.Initialized == 1,
+                "missing timings still initialize the relic and retain an empty queue");
+            master.Timings[502] = new();
+            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var timed) &&
+                timed.ExecSkillRemainCount == 1, "lookup uses the created SkillId after SetLevel");
+        }
+        finally
+        {
+            BattleManager.Instance = saved;
+            SkillDefine.SkillActionTypeDictionary.Remove(probe);
+        }
+    }
+
     private static void CheckInvasionRelics(InvasionRelicData master)
     {
         master.Relics[1] = new() { effect_group_id = 1, relic_mark_id = 5, relic_mark_count = 1 };
@@ -35,7 +96,7 @@ static class EventBattleChecks
         master.Effects[13] = new() { effect_type = 14, effect_value_1 = 1, effect_value_2 = 100,
             effect_value_3 = 105, effect_value_4 = 0 };
         master.Effects[14] = new() { effect_type = 14, effect_value_1 = 109, effect_value_2 = -10 };
-        master.Effects[15] = new() { effect_type = 1, effect_value_1 = 502 };
+        master.Effects[15] = new() { effect_type = 1, effect_value_1 = 502, effect_value_2 = 17 };
         master.Effects[16] = new() { effect_type = 1, effect_value_1 = 503 };
         master.Timings[501] = new() { new() { exec_time = .1d, repeat_count = 6, repeat_interval = .1d } };
         master.Timings[503] = new() { new() { exec_time = .1d } };
@@ -70,8 +131,9 @@ static class EventBattleChecks
         Check(passive.Count == 2 && passive[(eParamType)109] == 2L * int.MaxValue - 10 && passive[eParamType.HP] == 0
             && stage.ContentEnhanceParameter.BuffParameterDictionary == null, "effect union, Int64 product and zero cap");
         var groups = stage.Invasion.ListUpRelicSkills();
-        Check(groups.Count == 3 && groups[1].Count == 0 &&
+        Check(groups.Count == 3 && groups[1].Single().SkillId == 502 &&
             groups[2].Select(s => s.SkillId).SequenceEqual(new[] { 503, 501 }), "empty timings and inclusive mark threshold");
+        CheckRelicStart(groups[1].Single(), master);
         var skill = groups[0].Single();
         Check(skill.SkillLevel == 5000 && skill.ExecTimes.Count == 7 &&
             BitConverter.SingleToInt32Bits(skill.ExecTimes.Last()) == 0x3f333334, "cumulative Single, not 0.7d");

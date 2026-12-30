@@ -221,24 +221,20 @@ namespace Elements
                     continue;
                 }
 
-                if (!relicSkillExecTimeDictionary.TryGetValue(effect.effect_value_1, out var execTimes) ||
-                    execTimes == null ||
-                    execTimes.Count == 0)
-                {
-                    continue;
-                }
-
-                var timings = new List<float>(execTimes.Count);
-                foreach (var master in execTimes)
-                    addExecTimingListForSkill(timings, master);
-
-                result.Add(new LabyrinthRelicBattleSkillSpec(
-                    effectGroupId,
-                    effect.effect_id,
-                    effect.effect_value_1,
-                    effect.effect_value_2,
-                    timings));
+                result.Add(new LabyrinthRelicBattleSkillSpec(effectGroupId, effect, relicSkillExecTimeDictionary));
             }
+        }
+
+        internal static IReadOnlyList<float> GetExecTimes(
+            int skillId, IReadOnlyDictionary<int, List<relic_skill_exec_time>> timingMaster)
+        {
+            if (!timingMaster.TryGetValue(skillId, out var rows) || rows == null)
+                return Array.Empty<float>();
+
+            var timings = new List<float>(rows.Count);
+            foreach (var row in rows)
+                addExecTimingListForSkill(timings, row);
+            return timings;
         }
 
         private static void addExecTimingListForSkill(List<float> timings, relic_skill_exec_time master)
@@ -391,7 +387,20 @@ namespace Elements
         public int EffectId { get; }
         public int SkillId { get; }
         public int SkillLevel { get; }
-        public IReadOnlyList<float> ExecTimes { get; }
+        private readonly IReadOnlyList<float> execTimes;
+        private readonly IReadOnlyDictionary<int, List<relic_skill_exec_time>> timingMaster;
+
+        public IReadOnlyList<float> ExecTimes => GetExecTimes(SkillId);
+
+        internal LabyrinthRelicBattleSkillSpec(int effectGroupId, labyrinth_relic_effect effect,
+            IReadOnlyDictionary<int, List<relic_skill_exec_time>> timingMaster)
+            : this(effectGroupId, effect.effect_id, effect.effect_value_1, effect.effect_value_2, null)
+        {
+            this.timingMaster = timingMaster;
+        }
+
+        internal IReadOnlyList<float> GetExecTimes(int skillId) =>
+            timingMaster == null ? execTimes : LabyrinthRelicTempData.GetExecTimes(skillId, timingMaster);
 
         public LabyrinthRelicBattleSkillSpec(
             int effectGroupId,
@@ -404,7 +413,7 @@ namespace Elements
             EffectId = effectId;
             SkillId = skillId;
             SkillLevel = skillLevel;
-            ExecTimes = execTimes ?? Array.Empty<float>();
+            this.execTimes = execTimes ?? Array.Empty<float>();
         }
     }
 
@@ -430,7 +439,8 @@ namespace Elements
             LabyrinthRelicBattleSkillSpec spec,
             out LabyrinthRelicBattleSkillData skillData)
         {
-            return TryCreateGroup(unitController, new[] { spec }, out skillData);
+            skillData = null;
+            return spec != null && TryCreateGroup(unitController, new[] { spec }, out skillData);
         }
 
         internal static bool TryCreateGroup(
@@ -444,12 +454,12 @@ namespace Elements
             var timings = new List<(float execTime, Skill skill)>();
             foreach (var spec in specs)
             {
-                if (spec == null || spec.ExecTimes.Count == 0) continue;
+                // Even a skill without a scheduled cast runs its start actions and SetLevel.
+                if (spec == null) continue;
                 var skill = unitController.unitActionController.CreateLabyrinthRelicSkill(spec.SkillId, spec.SkillLevel);
                 if (skill == null) continue;
-                foreach (float time in spec.ExecTimes) timings.Add((time, skill));
+                foreach (float time in spec.GetExecTimes(skill.SkillId)) timings.Add((time, skill));
             }
-            if (timings.Count == 0) return false;
             // One queue per group. Equal times retain the original effect slot order.
             skillData = new LabyrinthRelicBattleSkillData(unitController, timings.OrderBy(x => x.execTime));
             return true;
