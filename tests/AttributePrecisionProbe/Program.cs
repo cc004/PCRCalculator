@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
+using Evolution = Elements.SkillDefine.eSkillEvolutionType;
 
 
 static void Check(bool ok, string label)
@@ -687,7 +688,7 @@ RequestEnhancementCheck.Run();
         settings.exDivisionFixed = useEx;
         var scenario = $"{summonType} rank={rank} stars={stars} inherit={inherit} useEx={useEx}";
         var input = new PCRCaculator.UnitData(425801, 150, stars, rank);
-        var summonData = TempData.CreateSummonUnitParameter(input, inherit, false).UniqueData;
+        var summonData = TempData.CreateSummonUnitParameter(input, inherit, Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         bool hasEx = inherit && rank == 7;
         Check(summonData.ExSkill.Count == (hasEx ? 1 : 0), $"EX slots: {scenario}");
         if (hasEx)
@@ -719,7 +720,7 @@ RequestEnhancementCheck.Run();
     }
 
     manager.UnitRarityDic[425801].skillData.EXskill_ev = 0;
-    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, false)
+    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, Evolution.NORMAL, Evolution.NORMAL)
         .UniqueData.ExSkill.Count == 0, "no placeholder for a missing summon EX");
 
     var summonSkills = manager.UnitRarityDic[425801].skillData;
@@ -731,7 +732,8 @@ RequestEnhancementCheck.Run();
     {
         // An equipped item alone does not determine the owner's active skill.
         var input = new PCRCaculator.UnitData(425801, 150, 5, 7) { uniqueEqLv = evolved ? 0 : 1 };
-        var skills = TempData.CreateSummonUnitParameter(input, true, evolved).UniqueData;
+        var skills = TempData.CreateSummonUnitParameter(input, true,
+            evolved ? Evolution.EVOLUTION : Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         Check(skills.MainSkill.Single().SkillId == (evolved ? 14 : 13) && skills.MainSkill[0].SkillLevel == 150,
             "summons keep only the selected first skill");
         var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON };
@@ -746,14 +748,27 @@ RequestEnhancementCheck.Run();
     summonSkills.skill_2 = 15;
     summonSkills.skill_2_ev = 16;
     var lowRank = new PCRCaculator.UnitData(425801, 150, 5, 3) { uniqueEq2Lv = 1 };
-    var selected = TempData.CreateSummonUnitParameter(lowRank, false, true).UniqueData.MainSkill;
+    var selected = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.EVOLUTION, Evolution.NORMAL).UniqueData.MainSkill;
     Check(selected.Select(skill => (skill.SkillId, skill.SkillLevel)).SequenceEqual(new[] { (14, 150), (15, 0) }),
         "substitute the first skill before filtering empty slots, keep the second base skill locked");
-    var second = TempData.CreateSummonUnitParameter(lowRank, false, false).UniqueData.MainSkill.Single();
+    var second = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single();
     Check(second.SkillId == 15 && second.SkillLevel == 0, "empty first slot does not move the second unlock rank");
 
+    summonSkills.skill_1_rev = 17;
+    summonSkills.skill_2_rev = 18;
+    var mixed = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.EVOLUTION);
+    Check(mixed.UniqueData.MainSkill.Select(s => (s.SkillId, s.SkillLevel)).SequenceEqual(new[] { (17, 150), (16, 0) }),
+        "summon inherits the owner's two evolution types independently before rank gating");
+    summonSkills.skill_1_rev = 0;
+    var revolved = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.REVOLUTION);
+    Check(revolved.UniqueData.MainSkill.Single().SkillId == 18,
+        "missing revolution falls back to the original slot, never its evolution");
+    summonSkills.skill_2_rev = 0;
+    Check(TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.REVOLUTION)
+        .UniqueData.MainSkill.Single().SkillId == 15, "missing second revolution keeps its nonzero base skill");
+
     manager.databaseCache.unlockSkillRanks[202] = 3;
-    Check(TempData.CreateSummonUnitParameter(lowRank, true, false).UniqueData.MainSkill.Single().SkillLevel == 150,
+    Check(TempData.CreateSummonUnitParameter(lowRank, true, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single().SkillLevel == 150,
         "use the unlock rank of the original slot from the master table");
     manager.databaseCache.unlockSkillRanks[202] = 4;
 
