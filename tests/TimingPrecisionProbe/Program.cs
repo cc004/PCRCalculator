@@ -420,9 +420,16 @@ try
             gameObject = new GameObject(), IsOther = true, ToadDatas = new(), BossPartsListForBattle = new()
         };
         typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(enemy, manager);
+        enemy.UnitParameter = new UnitParameter
+        {
+            UniqueData = new Elements.UnitData(100101, default, 1, 1, 1, 1, 1, default, new(), new(), new(), new(), 0, 0)
+        };
         manager.EnemyList.Add(enemy);
     }
-    setup();
+    var beforeSetup = MyGameCtrl.Instance;
+    MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
+    try { setup(); }
+    finally { MyGameCtrl.Instance = beforeSetup; }
     Check(!manager.HasBoss, "a wave without a rear boss must release MAIN_POS_1");
     for (int i = 0; i < manager.EnemyList.Count; ++i)
     {
