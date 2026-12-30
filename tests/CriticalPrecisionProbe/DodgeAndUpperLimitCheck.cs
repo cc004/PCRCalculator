@@ -121,6 +121,8 @@ static class DodgeAndUpperLimitCheck
             Check(part.UbFollowUpDamage.Count == i, "one follow-up after the last hit");
         }
         Check(part.UbFollowUpDamage[0] == 41 && InitialHp - target.Hp == 245, "cap each effect then truncate their sum");
+        Check((long)part.TotalDamage == 204 && (long)skill.TotalDamage == 245,
+            "UB target total excludes follow-up while skill total includes it");
         part.ResetTotalDamage();
         Check(part.UbFollowUpDamage.Count == 0, "blackout reset releases queued follow-ups");
     }
@@ -492,6 +494,13 @@ static class DodgeAndUpperLimitCheck
         // 100 * 2 / 102 truncates to 1. Each half rounds away from zero independently.
         Check((long)source.Hp == InitialHp - 98 && (long)skill.AccumulatedLifeSteal == 1,
             "only the base share enters attenuation after splitting the integer recovery");
+
+        hit.ActionType = eActionType.FOLLOW_UP_DAMAGE;
+        hit.Target.TotalDamage = 100_000_001L;
+        target.SetDamage(hit, false, 0, _skill: skill, _energyAdd: false);
+        Check((long)source.Hp == InitialHp - 96 && (long)skill.AccumulatedLifeSteal == 2,
+            "follow-up uses skill life steal and keeps split attenuation");
+        Check((long)hit.Target.TotalDamage == BattleDefine.MAX_TOTAL_DAMAGE, "UB cap still applies on follow-up");
     }
 
     private static void CheckDamageReplay()

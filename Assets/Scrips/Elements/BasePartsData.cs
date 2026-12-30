@@ -204,6 +204,15 @@ namespace Elements
 
         public bool JudgeShowTotalDamage() => UbAttackHitCount >= 2 && TotalDamage != 0;
 
+#if UNITY_5_3_OR_NEWER
+        public void ShowFollowUpDamage(UnitCtrl _sourceUnit)
+        {
+            foreach (long damage in UbFollowUpDamage)
+                Owner.UIManager.SetDamageNumber(GetPosition(), damage,
+                    PassiveUbIsMagic ? eDamageType.MGC : eDamageType.ATK, PCRCaculator.Battle.eDamageEffectType.NORMAL);
+        }
+#endif
+
         public void ResetTotalDamage()
         {
             TotalDamage = 0;

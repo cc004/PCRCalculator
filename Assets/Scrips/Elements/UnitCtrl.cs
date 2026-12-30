@@ -10098,7 +10098,8 @@ this.updateCurColor();
                 long lifeSteal = _damageData.LifeSteal;
                 int skillLifeSteal = 0;
                 bool split = _skill != null && (_damageData.ActionType == eActionType.ATTACK
-                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK);
+                    || _damageData.ActionType == eActionType.RATIO_DAMAGE || _damageData.ActionType == eActionType.UPPER_LIMIT_ATTACK
+                    || _damageData.ActionType == eActionType.FOLLOW_UP_DAMAGE);
                 if (split)
                 {
                     skillLifeSteal = _skill.LifeSteal;
@@ -10171,7 +10172,9 @@ this.updateCurColor();
             {
                 if (_byAttack)
                     _damageData.Target.PassiveUbIsMagic = _damageData.DamageType == DamageData.eDamageType.MGC;
-                _damageData.Target.TotalDamage = (_damageData.Target.TotalDamage + num1).Min(BattleDefine.MAX_TOTAL_DAMAGE);
+                if (_damageData.ActionType != eActionType.FOLLOW_UP_DAMAGE)
+                    _damageData.Target.TotalDamage += num1;
+                _damageData.Target.TotalDamage = _damageData.Target.TotalDamage.Min(BattleDefine.MAX_TOTAL_DAMAGE);
             }
             if (_skill != null && num1 > 0L && !_skill.DamagedPartsList.Contains(_damageData.Target))
                 _skill.DamagedPartsList.Add(_damageData.Target);
