@@ -209,18 +209,18 @@ namespace Elements
         // System IDs are returned by the corresponding client battle processors.
         internal static int GetBattleSystemId(TempData data)
         {
-            if (data == null) return 0;
-            if (!data.isGuildBattle) return 401;
-            if (data.IsLabyrinthBattle) return 136;
+            if (data == null) return (int)eSystemId.ERROR;
+            if (!data.isGuildBattle) return (int)eSystemId.NORMAL_ARENA;
+            if (data.IsLabyrinthBattle) return (int)eSystemId.LABYRINTH;
             int id = data.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
             var main = MainManager.Instance;
-            if (main.AbyssEnemyParameterDic.ContainsKey(id)) return 132;
-            if (main.TalentQuestEnemyParameterDic.ContainsKey(id)) return 130;
-            if (main.MirageEnemyParameterDic.ContainsKey(id)) return 135;
-            if (main.TowerEnemyParameterDic.ContainsKey(id)) return 108;
-            if (id / 100000000 == 4) return 107;
-            if (ResolveDimensionFault(data, main.DimensionFaultWaveGroupDataDic).IsDimensionFault) return 125;
-            return id / 100000000 == 5 ? 104 : 0;
+            if (main.AbyssEnemyParameterDic.ContainsKey(id)) return (int)eSystemId.ABYSS;
+            if (main.TalentQuestEnemyParameterDic.ContainsKey(id)) return (int)eSystemId.TALENT_QUEST;
+            if (main.MirageEnemyParameterDic.ContainsKey(id)) return (int)eSystemId.MIRAGE;
+            if (main.TowerEnemyParameterDic.ContainsKey(id)) return (int)eSystemId.TOWER;
+            if (id / 100000000 == 4) return (int)eSystemId.CLAN_BATTLE;
+            if (ResolveDimensionFault(data, main.DimensionFaultWaveGroupDataDic).IsDimensionFault) return (int)eSystemId.DIMENSION_FAULT;
+            return id / 100000000 == 5 ? (int)eSystemId.EXPEDITION_QUEST : (int)eSystemId.ERROR;
         }
 
         public static extra_effect_data GetExtraEffectEnemyData(TempData _tempData)
@@ -1523,7 +1523,7 @@ namespace Elements
                     unitData.rarity,
                     unitData.level,
                     0,
-                    ePromotionLevel.Bronze,
+                    ePromotionLevel.LEVEL_1,
                 unionBurst, mainSkills, exSkills,
                 new List<SkillLevelInfo>(), 0, 0);
             int connectRankLimit = unitData.connectRankLimit > 0
@@ -1609,7 +1609,7 @@ namespace Elements
                     enemyData.rarity,
                     enemyData.level,
                     0,
-                    ePromotionLevel.Bronze,
+                    ePromotionLevel.LEVEL_1,
                     new List<SkillLevelInfo> {
                         new SkillLevelInfo(enemyData.skillData.UB, enemyData.union_burst_level, 0),
                         new SkillLevelInfo(enemyData.skillData.raw_data.union_burst_evolution, enemyData.union_burst_level, 0)

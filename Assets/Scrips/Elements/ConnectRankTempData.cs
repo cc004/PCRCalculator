@@ -221,10 +221,10 @@ namespace Elements
                     paramType = eParamType.MAGIC_DEF;
                     return true;
                 case 5:
-                    paramType = eParamType.ADDITIONAL_WHOLE_DAMAGE_UP_PERMYRIAD;
+                    paramType = eParamType.WHOLE_DAMAGE_UP;
                     return true;
                 case 6:
-                    paramType = eParamType.ADDITIONAL_WHOLE_DAMAGE_CUT_PERMYRIAD;
+                    paramType = eParamType.WHOLE_DAMAGE_CUT;
                     return true;
                 default:
                     paramType = eParamType.NONE;

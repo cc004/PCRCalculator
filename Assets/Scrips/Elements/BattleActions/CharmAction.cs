@@ -6,6 +6,8 @@ namespace Elements
 {
     public class CharmAction : ActionParameter
     {
+        private const int IGNORE_PROTECT_AND_DEBUFF_IMMUNE_VALUE = 1;
+
         public override void ExecActionOnStart(
           Skill _skill,
           UnitCtrl _source,
@@ -80,7 +82,7 @@ namespace Elements
 
         public override bool IsIgnoreDebuffImmune()
         {
-            return BattleUtil.Approximately(Value[eValueNumber.VALUE_6], 1.0) ? true : false;
+            return BattleUtil.Approximately((double)Value[eValueNumber.VALUE_6], IGNORE_PROTECT_AND_DEBUFF_IMMUNE_VALUE);
         }
 
         private enum eEffectType

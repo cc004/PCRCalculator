@@ -16,6 +16,8 @@ namespace Elements
 		CURSE2,
 		BLACK_FRAME,
 		WORLD_LIGHTNING,
+		RATIO = 11,
+		STACKABLE_SLIP = 12,
 	}
 	public class DamageByBehaviourAction : ActionParameter
 	{

@@ -16,6 +16,36 @@ namespace Elements
       PARTY = 6
     }
 
+    public const int UNIQUE_EQUIP_SLOT_INDEX_ALL = -1;
+    public const int UNIQUE_EQUIP_SLOT_INDEX_UNIQUE_1 = 0;
+    public const int UNIQUE_EQUIP_SLOT_INDEX_UNIQUE_2 = 1;
+    public const int UNIQUE_EQUIP_SLOT_COUNT = 2;
+    public const int UNIQUE_EQUIP_2_ENHANCE_LEVEL_NOT_CRAFTED = -1;
+    public const int UNIQUE_EQUIP_2_ENHANCE_LEVEL_CRAFT = 0;
+    public const int MAIN_SKILL_INDEX_OF_MAIN_SKILL_1 = 0;
+    public const int MAIN_SKILL_INDEX_OF_MAIN_SKILL_2 = 1;
+    public const long INVALID_VIEWER_ID = 0L;
+    public const int NPC_VIEWER_ID = 1;
+    public const int EQUIP_MAX_ENHANCE_LEVEL = 5;
+    public const int BATTLE_START_VOICE_DEFAULT = 1;
+    public const int INVALID_VIRTUAL_HP = 0;
+    public const int CONVERSION_UNIT_UPPER_ID = 17;
+    public const int NPC_UPPER_UNIT_ID = 19;
+    public const int DIGIT_FOR_UPPER_UNIT_ID = 10000;
+    public const string COMMON_GROWTH_BADGE_ICON_NAME = "common_badge_free";
+    public const string COMMON_SYNCHRO_BADGE_ICON_NAME = "common_badge_synchro";
+    public const string UNIT_COMMON_GROWTH_BADGE_ICON_NAME = "unitcommon_free_label_on_btn";
+    public const string UNIT_COMMON_SYNCHRO_BADGE_ICON_NAME = "unitcommon_synchro_label_on_btn";
+    public const string UNIT_LIST_TEXT_BADGE_SPHERE_NAME = "text_badge_sphere";
+    public const string UNIT_LIST_TEXT_BADGE_SYNCHRO_NAME = "text_badge_synchro";
+    public const string UNIT_LIST_TEXT_BADGE_UNIQUE_EQUIPMENT_SPHERE_NAME = "text_badge_unique_equipment_sphere";
+    public const int UNIT_ID_LOWER = 1;
+    public const double TP_REDUCE_DEFAULT_VALUE = 1d;
+    public const int TEAM_LEVEL_USE_DEFAULT_TP_REDUCE_VALUE = 0;
+    public const int CV_NAME_LARGE_UI_CHANGE_LENGTH = 7;
+    public const int MULTI_UNIT_CLIP_CENTER_Y = 360;
+    public const int MULTI_UNIT_CLIP_SIZE_Y = 3600;
+    public const int UNIT_DETAIL_NAME_LARGE_USE_LENGTH = 8;
     public const int SKIN_CHANGE_RARITY = 3;
     public const int SKIN_CHANGE_RARITY_6 = 6;
     public const int INVALID_CRAFT_COST = -1;
@@ -426,6 +456,39 @@ namespace Elements
       MAX,
     }
 
+    public enum UniqueEquipMultiEnhance
+    {
+      IMPOSSIBLE = 0,
+      IMPOSSIBLE_LIMITUP_LACK_GOLD = 1,
+      IMPOSSIBLE_LIMITUP_LACK_MATERIAL = 2,
+      IMPOSSIBLE_LIMITUP_LACK_LEVEL = 3,
+      POSSIBLE_LIMITUP = 4,
+      IMPOSSIBLE_ENHANCE_LACK_GOLD = 5,
+      IMPOSSIBLE_ENHANCE_LACK_MATERIAL = 6,
+      IMPOSSIBLE_ENHANCE_UNRELEASE = 7,
+      POSSIBLE_ENHANCE = 8,
+      MAX = 9,
+    }
+
+    public enum eEnhanceFailureReason
+    {
+      NONE = 0,
+      UNKNOWN = 1,
+      ENHANCED = 2,
+      LACK_GOLD_OR_EQUIPMENT = 3,
+      OVER_UNIT_NUM_LIMIT = 4,
+      OVER_GOLD_LIMIT = 5,
+      RANK_FREE_ENHANCE = 6,
+      RANK_FREE_EQUIP = 7,
+      RANK_LACK_USER_LV = 8,
+      RANK_LACK_GOLD_OR_EQUIPMENT = 9,
+      RANK_OVER_GOLD_LIMIT = 10,
+      RANK_SATISFIED = 11,
+      RANK_OVER_UNIT_NUM_LIMIT = 12,
+      RANK_LACK = 13,
+      UNIQUE_EQUIPMENT_FREE_ENHANCE = 14,
+    }
+
     public enum UnitContentsCategory
     {
       NONE,
@@ -447,6 +510,20 @@ namespace Elements
       HIGH_RARITY_QUEST_CHALLENGE,
       HIGH_RARITY_EVOLUTION,
       HIGH_RARITY_ALL,
+      UNVIEW_CHARA_STORY = 19,
+      EXTRA_EQUIP = 20,
+      EXTRA_EQUIP_ENHANCE = 21,
+      EXTRA_EQUIP_OVER_LIMIT = 22,
+      EXTRA_EQUIP_LIMITED = 23,
+      EXTRA_EQUIP_LIMITED_ENHANCE = 24,
+      EXTRA_EQUIP_LIMITED_OVER_LIMIT = 25,
+      EXTRA_EQUIP_ALL = 26,
+      UNIQUE_EQUIP_2 = 27,
+      UNIQUE_ENHANCE_2 = 28,
+      UNIQUE_ALL_1 = 29,
+      UNIQUE_ALL_2 = 30,
+      CONNECT_RANK_UP = 31,
+      UNIQUE_EQUIP_SPECIALIZE = 32,
     }
 
     public enum UnitNotificationType
@@ -460,6 +537,9 @@ namespace Elements
       SKILL_TARGET_UNIT,
       LEVEL_UP,
       HIGH_RARITY,
+      UNVIEW_CHARA_STORY = 9,
+      EXTRA_EQUIP = 10,
+      CONNECT_RANK_UP = 11,
     }
 
     public struct UnitLoveData

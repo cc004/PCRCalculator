@@ -52,9 +52,11 @@ namespace PCRCaculator.Battle
         MAGIC_DAMAGE_UP_PERCENT = 19,
         MAX_HP = 100,
         BUFF_ENHANCE = 200,
-        NUM = 201,
+        [Description("减益强化")]
+        DEBUFF_ENHANCE = 210,
+        NUM = 211,
         [Description("NONE")]
-        NONE = 201,
+        NONE = 211,
     }
     public enum DirectionType 
     {
@@ -208,10 +210,13 @@ namespace PCRCaculator.Battle
         PUPPET = 78,
         DISABLE_HEAL = 79,
         RATIO_SLIP = 80,
+        BERSERK = 81,
         ALL_FEAR = 82,
         REDUCTION_ATK_DAMAGE = 83,
         REDUCTION_MGC_DAMAGE = 84,
         REDUCTION_ALL_DAMAGE = 85,
+        STACKABLE_SLIP = 86,
+        ENERGY_DAMAGE_REDUCE_LIMIT = 87,
     }
     public enum eAbnormalStateCategory
     {
@@ -290,13 +295,16 @@ namespace PCRCaculator.Battle
         PUPPET = 72,
         DISABLE_HEAL = 73,
         RATIO_SLIP = 74,
-        ALL_FEAR = 75,
-        REDUCTION_ATK_DAMAGE = 76,
-        REDUCTION_MGC_DAMAGE = 77,
-        REDUCTION_ALL_DAMAGE = 78,
-        NUM = 79,
+        BERSERK = 75,
+        ALL_FEAR = 76,
+        REDUCTION_ATK_DAMAGE = 77,
+        REDUCTION_MGC_DAMAGE = 78,
+        REDUCTION_ALL_DAMAGE = 79,
+        STACKABLE_SLIP = 80,
+        ENERGY_DAMAGE_REDUCE_LIMIT = 81,
+        NUM = 82,
         TOP = 0,
-        END = 78,
+        END = 81,
     }
     public enum eAccumulativeDamageType { FIXED = 1, PERCENTAGE = 2 }
     public enum eActionState
@@ -408,7 +416,9 @@ namespace PCRCaculator.Battle
         [Description("被动技能")]
         PASSIVE = 90,//被动
         PASSIVE_INTERMITTENT = 91,//忽略，没有角色有这个技能
-        UNKNOWN = 92//台服代码还没有的未知技能，有两个工会战boss有
+        UNKNOWN = 92,//台服代码还没有的未知技能，有两个工会战boss有
+        [Description("追击")]
+        FOLLOW_UP_DAMAGE = 134,
     }
     public enum eAttacktype { PHYSICAL = 1, MAGIC = 2, INEVITABLE_PHYSICAL = 3 }
     public enum eConsumeResult
@@ -895,6 +905,8 @@ namespace PCRCaculator.Battle
         CONVERT_DAMAGE_OVER_TIME = 204,//紫罗兰污秽
         [Description("205")]
         LONGZHIGUOSHI = 205,//斑比龙之果实
+        [Description("206")]
+        BERSERK = 206,
         [Description("207")]
         JIHUO = 207,//紫罗兰忌火
         [Description("208")]
