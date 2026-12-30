@@ -62,6 +62,44 @@ Check(baseData.dataint[1] == 1_000_000 && baseData.dataint[2] == 1_000_100, "sta
 baseData.realhp = 99_999_999;
 var enemyParameter = new MasterEnemyParameter.EnemyParameter(hp: 5_000_000_000L);
 Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
+{
+    var original = MainManager.Instance;
+    var path = Path.GetTempFileName();
+    try
+    {
+        var main = MainManager.Instance = new MainManager();
+        using var db = new SQLite4Unity3d.SQLiteConnection(path);
+        db.Execute("CREATE TABLE connect_rank_bonus (bonus_level INTEGER, bonus_number INTEGER, bonus_type INTEGER, value_1 INTEGER, value_2 INTEGER)");
+        db.Execute("INSERT INTO connect_rank_bonus VALUES (3,1,2,2,4), (1,1,2,9007199254740993,4294967299), (0,1,2,99,99)");
+        main.ConnectRankBonusList.AddRange(db.Table<connect_rank_bonus>().ToArray());
+        var data = new ConnectRankTempData();
+        const ConnectRankDefine.eBonusType type = ConnectRankDefine.eBonusType.TRANSCEND_DAMAGE;
+        var first = data.CreateRankBonusDictionary(1)[type];
+        var last = data.CreateRankBonusDictionary(3)[type];
+        Check(last.PrimaryValue == 9_007_199_254_740_995L && last.SecondaryValue == 4_294_967_303L &&
+            last.MaxBonusLevel == 3, "rank bonus SQLite columns accumulate as Int64");
+        Check(first.PrimaryValue == 9_007_199_254_740_993L && data.CreateRankBonusDictionary(2)[type].MaxBonusLevel == 1,
+            "adding a higher bonus does not mutate a cached lower level");
+
+        main.ConnectRankBoostDic[401] = new() { coefficient = 50 };
+        main.ConnectRankChartDic[3] = new() { bonus_level = 3 };
+        var member = new Elements.UnitData(100101, default, 1, 1, 1, 1, 1, default,
+            new(), new(), new(), new(), 0, 0) { ConnectRank = 3 };
+        var party = new PartyEnhanceParameter(new() { member }, data, 401);
+        var partyBonus = party.TranscendDamageParameterList.Single();
+        Check(partyBonus.TranscendDamageRate == 13_510_798_882_111_492L && partyBonus.TranscendDamageLimit == 6_442_450_954L,
+            "party scaling multiplies Int64 before signed division by 100");
+        main.ConnectRankBonusList.Clear();
+        data.ClearCache();
+        Check(data.CreateRankBonusDictionary(3).Count == 0, "data reload invalidates rank bonus snapshots");
+    }
+    finally
+    {
+        MainManager.Instance = original;
+        File.Delete(path);
+    }
+}
+
 var talent = new TalentLevelInfo();
 talent.SetTotalPoint(5_000_000_001L);
 Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits");
