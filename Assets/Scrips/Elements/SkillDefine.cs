@@ -338,6 +338,10 @@ namespace Elements
       {
         eActionType.PASSIVE,
         calcValueSecondParam
+      },
+      {
+        eActionType.EVERY_ATTACK_CRITICAL,
+        getNoDisplay
       }
     };
         public static readonly Dictionary<eActionType, Type> SkillActionTypeDictionary = new Dictionary<eActionType, Type>
@@ -713,6 +717,10 @@ namespace Elements
             {
                 eActionType.ATTACK_SEAL_FOR_ALL_ENEMY,
                 typeof(AttackSealActionForAllEnemy)
+            },
+            {
+                eActionType.EVERY_ATTACK_CRITICAL,
+                typeof(EveryAttackCriticalAction)
             },
             {
                 eActionType.ENVIRONMENT,

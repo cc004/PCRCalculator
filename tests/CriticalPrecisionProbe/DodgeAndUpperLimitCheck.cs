@@ -27,6 +27,7 @@ static class DodgeAndUpperLimitCheck
             typeof(MainManager).GetField("playerSetting", Private)!.SetValue(
                 MainManager.Instance, new PlayerSetting { tpCalculationChanged = true });
             UnityEngine.Random.InitState(8128);
+            CheckEveryAttackCritical();
             CheckAttackDodge();
             CheckPreRollPrecision();
             CheckUpperLimit();
@@ -202,6 +203,51 @@ static class DodgeAndUpperLimitCheck
         var friendly = Physical(false);
         Check(friendly.CriticalRate == damage.CriticalRate && friendly.CriticalRateForLogBarrier == damage.CriticalRate,
             "every-attack critical does not apply to owner-side actions");
+    }
+
+    private static void CheckEveryAttackCritical()
+    {
+        var battle = NewBattle(1d);
+        var owner = NewUnit(battle);
+        owner.PlayingNoCutinMotion = true;
+        var part = new BasePartsData { Owner = owner };
+        var events = new List<bool>();
+        owner.OnChangeState = (_, icon, enabled) => { if ((int)icon == 257) events.Add(enabled); };
+        var type = SkillDefine.SkillActionTypeDictionary[(eActionType)104];
+        Check(type == typeof(EveryAttackCriticalAction), "138900103 registers action 104");
+        var action = (ActionParameter)Activator.CreateInstance(type)!;
+        action.MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+        {
+            details = new[] { 3, 257, 0 }, values = new[] { 1d, .1d, 0d, 0d, 0d, 0d, 0d }
+        });
+        action.Value = new();
+        action.ActionDetail1 = 3;
+        action.ActionDetail2 = 257;
+        action.SetLevel(17);
+        Check((double)action.Value[eValueNumber.VALUE_1] == 1d + .1d * 17, "timer growth stays Double");
+        void Apply() => action.ExecAction(owner, part, 0, owner.unitActionController, new Skill(), 0f, new(), action.Value);
+        Apply();
+        var key = EveryAttackCriticalAction.eEveryAtkCriticalType.BOTH;
+        var first = owner.everyAttackCriticalData[key];
+        Check(first.Timer == (float)(1d + .1d * 17) && owner.JudgeEveryAttackCritical(true, false) &&
+            owner.JudgeEveryAttackCritical(false, false) && !owner.JudgeEveryAttackCritical(true, true),
+            "both damage types, enemy targets only");
+        Apply();
+        battle.CoroutineManager._Update();
+        Check(!first.Enable && events.SequenceEqual(new[] { true }) &&
+            owner.everyAttackCriticalData[key].Timer == (float)(1d + .1d * 17) - BattleManager.DeltaTime_60fps,
+            "superseded timer exits without removing the refreshed icon");
+        owner.IdleOnly = true;
+        battle.CoroutineManager._Update();
+        Check(!owner.JudgeEveryAttackCritical(false, false) && events.SequenceEqual(new[] { true, false }),
+            "idle-only ends the active timer");
+        owner.IdleOnly = false;
+        action.Value[eValueNumber.VALUE_1] = 18d;
+        Apply();
+        owner.IsDead = true;
+        battle.CoroutineManager._Update();
+        Check(!owner.JudgeEveryAttackCritical(true, false) && events.SequenceEqual(new[] { true, false, true, false }),
+            "death ends the timer and removes the icon once");
     }
 
     private static void CheckAttackDodge()
