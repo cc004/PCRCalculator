@@ -798,7 +798,7 @@ namespace Elements
             },
             {
                 eActionType.GIVE_VALUE_AS_LABYRINTH_ADDITIVE,
-                typeof(GiveValueAsLabyrinthAdditiveAction)
+                typeof(GiveValueAdditiveForLabyrinthAction)
             },
             {
                 eActionType.REDUCE_DAMAGE_BY_HIGHER_DEF,
