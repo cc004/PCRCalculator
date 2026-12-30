@@ -12795,6 +12795,7 @@ this.updateCurColor();
                 yield return null;
             }
             GameStartDone = true;
+            IsStartActionForExtraEffect = true;
             SetState(ActionState.IDLE);
         }
 
@@ -12877,6 +12878,7 @@ this.updateCurColor();
                     break;
             }
             unitCtrl.GameStartDone = true;
+            unitCtrl.IsStartActionForExtraEffect = true;
             if (!unitCtrl.IsDepthBack)
             {
                 yield break;
@@ -12887,6 +12889,7 @@ this.updateCurColor();
             yield break;
             label_18:
             unitCtrl.GameStartDone = true;
+            unitCtrl.IsStartActionForExtraEffect = true;
             if (unitCtrl.IsDepthBack)
             {
                 unitCtrl.IsDepthBack = false;
