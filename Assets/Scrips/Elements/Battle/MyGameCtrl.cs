@@ -356,6 +356,18 @@ namespace Elements
             battleTempData.extra_effect_cnt = 0;
             battleTempData.LabyrinthRelicSkillEnemyId = 0;
 
+            if (battleTempData.EventStage?.BurstEnemyIds is { } burstEnemies)
+            {
+                battleTempData.guildEnemy.RemoveAll(enemy => burstEnemies.Contains(enemy.enemy_id));
+                var events = MainManager.Instance.databaseCache.EventBattles;
+                foreach (int id in burstEnemies)
+                {
+                    if (events.MissingUnitMessage(id) is string reason) throw new InvalidOperationException(reason);
+                    battleTempData.guildEnemy.Add(events.Enemies[id]);
+                    battleTempData.extra_effect_cnt++;
+                }
+            }
+
             foreach (var slot in slots)
             {
                 if (!TryResolveExtraEffectEnemy(slot.EnemyId, out var enemyData))
@@ -437,6 +449,8 @@ namespace Elements
                 if (playerGroup.bossHpByEnemyId != null)
                     tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                 tempData.waveGroupId = playerGroup.waveGroupId;
+                tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+                tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                 tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                 ConfigureLabyrinthContext(
                     tempData,
@@ -522,6 +536,8 @@ namespace Elements
                     if (playerGroup.bossHpByEnemyId != null)
                         tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                     tempData.waveGroupId = playerGroup.waveGroupId;
+                    tempData.SreBurstDown = playerGroup.sreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+                    tempData.SreBurstEnd = playerGroup.sreBurstEnd ?? Array.Empty<int>();
                     tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                     ConfigureLabyrinthContext(
                         tempData,
@@ -634,6 +650,8 @@ namespace Elements
             tempData.bossHpOverrides = req.BossHpByEnemyId != null ? new Dictionary<int, long>(req.BossHpByEnemyId) : new Dictionary<int, long>();
             tempData.ShieldEffectList = req.ShieldEffectList;
             tempData.waveGroupId = req.WaveGroupId;
+            tempData.SreBurstDown = req.SreBurstDown ?? Array.Empty<StoryRaidEventBurstDownParameter>();
+            tempData.SreBurstEnd = req.SreBurstEnd ?? Array.Empty<int>();
             tempData.InvasionPartyIndex = req.InvasionPartyIndex;
 
             tempData.playerList = tempData.playerList
@@ -1454,6 +1472,8 @@ namespace Elements
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
         public EventBattleStage EventStage;
+        public IReadOnlyList<StoryRaidEventBurstDownParameter> SreBurstDown = Array.Empty<StoryRaidEventBurstDownParameter>();
+        public IReadOnlyList<int> SreBurstEnd = Array.Empty<int>();
         public int InvasionPartyIndex;
         public bool ShouldStartWithIdleMotion =>
             (EventStage?.Category is eBattleCategory.INVASION_TRIPLE or eBattleCategory.INVASION_TRIPLE_REHEARSAL)

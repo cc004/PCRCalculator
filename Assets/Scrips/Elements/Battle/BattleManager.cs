@@ -4386,7 +4386,11 @@ namespace Elements.Battle
             //             return CreateBonusEnemyDatas(extraEffect, _timing);
             //         }
             //     }
-            return CreateBonusEnemyDatas(tempData?.ExtraEffectEnemySlots, _timing);
+            var bonuses = CreateBonusEnemyDatas(tempData?.ExtraEffectEnemySlots, _timing);
+            if (_timing == BattleDefine.eExtraEffectExecTiming.ENEMY_ACTION &&
+                tempData?.EventStage?.Category == eBattleCategory.LEGION_BATTLE_SUB)
+                return tempData.EventStage.GetBurstEnemyData(tempData.SreBurstDown, tempData.SreBurstEnd);
+            return bonuses;
         }
 
         private void InitializeLabyrinthRelicBattleSkills()
@@ -5971,7 +5975,10 @@ namespace Elements.Battle
             AbsorberValue = 0L;
             SpBattleShieldEffect = null;
             specialBattle = null;
-            MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle);
+            if (data.EventStage?.Miroku != null)
+                specialBattle = data.EventStage.Miroku;
+            else
+                MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle);
             if (data.ShieldEffectList != null && data.ShieldEffectList.Count > 0)
                 AttachShield(BossUnit, data.ShieldEffectList);
         }

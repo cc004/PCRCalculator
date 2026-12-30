@@ -71,6 +71,36 @@ static class EventBattleChecks
             Check(invasion.ShouldStartWithIdleMotion, "subsequent party");
             invasion.EventStage.Category = eBattleCategory.INVASION_SINGLE;
             Check(!invasion.ShouldStartWithIdleMotion, "single party");
+
+            const int sub = 803100201;
+            events.Stages[sub] = new EventBattleStage
+            {
+                SystemId = eSystemId.STORY_RAID_EVENT, Category = eBattleCategory.LEGION_BATTLE_SUB,
+                WaveGroupId = 803100201, BurstEnemyIds = new[] { 90, 91 },
+                BurstEffects = new()
+                {
+                    [5] = new() { enemy_id = 90, skill_id = 123, sre_battle_effect_id = 5 },
+                    [6] = new() { enemy_id = 90, skill_id = 123, sre_battle_effect_id = 6 },
+                    [7] = new() { enemy_id = 91, skill_id = 456, sre_battle_effect_id = 7 }
+                }
+            };
+            var raid = Prepare(sub);
+            Check(!guild.IsTalentQuestBossId(sub) && raid.extra_effect_cnt == 2 &&
+                (int)system.Invoke(null, new object[] { raid })! == 123, "raid before talent quest prefix");
+            raid.SreBurstDown = new StoryRaidEventBurstDownParameter[]
+            {
+                new() { BattleBonusId = 7, RemainTime = -2 }, new() { BattleBonusId = 5, RemainTime = -1 },
+                new() { BattleBonusId = 5, RemainTime = 0 }
+            };
+            raid.SreBurstEnd = new[] { 6, 7, 5 };
+            var battle = new BattleManager();
+            typeof(BattleManager).GetField("tempData", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(battle, raid);
+            Check(battle.GetExtraEffectEnemyData(BattleDefine.eExtraEffectExecTiming.EX_SKILL).Count == 0,
+                "burst never replaces the EX timing");
+            var bonus = battle.GetExtraEffectEnemyData(BattleDefine.eExtraEffectExecTiming.ENEMY_ACTION);
+            Check(bonus.Count == 2 && bonus[0].Id == 90 && bonus[1].Id == 91 &&
+                bonus[0].SkillIdAndBonusIdList.SequenceEqual(new[] { (123, 5), (123, 6) }) &&
+                bonus[1].SkillIdAndBonusIdList.Single() == (456, 7), "group by actor and deduplicate ordered pairs");
         }
         finally { MainManager.Instance = saved; }
     }
