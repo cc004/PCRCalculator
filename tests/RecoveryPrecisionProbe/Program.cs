@@ -82,6 +82,8 @@ void CheckInvertedHeal()
 
             var ratio = (RatioDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RatioDamageAction));
             ratio.Initialize();
+            int ratioDefeats = 0;
+            ratio.OnDefeatEnemy = () => ++ratioDefeats;
             ratio.ActionDetail1 = 1;
             ratio.ActionDetail2 = (int)DamageData.eDamageType.ATK;
             ratio.ActionExecTimeList = new() { new() { Weight = 1d } };
@@ -102,6 +104,18 @@ void CheckInvertedHeal()
                     "ratio damage triggered by another trigger skips counters");
                 unit.StrikeBackDictionary.Clear();
             }
+            Check(ratioDefeats == 0, "nonlethal ratio damage does not report a defeat");
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)1L);
+            // Stop at the defeat notification. The fixture has no Spine death animation.
+            var notified = new InvalidOperationException();
+            ratio.OnDefeatEnemy += () => throw notified;
+            try
+            {
+                ratio.ExecAction(unit, unit.DummyPartsData, 0, null, new Skill { ActionParameters = new() { ratio } }, 0, null,
+                    new ValueDictionary { [eValueNumber.VALUE_1] = 1, [eValueNumber.VALUE_3] = 0 }, _ => { });
+            }
+            catch (InvalidOperationException ex) when (ReferenceEquals(ex, notified)) { }
+            Check(ratioDefeats == 1 && (long)unit.Hp == 0, "lethal ratio damage reports defeat after the HP write");
             typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
             unit.SetEnergy(0, Elements.eSetEnergyType.BY_SET_DAMAGE);
