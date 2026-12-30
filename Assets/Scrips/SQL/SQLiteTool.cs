@@ -2000,7 +2000,18 @@ namespace PCRCaculator.SQL
 
             var basearr = GetDatasDic<unique_equipment_data>(x => x.equipment_id);
 
-            foreach (var group in GetOptionalDatas<unique_equipment_bonus>().GroupBy(b => b.equipment_id))
+            if (slot == 1)
+            {
+                foreach (var row in GetOptionalDatas<ex_unique_equipment_1>())
+                    if (basearr.TryGetValue(row.equipment_id, out var equipment))
+                        equipment.specialization = row;
+            }
+
+            // The old level bonus table is no longer read by clients with the specialization schema.
+            var bonuses = ReadDatas<unique_equipment_bonus>(null, allowMissingSchema: true,
+                query: "SELECT * FROM unique_equipment_bonus WHERE NOT EXISTS " +
+                       "(SELECT 1 FROM sqlite_master WHERE type='table' AND name='ex_unique_equipment_1')");
+            foreach (var group in bonuses.GroupBy(b => b.equipment_id))
                 if (basearr.TryGetValue(group.Key, out var item))
                     item.bonuses = group.ToArray();
 

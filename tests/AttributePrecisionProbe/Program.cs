@@ -118,10 +118,10 @@ unique.bonuses = new[]
 Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
 Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
 var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
-    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int, bool>>();
 var uniqueSum = new[] { .01d };
 addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
-    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2, false);
 Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
 var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
 {
@@ -142,6 +142,12 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
     };
     Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
         "combine both unique slots before rounding");
+    fractionalUnique[0].baseData.specialization = new() { hp = 10 };
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId][0].baseData.specialization = new() { hp = 30 };
+    wearer.uniqueEqPlus = wearer.uniqueEq2Plus = true;
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 111,
+        "only slot one contributes specialization");
+    fractionalUnique[0].baseData.specialization = null;
     wearer = new PCRCaculator.UnitData { unitId = 100101, rank = 1, equipLevel = new[] { 0, -1, -1, -1, -1, -1 } };
     equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
     equipmentManager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
@@ -211,6 +217,22 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
             "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
         CheckSlot(102, 107);
+        Execute("CREATE TABLE ex_unique_equipment_1 (equipment_id INTEGER, hp INTEGER, def INTEGER, " +
+                "penetration INTEGER, magic_penetration INTEGER)",
+            "INSERT INTO ex_unique_equipment_1 VALUES (1, 16777217, 23, 41, 45)");
+        var special = getSlot(1)[100101];
+        db.CloseDB();
+        var reloaded = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(special))!;
+        foreach (var rows in new[] { special, reloaded })
+        {
+            var values = new double[17];
+            addUnique(values, rows, 6, true);
+            Check(values[0] == 16_777_217d && values[2] == 124d, "specialization adds Int32 after growth ceil");
+            Check(values[11] == 41d && values[12] == 45d, "specialized penetration column names");
+            Check(rows.CalcUniqueValue(6).Def == 101, "no specialization or old level bonus on normal equipment");
+        }
+        Execute("DROP TABLE ex_unique_equipment_1");
         normalRates[1] = new() { equipment_id = 1, def = 1 };
         CheckSlot(104, 105);
         normalRates.Clear();
