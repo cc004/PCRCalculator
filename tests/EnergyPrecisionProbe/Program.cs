@@ -171,6 +171,12 @@ void CheckInfinityHp(BattleManager battle, UnitCtrl caster, UnitCtrl boss)
     };
     typeof(BattleManager).GetField("tempData", hidden)!.SetValue(battle, data);
     MyGameCtrl.Instance.tempData = data;
+    // Probability events resolve the attacker's current skill when a non-boss takes damage.
+    var skill = new Skill { SkillId = 2, SkillName = "Ratio damage" };
+    caster.CurrentSkillId = skill.SkillId;
+    caster.unitActionController = new UnitActionController { Owner = caster };
+    typeof(UnitActionController).GetProperty(nameof(UnitActionController.skillDictionary))!
+        .SetValue(caster.unitActionController, new Dictionary<int, Skill> { [skill.SkillId] = skill });
     void SetMode(eBattleCategory mode) => typeof(BattleManager).GetProperty("BattleCategory")!.SetValue(battle, mode);
     void Hit(UnitCtrl target, bool ignoreHp)
     {
@@ -180,7 +186,7 @@ void CheckInfinityHp(BattleManager battle, UnitCtrl caster, UnitCtrl boss)
         {
             Source = caster, Target = target.DummyPartsData, ActionType = eActionType.RATIO_DAMAGE,
             Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true
-        }, false, 0, _skill: new Skill(), _onDamageHit: damage => delivered = (long)damage);
+        }, false, 0, _skill: skill, _onDamageHit: damage => delivered = (long)damage);
         Check(delivered == 100 && amount == 100 && (long)target.Hp == (ignoreHp ? old : old - 100),
             $"damage vs HP for {battle.BattleCategory}, boss={target.IsBoss}, amount={amount}, hp={target.Hp}");
     }
