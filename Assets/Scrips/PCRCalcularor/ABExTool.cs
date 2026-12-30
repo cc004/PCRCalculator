@@ -533,17 +533,36 @@ namespace PCRCaculator
                     Task.Run(() => mgrDataCN.Initialize(ver.BossVersionCN.ToString(),
                         ver.useQA))
                 );
-                VerifyPersistentBundleCaches();
-                return;
+            }
+            else
+            {
+                await Task.WhenAll(
+                    Task.Run(() => mgrCharacter.Initialize(ver.CharacterVersionJP.ToString())),
+                    Task.Run(() => mgrDataJP.Initialize(ver.BossVersionJP.ToString())),
+                    Task.Run(() => mgrDataCN.Initialize(ver.BossVersionCN.ToString(), ver.useQA))
+                );
             }
 
-            await Task.WhenAll(
-                Task.Run(() => mgrCharacter.Initialize(ver.CharacterVersionJP.ToString())),
-                Task.Run(() => mgrDataJP.Initialize(ver.BossVersionJP.ToString())),
-                Task.Run(() => mgrDataCN.Initialize(ver.BossVersionCN.ToString(),
-                    ver.useQA))
-            );
+            // Match both sets of CN skill IDs to their actual action slots and hit times.
+            RegisterJitaBundles(UnitData.JitaUnitId);
+            RegisterJitaBundles(UnitData.JitaSixStarBattlePrefabId);
             VerifyPersistentBundleCaches();
+        }
+
+        private static void RegisterJitaBundles(int id)
+        {
+            var cn = mgrDataCN.registries;
+            if (!cn.TryGetValue("a/" + GetBattleunitBundleName(id), out var unit) ||
+                !cn.TryGetValue($"a/all_battleunitprefab_{id}.unity3d", out var prefab))
+                return;
+
+            foreach (var bundle in new[] { unit, prefab })
+                mgrCharacter.RegisterContent(bundle.url, new Content
+                {
+                    url = bundle.url, md5 = bundle.md5, path = bundle.path, size = bundle.size,
+                    type = bundle.type, @class = bundle.@class, poolOverride = mgrDataCN.pool,
+                    children = new List<Content>()
+                });
         }
 
         private static readonly object bundleCachePreflightLock = new object();

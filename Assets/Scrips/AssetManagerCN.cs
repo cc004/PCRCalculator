@@ -18,7 +18,7 @@ namespace PCRApi.CN
     [JsonObject]
     public class Content
     {
-        public string url, md5;
+        public string url, md5, path;
         public string type;
         public string @class;
         public int size;
@@ -48,6 +48,7 @@ namespace PCRApi.CN
                 url = splits[0],
                 @class = @class,
                 md5 = splits[1],
+                path = offset == 0 ? splits[1] : splits[2],
                 type = splits[2 + offset],
                 size = int.Parse(splits[3 + offset]),
                 children = new List<Content>()
@@ -98,7 +99,7 @@ namespace PCRApi.CN
                 var bytes = File.ReadAllBytes(cache);
                 if (CalcMd5(bytes) == md5) return bytes;
             }
-            var result = AssetDownloadUtil.Download(urlgetter(md5), progress);
+            var result = AssetDownloadUtil.Download(urlgetter(path ?? md5), progress);
             if (cache != null)
                 File.WriteAllBytes(cache, result);
             return result;
@@ -112,7 +113,7 @@ namespace PCRApi.CN
                 var bytes = await Content.ReadAllBytesAsync(cache).ConfigureAwait(false);
                 if (CalcMd5(bytes) == md5) return bytes;
             }
-            var result = await AssetDownloadUtil.DownloadAsync(urlgetter(md5), progress).ConfigureAwait(false);
+            var result = await AssetDownloadUtil.DownloadAsync(urlgetter(path ?? md5), progress).ConfigureAwait(false);
             if (cache != null)
                 await Content.WriteAllBytesAsync(cache, result).ConfigureAwait(false);
             return result;
@@ -178,11 +179,14 @@ namespace PCRApi.CN
 
         public void RegisterContent(string url, Content content)
         {
+            // The parallel _s manifest repeats the pool key in place of the checksum.
+            if (registries.TryGetValue(url, out var full) && full.path == content.md5 && full.md5 != content.md5)
+                return;
             registries[url] = content;
         }
         
         private string manifest => $"https://{res}Manifest/";
-        private string pool => $"https://{res}pool/";
+        internal string pool => $"https://{res}pool/";
 
         public string Ver { get; private set; }
         public string res { get; private set; }
@@ -224,6 +228,10 @@ namespace PCRApi.CN
             {
                 var json = await Task.Run(() => File.ReadAllText(file)).ConfigureAwait(false);
                 registries = JsonConvert.DeserializeObject<Dictionary<string, Content>>(json);
+
+                // Older cached manifests discarded the pool key in six-column rows.
+                if (registries.Values.Any(c => c.IsAssets && c.path == null))
+                    throw new InvalidDataException("Cached CN manifest is missing bundle paths.");
 
                 /* setup children */
 

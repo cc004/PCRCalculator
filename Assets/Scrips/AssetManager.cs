@@ -26,6 +26,7 @@ namespace PCRApi
         public string type;
         public string @class;
         public string path;
+        internal string poolOverride;
         public int size;
         public List<Content> children;
 
@@ -428,7 +429,7 @@ namespace PCRApi
                 }
 
                 var poolHash = string.IsNullOrEmpty(content.path) ? content.md5 : content.path;
-                var downloadUrl = $"{pool}{content.@class}/{poolHash.Substring(0, 2)}/{poolHash}";
+                var downloadUrl = $"{content.poolOverride ?? pool}{content.@class}/{poolHash.Substring(0, 2)}/{poolHash}";
                 Debug.Log(
                     $"file {path} downloading from {downloadUrl}, manifestVersion={Ver}, class={content.@class}, " +
                     $"type={content.type}, expectedMd5={expectedMd5}, expectedSize={content.size}, poolCache={cacheFile}");

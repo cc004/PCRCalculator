@@ -29,7 +29,8 @@ namespace PCRCaculator
         // v23 did not cache labyrinth skill action replacements.
         // v24 cached only ABSORBER waves and lost the other special battle purposes.
         // v25 merged converted skills into the base unit and could mix CN and JP character data.
-        public const int CurrentSchemaVersion = 26;
+        // v26 could cache CN Djeeta's base skill IDs without their skill and action rows.
+        public const int CurrentSchemaVersion = 27;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

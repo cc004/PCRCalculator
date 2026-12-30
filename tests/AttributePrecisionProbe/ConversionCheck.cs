@@ -65,8 +65,17 @@ internal static class ConversionCheck
                     throw new InvalidOperationException("conversion must change slot IDs without moving levels");
             }
 
-            if (DatabaseCacheContract.CurrentSchemaVersion <= 25)
-                throw new InvalidOperationException("Rebuild caches containing only the converted skill data");
+            var manifest = PCRApi.CN.Content.FromLine("a/prefab,checksum,poolkey,tutorial1,12,", "AssetBundles/Android");
+            var legacy = PCRApi.CN.Content.FromLine("a/prefab,checksum,tutorial1,12,", "AssetBundles/Android");
+            if (manifest.path != "poolkey" || manifest.md5 != "checksum" || legacy.path != legacy.md5)
+                throw new InvalidOperationException("CN bundle path and checksum");
+            var manager = new PCRApi.CN.AssetManager();
+            manifest.RegisterTo(manager);
+            PCRApi.CN.Content.FromLine("a/prefab,poolkey,tutorial1,12,", "AssetBundles/Android").RegisterTo(manager);
+            if (manager.registries[manifest.url].md5 != "checksum")
+                throw new InvalidOperationException("Short CN manifest overwrote the full checksum");
+            if (DatabaseCacheContract.CurrentSchemaVersion <= 26)
+                throw new InvalidOperationException("Rebuild caches without Djeeta's original skills and actions");
         }
         finally { MainManager.Instance = previous; }
     }
