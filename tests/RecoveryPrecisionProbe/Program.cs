@@ -940,6 +940,8 @@ try
     typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
     AutoRevivalCheck.Run(battle, Target);
     turns.ClearAll();
+    SpeedSwitchCheck.Run(battle, turns, Target);
+    turns.ClearAll();
     CheckBuffExpiration(turns);
     {
         var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
