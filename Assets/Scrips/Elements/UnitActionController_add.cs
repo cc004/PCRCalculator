@@ -758,7 +758,7 @@ namespace Elements
 
         public bool _Update()
         {
-            if (isCow && !stopFlag)
+            if (cow != null)
             {
                 if (initialPosistion.x > 0f ? position.x > initialPosistion.x : position.x < initialPosistion.x)
                     timeToDie = true;
@@ -830,12 +830,12 @@ namespace Elements
 
         public bool activeSelf = true;
 
-        private bool isCow;
+        private SpineCowFireArm cow;
         private bool turn;
 
         internal void SetCowPosition(SpineCowFireArm cow, BasePartsData target)
         {
-            isCow = true;
+            this.cow = cow;
             position = cow.GetInitialPosition(target);
         }
 
@@ -914,7 +914,8 @@ namespace Elements
             IsPlaying = true;
             activeSelf = true;
             stopFlag = false;
-            isCow = turn = false;
+            cow = null;
+            turn = false;
             timeToDie = false;
             obj.transform.localPosition = MyGameCtrl.Instance.firearmPrefab.transform.localPosition;
             this._position = obj.transform.position;
@@ -1053,8 +1054,8 @@ namespace Elements
                             FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                             OnHitAction(this);
                         }
-                        //onCowHit.Call();
-                        //onCowHit = (Action)null;
+                        if (cow != null && !turn)
+                            stopAndTurn();
                     }
                 }
 
@@ -1111,7 +1112,29 @@ namespace Elements
             updatePositionRunning = false;
             // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm update position exit @{GetHashCode():x}.");
         }
-        protected virtual bool getStopFlag() => stopFlag;
+        protected virtual bool getStopFlag() => cow == null && stopFlag;
+
+        private void stopAndTurn()
+        {
+            OnHitAction = null;
+            speed = Vector3.zero;
+            battleManager.AppendCoroutine(updateAttack(cow.GetAttackDuration()), ePauseType.SYSTEM, owner);
+            turn = true;
+        }
+
+        // The pooled projectile has no renderer. Use the attack track's end, not the smoke effect delay.
+        private IEnumerator updateAttack(float duration)
+        {
+            float time = 0f;
+            while (true)
+            {
+                time += BattleManager.DeltaTime_60fps;
+                if (time > duration || BattleUtil.Approximately(time, duration))
+                    break;
+                yield return null;
+            }
+            speed = new Vector3(-data.MoveRate, 0f, 0f);
+        }
         private bool collisionDetectionForLinear()
         {
             float num1 = position.x + data.ColliderBoxCentre[0];

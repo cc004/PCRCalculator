@@ -68,6 +68,18 @@ namespace Elements
       base.onDestroy();
     }
 
+    internal float GetAttackDuration()
+    {
+      if (skillId == 0 || PCRCaculator.SpineCreator.Instance == null)
+        return 0f;
+      string skin = $"{skillId:D7}_{index:D2}";
+      string bundle = $"spine_skilleffect_{skin}.unity3d";
+      if (PCRCaculator.ABExTool.GetAssetBundleByName<TextAsset>(bundle, ".skel") == null)
+        return 0f;
+      var asset = PCRCaculator.SpineCreator.Instance.Createskeletondata(skillId, 0.01f, true, bundle, skin);
+      return asset?.GetSkeletonData(true)?.FindAnimation($"{skillId:D7}_effect_attack")?.Duration ?? 0f;
+    }
+
     internal Vector3 GetInitialPosition(BasePartsData target) =>
       new Vector3((isLeftDir ? 2500f : -2500f) / 540f, target.GetPosition().y);
 

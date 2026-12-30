@@ -471,7 +471,19 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
             Check(landed == 0 && pending.Count == 1, "cow must cross the stage before contact");
             for (int i = 0; i < 40; ++i) Tick(fire);
             Check(landed == 1 && pending.Count == 0, "cow hits once and releases its target");
+            Check(fire.OnHitAction == null && fire.IsPlaying, "cow clears its callback and returns after impact");
+            for (int i = 0; i < 140 && fire.IsPlaying; ++i) Tick(fire);
+            Check(!fire.IsPlaying && landed == 1 && (left ? fire.position.x > edge : fire.position.x < -edge),
+                "returning cow crosses its launch edge without another hit");
         }
+
+        var delayedTurn = new FirearmCtrl2("turn") { data = new FirearmCtrlData { MoveRate = 2.5f } };
+        var attack = (System.Collections.IEnumerator)typeof(FirearmCtrl2).GetMethod("updateAttack", hidden)!
+            .Invoke(delayedTurn, new object[] { 24 * BattleManager.DeltaTime_60fps })!;
+        var velocity = typeof(FirearmCtrl2).GetProperty("speed", hidden)!;
+        for (int i = 1; i < 24; ++i)
+            Check(attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == 0f, "wait for cow attack animation");
+        Check(!attack.MoveNext() && ((Vector3)velocity.GetValue(delayedTurn)!).x == -2.5f, "turn on the final animation tick");
 
         var returning = new GameObject("cow");
         var returningCow = returning.AddComponent<SpineCowFireArm>();
