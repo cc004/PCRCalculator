@@ -150,11 +150,12 @@ namespace Elements
             {
                 return _unitId;
             }
-            throw new System.Exception("咕咕咕！");
+            return PCRCaculator.MainManager.Instance.databaseCache.originalUnitIds.TryGetValue(_unitId, out var original)
+                ? original : _unitId;
         }
         public static bool IsConversionUnit(int _unitId)
         {
-            return _unitId / 10000 == 17;
+            return unchecked((uint)(_unitId - 170300)) < 9700u;
         }
         /**
             public static UnitDefine.eUnitClassId GetMaxClassId(int _unitId) => UnitUtility.GetMaxClassIdFromCharaId(UnitUtility.GetCharaId(_unitId));

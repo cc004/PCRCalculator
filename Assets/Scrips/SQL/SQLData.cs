@@ -980,9 +980,9 @@ namespace PCRCaculator.SQL
 
     public class extra_effect_unit_group : DbBaseData
     {
-        public int target_id { get; }
-        public int group_id { get; }
-        public int unit_id { get; }
+        public int target_id { get; set; }
+        public int group_id { get; set; }
+        public int unit_id { get; set; }
     }
     public class unit_talent
     {
