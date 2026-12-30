@@ -1,6 +1,7 @@
 """国服 202612301934，角色和日服 Boss 10067500。
 用 useJP=false 检查有连结 Rank 表但缺少奖励时的自动满练度，useJP=true 对照无连结表的主库。
-特化的正向用例为手动输入。环奈原用例使用国服 202612111840、角色 10067700、Boss 10067000。
+日服角色与 Boss 同为 10071920 且 useJP=true 时，在服务地址后加 --jp-10071920 检查实际解锁边界。
+环奈原用例使用国服 202612111840、角色 10067700、Boss 10067000。
 """
 import json
 import sys
@@ -16,14 +17,16 @@ def member(uid, rarity=5, rank=39):
 
 class UnitConversionTests(unittest.TestCase):
     url = None
+    jp_10071920 = False
 
-    def simulate(self, players, maximum=False, ally=None):
+    def simulate(self, players, maximum=False, ally=None, enemy=None):
         if not self.url:
             self.skipTest("需要本机模拟服务")
         requests = [
             dict(IsGuildBattle=False, IsAutoMode=False, ToMaxUnitAttr=maximum, BattleTime=90,
                  CalcStats=1919, RepeatCount=1, Settings=dict(UseFixedRandomSeed=True, RandomSeed=666),
-                 PlayerList=[unit] if ally is None else [unit, ally], EnemyList=[member(100101)])
+                 PlayerList=[unit] if ally is None else [unit, ally],
+                 EnemyList=[enemy if enemy is not None else member(100101)])
             for unit in players
         ]
         post = urllib.request.Request(self.url + "/simulate", json.dumps(requests).encode(),
@@ -50,9 +53,10 @@ class UnitConversionTests(unittest.TestCase):
         players = [dict(member(105701, 6, 32), level=300, skillLevel=[300] * 4,
                         uniqueEqLv=level, uniqueEqPlus=plus)
                    for level, plus in [(-1, False), (1, False), (1, True)]]
-        ally = dict(member(100101, 5, 22), level=210, skillLevel=[210] * 4)
+        ally = dict(member(100101, 5, 28), level=260, skillLevel=[260] * 4)
         for first, row in zip([1703012, 1703012, 1703022], self.simulate(players, ally=ally)):
-            with self.subTest(first=first, weapon=row["PlayerList"][0]["uniqueEqLv"]):
+            weapon = next(u["uniqueEqLv"] for u in row["PlayerList"] if u["unitId"] == 105701)
+            with self.subTest(first=first, weapon=weapon):
                 stats = row["Stats"]
                 skills = [e for e in stats["SkillExecEvents"] if e["UnitId"] == 105701]
                 self.assertEqual([e["SkillId"] for e in skills[:2]], [first, 1703003])
@@ -76,16 +80,46 @@ class UnitConversionTests(unittest.TestCase):
                 self.assertEqual(tp[:2], [62, 63])
 
     def test_max_training_uses_released_bonuses(self):
-        # CN 202612301934 has a rank chart but neither rank bonuses nor slot-one EX definitions.
-        # With the JP master 10067500 the chart is also absent. Both use the first exceed stage.
-        row, = self.simulate([member(105701, 6)], maximum=True)
-        unit = row["PlayerList"][0]
-        self.assertFalse(unit["uniqueEqPlus"])
-        if unit["connectRank"] == 15:
-            self.assertEqual(unit["level"], 374)
-        self.assertEqual(unit["skillLevel"], [unit["level"]] * 4)
-        first = next(e for e in row["Stats"]["SkillExecEvents"] if e["UnitId"] == 105701)
-        self.assertEqual(first["SkillId"], 1703012)
+        # Choose the expected fixture explicitly. In CN 202612301934 and JP 10067500
+        # a rank number alone grants neither the extra five levels nor specialization.
+        ranks = (5, 6, 8, 9, 15)
+        actors = (105701, 100101, 100301) if self.jp_10071920 else (105701,)
+        for uid in actors:
+            players = [dict(member(uid), connectRankLimit=rank) for rank in ranks]
+            for rank, row in zip(ranks, self.simulate(players, maximum=True)):
+                with self.subTest(unit=uid, rank=rank):
+                    unit = row["PlayerList"][0]
+                    self.assertEqual(unit["connectRank"], rank)
+                    specialized = self.jp_10071920 and uid != 100301 and rank >= 6
+                    self.assertEqual(unit["uniqueEqPlus"], specialized)
+                    if self.jp_10071920:
+                        self.assertEqual(unit["level"], 415 if rank >= 9 else 410)
+                    else:
+                        self.assertIn(unit["level"], (374, 377))
+                    self.assertEqual(unit["skillLevel"], [unit["level"]] * 4)
+                    if uid == 105701:
+                        first = next(e for e in row["Stats"]["SkillExecEvents"] if e["UnitId"] == uid)
+                        self.assertEqual(first["SkillId"], 1703022 if specialized else 1703012)
+
+    def test_kanna_battle_prefab_and_motion(self):
+        # JP 170101 is six-star Djeeta. A CN skill ID alone does not fix the animation or hit count.
+        enemy = dict(member(100101, rank=35), level=300, skillLevel=[300] * 4)
+        row, = self.simulate([member(170101)], enemy=enemy)
+        stats = row["Stats"]
+        skills = [e for e in stats["SkillExecEvents"] if e["UnitId"] == 170101]
+        self.assertEqual([e["SkillId"] for e in skills[:3]], [1701003, 1701002, 1])
+        start = skills[1]["StartFrame"]
+        hits = [e["Frame"] - start for e in stats["HitTraceEvents"]
+                if e["SourceUnitId"] == 170101 and e["ActionId"] == 170100202
+                and start <= e["Frame"] < skills[2]["StartFrame"]]
+        opening = skills[0]["StartFrame"]
+        buffs = [(e["ActionId"], e["StartFrame"] - opening) for e in stats["BuffDebuffEvents"]
+                 if e["SourceUnitId"] == 170101 and e["SkillId"] == 1701003 and e["StartFrame"] < start]
+        with self.subTest(skill=1701003):
+            self.assertCountEqual(buffs, [(170100301, 1), (170100302, 56), (170100303, 56)])
+        with self.subTest(skill=1701002):
+            self.assertEqual(hits, [55])
+        self.assertEqual(start - opening, 228)
 
     def test_kanna_bonds(self):
         players = [dict(member(uid), playLoveDic={"170101": 4, "170201": 5})
@@ -117,4 +151,7 @@ class UnitConversionTests(unittest.TestCase):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1].startswith("http"):
         UnitConversionTests.url = sys.argv.pop(1).rstrip("/")
+    if "--jp-10071920" in sys.argv:
+        UnitConversionTests.jp_10071920 = True
+        sys.argv.remove("--jp-10071920")
     unittest.main()
