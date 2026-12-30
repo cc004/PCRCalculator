@@ -6,6 +6,20 @@ using Elements;
 
 namespace PCRCaculator.SQL
 {
+    public class trial_battle_data
+    {
+        public int quest_id { get; set; }
+        public int wave_group_id { get; set; }
+        public int limit_time { get; set; }
+        public int enemy_id_1 { get; set; }
+    }
+
+    public class sekai_boss_mode
+    {
+        public int sekai_enemy_id { get; set; }
+        public int limit_time { get; set; }
+    }
+
     public class hunt_enemy_parameter : labyrinth_enemy_parameter { }
     public class hunt_wave_group_data : labyrinth_wave_group_data { }
 
@@ -147,6 +161,7 @@ namespace PCRCaculator.SQL
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
         public int InvasionScheduleId;
+        public int TrialQuestId;
         public miroku_special_battle Miroku;
         public Dictionary<int, sre_effective_unit> EffectiveUnits;
         public int[] BurstEnemyIds;
@@ -212,7 +227,32 @@ namespace PCRCaculator.SQL
             AddEventEnemies<hunt_enemy_parameter>(data);
             ReadInvasion(data);
             ReadStoryRaid(data);
+            ReadTrialAndSekai(data);
             return data;
+        }
+
+        private void ReadTrialAndSekai(EventBattleData data)
+        {
+            const string trialWaves = " FROM trial_battle_data t JOIN wave_group_data w ON w.wave_group_id = t.wave_group_id";
+            var trials = ReadDatas<trial_battle_data>(null, true,
+                "SELECT t.quest_id, t.wave_group_id, t.limit_time, w.enemy_id_1" + trialWaves);
+            foreach (var quest in trials)
+            {
+                var stage = CreateStage(eBattleCategory.TRIAL_BATTLE, eSystemId.TRIAL_BATTLE,
+                    quest.wave_group_id, quest.limit_time);
+                stage.TrialQuestId = quest.quest_id;
+                data.Stages.Add(quest.enemy_id_1, stage);
+            }
+            if (trials.Length > 0)
+                AddEventEnemies<labyrinth_enemy_parameter>(data,
+                    "SELECT * FROM enemy_parameter WHERE enemy_id IN (SELECT w.enemy_id_1" + trialWaves + ")");
+
+            // Several world raid modes can reuse the same enemy.
+            foreach (var mode in GetOptionalDatas<sekai_boss_mode>())
+                data.Stages.TryAdd(mode.sekai_enemy_id, CreateStage(eBattleCategory.GLOBAL_RAID,
+                    eSystemId.SEKAI, mode.sekai_enemy_id, mode.limit_time));
+            AddEventEnemies<labyrinth_enemy_parameter>(data,
+                "SELECT sekai_enemy_id AS enemy_id, * FROM sekai_enemy_parameter");
         }
 
         private void ReadStoryRaid(EventBattleData data)
@@ -280,9 +320,9 @@ namespace PCRCaculator.SQL
             AddEventEnemies<invasion_enemy_parameter>(data);
         }
 
-        private void AddEventEnemies<T>(EventBattleData data) where T : labyrinth_enemy_parameter, new()
+        private void AddEventEnemies<T>(EventBattleData data, string query = null) where T : labyrinth_enemy_parameter, new()
         {
-            foreach (var pair in GetEventEnemyDataDic<T>(data.MissingUnits))
+            foreach (var pair in GetEventEnemyDataDic<T>(data.MissingUnits, query))
                 data.Enemies.Add(pair.Key, pair.Value);
         }
 

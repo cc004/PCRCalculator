@@ -1867,11 +1867,11 @@ namespace PCRCaculator.SQL
             }
             return dic;
         }
-        private Dictionary<int, EnemyData> GetEventEnemyDataDic<T>(Dictionary<int, int> missingUnits = null) where T : labyrinth_enemy_parameter, new()
+        private Dictionary<int, EnemyData> GetEventEnemyDataDic<T>(Dictionary<int, int> missingUnits = null, string query = null) where T : labyrinth_enemy_parameter, new()
         {
             Dictionary<int, EnemyData> dic = new Dictionary<int, EnemyData>();
 
-            var list = GetOptionalDatas<T>();
+            var list = ReadDatas<T>(null, allowMissingSchema: true, query: query);
             if (list is not null)
             {
                 foreach (var dd in list)

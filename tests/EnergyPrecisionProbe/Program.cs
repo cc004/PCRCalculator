@@ -152,6 +152,69 @@ Check(clamp(999.5d, 1000d) == 999.5d, "real deficit");
     Check(!owner.GetIsReduceEnergy(), "death releases energy drain");
 }
 
+void CheckInfinityHp(BattleManager battle, UnitCtrl caster, UnitCtrl boss)
+{
+    const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    var request = new BattleSimulationRequest
+    {
+        TrialBattleInfinityHpActiveQuestIds = new[] { 90110001 }, TrialClanBattleInfinityHpModeKey = 90110001,
+        SekaiCurrentBossHp = 0
+    };
+    var copy = request.DeepClone();
+    request.TrialBattleInfinityHpActiveQuestIds[0] = 0;
+    var data = new TempData
+    {
+        EventStage = new() { TrialQuestId = 90110001, Category = eBattleCategory.TRIAL_BATTLE },
+        TrialBattleInfinityHpActiveQuestIds = copy.TrialBattleInfinityHpActiveQuestIds,
+        TrialClanBattleInfinityHpModeKey = copy.TrialClanBattleInfinityHpModeKey,
+        SekaiCurrentBossHp = copy.SekaiCurrentBossHp
+    };
+    typeof(BattleManager).GetField("tempData", hidden)!.SetValue(battle, data);
+    MyGameCtrl.Instance.tempData = data;
+    void SetMode(eBattleCategory mode) => typeof(BattleManager).GetProperty("BattleCategory")!.SetValue(battle, mode);
+    void Hit(UnitCtrl target, bool ignoreHp)
+    {
+        long old = (long)target.Hp;
+        long delivered = 0;
+        long amount = target.SetDamage(new DamageData
+        {
+            Source = caster, Target = target.DummyPartsData, ActionType = eActionType.RATIO_DAMAGE,
+            Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true
+        }, false, 0, _skill: new Skill(), _onDamageHit: damage => delivered = (long)damage);
+        Check(delivered == 100 && amount == 100 && (long)target.Hp == (ignoreHp ? old : old - 100),
+            $"damage vs HP for {battle.BattleCategory}, boss={target.IsBoss}, amount={amount}, hp={target.Hp}");
+    }
+
+    SetMode(eBattleCategory.TRIAL_BATTLE);
+    Hit(boss, true);
+    Hit(caster, false);
+    data.EventStage.TrialQuestId++;
+    Hit(boss, false);
+    SetMode(eBattleCategory.TRIAL_CLAN_BATTLE);
+    Hit(boss, true);
+    data.TrialClanBattleInfinityHpModeKey++;
+    Hit(boss, false);
+    SetMode(eBattleCategory.CLAN_BATTLE);
+    Check(!battle.IsBossInfinityHpBattle(), "regular battle never uses trial switches");
+    Hit(boss, false);
+
+    SetMode(eBattleCategory.GLOBAL_RAID);
+    data.EventStage = new() { Category = eBattleCategory.GLOBAL_RAID, WaveGroupId = 800100201 };
+    var opening = typeof(TempData).GetMethod("GetOpeningHp", hidden)!
+        .CreateDelegate<Func<int, int, PCRCaculator.BaseData, (long, long, bool)>>(data);
+    const long max = 2_500_000_000_000L;
+    var panel = new PCRCaculator.BaseData { realhp = max };
+    Check(opening(800100201, 307100, panel) == (1L, max, false), "defeated global boss starts alive at one");
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(boss, (LongWithEx)1L);
+    Hit(boss, true);
+    data.SekaiCurrentBossHp = null;
+    Check(!battle.IsBossInfinityHpMode(), "missing raid progress must not imply defeat");
+    data.SekaiCurrentBossHp = 4_294_967_296L;
+    Check(opening(800100201, 307100, panel) == (4_294_967_296L, max, false), "global HP uses the full signed value");
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(boss, (LongWithEx)4_294_967_296L);
+    Hit(boss, false);
+}
+
 void CheckAbsorber()
 {
     const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -261,6 +324,7 @@ void CheckAbsorber()
         init(new TempData());
         Check(battle.GetPurpose() == eSpecialBattlePurpose.INVALID_VALUE && battle.AbsorberValue == 0 &&
               battle.CurrentEnemyPoint == 0, "ordinary wave drops the previous shield");
+        CheckInfinityHp(battle, caster, boss);
     }
     finally
     {

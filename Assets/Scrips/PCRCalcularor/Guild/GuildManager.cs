@@ -137,6 +137,7 @@ namespace PCRCaculator.Guild
         private int[] eventEffectIds = Array.Empty<int>();
         private int[] eventOptions = Array.Empty<int>();
         private int eventSupportUnitId;
+        private long? sekaiCurrentBossHp;
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -1475,6 +1476,7 @@ namespace PCRCaculator.Guild
             {
                 // StoryRaid: Boss IDs | active burst effects | burst-end effects | support unit ID
                 // Invasion: Boss IDs | equipped relic IDs | zero-based party index
+                // Trial: Boss ID | enabled quest IDs. Sekai: Boss ID | current raid HP (zero after defeat).
                 var fields = specialInput.text.Split('|');
                 int[] ReadIds(int index) => index >= fields.Length || string.IsNullOrWhiteSpace(fields[index])
                     ? Array.Empty<int>() : fields[index].Split(',').Select(int.Parse).ToArray();
@@ -1482,7 +1484,11 @@ namespace PCRCaculator.Guild
                 try
                 {
                     bossid = ReadIds(0);
-                    eventEffectIds = ReadIds(1);
+                    bool sekai = bossid.Length > 0 && FindEventStage(bossid[0])?.Category == eBattleCategory.GLOBAL_RAID;
+                    sekaiCurrentBossHp = sekai && fields.Length > 1 && !string.IsNullOrWhiteSpace(fields[1])
+                        ? long.Parse(fields[1]) : (long?)null;
+                    if (sekaiCurrentBossHp < 0) throw new FormatException();
+                    eventEffectIds = sekai ? Array.Empty<int>() : ReadIds(1);
                     eventOptions = ReadIds(2);
                     eventSupportUnitId = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? int.Parse(fields[3]) : 0;
                 }
@@ -1596,6 +1602,10 @@ namespace PCRCaculator.Guild
                     group.sreBurstEnd = eventOptions.ToArray();
                     group.sreSupportUnitId = eventSupportUnitId;
                 }
+                else if (stage.Category == eBattleCategory.TRIAL_BATTLE)
+                    group.trialBattleInfinityHpActiveQuestIds = eventEffectIds.ToArray();
+                else if (stage.Category == eBattleCategory.GLOBAL_RAID)
+                    group.sekaiCurrentBossHp = sekaiCurrentBossHp;
                 else if (stage.SystemId == eSystemId.INVASION)
                 {
                     group.invasionRelicIds = eventEffectIds.ToArray();
@@ -3231,6 +3241,8 @@ namespace PCRCaculator.Guild
         {
             if (enemy.unit_id < 300000 || enemy.unit_id > 399999)
                 return enemy.baseData.RealHp;
+            if (group.sekaiCurrentBossHp is long hp && FindEventStage(enemy.enemy_id)?.Category == eBattleCategory.GLOBAL_RAID)
+                return hp == 0 ? 1L : hp;
             if (group.isViolent) return Math.Max(0L, enemy.baseData.RealHp / 2 - 1);
             long current = enemy.baseData.GetTruncatedParameter(eParamType.HP);
             return current == 0 ? enemy.baseData.RealHp : current;
@@ -3986,6 +3998,8 @@ namespace PCRCaculator.Guild
         public StoryRaidEventBurstDownParameter[] sreBurstDown;
         public int[] sreBurstEnd;
         public int sreSupportUnitId;
+        public int[] trialBattleInfinityHpActiveQuestIds;
+        public long? sekaiCurrentBossHp;
         public int invasionPartyIndex;
         public int[] invasionRelicIds = Array.Empty<int>();
         public int labyrinthFloor;
