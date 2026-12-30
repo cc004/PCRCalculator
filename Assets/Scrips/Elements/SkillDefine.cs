@@ -926,7 +926,7 @@ namespace Elements
           { (eActionType)114, false },
           { (eActionType)115, true },
           { (eActionType)116, false },
-          { (eActionType)117, true },
+          { (eActionType)117, false },
           { (eActionType)118, false },
           { (eActionType)119, false },
           { (eActionType)121, false },
