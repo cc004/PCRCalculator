@@ -541,7 +541,10 @@ void CheckStatusApplication()
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.BERSERK, new());
     unit.SetAbnormalState(actor, UnitCtrl.eAbnormalState.BERSERK, 2f, dot, skill);
     Check(unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count + 1, "berserk blocks skill use");
-    unit.EnableAbnormalState(UnitCtrl.eAbnormalState.BERSERK, false, _skipRestartField: true);
+    var revival = (AutoRevivalData)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AutoRevivalData));
+    typeof(AutoRevivalData).GetField("owner", instance)!.SetValue(revival, unit);
+    typeof(AutoRevivalData).GetMethod("cureUnableAbnormalState", instance)!.Invoke(revival, null);
+    Check(!unit.IsSilenceOrBerserk() && unit.GetNegativeEffectCount() == count, "revival cures berserk");
 
     unit.IsBoss = false;
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.WORLD_LIGHTNING, new());
