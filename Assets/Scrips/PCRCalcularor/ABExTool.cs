@@ -1039,6 +1039,9 @@ namespace PCRCaculator
             yield return $"spine_{prefabId:D6}_chara_base.cysp.unity3d";
             yield return "spine_000000_chara_base.cysp.unity3d";
             yield return $"spine_sdnormal_{prefabId}.unity3d";
+            // The cow returns when the attack in this separate skill-effect skeleton has finished.
+            if (prefabId == 103301)
+                yield return "spine_skilleffect_1033001_01.unity3d";
 
             // 角色皮肤：UnitUtility.GetSkinId 对人物用 unitId + 10（★0-2）/ +30（★3-5），
             // 敌人与召唤物直接用 unitId。三种 skin 都列出来，manifest 里没有的会自动跳过。
