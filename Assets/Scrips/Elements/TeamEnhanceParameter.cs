@@ -57,25 +57,34 @@ namespace Elements
     public class ExtraEnhanceParameterContainer
     {
         public TeamEnhanceParameter TeamEnhanceParameter { get; private set; }
-        public LabyrinthEnhanceParameter LabyrinthEnhanceParameter { get; private set; }
+        public ContentEnhanceParameter ContentEnhanceParameter { get; private set; }
 
         public ExtraEnhanceParameterContainer(TeamEnhanceParameter _teamEnhanceParameter,
-            LabyrinthEnhanceParameter _labyrinthEnhanceParameter)
+            ContentEnhanceParameter _contentEnhanceParameter)
         {
             TeamEnhanceParameter = _teamEnhanceParameter;
-            LabyrinthEnhanceParameter = _labyrinthEnhanceParameter;
+            ContentEnhanceParameter = _contentEnhanceParameter;
         }
     }
 
-    public class LabyrinthEnhanceParameter
+    public class ContentEnhanceParameter
     {
-        public Dictionary<eParamType, long> LabyrinthBuffParameterDictionary { get; }
-        public Dictionary<eParamType, long> LabyrinthRelicPassiveParameter { get; }
+        public UnitDefine.eParameterEnhanceType BuffParameterEnhanceType { get; private set; }
+        public Dictionary<eParamType, long> BuffParameterDictionary { get; }
+        public Dictionary<eParamType, long> RelicPassiveParameter { get; }
 
-        public LabyrinthEnhanceParameter(Dictionary<eParamType, long> nodes, Dictionary<eParamType, long> relics)
+        public ContentEnhanceParameter(Dictionary<eParamType, long> nodes, Dictionary<eParamType, long> relics)
         {
-            LabyrinthBuffParameterDictionary = nodes;
-            LabyrinthRelicPassiveParameter = relics;
+            BuffParameterEnhanceType = UnitDefine.eParameterEnhanceType.LABYRINTH;
+            BuffParameterDictionary = nodes;
+            RelicPassiveParameter = relics;
+        }
+
+        public ContentEnhanceParameter(Dictionary<eParamType, long> relics)
+        {
+            BuffParameterEnhanceType = default;
+            BuffParameterDictionary = null;
+            RelicPassiveParameter = relics;
         }
     }
 

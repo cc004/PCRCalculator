@@ -3072,10 +3072,10 @@ this.updateCurColor();
             }
 
             SetEnhanceData(_extraEnhanceParameterContainer.TeamEnhanceParameter);
-            var labyrinth = _extraEnhanceParameterContainer.LabyrinthEnhanceParameter;
-            SetContentsEnhanceData(labyrinth);
-            SetTeamEnhanceData(labyrinth);
             SetConnectRankStatus(_data, 0);
+            var content = _extraEnhanceParameterContainer.ContentEnhanceParameter;
+            SetContentsEnhanceData(content);
+            SetTeamEnhanceData(content);
         }
 
         private void SetEnhanceData(TeamEnhanceParameter _enhanceParameter)
@@ -3167,8 +3167,9 @@ this.updateCurColor();
         private Dictionary<eParamType, long> talentBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> roleBuffParameter = new Dictionary<eParamType, long>();
         private Dictionary<eParamType, long> connectRankBuffParameter = new Dictionary<eParamType, long>();
-        private Dictionary<eParamType, long> labyrinthBuffParameter = new Dictionary<eParamType, long>();
-        private LabyrinthEnhanceParameter relicEnhanceParameter;
+        private Dictionary<eParamType, long> contentBuffParameter = new Dictionary<eParamType, long>();
+        private UnitDefine.eParameterEnhanceType contentBuffParameterEnhanceType { get; set; }
+        private ContentEnhanceParameter relicEnhanceParameter;
 
         // RVA: 0x2851D88 Offset: 0x2851D88 VA: 0x2851D88
         private void setKnightEnhance(TeamEnhanceParameter _teamEnhanceParameter)
@@ -3254,24 +3255,28 @@ this.updateCurColor();
             }
         }
 
-        private void SetContentsEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
+        private void SetContentsEnhanceData(ContentEnhanceParameter _enhanceParameter)
         {
-            setLabyrinthEnhance(_enhanceParameter);
+            setContentEnhance(_enhanceParameter);
         }
 
-        private void setLabyrinthEnhance(LabyrinthEnhanceParameter _enhanceParameter)
+        private void setContentEnhance(ContentEnhanceParameter _enhanceParameter)
         {
             if (_enhanceParameter == null)
                 return;
 
-            foreach (var pair in _enhanceParameter.LabyrinthBuffParameterDictionary)
+            contentBuffParameterEnhanceType = _enhanceParameter.BuffParameterEnhanceType;
+            if (_enhanceParameter.BuffParameterDictionary == null)
+                return;
+
+            foreach (var pair in _enhanceParameter.BuffParameterDictionary)
             {
-                labyrinthBuffParameter.TryGetValue(pair.Key, out long current);
-                labyrinthBuffParameter[pair.Key] = unchecked(current + pair.Value);
+                contentBuffParameter.TryGetValue(pair.Key, out long current);
+                contentBuffParameter[pair.Key] = unchecked(current + pair.Value);
             }
         }
 
-        private void SetTeamEnhanceData(LabyrinthEnhanceParameter _enhanceParameter)
+        private void SetTeamEnhanceData(ContentEnhanceParameter _enhanceParameter)
         {
             // Relics keep the source until passive application, unlike the copied node values.
             relicEnhanceParameter = _enhanceParameter;
@@ -3298,9 +3303,9 @@ this.updateCurColor();
 
             applyRoleEnhance(_isFirst);
 
-            applyConnectRankEnhance(_isFirst);
+            applyContentEnhance(_isFirst);
 
-            applyLabyrinthEnchnce(_isFirst);
+            applyConnectRankEnhance(_isFirst);
 
             ApplyRelicPassiveSkill(_isFirst, _considerEquipmentAndBonus);
 
@@ -3396,20 +3401,20 @@ this.updateCurColor();
             }
         }
 
-        private void applyLabyrinthEnchnce(bool _first)
+        private void applyContentEnhance(bool _first)
         {
-            if (labyrinthBuffParameter == null)
+            if (contentBuffParameter == null)
                 return;
 
             bool isClanBattleOrSekaiEnemy = IsClanBattleOrSekaiEnemy;
-            foreach (KeyValuePair<eParamType, long> pair in labyrinthBuffParameter)
+            foreach (KeyValuePair<eParamType, long> pair in contentBuffParameter)
             {
                 ApplyEnhanceValue(
                     pair.Key,
                     pair.Value,
                     _first,
                     isClanBattleOrSekaiEnemy,
-                    UnitDefine.eParameterEnhanceType.LABYRINTH
+                    contentBuffParameterEnhanceType
                 );
             }
         }
@@ -3420,7 +3425,7 @@ this.updateCurColor();
                 return;
 
             bool isClanBattleOrSekaiEnemy = IsClanBattleOrSekaiEnemy;
-            foreach (var pair in relicEnhanceParameter.LabyrinthRelicPassiveParameter)
+            foreach (var pair in relicEnhanceParameter.RelicPassiveParameter)
             {
                 ApplyEnhanceValue(
                     pair.Key,
