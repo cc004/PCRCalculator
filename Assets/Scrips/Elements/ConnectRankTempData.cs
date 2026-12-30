@@ -136,7 +136,7 @@ namespace Elements
 
         public int GetConnectRankBonusLevel(int connectRank)
         {
-            if (connectRank <= 0)
+            if (connectRank == 0)
                 return 0;
 
             var chart = MainManager.Instance?.ConnectRankChartDic;

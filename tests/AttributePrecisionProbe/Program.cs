@@ -93,6 +93,10 @@ Check(talent.total_point == 5_000_000_001L, "talent total keeps all integer bits
         var ranks = new ConnectRankTempData();
         const AttackActionBase.eAttackType physical = AttackActionBase.eAttackType.PHYSICAL;
         const AttackActionBase.eAttackType magic = AttackActionBase.eAttackType.MAGIC;
+        main.ConnectRankChartDic[0] = new() { bonus_level = 5 };
+        main.ConnectRankChartDic[-1] = new() { bonus_level = 7 };
+        Check(ranks.GetConnectRankBonusLevel(0) == 0 && ranks.GetConnectRankBonusLevel(-1) == 7,
+            "only rank zero bypasses the bonus chart");
         main.ConnectRankStatusDic[1] = new()
         {
             new() { rank_from = 3, rank_to = 5, param_type_1 = 2, value_1 = 4,
