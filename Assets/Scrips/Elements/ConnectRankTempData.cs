@@ -232,14 +232,12 @@ namespace Elements
 
         private static bool IsExUniqueEquipment1Released(int unitId)
         {
-            var unitExEquips = MainManager.Instance?.UnitExEquips;
-            if (unitExEquips == null || !unitExEquips.TryGetValue(unitId, out var slots))
+            var firstSlot = MainManager.Instance?.UniqueEquipmentDataDic;
+            if (firstSlot == null || !firstSlot.TryGetValue(unitId, out var rates))
                 return false;
 
-            return slots != null &&
-                   slots.Length > 0 &&
-                   slots[0] != null &&
-                   slots[0].Count > 0;
+            // GetUEQData(1) joins ex_unique_equipment_1 by the first slot's equipment ID.
+            return rates?.FirstOrDefault()?.baseData?.specialization != null;
         }
     }
 }

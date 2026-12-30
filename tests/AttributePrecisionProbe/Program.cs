@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Reflection;
 using Elements;
 using Elements.Battle;
+using Evolution = Elements.SkillDefine.eSkillEvolutionType;
 
 
 static void Check(bool ok, string label)
@@ -118,10 +119,10 @@ unique.bonuses = new[]
 Check(rates.CalcUniqueValue(1).RealHp == 30, "the first segment grants its bonus at min_lv minus one");
 Check(rates.CalcUniqueValue(260).RealHp == 359, "use the highest eligible bonus even at a segment boundary");
 var addUnique = typeof(Extensions).GetMethod("AddUniqueValues", BindingFlags.NonPublic | BindingFlags.Static)!
-    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int>>();
+    .CreateDelegate<Action<double[], unique_equip_enhance_rate[], int, bool>>();
 var uniqueSum = new[] { .01d };
 addUnique(uniqueSum, new[] { new unique_equip_enhance_rate
-    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2);
+    { baseData = new() { hp = .12 }, min_lv = 2, max_lv = -1, hp = 1 } }, 2, false);
 Check(uniqueSum[0] == 1.1300000000000001d, "add the complete unique item to the running Double total");
 var fractionalUnique = new[] { new PCRCaculator.SQL.unique_equip_enhance_rate
 {
@@ -142,6 +143,12 @@ Check(boundary.RealHp == 100 && boundary.Atk == 101 && boundary.dataint[(int)ePa
     };
     Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 101,
         "combine both unique slots before rounding");
+    fractionalUnique[0].baseData.specialization = new() { hp = 10 };
+    equipmentManager.UniqueEquipment2DataDic[wearer.unitId][0].baseData.specialization = new() { hp = 30 };
+    wearer.uniqueEqPlus = wearer.uniqueEq2Plus = true;
+    Check(new UnitRarityData { unitId = wearer.unitId }.GetBonusData(wearer).RealHp == 111,
+        "only slot one contributes specialization");
+    fractionalUnique[0].baseData.specialization = null;
     wearer = new PCRCaculator.UnitData { unitId = 100101, rank = 1, equipLevel = new[] { 0, -1, -1, -1, -1, -1 } };
     equipmentManager.UnitStoryEffectDic[wearer.unitId] = new();
     equipmentManager.EquipmentDic[1] = Newtonsoft.Json.JsonConvert.DeserializeObject<EquipmentData>(
@@ -187,6 +194,17 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
             using var conn = new SQLite4Unity3d.SQLiteConnection(path);
             foreach (var statement in sql) conn.Execute(statement);
         }
+        using (var conn = new SQLite4Unity3d.SQLiteConnection(path))
+        {
+            conn.Execute("CREATE TABLE relic_skill_exec_time (id INTEGER, skill_id INTEGER, exec_time REAL)");
+            conn.Execute("INSERT INTO relic_skill_exec_time VALUES (1, 7, 2.5)");
+            var legacy = conn.Table<relic_skill_exec_time>().Single();
+            Check(legacy.repeat_count == 0 && legacy.repeat_interval == 0, "old relic timing schema");
+            conn.Execute("ALTER TABLE relic_skill_exec_time ADD COLUMN repeat_count INTEGER DEFAULT -1");
+            conn.Execute("ALTER TABLE relic_skill_exec_time ADD COLUMN repeat_interval REAL DEFAULT 0.1");
+            var current = conn.Table<relic_skill_exec_time>().Single();
+            Check(current.repeat_count == -1 && current.repeat_interval == .1d, "read relic interval as double");
+        }
         Execute("CREATE TABLE unit_unique_equipment (equip_id INTEGER, unit_id INTEGER, equip_slot INTEGER)",
             "INSERT INTO unit_unique_equipment VALUES (1, 100101, 1)",
             "CREATE TABLE unique_equipment_data (equipment_id INTEGER, def REAL)",
@@ -211,6 +229,45 @@ Check(new[] { legacyRate }.CalcUniqueValue(2).RealHp == 27, "legacy rates use th
         Execute("CREATE TABLE unique_equip_enhance_rate (equipment_id INTEGER, min_lv INTEGER, max_lv INTEGER, def REAL)",
             "INSERT INTO unique_equip_enhance_rate VALUES (1, 6, -1, .1)");
         CheckSlot(102, 107);
+        Execute("CREATE TABLE ex_unique_equipment_1 (equipment_id INTEGER, hp INTEGER, def INTEGER, " +
+                "penetration INTEGER, magic_penetration INTEGER)",
+            "INSERT INTO ex_unique_equipment_1 VALUES (1, 16777217, 23, 41, 45)");
+        var special = getSlot(1)[100101];
+        db.CloseDB();
+        var reloaded = Newtonsoft.Json.JsonConvert.DeserializeObject<unique_equip_enhance_rate[]>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(special))!;
+        foreach (var rows in new[] { special, reloaded })
+        {
+            var values = new double[17];
+            addUnique(values, rows, 6, true);
+            Check(values[0] == 16_777_217d && values[2] == 124d, "specialization adds Int32 after growth ceil");
+            Check(values[11] == 41d && values[12] == 45d, "specialized penetration column names");
+            Check(rows.CalcUniqueValue(6).Def == 101, "no specialization or old level bonus on normal equipment");
+        }
+        var savedManager = MainManager.Instance;
+        try
+        {
+            var main = MainManager.Instance = new MainManager();
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 4, value_1 = 10 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 1, value_1 = 20 });
+            var ranks = new ConnectRankTempData();
+            main.UnitExEquips[100101] = new Dictionary<int, ex_equipment_data>[] { new() { [1] = new() } };
+            main.UniqueEquipment2DataDic[100101] = special;
+            var ordinary = ranks.CreateRankBonusDictionaryForUnit(100101, 1);
+            Check(ordinary.Values.Single().PrimaryValue == 20, "EX gear and slot two do not unlock slot one");
+            main.UnitExEquips.Clear();
+            main.UniqueEquipment2DataDic.Clear();
+            main.UniqueEquipmentDataDic[100101] = reloaded;
+            Check(ranks.CreateRankBonusDictionaryForUnit(100101, 1).Count == 2,
+                "only the first unique equipment's specialization unlocks rank bonus 4");
+            Check(ranks.CreateRankBonusDictionaryForUnit(100102, 1).Count == 1,
+                "a different unit does not inherit the release flag");
+        }
+        finally
+        {
+            MainManager.Instance = savedManager;
+        }
+        Execute("DROP TABLE ex_unique_equipment_1");
         normalRates[1] = new() { equipment_id = 1, def = 1 };
         CheckSlot(104, 105);
         normalRates.Clear();
@@ -280,6 +337,20 @@ foreach (var propertyName in new[]
     manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
     var effect = manager.LabyrinthRelicEffectDic[1] = new()
         { effect_type = 14, effect_value_1 = 2, effect_value_2 = 100, effect_value_4 = 5 };
+    manager.LabyrinthRelicEffectGroupDic[1].effect_id_2 = 2;
+    manager.LabyrinthRelicEffectDic[2] = new() { effect_id = 2, effect_type = 1, effect_value_1 = 7 };
+    manager.RelicSkillExecTimeDic[7] = new()
+    {
+        new() { exec_time = 1, repeat_count = 3, repeat_interval = .1 },
+        new() { exec_time = 179.9, repeat_count = -1, repeat_interval = .1 },
+        new() { exec_time = 179.5, repeat_count = 5, repeat_interval = .25 },
+        new() { exec_time = 181 },
+        new() { exec_time = 182, repeat_count = -1, repeat_interval = 1 }
+    };
+    var timings = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(new[] { 1 }).Single().ExecTimes;
+    Check(timings.SequenceEqual(new[] { 1f, 1.1f, 1.2f, MathF.BitIncrement(1.3f),
+        179.9f, 180f, 179.5f, 179.75f, 180f, 181f, 182f }), "relic first cast, float additions and 180s repeat cap");
+
     var request = new BattleSimulationRequest();
     var team = new List<PCRCaculator.UnitData> { new() };
     var resolveOwned = typeof(BattleSimulationRequest).GetMethod("GetLabyrinthOwnedUnits",
@@ -300,6 +371,61 @@ foreach (var propertyName in new[]
     MainManager.Instance = oldManager;
 }
 
+{
+    var priorGame = MyGameCtrl.Instance;
+    var priorBattle = BattleManager.Instance;
+    try
+    {
+        BattleManager.Instance = new BattleManager();
+        MyGameCtrl.Instance = new MyGameCtrl
+        {
+            tempData = new TempData
+            {
+                IsLabyrinthBattle = true,
+                LabyrinthOwnedUnits = LabyrinthRelicTempData.Instance.CreateOwnedUnitList(3,
+                    new Dictionary<int, int> { [3] = 2 }, new Dictionary<int, int> { [2] = 1 }),
+                LabyrinthAlphaRupee = 16_777_217,
+                LabyrinthRelicMarkCounts = new Dictionary<int, int> { [1] = 5 }
+            }
+        };
+        double ApplyRelic(double type, double scale, double limit = 0d, double? masterScale = null)
+        {
+            var child = new ActionParameter { ActionId = 299920302 };
+            var action = new GiveValueAdditiveForLabyrinthAction
+            {
+                ActionDetail1 = child.ActionId, ActionDetail2 = 1,
+                MasterData = new MasterSkillAction.SkillAction(new PCRCaculator.SkillAction
+                {
+                    details = new int[3], values = new[] { type, masterScale ?? scale, limit, 0d, 0d, 0d, 0d }
+                }),
+                Value = new ValueDictionary { [eValueNumber.VALUE_3] = limit }
+            };
+            action.Initialize();
+            var skill = new Skill { ActionParameters = new() { action, child } };
+            var runtime = new ValueDictionary
+            {
+                [eValueNumber.VALUE_1] = type, [eValueNumber.VALUE_2] = scale, [eValueNumber.VALUE_3] = 99d
+            };
+            action.ExecAction(statOwner, ratePart, 0, null!, skill, 0f, null!, runtime);
+            return child.AdditionalValue[eValueNumber.VALUE_1];
+        }
+
+        Check(ApplyRelic(Math.BitDecrement(1d), 10d) == 30d, "299920301 counts owned units after DoubleToInt");
+        Check(ApplyRelic(13d, 10d) == 20d && ApplyRelic(22d, 10d) == 10d, "role and talent relic counts");
+        Check(ApplyRelic(30d, Math.BitIncrement(1d)) == 16_777_217d * Math.BitIncrement(1d), "alpha rupee times Double");
+        Check(ApplyRelic(101d, .05d) == .25d && ApplyRelic(102d, 1d) == 0d, "relic series and missing mark");
+        Check(ApplyRelic(1d, 5d, 3.5d) == 3.5d && ApplyRelic(1d, -5d, -4.5d) == -4.5d,
+            "both signs clamp to the action's original third value");
+        Check(ApplyRelic(1d, -2d, 0d, 1d) == 0d && ApplyRelic(1d, 2d, 0d, -1d) == 0d,
+            "the master coefficient determines the sign even when the runtime scale has changed");
+    }
+    finally
+    {
+        MyGameCtrl.Instance = priorGame;
+        BattleManager.Instance = priorBattle;
+    }
+}
+
 statOwner.ReceiveCriticalDamageRate = 16_777_217;
 Check(statOwner.ReceiveCriticalDamageRateOrMin == 16_777_217, "received critical rate stays integral");
 statOwner.ReceiveCriticalDamageRate = 30;
@@ -317,13 +443,17 @@ Check(statOwner.ReceiveCriticalDamageRateOrMin == 2_000_000_000, "received criti
     manager.LabyrinthEnhanceDataDic[1] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = int.MaxValue };
     manager.LabyrinthEnhanceDataDic[2] = new() { effect_type = 1, effect_value_1 = 2, effect_value_2 = 1 };
     var nodes = LabyrinthEnhanceTempData.Instance.CreateBuffParameterDictionary(new[] { 1, 2 });
-    Check(nodes[eParamType.ATK] == int.MinValue, "aggregate maze nodes in Int32 before widening");
+    Check(nodes[eParamType.ATK] == (long)int.MaxValue + 1, "aggregate maze nodes in Int64");
     manager.LabyrinthRelicDic[1] = new() { effect_group_id = 1 };
     manager.LabyrinthRelicEffectGroupDic[1] = new() { effect_id_1 = 1 };
     manager.LabyrinthRelicEffectDic[1] = new()
         { effect_type = 14, effect_value_1 = 2, effect_value_2 = int.MaxValue, effect_value_3 = 30, effect_value_4 = 2 };
     var relics = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, null, 3);
     Check(relics[eParamType.ATK] == -2, "apply relic cap before Int32 multiplication");
+    manager.LabyrinthRelicEffectGroupDic[1].effect_id_2 = 2;
+    manager.LabyrinthRelicEffectDic[2] = new() { effect_type = 14, effect_value_1 = 2, effect_value_2 = int.MinValue };
+    relics = LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(new[] { 1 }, null, 3);
+    Check(relics[eParamType.ATK] == (long)int.MinValue - 2, "sign extend each product before summing relics");
     MainManager.Instance = oldManager;
 }
 
@@ -352,6 +482,22 @@ Check(statOwner.MoveSpeedOrMin == 0f, "stationary unit floors at zero");
 statOwner.AdditionalBuffDictionary[UnitCtrl.BuffParamKind.MOVE_SPEED] = 90;
 Check(statOwner.MoveSpeedOrMin == 90f, "stationary unit retains positive buff");
 
+var specialized = new PCRCaculator.UnitSkillData
+{
+    skill_1 = 1061002, skill_1_ev = 1061012, skill_1_rev = 1061022,
+    SPskill_1 = 1061101, SPskill_1_ev = 1061111, SPskill_1_rev = 1061121, SPskill_2 = 1061102
+};
+var skillOwner = new PCRCaculator.UnitData { uniqueEqLv = 1, uniqueEqPlus = true, skillLevel = new[] { 1, 100, 100, 1 } };
+var listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061022 && listed[4] == 1061121 && listed[5] == 1061102, "specialized first skill and matching SP");
+skillOwner.uniqueEqPlus = false;
+listed = specialized.GetSkillList(skillOwner);
+Check(listed[1] == 1061012 && listed[4] == 1061111, "first skill and SP evolve without specialization");
+specialized.SPskill_1 = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061111, "select the evolved SP before filtering empty base IDs");
+skillOwner.skillLevel[1] = 0;
+Check(specialized.GetSkillList(skillOwner)[4] == 1061102, "a locked main skill does not activate the evolved SP");
+
 var ceil = typeof(BaseData).GetMethod("DivideRoundingUp", BindingFlags.NonPublic | BindingFlags.Static)!
     .CreateDelegate<Func<long, long, long>>();
 Check(ceil(10100L * (100 + 100), 1_000_000) == 3, "same slot");
@@ -365,23 +511,60 @@ typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(enhanced, ne
 var enhance = typeof(UnitCtrl).GetMethod("ApplyEnhanceValue", members)!;
 var labyrinth = UnitDefine.eParameterEnhanceType.LABYRINTH;
 {
+    var role = new TeamEnhanceParameter();
+    role.roleBuffParameter[1] = new() { [eRoleParamType.DAMAGE_UP_PERCENT] = 125 };
+    var locks = MasterContentReleaseData.LockContentList;
+    try
+    {
+        foreach (bool locked in new[] { false, true })
+        {
+            MasterContentReleaseData.LockContentList = locked ? new() { 999010 } : new() { 999009 };
+            foreach (int atkType in new[] { 1, 2 })
+            {
+                var owner = new UnitCtrl { RoleId = 1 };
+                typeof(UnitCtrl).GetField("staticBattleManager", members)!.SetValue(owner, new BattleManager());
+                typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(owner, atkType);
+                typeof(UnitCtrl).GetMethod("setRoleEnhance", members)!.Invoke(owner, new object[] { role });
+                typeof(UnitCtrl).GetMethod("applyRoleEnhance", members)!.Invoke(owner, new object[] { true });
+                Check(owner.AdditionalWholeDamageUpPermyriad == (locked ? 0 : 125), "role mixed damage lock");
+                Check(owner.PhysicalDamageUpPercentOrMin == (locked && atkType == 2 ? 100d : 101.25d) &&
+                    owner.MagicDamageUpPercentOrMin == (locked && atkType == 1 ? 100d : 101.25d), "role damage targets");
+            }
+        }
+    }
+    finally { MasterContentReleaseData.LockContentList = locks; }
+}
+{
     var key = eParamType.PHYSICAL_PENETRATE;
-    var content = new LabyrinthEnhanceParameter(new() { [key] = int.MinValue }, new() { [key] = 7 });
+    const long nodeSum = (long)int.MaxValue + 1;
+    var content = new ContentEnhanceParameter(new() { [key] = nodeSum }, new() { [key] = 7 });
     var extra = new ExtraEnhanceParameterContainer(null, content);
-    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
-    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.LabyrinthEnhanceParameter });
-    content.LabyrinthBuffParameterDictionary[key] = 11;
-    content.LabyrinthRelicPassiveParameter[key] = -3;
-    typeof(UnitCtrl).GetMethod("applyLabyrinthEnchnce", members)!.Invoke(enhanced, new object[] { true });
-    Check(enhanced.PhysicalPenetrate == int.MinValue, "node value is sign extended and copied at setup");
+    typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!.Invoke(enhanced, new object[] { extra.ContentEnhanceParameter });
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { extra.ContentEnhanceParameter });
+    content.BuffParameterDictionary[key] = 11;
+    content.RelicPassiveParameter[key] = -3;
+    typeof(UnitCtrl).GetMethod("applyContentEnhance", members)!.Invoke(enhanced, new object[] { true });
+    Check(enhanced.PhysicalPenetrate == nodeSum, "Int64 node value is copied at setup");
     typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
-    Check(enhanced.PhysicalPenetrate == (long)int.MinValue - 3, "read and sign extend the relic only when applied");
+    Check(enhanced.PhysicalPenetrate == nodeSum - 3, "read the relic only when applied");
     var load = typeof(UnitCtrl).GetMethod("SetContentsEnhanceData", members)!;
-    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("labyrinthBuffParameter", members)!.GetValue(enhanced)!;
-    var next = new LabyrinthEnhanceParameter(new() { [key] = -3 }, new());
+    var loadedNodes = (Dictionary<eParamType, long>)typeof(UnitCtrl).GetField("contentBuffParameter", members)!.GetValue(enhanced)!;
+    var next = new ContentEnhanceParameter(new() { [key] = -3 }, new());
     load.Invoke(enhanced, new object[] { next });
     load.Invoke(enhanced, new object[] { null! });
-    Check(loadedNodes[key] == (long)int.MinValue - 3, "node loads accumulate signed Int32 values in the Int64 bucket");
+    Check(loadedNodes[key] == nodeSum - 3, "node loads accumulate Int64 values");
+
+    var source = typeof(UnitCtrl).GetProperty("contentBuffParameterEnhanceType", members)!;
+    Check((UnitDefine.eParameterEnhanceType)source.GetValue(enhanced)! == labyrinth,
+        "null content leaves the last node enhancement type unchanged");
+    var relicOnly = new ContentEnhanceParameter(new() { [key] = 4 });
+    load.Invoke(enhanced, new object[] { relicOnly });
+    Check((int)(UnitDefine.eParameterEnhanceType)source.GetValue(enhanced)! == 0 &&
+        relicOnly.BuffParameterDictionary == null && loadedNodes[key] == nodeSum - 3,
+        "relic-only content sets type zero before skipping the absent node dictionary");
+    typeof(UnitCtrl).GetMethod("SetTeamEnhanceData", members)!.Invoke(enhanced, new object[] { relicOnly });
+    typeof(UnitCtrl).GetMethod("ApplyRelicPassiveSkill", members)!.Invoke(enhanced, new object[] { true, false });
+    Check(enhanced.PhysicalPenetrate == nodeSum + 1, "relic-only content still applies its passive");
 }
 typeof(UnitCtrl).GetProperty("StartMaxHP", members)!.SetValue(enhanced, 1001L);
 typeof(UnitCtrl).GetProperty("StartHpWithoutPassive", members)!.SetValue(enhanced, 255L);
@@ -687,7 +870,7 @@ RequestEnhancementCheck.Run();
         settings.exDivisionFixed = useEx;
         var scenario = $"{summonType} rank={rank} stars={stars} inherit={inherit} useEx={useEx}";
         var input = new PCRCaculator.UnitData(425801, 150, stars, rank);
-        var summonData = TempData.CreateSummonUnitParameter(input, inherit, false).UniqueData;
+        var summonData = TempData.CreateSummonUnitParameter(input, inherit, Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         bool hasEx = inherit && rank == 7;
         Check(summonData.ExSkill.Count == (hasEx ? 1 : 0), $"EX slots: {scenario}");
         if (hasEx)
@@ -719,7 +902,7 @@ RequestEnhancementCheck.Run();
     }
 
     manager.UnitRarityDic[425801].skillData.EXskill_ev = 0;
-    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, false)
+    Check(TempData.CreateSummonUnitParameter(new PCRCaculator.UnitData(425801, 150, 5, 7), true, Evolution.NORMAL, Evolution.NORMAL)
         .UniqueData.ExSkill.Count == 0, "no placeholder for a missing summon EX");
 
     var summonSkills = manager.UnitRarityDic[425801].skillData;
@@ -731,7 +914,8 @@ RequestEnhancementCheck.Run();
     {
         // An equipped item alone does not determine the owner's active skill.
         var input = new PCRCaculator.UnitData(425801, 150, 5, 7) { uniqueEqLv = evolved ? 0 : 1 };
-        var skills = TempData.CreateSummonUnitParameter(input, true, evolved).UniqueData;
+        var skills = TempData.CreateSummonUnitParameter(input, true,
+            evolved ? Evolution.EVOLUTION : Evolution.NORMAL, Evolution.NORMAL).UniqueData;
         Check(skills.MainSkill.Single().SkillId == (evolved ? 14 : 13) && skills.MainSkill[0].SkillLevel == 150,
             "summons keep only the selected first skill");
         var summon = new UnitCtrl { SummonType = SummonAction.eSummonType.SUMMON };
@@ -746,14 +930,27 @@ RequestEnhancementCheck.Run();
     summonSkills.skill_2 = 15;
     summonSkills.skill_2_ev = 16;
     var lowRank = new PCRCaculator.UnitData(425801, 150, 5, 3) { uniqueEq2Lv = 1 };
-    var selected = TempData.CreateSummonUnitParameter(lowRank, false, true).UniqueData.MainSkill;
+    var selected = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.EVOLUTION, Evolution.NORMAL).UniqueData.MainSkill;
     Check(selected.Select(skill => (skill.SkillId, skill.SkillLevel)).SequenceEqual(new[] { (14, 150), (15, 0) }),
         "substitute the first skill before filtering empty slots, keep the second base skill locked");
-    var second = TempData.CreateSummonUnitParameter(lowRank, false, false).UniqueData.MainSkill.Single();
+    var second = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single();
     Check(second.SkillId == 15 && second.SkillLevel == 0, "empty first slot does not move the second unlock rank");
 
+    summonSkills.skill_1_rev = 17;
+    summonSkills.skill_2_rev = 18;
+    var mixed = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.EVOLUTION);
+    Check(mixed.UniqueData.MainSkill.Select(s => (s.SkillId, s.SkillLevel)).SequenceEqual(new[] { (17, 150), (16, 0) }),
+        "summon inherits the owner's two evolution types independently before rank gating");
+    summonSkills.skill_1_rev = 0;
+    var revolved = TempData.CreateSummonUnitParameter(lowRank, false, Evolution.REVOLUTION, Evolution.REVOLUTION);
+    Check(revolved.UniqueData.MainSkill.Single().SkillId == 18,
+        "missing revolution falls back to the original slot, never its evolution");
+    summonSkills.skill_2_rev = 0;
+    Check(TempData.CreateSummonUnitParameter(lowRank, false, Evolution.NORMAL, Evolution.REVOLUTION)
+        .UniqueData.MainSkill.Single().SkillId == 15, "missing second revolution keeps its nonzero base skill");
+
     manager.databaseCache.unlockSkillRanks[202] = 3;
-    Check(TempData.CreateSummonUnitParameter(lowRank, true, false).UniqueData.MainSkill.Single().SkillLevel == 150,
+    Check(TempData.CreateSummonUnitParameter(lowRank, true, Evolution.NORMAL, Evolution.NORMAL).UniqueData.MainSkill.Single().SkillLevel == 150,
         "use the unlock rank of the original slot from the master table");
     manager.databaseCache.unlockSkillRanks[202] = 4;
 

@@ -73,6 +73,9 @@ namespace PCRCaculator
         public Battle.MasterResistVariationData resistVariationData;
             public Dictionary<int, EquipmentData> equipmentDic = new Dictionary<int, EquipmentData>();//装备类与装备id的对应字典
             public Dictionary<int, UnitRarityData> unitRarityDic = new Dictionary<int, UnitRarityData>();//角色基础数据与角色id的对应字典 
+            [JsonRequired] public Dictionary<int, chara_identity> charaIdentities = new Dictionary<int, chara_identity>();
+            [JsonRequired] public Dictionary<int, List<reference_chara_type_group>> charaTypeGroups = new Dictionary<int, List<reference_chara_type_group>>();
+            [JsonRequired] public Dictionary<int, int> originalUnitIds = new Dictionary<int, int>();
             public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic = new Dictionary<int, List<extra_effect_unit_group>>();//特别角色组(技能角色存在判断)
             public Dictionary<int, UnitStoryData> unitStoryDic = new Dictionary<int, UnitStoryData>();//角色羁绊奖励列表
             public Dictionary<int, List<int>> unitStoryEffectDic = new Dictionary<int, List<int>>();//角色的马甲列表
@@ -114,6 +117,8 @@ namespace PCRCaculator
             public Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts> enemyMPartsDic = new Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts>();
             public Dictionary<int, int> unitStoryLoveDic = new Dictionary<int, int>();
             public Dictionary<int, SkillData> skillDataDic = new Dictionary<int, SkillData>();//所有的技能列表
+            [JsonRequired]
+            public Dictionary<int, int> SpSkillBaseIds = new();
             public Elements.MasterUnitSkillDataRf masterUnitSkillDataRf;//未来可期
             public Dictionary<int, SkillAction> skillActionDic = new Dictionary<int, SkillAction>();//所有小技能列表
             public Dictionary<int, UnitAttackPattern> allUnitAttackPatternDic = new Dictionary<int, UnitAttackPattern>();//所有角色技能循环数据
@@ -791,6 +796,9 @@ namespace PCRCaculator
                                 databaseCache.unitRarityDic = dbTool.Dic1 ?? databaseCache.unitRarityDic;
                                 if (dbTool.UnlockSkillRanks.Count != 0)
                                     databaseCache.unlockSkillRanks = dbTool.UnlockSkillRanks;
+                                databaseCache.charaIdentities = dbTool.charaIdentities;
+                                databaseCache.charaTypeGroups = dbTool.charaTypeGroups;
+                                databaseCache.originalUnitIds = dbTool.originalUnitIds;
                                 databaseCache.extraEffectUnitGroupDic = dbTool.extraEffectUnitGroupDic ?? databaseCache.extraEffectUnitGroupDic;
                                 if (dbTool.Pair.Item1 != null) (databaseCache.unitStoryDic, databaseCache.unitStoryEffectDic, databaseCache.unitStoryLoveDic) = dbTool.Pair;
                                 databaseCache.skillDataDic = dbTool.Dic3 ?? databaseCache.skillDataDic;
@@ -867,6 +875,7 @@ namespace PCRCaculator
                                 databaseCache.skillNameAndDescribe_cn = dbTool3.Dic11 ?? databaseCache.skillNameAndDescribe_cn;
                                 databaseCache.skillActionDescribe_cn = dbTool3.Dic12 ?? databaseCache.skillActionDescribe_cn;
 
+                                databaseCache.SpSkillBaseIds = masterRef.SpSkillBaseIds;
                                 databaseCache.masterUnitSkillDataRf = masterRef.masterUnitSkillDataRf ?? databaseCache.masterUnitSkillDataRf;
                                 databaseCache.unitStoryEffectDic2 = (masterRef.Pair.Item2 ?? databaseCache.unitStoryEffectDic2);
                                 databaseCache.ereductionTable = masterRef.eReductions ?? databaseCache.ereductionTable;
@@ -1743,7 +1752,7 @@ namespace PCRCaculator
         }
         public List<extra_effect_unit_group> GetListWithGroupId(int groupId)
         {
-            return ExtraEffectUnitGroupDic.ContainsKey(groupId) ? ExtraEffectUnitGroupDic[groupId] : null;
+            return ExtraEffectUnitGroupDic.TryGetValue(groupId, out var group) ? group : new List<extra_effect_unit_group>();
         }
 #if UNITY_5_3_OR_NEWER
         public async Task SendPostRequestAsync2(Action onComplete)

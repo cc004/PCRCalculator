@@ -251,7 +251,6 @@ namespace Elements.Battle
         //private ISingletonNodeForInstanceEditing battleManagerNode;
         private bool isValid = true;
         //private StoryBattleData storyBattleDataPrefab;
-        public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
         public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
@@ -598,10 +597,7 @@ namespace Elements.Battle
                 yield return null;
             }
             checkBossBattle(currentEnemyUnitCtrlDictionary);
-            for (int i = 0; i < DJJKGCFKJNJ.Count; i++)
-            {
-                DJJKGCFKJNJ[i].WaveStartProcess(_first: false);
-            }
+            PrepareNextUnitWave();
             sortAndSetPositionOneWave(currentEnemyUnitCtrlDictionary);
             setupEnemyProcess();
             int j = 0;
@@ -1765,14 +1761,16 @@ namespace Elements.Battle
         internal Func<int, bool> IsEnhanceTargetUnit { get; set; }
 
         // CN starts a wave in UnitList order, with one team recalculation before the first member.
-        internal void PrepareNextUnitWave(UnitCtrl unit)
+        internal void PrepareNextUnitWave()
         {
-            if (UnitList[0] == unit)
+            RefreshTalentFormationBonus(MyGameCtrl.Instance.tempData.isGuildBattle);
+            calcAndApplyUnitPartyEnhanceParameter();
+            for (int i = 0; i < UnitList.Count; ++i)
             {
-                RefreshTalentFormationBonus(MyGameCtrl.Instance.tempData.isGuildBattle);
-                calcAndApplyUnitPartyEnhanceParameter();
+                var unit = UnitList[i];
+                unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
+                unit.WaveStartProcess(_first: false);
             }
-            unit.SetTalentFormationBonus(UnitTalentFormationBonusDictionary);
         }
 
         private void calcAndApplyUnitPartyEnhanceParameter()
@@ -2583,6 +2581,27 @@ namespace Elements.Battle
             set;
         }
 
+#if UNITY_5_3_OR_NEWER
+        private void showFollowUpDamage(UnitCtrl sourceUnit)
+        {
+            foreach (UnitCtrl target in BlackoutUnitTargetList)
+            {
+                if (target.IsPartsBoss)
+                {
+                    foreach (PartsData part in target.BossPartsListForBattle)
+                        if (part.UbFollowUpDamage.Count > 0)
+                            part.ShowFollowUpDamage(sourceUnit);
+                }
+                else
+                {
+                    BasePartsData part = target.GetFirstParts(true);
+                    if (part.UbFollowUpDamage.Count > 0)
+                        part.ShowFollowUpDamage(sourceUnit);
+                }
+            }
+        }
+#endif
+
         public void OnBlackOutEnd(UnitCtrl FNHGFDNICFG, bool ADJGECMDGDK = false)
         {
             if (FNHGFDNICFG == HBDACBKGHIK)
@@ -2596,6 +2615,9 @@ namespace Elements.Battle
             ChargeSkillTurn = eChargeSkillTurn.NONE;
             if (!skipping)
             {
+#if UNITY_5_3_OR_NEWER
+                showFollowUpDamage(FNHGFDNICFG);
+#endif
                 for (int i = 0; i < BlackOutUnitList.Count; ++i)
                     BlackOutUnitList[i].ShowLifeStealNum();
             }
@@ -6364,7 +6386,7 @@ namespace Elements.Battle
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
                     parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
-                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
+                        _summonData.Owner.MainSkill1EvolutionType, _summonData.Owner.MainSkill2EvolutionType);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 
@@ -6372,7 +6394,7 @@ namespace Elements.Battle
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
                     : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
                 var extra = new ExtraEnhanceParameterContainer(teamEnhance,
-                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                    !flag ? MyGameCtrl.Instance.tempData.ContentEnhanceParameter : null);
                 unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
                     summonType: _summonData.SummonType);

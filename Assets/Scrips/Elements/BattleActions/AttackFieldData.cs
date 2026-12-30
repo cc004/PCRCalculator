@@ -44,7 +44,7 @@ namespace Elements
                 if (TargetList[index].Owner.CurrentState != UnitCtrl.ActionState.DIE)
                 {
                     double receiveDamagePrecent = 1;
-                    double damageUpPrecent = 1;
+                    double damageUpPercent = 1d;
                     var realDamageType = DamageType;
                     if (IsWeakTypeDamage)
                     {
@@ -60,19 +60,20 @@ namespace Elements
                     {
                         case DamageData.eDamageType.ATK:
                             receiveDamagePrecent = TargetList[index].Owner.PhysicalReceiveDamagePercentOrMin / 100;
-                            damageUpPrecent = Source.PhysicalDamageUpPercentOrMin / 100; 
+                            damageUpPercent = Source.PhysicalDamageUpPercentOrMin;
                             break;
                         case DamageData.eDamageType.MGC:
                             receiveDamagePrecent = TargetList[index].Owner.MagicReceiveDamagePercentOrMin / 100;
-                            damageUpPrecent = Source.MagicDamageUpPercentOrMin / 100;
+                            damageUpPercent = Source.MagicDamageUpPercentOrMin;
                             break;
                     }
 
+                    double damageUpMultiplier = damageUpPercent / 100d;
                     DamageData damageData = DamageData.Rent();
                     try
                     {
                     damageData.Target = TargetList[index];
-                    damageData.Damage = BattleUtil.DoubleToLong(Value * receiveDamagePrecent * damageUpPrecent);
+                    damageData.Damage = BattleUtil.DoubleToLong(Value * receiveDamagePrecent * damageUpMultiplier);
                     damageData.DamageType = realDamageType;
                     damageData.Source = Source;
                     damageData.ActionType = eActionType.ATTACK_FIELD;

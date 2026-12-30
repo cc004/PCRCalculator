@@ -67,7 +67,7 @@ bool Dot(int frame, float chance, bool blocked = false)
         "DOT always consumes exactly one roll");
     return hit;
 }
-float pp = BattleUtil.CalcDodgeByLevelDiffUseParam(skill.Level, actor, victim, false);
+float pp = BattleUtil.CalcHitRateByLevelDiffUseParam(skill.Level, actor, victim, false);
 Check(pp == 2f && !Dot(237, pp) && Dot(238, pp), "forced DOT miss above 100% only on the selected frame");
 Check(!Dot(238, .046f) && Dot(238, MathF.BitIncrement(.046f)), "strict natural DOT comparison");
 var dotCritical = new Rule { sourceNum = rule.sourceNum, targetNum = rule.targetNum,
@@ -80,8 +80,26 @@ settings.randomSpecialDatas.Add(rule);
 Check(!Dot(237, pp), "an explicit miss overrides the natural roll");
 settings.randomSpecialDatas.Reverse();
 Check(!Dot(237, pp), "a later critical rule cannot erase a DOT miss");
-victim.Owner.AbnormalStateForceHitData[eActionType.SLIP_DAMAGE] = new() { 1 };
+var force = (AbnormalStateForceHitAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AbnormalStateForceHitAction));
+force.ActionDetail1 = (int)eActionType.SLIP_DAMAGE;
+void Grant(int count, int first, int second)
+{
+    force.ExecAction(actor, victim, 0, null, skill, 0f, null, new ValueDictionary
+    {
+        [eValueNumber.VALUE_1] = count, [eValueNumber.VALUE_4] = first, [eValueNumber.VALUE_5] = second,
+        [eValueNumber.VALUE_6] = -1, [eValueNumber.VALUE_7] = first
+    }, null);
+}
+Grant(3, 1, 2);
+Grant(2, 2, 1);
+Grant(1, 1, 3);
+Check(victim.Owner.AbnormalStateForceHitData.Count == 2 && victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 1)
+    && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, -1), "replace identical sets, ignore duplicate values and -1");
 Check(Dot(237, pp) && !Dot(237, pp, true), "state bypasses a miss but not the HP gate");
+Check(!victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 2) && !victim.Owner.IsForceHit(eActionType.SLIP_DAMAGE, 3),
+    "all matching grants consumed, including on the HP-gated attempt");
+Grant(0, 1, 2);
+Check(Dot(237, pp) && Dot(237, pp), "non-positive count remains usable");
 victim.Owner.AbnormalStateForceHitData.Clear();
 dotCritical.resuleType = Rule.ResultType.FORCE_CRI;
 rule.resuleType = Rule.ResultType.FORCE_ACC;
@@ -123,6 +141,8 @@ AttackAction NewCast()
     action.ActionType = eActionType.ATTACK;
     action.CriticalDataDictionary = new();
     action.TotalDamageDictionary = new();
+    var totals = typeof(AttackAction).GetProperty(nameof(AttackAction.TotalDamageDictionaryForFollowUpDamage))!;
+    totals.SetValue(action, Activator.CreateInstance(totals.PropertyType));
     return action;
 }
 
@@ -288,14 +308,23 @@ settings.randomSpecialDatas = new() { null, untimed, rule };
 Check(NeedsClock(400), "skip empty rules without losing a later override");
 settings.randomSpecialDatas = new() { rule };
 
+var followUp = new FollowUpDamageData { FollowUpDamageRate = .5, FollowUpDamageLimit = 0 };
+Check(followUp.CalcFollowUpDamage(4_294_967_299L) == 2_147_483_649.5, "follow-up keeps the 64-bit total");
+followUp.FollowUpDamageLimit = 30.5;
+Check(followUp.CalcFollowUpDamage(100) == 30.5 && followUp.CalcFollowUpDamage(0) == 0, "follow-up cap before rounding");
+followUp.FollowUpDamageLimit = -1;
+Check(followUp.CalcFollowUpDamage(65) == 32.5, "negative follow-up cap is disabled");
+
 var reset = NewCast();
 reset.ExecedMultiBossList = new();
 reset.AllSealDamageCutExecValueDic = new();
 reset.ReadyAction(actor, null, skill);
 Hit(reset, victim, 0, 400);
 var firstRolls = reset.CriticalDataDictionary[victim];
+reset.TotalDamageDictionaryForFollowUpDamage[victim] = 999;
 reset.ReadyAction(actor, null, skill);
 Check(reset.CriticalDataDictionary.Count == 0 && reset.TotalDamageDictionary.Count == 0, "reset clears both roll stores");
+Check(reset.TotalDamageDictionaryForFollowUpDamage.Count == 0, "reset clears follow-up totals");
 Hit(reset, victim, 0, 440);
 Check(!ReferenceEquals(firstRolls, reset.CriticalDataDictionary[victim]), "new cast has its own rolls");
 
@@ -522,6 +551,19 @@ void CheckStatusApplication()
     unit.IsBoss = true;
 
     unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.UB_SILENCE, new());
+    var charm = (CharmAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(CharmAction));
+    charm.Value = new ValueDictionary { [eValueNumber.VALUE_5] = 1d, [eValueNumber.VALUE_6] = 0d };
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "guaranteed charm hit does not bypass protection");
+    charm.Value[eValueNumber.VALUE_5] = 0d;
+    charm.Value[eValueNumber.VALUE_6] = Math.BitDecrement(1d);
+    charm.ExecActionOnStart(null, unit, null);
+    Check(charm.IgnoreProtect && charm.IsIgnoreDebuffImmune(), "charm snapshots ignore-protect from VALUE_6");
+    charm.Value[eValueNumber.VALUE_6] = 1d + 1e-8;
+    Check(charm.IgnoreProtect && !charm.IsIgnoreDebuffImmune(), "ignore-protect is captured at start");
+    charm.ExecActionOnStart(null, unit, null);
+    Check(!charm.IgnoreProtect, "next charm refreshes its double precision flag");
+
     var silence = (SilenceAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SilenceAction));
     silence.Initialize();
     silence.ActionEffectList = new();
@@ -531,6 +573,8 @@ void CheckStatusApplication()
     silence.AppendTargetNum(unit, 0);
     var values = new ValueDictionary { [eValueNumber.VALUE_1] = 2d, [eValueNumber.VALUE_3] = 0d };
     draws = BattleManager.randomCounter;
+    values[eValueNumber.VALUE_6] = 0d;
+    silence.Value = values;
     silence.ExecAction(unit, part, 0, null, new Skill { SkillId = 1115013, Level = 1 }, 0f, null, values);
     Check(unit.IsAbnormalState(UnitCtrl.eAbnormalState.UB_SILENCE) && BattleManager.randomCounter == draws + 1,
         "guaranteed UB silence still consumes its roll");
@@ -561,7 +605,7 @@ void CheckStatusApplication()
     typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(unit, 100L);
     typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)99L);
     values[eValueNumber.VALUE_6] = 99d;
-    unit.AbnormalStateForceHitData[eActionType.CHANGE_SPEED] = new() { speed.ActionDetail1 };
+    unit.AbnormalStateForceHitData.Add(new ForceHitData(eActionType.CHANGE_SPEED, new() { speed.ActionDetail1 }, 0));
     draws = BattleManager.randomCounter;
     message = null;
     speed.ExecAction(actor, part, 0, null, skill, 0f, null, values, text => message = text);

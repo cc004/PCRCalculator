@@ -155,11 +155,11 @@ internal static class ProtectionCheck
         typeof(UnitActionController).GetField("staticBattleManager", Hidden)!.SetValue(controller, battle);
         var skill = new Skill { ActionParameters = new() };
 
-        RecordingHit Hit()
+        RecordingHit Hit(eActionType type = eActionType.ATTACK)
         {
             var hit = new RecordingHit
             {
-                ActionType = eActionType.ATTACK, TargetAssignment = eTargetAssignment.OTHER_SIDE,
+                ActionType = type, TargetAssignment = eTargetAssignment.OTHER_SIDE,
                 ActionChildrenIndexes = new(), Value = new()
             };
             hit.Initialize();
@@ -182,6 +182,8 @@ internal static class ProtectionCheck
             };
         }
 
+        Check(Hit(eActionType.FORCE_CHANGE_SPEED).Recipient == original && protection.Counter == 2,
+            "forced speed change stays on the target and consumes no protection");
         var first = Hit();
         Check(first.Recipient == protector.DummyPartsData && skill.ProtectParts[original] == first.Recipient,
             "first hit and skill cache use the protector");

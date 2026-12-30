@@ -31,7 +31,7 @@ namespace Elements
 		private IEnumerator updateResistId(BasePartsData _target, int _resistSetCount)
 		{
 			float passedTime = 0f;
-			double effectTime = base.Value[eValueNumber.VALUE_1];
+			float effectTime = (float)base.Value[eValueNumber.VALUE_1];
 			do
 			{
 				yield return null;
@@ -41,7 +41,7 @@ namespace Elements
 					yield break;
 				}
 			}
-			while (!BattleUtil.LessThanOrApproximately(effectTime, passedTime));
+			while (!BattleUtil.LessThanOrApproximately(effectTime, passedTime) && !_target.Owner.IdleOnly);
 			setResistId(_target, getBattleStartResistId(_target));
 		}
 
