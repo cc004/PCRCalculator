@@ -2800,7 +2800,10 @@ this.updateCurColor();
             }
             else if (MainManager.Instance.unitDataDic.ContainsKey(UnitId))/* if (UnitId <= 200000 || UnitId >= 400000) */
             {
-                baseData = MainManager.Instance.UnitRarityDic[UnitId].GetBaseData(unitData_my);//,MyGameCtrl.Instance.tempData.isGuildBattle);
+                // Story raid rebuilds the base panel only. Damaged-energy stats still use the original unit level.
+                var effect = !_isOther && summonType == SummonAction.eSummonType.NONE
+                    ? MyGameCtrl.Instance.tempData.GetSreEffect(UnitId) : null;
+                baseData = MainManager.Instance.UnitRarityDic[UnitId].GetBattleBaseData(unitData_my, effect?.bonus_1 ?? 0);
                 baseDataForEnergyCalc = MainManager.Instance.UnitRarityDic[UnitId].GetBaseDataForEnergyCalc(unitData_my);
             }
             else
@@ -2996,12 +2999,7 @@ this.updateCurColor();
             //this.BodyWidth = 62.5f / this.transform.lossyScale.x + this.BossBodyWidthOffset;
             //if (this.IsOther && this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.GET_POINT)
             //    this.EnemyPoint = this.battleManager.GetEnemyPoint(this.UnitId);
-            /*if (this.IsBoss && this.battleManager.IsSpecialBattle)
-            {
-                int triggerHp = this.battleManager.GetTriggerHp();
-                if (triggerHp != 0)
-                    this.SpecialBattlePurposeHp = (long)triggerHp * this.MaxHp / 100L;
-            }*/
+            InitializeSpecialBattlePurposeHp();
             for (int index = 0; index < SortFrontDiappearAttachmentChangeDataList.Count; ++index)
             {
                 AttachmentChangeData data = SortFrontDiappearAttachmentChangeDataList[index];
@@ -11229,8 +11227,7 @@ this.updateCurColor();
             {
                 OnHpChangeForDamagedHP(_byAttack, num6, _critical);
             }
-            // if (this.battleManager.IsSpecialBattle && this.IsBoss && (this.SpecialBattlePurposeHp != 0 && (long)this.Hp < (long)this.SpecialBattlePurposeHp))
-            //    this.battleManager.SpecialBattleModeChangeOnHpChange();
+            CheckSpecialBattleModeChange();
             if (!HasUnDeadTime)
             {
                 if (!_noMotion)
@@ -12530,6 +12527,21 @@ this.updateCurColor();
         public int EnemyPoint { get; private set; }
 
         public long SpecialBattlePurposeHp { get; set; }
+
+        private void InitializeSpecialBattlePurposeHp()
+        {
+            SpecialBattlePurposeHp = 0;
+            if (!IsBoss || !battleManager.IsSpecialBattle) return;
+            int percent = battleManager.GetTriggerHpPercent();
+            if (percent != 0)
+                SpecialBattlePurposeHp = BattleUtil.DoubleToLong((double)unchecked(MaxHp * (long)percent) / 100.0);
+        }
+
+        private void CheckSpecialBattleModeChange()
+        {
+            if (battleManager.IsSpecialBattle && IsBoss && SpecialBattlePurposeHp != 0 && (long)Hp < SpecialBattlePurposeHp)
+                battleManager.SpecialBattleModeChangeOnHpChange();
+        }
 
         public int PositionOrder { get; set; }
 

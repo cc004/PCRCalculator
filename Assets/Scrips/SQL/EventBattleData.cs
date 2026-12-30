@@ -51,6 +51,37 @@ namespace PCRCaculator.SQL
     public class miroku_special_battle : hatsune_special_battle
     {
         public int sre_boss_id { get; set; }
+        public double action_start_second { get; set; }
+        public int trigger_hp { get; set; }
+    }
+
+    public class sre_effective_unit
+    {
+        public int sre_boss_id { get; set; }
+        public int unit_id { get; set; }
+        public int effect_id { get; set; }
+        public int support_effect_id { get; set; }
+    }
+
+    public class sre_effect
+    {
+        public int effect_id { get; set; }
+        public int bonus_1 { get; set; }
+        public int bonus_2 { get; set; }
+        public int bonus_3 { get; set; }
+        public int bonus_4 { get; set; }
+        public int bonus_5 { get; set; }
+
+        public void ApplySkillBonuses(Elements.UnitData unit)
+        {
+            static void Add(SkillLevelInfo skill, int value) =>
+                skill.SetSkillLevel(unchecked(skill.SkillLevel + value));
+
+            Add(unit.UnionBurst[0], bonus_2);
+            if (unit.MainSkill.Count > 0) Add(unit.MainSkill[0], bonus_3);
+            if (unit.MainSkill.Count > 1) Add(unit.MainSkill[1], bonus_4);
+            if (unit.ExSkill.Count > 0) Add(unit.ExSkill[0], bonus_5);
+        }
     }
 
     public class sre_battle_bonus_effect
@@ -78,6 +109,7 @@ namespace PCRCaculator.SQL
         public extra_effect_data ExtraEffect;
         public invasion_difficulty_enemy InvasionDifficulty;
         public miroku_special_battle Miroku;
+        public Dictionary<int, sre_effective_unit> EffectiveUnits;
         public int[] BurstEnemyIds;
         public Dictionary<int, sre_battle_bonus_effect> BurstEffects;
 
@@ -117,6 +149,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, EnemyData> Enemies = new();
         public Dictionary<int, EventBattleStage> Stages = new();
         public Dictionary<int, int> MissingUnits = new();
+        public Dictionary<int, sre_effect> SreEffects = new();
 
         public string MissingUnitMessage(int enemyId) => MissingUnits.TryGetValue(enemyId, out int unitId)
             ? $"活动敌人 {enemyId} 缺少单位 {unitId} 的基础数据、技能或行动循环。" : null;
@@ -146,6 +179,8 @@ namespace PCRCaculator.SQL
         {
             var bosses = GetOptionalDatasDic<sre_boss_data>(row => row.sre_boss_id);
             var quests = GetOptionalDatasDic<sre_quest_difficulty_data>(row => row.wave_group_id);
+            data.SreEffects = GetOptionalDatasDic<sre_effect>(row => row.effect_id);
+            var units = GetOptionalDatas<sre_effective_unit>().ToLookup(row => row.sre_boss_id);
             var effects = GetOptionalDatas<sre_battle_bonus_effect>().ToLookup(row => row.enemy_id);
             var main = GetOptionalDatasDic<miroku_boss_data>(row => row.sre_boss_id);
             var modes = GetOptionalDatasDic<miroku_special_battle>(row => row.wave_group_id);
@@ -156,6 +191,7 @@ namespace PCRCaculator.SQL
                 {
                     var stage = CreateStage(eBattleCategory.LEGION_BATTLE_SUB, eSystemId.STORY_RAID_EVENT,
                         wave.wave_group_id, boss.limit_time);
+                    stage.EffectiveUnits = units[quest.sre_boss_id].ToDictionary(row => row.unit_id);
                     // Only bonus actors are implicit. A second real boss remains a user selection.
                     stage.BurstEnemyIds = new[] { wave.enemy_id_2, wave.enemy_id_3, wave.enemy_id_4, wave.enemy_id_5 }
                         .Where(id => id != 0 && effects.Contains(id)).Distinct().ToArray();

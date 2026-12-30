@@ -136,6 +136,7 @@ namespace PCRCaculator.Guild
         private readonly List<int[]> labyrinthWaveGroupOptionIcons = new();
         private int[] eventEffectIds = Array.Empty<int>();
         private int[] eventEndIds = Array.Empty<int>();
+        private int eventSupportUnitId;
         private int specialInputValue;
         public Image backgroundImage;
         public GameObject setImageButton;
@@ -1472,7 +1473,7 @@ namespace PCRCaculator.Guild
         {
             if (!toggles_ChooseType[0].isOn)
             {
-                // Boss IDs | active burst effects | burst-end effects
+                // Boss IDs | active burst effects | burst-end effects | support unit ID
                 var fields = specialInput.text.Split('|');
                 int[] ReadIds(int index) => index >= fields.Length || string.IsNullOrWhiteSpace(fields[index])
                     ? Array.Empty<int>() : fields[index].Split(',').Select(int.Parse).ToArray();
@@ -1482,6 +1483,7 @@ namespace PCRCaculator.Guild
                     bossid = ReadIds(0);
                     eventEffectIds = ReadIds(1);
                     eventEndIds = ReadIds(2);
+                    eventSupportUnitId = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? int.Parse(fields[3]) : 0;
                 }
                 catch (Exception error) when (error is FormatException || error is OverflowException)
                 {
@@ -1579,6 +1581,7 @@ namespace PCRCaculator.Guild
                     group.sreBurstDown = eventEffectIds.Select(id =>
                         new StoryRaidEventBurstDownParameter { BattleBonusId = id }).ToArray();
                     group.sreBurstEnd = eventEndIds.ToArray();
+                    group.sreSupportUnitId = eventSupportUnitId;
                 }
             }
             group.isSpecialBoss = false;//!isGuildBoss;
@@ -3964,6 +3967,7 @@ namespace PCRCaculator.Guild
         public int labyrinthDifficulty;
         public StoryRaidEventBurstDownParameter[] sreBurstDown;
         public int[] sreBurstEnd;
+        public int sreSupportUnitId;
         public int invasionPartyIndex;
         public int labyrinthFloor;
         public int labyrinthBossType;

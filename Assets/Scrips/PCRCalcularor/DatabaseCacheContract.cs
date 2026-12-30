@@ -29,7 +29,8 @@ namespace PCRCaculator
         // v23 did not cache labyrinth skill action replacements.
         // v24 cached only ABSORBER waves and lost the other special battle purposes.
         // Earlier caches do not carry event battle stages and region-specific enemy parameters.
-        public const int CurrentSchemaVersion = 27;
+        // v27 lacks the story raid character effects and Miroku phase rules.
+        public const int CurrentSchemaVersion = 29;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

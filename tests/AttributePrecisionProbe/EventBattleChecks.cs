@@ -101,10 +101,100 @@ static class EventBattleChecks
             Check(bonus.Count == 2 && bonus[0].Id == 90 && bonus[1].Id == 91 &&
                 bonus[0].SkillIdAndBonusIdList.SequenceEqual(new[] { (123, 5), (123, 6) }) &&
                 bonus[1].SkillIdAndBonusIdList.Single() == (456, 7), "group by actor and deduplicate ordered pairs");
+            CheckStoryRaidUnits(raid, main);
             CheckStartTiming(battle, raid);
+            CheckMiroku();
         }
         finally { MainManager.Instance = saved; }
 
+    }
+
+    private static void CheckStoryRaidUnits(TempData raid, MainManager main)
+    {
+        const int id = 101001;
+        var effects = main.databaseCache.EventBattles.SreEffects;
+        effects[100] = new() { bonus_1 = 30, bonus_2 = 31, bonus_3 = 32, bonus_4 = 33, bonus_5 = 34 };
+        effects[200] = new() { bonus_1 = 15, bonus_2 = 15, bonus_3 = 15, bonus_4 = 15, bonus_5 = 15 };
+        raid.EventStage.EffectiveUnits = new() { [id] = new() { effect_id = 100, support_effect_id = 200 } };
+        var stats = main.UnitRarityDic[id] = new UnitRarityData
+        {
+            unitId = id, skillData = new(), detailData = new(), rankData = new()
+        };
+        var original = new PCRCaculator.UnitData
+        {
+            unitId = id, rarity = 1, rank = 7, level = 100, skillLevel = new[] { 91, 92, 93, 94 },
+            connectRank = 3, connectRankLimit = 7
+        };
+        var party = new TempData { EventStage = raid.EventStage, isGuildBattle = true, guildEnemy = new(), playerList = new() { original } };
+        party.CreateAllUnitParameters();
+        var unit = party.PlayerParameters.Single().UniqueData;
+        Check(unit.UnitLevel == 100 && unit.ConnectRank == 3 && unit.ConnectRankLimit == 7 &&
+              unit.UnionBurst[0].SkillLevel == 122 && unit.MainSkill[0].SkillLevel == 124 &&
+              unit.MainSkill[1].SkillLevel == 126 && unit.ExSkill[0].SkillLevel == 128 &&
+              unit.UnionBurst[1].SkillLevel == 0, "individual story raid skill bonuses");
+        var req = new BattleSimulationRequest { SreSupportUnitId = id };
+        party.SreSupportUnitId = req.DeepClone().SreSupportUnitId;
+        party.CreateAllUnitParameters();
+        Check(party.PlayerParameters.Single().UniqueData.UnionBurst[0].SkillLevel == 106 &&
+              original.level == 100 && original.skillLevel[0] == 91, "support uses its own bonus without stacking");
+        party.EventStage = new EventBattleStage();
+        party.CreateAllUnitParameters();
+        Check(party.PlayerParameters.Single().UniqueData.UnionBurst[0].SkillLevel == 91, "another boss has no bonus");
+
+        main.UnitStoryEffectDic[id] = new();
+        stats.rankData.rankEquipments.Add(new int[6]);
+        stats.raritydatas.Add(new double[17]);
+        var growth = new double[17];
+        growth[(int)eParamType.HP - 1] = 2.25;
+        stats.ratitydatas_rate.Add(growth);
+        original.rank = 1;
+        original.equipLevel = Enumerable.Repeat(-1, 6).ToArray();
+        long Panel(int bonus) => ((BaseData)typeof(UnitRarityData).GetMethod("GetBattleBaseData",
+            BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(stats, new object[] { original, bonus, false, false })!).RealHp;
+        // Rank 1 also contributes one step of HP growth before rounding.
+        Check(Panel(effects[100].bonus_1) == 295 && Panel(effects[200].bonus_1) == 261 &&
+            Panel(0) == 227 && stats.GetBaseDataForEnergyCalc(original).RealHp == 227,
+            "only the base panel uses the raised level");
+    }
+
+    private static void CheckMiroku()
+    {
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        var battle = new BattleManager { skipping = true, UnitList = new(), EnemyList = new() };
+        battle.battleTimeScale = new BattleSpeedManager(battle);
+        var boss = new UnitCtrl { IsBoss = true };
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(boss, battle);
+        battle.EnemyList.Add(boss);
+        void Setup(int percent, long hp)
+        {
+            var mode = new miroku_special_battle { trigger_hp = percent, action_start_second = 5d, purpose_type = 1 };
+            var data = new TempData { EventStage = new EventBattleStage { Miroku = mode } };
+            typeof(BattleManager).GetMethod("InitializeAbsorber", hidden)!.Invoke(battle, new object[] { data });
+            typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(boss, hp);
+            typeof(UnitCtrl).GetMethod("InitializeSpecialBattlePurposeHp", hidden)!.Invoke(boss, null);
+        }
+        void Hit(long hp)
+        {
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(boss, (LongWithEx)hp);
+            typeof(UnitCtrl).GetMethod("CheckSpecialBattleModeChange", hidden)!.Invoke(boss, null);
+        }
+
+        Setup(83, 40_000_000);
+        Check(battle.IsSpecialBattle && (float)typeof(BattleManager).GetMethod("GetActionStartTime", hidden)!
+            .Invoke(battle, null)! == 5f && boss.SpecialBattlePurposeHp == 33_200_000, "phase one timing and threshold");
+        Setup(66, 4_000_000_001);
+        Check(boss.SpecialBattlePurposeHp == BattleUtil.DoubleToLong((double)(4_000_000_001L * 66) / 100.0),
+            "phase two widens before multiplying");
+        Setup(0, 40_000_000);
+        Hit(1);
+        Check(boss.SpecialBattlePurposeHp == 0 && !battle.battleFinished, "phase three disables the threshold");
+        Setup(66, 40_000_000);
+        Hit(26_400_000);
+        Check(!battle.battleFinished, "equality cannot end phase two");
+        Hit(26_399_999);
+        Check(battle.battleFinished && battle.battleResult == eBattleResult.WIN && boss.IdleOnly &&
+            battle.GameState == eBattleGameState.NEXT_WAVE_PROCESS && (long)boss.Hp == 26_399_999,
+            "first hit below threshold ends the selected phase without clamping HP");
     }
 
     private static void CheckStartTiming(BattleManager battle, TempData raid)
