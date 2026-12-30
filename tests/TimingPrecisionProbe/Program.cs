@@ -520,6 +520,8 @@ finally
 
 Check(typeof(BattleManager).GetProperty("ChangeSpeedOverwriteFieldCounter")!.GetSetMethod(true)!.IsPrivate, "private field counter setter");
 
+DamageResumeCheck.Run();
+
 var beforeEnvironment = BattleManager.Instance;
 try
 {

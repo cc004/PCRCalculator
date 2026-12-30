@@ -14218,7 +14218,8 @@ this.updateCurColor();
                 return;
             BattleSpineController currentSpineCtrl = GetCurrentSpineCtrl();
             TrackEntry current1 = currentSpineCtrl.state.GetCurrent(0);
-            if (!isIdleDamage)
+            bool wasIdleDamage = isIdleDamage;
+            if (!wasIdleDamage)
             {
                 if (current1 != null)
                     resumeTime = current1.AnimationTime;
@@ -14260,8 +14261,13 @@ this.updateCurColor();
                             return;
                         }
                     }
-                    if (_pauseStopState)
+                    else if (_pauseStopState)
+                    {
+                        // A repeated pose starts no recovery coroutine. Keep any earlier snapshot.
+                        if (!wasIdleDamage && currentSpineCtrl.AnimationName == str)
+                            isIdleDamage = false;
                         return;
+                    }
                 }
                 else
                 {
