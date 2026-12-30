@@ -77,7 +77,14 @@ static class AutoRevivalCheck
             walking.CurrentState = UnitCtrl.ActionState.WALK;
             var walkId = typeof(UnitCtrl).GetProperty("walkCoroutineId", Hidden)!;
             int initial = (int)walkId.GetValue(walking)!;
+            var catchUp = typeof(UnitCtrl).GetProperty("isRunForCatchUp", Hidden)!;
+            catchUp.SetValue(walking, true);
+            walking.IsAutoRevivalSkillExecuting = true;
+            var walk = (IEnumerator)typeof(UnitCtrl).GetMethod("updateWalk", Hidden)!.Invoke(walking, new object[] { initial })!;
+            Expect(!walk.MoveNext() && (bool)catchUp.GetValue(walking)!, "walk exit leaves catch-up cleanup to the explicit stop");
+            walking.IsAutoRevivalSkillExecuting = false;
             walking.StopWalkForAutoRevival();
+            Expect(!(bool)catchUp.GetValue(walking)!, "explicit stop clears catch-up");
             Expect(walking.CurrentState == UnitCtrl.ActionState.IDLE && (int)walkId.GetValue(walking)! == initial + 1,
                 "revival invalidates the walk coroutine");
             var timed = Create(walking);

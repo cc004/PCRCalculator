@@ -13848,10 +13848,7 @@ this.updateCurColor();
             while (coroutineId == unitCtrl.walkCoroutineId)
             {
                 if (unitCtrl.IsAutoRevivalSkillExecuting)
-                {
-                    unitCtrl.isRunForCatchUp = false;
                     yield break;
-                }
                 switch (unitCtrl.CurrentState)
                 {
                     case ActionState.UNION_BURST:
