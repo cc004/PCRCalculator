@@ -48,7 +48,7 @@ static void Check(bool ok, string label)
     flags[(int)UnitCtrl.eAbnormalState.SILENCE] = true;
     flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
     Check(target.GetDebuffDamageUpValue() == 1.06d, "silence, UB silence and taunt count separately");
-    Check(target.GetNegativeEffectCount() == 1, "leave the GiveValue action's count unchanged");
+    Check(target.GetNegativeEffectCount() == 3, "GiveValue and damage use the same negative effect count");
     effect.DebuffDamageUpLimitValue = 1.05d;
     Check(target.GetDebuffDamageUpValue() == 1.05d, "apply the cap after counting all effects");
 
