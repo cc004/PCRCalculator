@@ -659,21 +659,59 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
         };
         typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(effects, battle);
         var create = typeof(UnitActionController).GetMethod("createNormalEffectPrefab2", hidden)!;
-        void Fire(GameObject prefab)
+        void Fire(GameObject prefab, ActionParameter aim = null)
         {
             var effect = new NormalSkillEffect
             {
                 EffectBehavior = eEffectBehavior.FIREARM, EffectTarget = eEffectTarget.OWNER,
                 TargetBone = eTargetBone.BOTTOM, FireArmEndTargetBone = eTargetBone.BOTTOM,
-                Prefab = prefab, PrefabLeft = prefab
+                Prefab = prefab, PrefabLeft = prefab, TargetAction = aim,
+                FireArmEndTarget = aim == null ? eEffectTarget.ALL_TARGET : eEffectTarget.TARGET_CENTER_FOR_FIREARM
             };
             create.Invoke(effects, new object[] { effect, new Skill(), target, target, true, 0f, false, 0, false });
+        }
+
+        var first = new Target { Owner = victim, Position = new Vector3(2, 0, 0) };
+        var second = new Target { Owner = victim, Position = new Vector3(10, 0, 0) };
+        var aim = new ActionParameter { TargetList = new() { first, second } };
+        var group = new GameObject("center");
+        group.AddComponent<FirearmCtrl>().SetDatas(new FirearmCtrlData
+            { MoveType = Move.HORIZONTAL, MoveRate = 60f, HitDelay = 0f });
+        foreach (int limit in new[] { 1, 0, 2, -1, 3 })
+        {
+            first.Reads = second.Reads = 0;
+            aim.TargetNum = limit;
+            Fire(group, aim);
+            var fire = (FirearmCtrl2)pending.Single();
+            float endX = limit == 1 || limit == -1 ? 2f : 6f;
+            Check(fire.TargetPos.x == endX && fire.IsAbsolute, "center uses the signed target limit");
+            Check(first.Reads == 2 && second.Reads == (endX == 2f ? 0 : 2),
+                "read each included part separately for the maximum and minimum");
+            Check(aim.TargetList.Count == 2 && aim.TargetList[0] == first && aim.TargetList[1] == second,
+                "computing the center preserves the shared list");
+            int landed = 0;
+            fire.OnHitAction = _ =>
+            {
+                ++landed;
+                Check(pending.Count == 0, "center releases the target before the callback");
+            };
+            for (int i = 0; i < endX + 1; ++i) Tick(fire);
+            Check(landed == 0 && pending.Count == 1, "center waits through the crossing tick");
+            Tick(fire);
+            Check(landed == 1 && pending.Count == 0, "center hits one tick after crossing");
+            Tick(fire);
+            Check(!fire.IsPlaying && landed == 1, "ordinary shot stops after one callback");
         }
 
         var visual = new GameObject("summon");
         visual.AddComponent<SpineFireArm>().SetDatas(new FirearmCtrlData());
         Fire(visual);
         Check(pending.Count == 0, "SpineFireArm plays its own animation without reserving the target");
+
+        var prepareSpine = typeof(PCRCaculator.ABExTool).GetMethod("GetSpineBundleNames",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
+        var names = (IEnumerable<string>)prepareSpine.Invoke(null, new object[] { 103301 })!;
+        Check(names.Contains("spine_skilleffect_1033001_01.unity3d"), "prepare the attack track before the cow lands");
 
         target.Position = new Vector3(0f, 1.75f, 0f);
         foreach (bool left in new[] { false, true })
@@ -688,7 +726,12 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
             Check(fire.position.x == (left ? edge : -edge) && fire.position.y == target.GetPosition().y,
                 "cow starts at the prefab's edge at target height");
             int landed = 0;
-            fire.OnHitAction = _ => ++landed;
+            fire.OnHitAction = shot =>
+            {
+                Check(pending.Count == 0 && shot.IsPlaying, "release before the cow hit callback");
+                shot.OnHitAction = _ => throw new InvalidOperationException("a returning cow cannot hit twice");
+                ++landed;
+            };
             for (int i = 0; i < 80; ++i) Tick(fire);
             Check(landed == 0 && pending.Count == 1, "cow must cross the stage before contact");
             for (int i = 0; i < 40; ++i) Tick(fire);
@@ -698,6 +741,25 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
             Check(!fire.IsPlaying && landed == 1 && (left ? fire.position.x > edge : fire.position.x < -edge),
                 "returning cow crosses its launch edge without another hit");
         }
+
+        // Crossing sets a pending hit. A death turn on the next tick must not cancel its cleanup.
+        var contact = new GameObject("cow");
+        var onContact = contact.AddComponent<SpineCowFireArm>();
+        onContact.SetDatas(new FirearmCtrlData
+            { MoveType = Move.HORIZONTAL, MoveRate = 2.5f, HitDelay = 0f, ColliderBoxSize = new float[3] });
+        Fire(contact);
+        var crossing = (FirearmCtrl2)pending.Single();
+        int contacts = 0;
+        crossing.OnHitAction = _ => ++contacts;
+        for (int i = 0; i < 120 && crossing.position.x < -1f; ++i) Tick(crossing);
+        Check(contacts == 0 && crossing.position.x > -1f, "contact detected before the callback");
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(victim, battle);
+        victim.IsDead = true;
+        Tick(crossing);
+        Check(contacts == 1 && crossing.OnHitAction == null && pending.Count == 0, "death and pending contact");
+        for (int i = 0; i < 150; ++i) Tick(crossing);
+        Check(!crossing.IsPlaying && contacts == 1, "a pending hit consumes the return callback once");
+        victim.IsDead = false;
 
         var delayedTurn = new FirearmCtrl2("turn") { data = new FirearmCtrlData { MoveRate = 2.5f } };
         var attack = (System.Collections.IEnumerator)typeof(FirearmCtrl2).GetMethod("updateAttack", hidden)!
@@ -1141,13 +1203,49 @@ finally
     BattleManager.Instance = savedBattle;
 }
 
+// Optional integration check with an unmodified spine_skilleffect_1033001_01 bundle.
+if (Environment.GetEnvironmentVariable("PCRCALC_COW_EFFECT_BUNDLE") is { Length: > 0 } bundlePath)
+{
+    const string bundleName = "spine_skilleffect_1033001_01.unity3d";
+    var previousSpine = PCRCaculator.SpineCreator.Instance;
+    var oldMain = PCRCaculator.MainManager.Instance;
+    // The headless probe only needs text assets. Do not fetch the rendering dependency.
+    bool skipShader = PCRCaculator.ABExTool.AssetBundleDic.TryAdd("shader_common.unity3d", null);
+    try
+    {
+        PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        PCRCaculator.SpineCreator.Instance = new PCRCaculator.SpineCreator();
+        var bundle = (AssetBundle)typeof(AssetBundle).GetMethod("LoadFromMemory", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, new object[] { File.ReadAllBytes(bundlePath) })!;
+        Check(bundle != null, "load the cow effect bundle");
+        PCRCaculator.ABExTool.AssetBundleDic.Add(bundleName, bundle);
+        var cow = new GameObject().AddComponent<SpineCowFireArm>();
+        typeof(SpineCowFireArm).GetField("skillId", hidden)!.SetValue(cow, 1033001);
+        typeof(SpineCowFireArm).GetField("index", hidden)!.SetValue(cow, 1);
+        float duration = (float)typeof(SpineCowFireArm).GetMethod("GetAttackDuration", hidden)!.Invoke(cow, null)!;
+        Check(duration == 2f / 3f, "load the attack track from the skill atlas, without the bundle index");
+    }
+    finally
+    {
+        if (skipShader) PCRCaculator.ABExTool.AssetBundleDic.Remove("shader_common.unity3d");
+        PCRCaculator.ABExTool.AssetBundleDic.Remove(bundleName);
+        PCRCaculator.SpineCreator.Instance = previousSpine;
+        PCRCaculator.MainManager.Instance = oldMain;
+    }
+}
+
 Console.WriteLine("PASS TimingPrecisionProbe");
 
 sealed class Target : BasePartsData
 {
     public override Vector3 GetBottomTransformPosition() => Vector3.zero;
     public Vector3 Position;
-    public override Vector3 GetPosition() => Position;
+    public int Reads;
+    public override Vector3 GetPosition()
+    {
+        ++Reads;
+        return Position;
+    }
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);
 }

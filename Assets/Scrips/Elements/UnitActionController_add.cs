@@ -1058,13 +1058,15 @@ namespace Elements
                             Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm hit target and stopping {name}@{GetHashCode():x}.");
                         hitTimer = 0.0f;
                         hitFlag = false;
+                        // A turn on target death doesn't consume the one-shot contact callback.
+                        bool firstHit = !stopFlag;
                         stopFlag = true;
                         if (OnHitAction != null)
                         {
                             FireTarget.Owner.FirearmCtrlsOnMe.Remove(this);
                             OnHitAction(this);
                         }
-                        if (cow != null && !turn)
+                        if (cow != null && firstHit)
                             stopAndTurn();
                     }
                 }
