@@ -261,7 +261,6 @@ namespace Elements
             {
                 SpecialSkillList[index4].SkillNum = index4 + 1;
                 skillDictionary.Add(spSkillIds[index4], SpecialSkillList[index4]);
-                Owner.SkillLevels[spSkillIds[index4]] = Owner.Level;
             }
             List<int> skillEvolutionIds2 = skillData.SpSkillEvolutionIds;
             for (int index1 = 0; index1 < skillEvolutionIds2.Count; ++index1)
@@ -271,7 +270,6 @@ namespace Elements
                 {
                     SpecialSkillEvolutionList[index1].SkillNum = index1 + 1;
                     skillDictionary.Add(key, SpecialSkillEvolutionList[index1]);
-                    Owner.SkillLevels[key] = Owner.Level;
                 }
                 else
                     break;
@@ -284,7 +282,6 @@ namespace Elements
                 {
                     SpecialSkillRevolutionList[index1].SkillNum = index1 + 1;
                     skillDictionary.Add(key, SpecialSkillRevolutionList[index1]);
-                    Owner.SkillLevels[key] = Owner.Level;
                 }
                 else
                     break;

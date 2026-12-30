@@ -1528,6 +1528,13 @@ namespace PCRCaculator.SQL
         public int trigger_count { get; set; }
     }
 
+    public class spskill_lv_initialize_data
+    {
+        [PrimaryKey]
+        public int initialize_skill_id { get; set; }
+        public int base_skill_id { get; set; }
+    }
+
     public class relic_action_exec_time
     {
         [PrimaryKey]
