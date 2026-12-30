@@ -8688,7 +8688,7 @@ this.updateCurColor();
 
         private List<DebuffDamageUpData> debuffDamageUpDataList { get; set; } = new List<DebuffDamageUpData>();
 
-        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; }
+        public Dictionary<EveryAttackCriticalAction.eEveryAtkCriticalType, EveryAttackCriticalData> everyAttackCriticalData { get; set; } = new();
 
         public ProtectionData ProtectionTargetData { get; set; }
 
@@ -9330,7 +9330,7 @@ this.updateCurColor();
 
             var key = isPhysical
                 ? EveryAttackCriticalAction.eEveryAtkCriticalType.PHYSICAL
-                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGICAL;
+                : EveryAttackCriticalAction.eEveryAtkCriticalType.MAGIC;
 
             if (everyAttackCriticalData.ContainsKey(key))
             {
