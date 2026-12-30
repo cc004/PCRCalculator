@@ -61,10 +61,10 @@ namespace Elements
 
     public class LabyrinthEnhanceParameter
     {
-        public Dictionary<eParamType, int> LabyrinthBuffParameterDictionary { get; }
-        public Dictionary<eParamType, int> LabyrinthRelicPassiveParameter { get; }
+        public Dictionary<eParamType, long> LabyrinthBuffParameterDictionary { get; }
+        public Dictionary<eParamType, long> LabyrinthRelicPassiveParameter { get; }
 
-        public LabyrinthEnhanceParameter(Dictionary<eParamType, int> nodes, Dictionary<eParamType, int> relics)
+        public LabyrinthEnhanceParameter(Dictionary<eParamType, long> nodes, Dictionary<eParamType, long> relics)
         {
             LabyrinthBuffParameterDictionary = nodes;
             LabyrinthRelicPassiveParameter = relics;
