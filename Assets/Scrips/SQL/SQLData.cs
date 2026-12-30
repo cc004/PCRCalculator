@@ -1542,6 +1542,11 @@ namespace PCRCaculator.SQL
         public int id { get; set; }
         public int skill_id { get; set; }
         public double exec_time { get; set; }
+        // Old SQLite rows default to zero. Rebuild cached rows that omitted these columns.
+        [Newtonsoft.Json.JsonRequired]
+        public int repeat_count { get; set; }
+        [Newtonsoft.Json.JsonRequired]
+        public double repeat_interval { get; set; }
     }
 
     public class unit_role_mastery_id : DbBaseData
