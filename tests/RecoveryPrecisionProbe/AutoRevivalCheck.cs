@@ -15,11 +15,11 @@ static class AutoRevivalCheck
         public override void ResetTarget(UnitCtrl unit, State state, bool strict = false) => Resets.Add(state);
     }
 
-    static AutoRevivalData Create(UnitCtrl unit) => new(unit.DummyPartsData, 1, 0, new ValueDictionary
+    static AutoRevivalData Create(UnitCtrl unit, eStateIconType icon = eStateIconType.NONE) => new(unit.DummyPartsData, 1, 0, new ValueDictionary
     {
         [eValueNumber.VALUE_1] = 2, [eValueNumber.VALUE_2] = 10, [eValueNumber.VALUE_4] = 0,
         [eValueNumber.VALUE_5] = 60, [eValueNumber.VALUE_6] = 1
-    }, unit, eStateIconType.NONE, eEffectType.COMMON, new Skill());
+    }, unit, icon, eEffectType.COMMON, new Skill(), unit.battleManager);
 
     public static void Run(BattleManager battle, Func<UnitCtrl> target)
     {
@@ -63,6 +63,16 @@ static class AutoRevivalCheck
             u.EnableAbnormalState(State.SILENCE, false);
             Expect(field.Resets.SequenceEqual(new[] { State.SILENCE }), "ordinary removal still restarts its field");
 
+            var wide = Body();
+            wide.SetMaxHp(4_294_967_300L);
+            wide.KnockBackEnableCount = -1;
+            var iconEvents = new List<bool>();
+            wide.OnChangeState = (_, icon, shown) => { if (icon == eStateIconType.SILENCE) iconEvents.Add(shown); };
+            var wideRevival = Create(wide, eStateIconType.SILENCE);
+            Expect(wideRevival.TryExec() && (long)wide.Hp == 429_497_730L, "convert the full max HP before scaling");
+            Expect(iconEvents.SequenceEqual(new[] { true, false }), "show the icon on grant and remove it on the last use");
+            Expect(wide.CancelByAwake, "non-positive knockback count executes immediately");
+
             var walking = Body();
             walking.CurrentState = UnitCtrl.ActionState.WALK;
             var walkId = typeof(UnitCtrl).GetProperty("walkCoroutineId", Hidden)!;
@@ -82,6 +92,11 @@ static class AutoRevivalCheck
             walking.SetState(UnitCtrl.ActionState.WALK);
             Expect(walking.CurrentState == UnitCtrl.ActionState.IDLE, "no walk before revival actions finish");
             IEnumerator Wait(string name) => (IEnumerator)typeof(AutoRevivalData).GetMethod(name, Hidden)!.Invoke(timed, null)!;
+            walking.JoyFlag = true;
+            var idle = (IEnumerator)typeof(UnitCtrl).GetMethod("updateIdle", Hidden)!.Invoke(walking, null)!;
+            Expect(idle.MoveNext() && walking.JoyFlag && walking.CurrentState == UnitCtrl.ActionState.IDLE,
+                "revival blocks idle transitions before the simulator's queued victory action");
+            walking.JoyFlag = false;
             var executing = Wait("waitAutoRevivalSkillEndAndReleaseExecuting");
             Expect(executing.MoveNext() && executing.MoveNext() && executing.MoveNext() && walking.IsAutoRevivalSkillExecuting,
                 "include the last action time and yield one more frame");

@@ -14035,6 +14035,13 @@ this.updateCurColor();
             {
                 while (unitCtrl.IsAutoRevivalSkillExecuting || !unitCtrl.ModeChangeEnd)
                 {
+                    if (unitCtrl.IsAutoRevivalSkillExecuting)
+                    {
+                        if (unitCtrl.CurrentState != ActionState.IDLE)
+                            yield break;
+                        yield return null;
+                        continue;
+                    }
                     if (unitCtrl.JoyFlag)
                     {
                         unitCtrl.setStateJoy();
@@ -14044,13 +14051,6 @@ this.updateCurColor();
 
                     //if (unitCtrl.IdleOnly && unitCtrl.EnemyPoint != 0 && unitCtrl.battleManager.FICLPNJNOEP >= (int)HatsuneUtility.GetHatsuneSpecialBattle().purpose_count)
                     //    unitCtrl.SetState(UnitCtrl.ActionState.DIE);
-                    if (unitCtrl.IsAutoRevivalSkillExecuting)
-                    {
-                        if (unitCtrl.CurrentState != ActionState.IDLE)
-                            yield break;
-                        yield return null;
-                        continue;
-                    }
                     if (unitCtrl.IdleOnly || unitCtrl.WaveStartIdle)
                     {
                         if (unitCtrl.CurrentState != ActionState.IDLE)
@@ -15045,6 +15045,7 @@ this.updateCurColor();
                      battleManager.BattleCategory == eBattleCategory.TOWER_EX_REPLAY ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY) && !StandByDone ||
+                     IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
                      battleManager.IsSpecialBattle && battleManager.ActionStartTimeCounter > 0.0 ||
                      battleManager.CountIsNotPartsBossReady > 0 ||
                      battleManager.IsTalentBonusEffectPlaying ||
@@ -15053,7 +15054,7 @@ this.updateCurColor();
                      !battleManager.GetAdvPlayed() ||
                      ModeChangeEnd)
                     return false;
-                if (IsAutoRevivalSkillExecuting || IsUnbeatableForAutoRevival || IsUnionBurstBlockedByIdleOnly())
+                if (IsUnionBurstBlockedByIdleOnly())
                     return false;
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&
@@ -15084,11 +15085,12 @@ this.updateCurColor();
                       battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER)
                         ? 1
                         : (battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY ? 1 : 0)) != 0 &&
-                    !StandByDone || battleManager.IsSpecialBattle &&
+                    !StandByDone || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
+                    battleManager.IsSpecialBattle &&
                     battleManager.ActionStartTimeCounter > 0.0 ||
                     (battleManager.CountIsNotPartsBossReady > 0 || skillTargetList.Count == 0 || (battleManager.GameState != eBattleGameState.PLAY || !battleManager.GetAdvPlayed())) || ModeChangeEnd)
                     return false;
-                if (IsAutoRevivalSkillExecuting || IsUnbeatableForAutoRevival || IsUnionBurstBlockedByIdleOnly())
+                if (IsUnionBurstBlockedByIdleOnly())
                     return false;
                 return ToadDatas.Count <= 0 && !IsAbnormalState(eAbnormalState.UB_SILENCE) &&
                        !UbIsDisableByChangePattern &&

@@ -34,9 +34,9 @@ namespace Elements
         private AutoRevivalData.eValueType valueType; // 0x50
         private eEffectType effectType; // 0x54
         private Skill skill; // 0x58
-        public BattleManager battleManager => BattleManager.Instance;
+        private readonly BattleManager battleManager;
 
-        public AutoRevivalData(BasePartsData _partsData, int _detail1, int _detail3, ValueDictionary _valueDictionary, UnitCtrl _owner, eStateIconType _iconType, eEffectType _efddfectType, Skill _skill)
+        public AutoRevivalData(BasePartsData _partsData, int _detail1, int _detail3, ValueDictionary _valueDictionary, UnitCtrl _owner, eStateIconType _iconType, eEffectType _effectType, Skill _skill, BattleManager _battleManager)
         {
             partsData = _partsData;
             owner = _owner;
@@ -47,15 +47,17 @@ namespace Elements
             counter = (int)_valueDictionary[eValueNumber.VALUE_6];
             timer = _valueDictionary[eValueNumber.VALUE_5];
             iconType = _iconType;
-            effectType = _efddfectType;
+            effectType = _effectType;
             isEnchantUnbeatable = _detail3 == ENCHANT_UNBEATABLE_VALUE;
             if (!iconType.Equals(eStateIconType.NONE))
             {
+                owner.OnChangeState?.Invoke(owner, iconType, true);
                 if (counter != NO_DISP_NUM)
                     _owner.OnChangeStateNum?.Invoke(_owner, iconType, counter);
             }
-            owner.AppendCoroutine(updateTimer(owner), ePauseType.SYSTEM, owner);
+            owner.AppendCoroutine(updateTimer(owner), ePauseType.SYSTEM);
             skill = _skill;
+            battleManager = _battleManager;
         }
 
         // RVA: 0x28EF7B0 Offset: 0x28EF7B0 VA: 0x28EF7B0
@@ -143,10 +145,10 @@ namespace Elements
         // RVA: 0x28EFD54 Offset: 0x28EFD54 VA: 0x28EFD54
         private void applyHeal()
         {
-            long healValue = 0;
+            LongWithEx healValue = 0;
             if (valueType == eValueType.PERCENT)
             {
-                healValue = BattleUtil.DoubleToLong(value * owner.MaxHp / 100.0);
+                healValue = BattleUtil.DoubleToLong((double)owner.MaxHp * value / 100.0);
             }
             else if (valueType == eValueType.NORMAL)
             {
@@ -173,7 +175,7 @@ namespace Elements
                         atk = owner.MagicStrZero;
                     }
                 }
-                healValue = BattleUtil.DoubleToLong(value + parameterRate * atk);
+                healValue = BattleUtil.DoubleToLong((DoubleWithEx)atk * parameterRate + value);
             }
             else
             {
@@ -214,7 +216,7 @@ namespace Elements
         // RVA: 0x28F0118 Offset: 0x28F0118 VA: 0x28F0118
         private void trySkill()
         {
-            if (owner.KnockBackEnableCount == 0)
+            if (owner.KnockBackEnableCount <= 0)
             {
                 execSkillImpl();
             }
