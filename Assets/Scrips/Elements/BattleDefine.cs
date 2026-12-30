@@ -151,7 +151,7 @@ namespace Elements
         (eBGM[]) null
       },
       {
-        eBattleCategory.KAISER_BATTLE_SUB,
+        eBattleCategory.LEGION_BATTLE_SUB,
         (eBGM[]) null
       },
       {
@@ -185,7 +185,9 @@ namespace Elements
     };
     public const int BACKGROUND_ORDER = -1100;
     public const int FOREGROUND_ORDER = 10900;
+    public const int FOREGROUND_ORDER_11050 = 11050;
     public const int MIDDLEGROUND_ORDER = 680;
+    public const int MIDDLEGROUND2_ORDER = 660;
     public const int BACK_CHARA_ORDER = 350;
     public const int FRONT_CHARA_ORDER = 10850;
     public const int CHANGE_WAVE_FRAME_NUM = 100000;
@@ -241,12 +243,23 @@ namespace Elements
     public const int EFFECT_BACK_SORT_ORDER = 690;
     public const int UI_SORT_ORDER = 11250;
     public const int BLACK_OUT_SORT_ORDER = 11500;
+    public static readonly Color DEFAULT_BLACK_OUT_COLOR = new Color(0f, 0f, 0f, 245f / 255f);
+    public static readonly Color UB_SKIP_BLACK_OUT_COLOR = new Color(0f, 0f, 0f, 0f);
+    public const int RESULT_UI_BACK_SORT_ORDER = 9000;
+    public const int IN_BATTLE_DIALOG_SORTING_ORDER = 9000;
     public const int EFFECT_UNIT_FRONT_SORT_ORDER_OFFSET_FLATOUT = 200;
     public const double CRITICAL_ATK_RATE = 2d;
     public const int DEFAULT_CRITICAL_DAMAGE_RATE = 100;
     public const long MIN_CRITICAL_DAMAGE_RATE = 50L;
     public const double MIN_DAMAGE = 1d;
     public const double SKILL_ENERGY_MAX = 1000d;
+    public const int CRITICAL_RATE_MAX = 1;
+    public const int DEFAULT_RECEIVE_DAMAGE_ADDITIONAL_PERCENT = 0;
+    public const int DEFAULT_DAMAGE_UP_ADDITIONAL_PERCENT = 0;
+    public const int DEFAULT_TALENT_FORMATION_BONUS = 0;
+    public const int DEFAULT_TALENT_ENHANCE = 0;
+    public const double DEFAULT_DAMAGE_RATE = 1d;
+    public const double DEFAULT_SLIP_DAMAGE_RATE = 1d;
     private const float RESPAWN_POS_TOP_Y_1 = 40f;
     private const float RESPAWN_POS_BOTTOM_Y_1 = -186f;
     private const int LANE_COUNT_MINUS_ONE = 9;
@@ -667,6 +680,10 @@ namespace Elements
     public static readonly float HEAD_OFFSET = 100f;
     public static readonly float AUDIO_LISTENER_POS_Z = -9.25926f;
     public const float UNIT_MOVE_SPEED = 1600f;
+    public const double UNIT_BASE_SPEED = 1d;
+    public const double UNIT_MIN_SPEED = 0.1f;
+    public const int MOVE_SPEED_MIN = 1;
+    public const float UNIT_RUNOUT_THRESHOLD_X = 1800f;
     public const string FOOTER_SHAKE_NAME = "battle_footer_icon_shake";
     public const float GOLD_EFFECT_DELAY = 0.2f;
     public const float TREASURE_DROP_INTERVAL = 0.02f;
@@ -681,6 +698,12 @@ namespace Elements
     public const float TREASURE_POS_OFFSET_Y = 0.083333336f;
     public static readonly Vector3 TREASURE_BOX_POS = new Vector3(-1.162f, -0.17726f);
     public const int WAVE_MAX = 3;
+    public const int COLOSSEUM_BG_ID = 100003;
+    public const int LAST_SEAL_COUNT = 1;
+    public const int INVALID_BLOCK_ID = -1;
+    public const int ALONE_COUNT = 1;
+    public const int ALONE_UNIT_COUNT = 1;
+    public const int RELIC_ENEMY_PARAMETER_ID = 770999901;
     /*public static readonly Dictionary<SoundManager.eVoiceType, BattleDefine.VoiceJudgeData> VoiceJudgeDataDictionary = new Dictionary<SoundManager.eVoiceType, BattleDefine.VoiceJudgeData>()
     {
       {
@@ -911,6 +934,10 @@ namespace Elements
     };*/
     public const double MAX_DAMAGE = 9_999_999d;
     public const int MOTION_PREFIX_MODE_CHANGE = 1;
+    public const int MODE_CHANGE_PREFIX = 1;
+    public const int FIRST_MODE_NUM = 1;
+    public const int FINAL_MODE_3_NUM = 3;
+    public const int MODE_CLEAR_WAIT_TIME = 2;
     public const long MAX_TOTAL_DAMAGE = 99_999_999L;
     public const long MAX_RECOVERY_VALUE = 99_999_999L;
     public const long MAX_PARAMETER_VALUE = 2_000_000_000L;
@@ -923,6 +950,24 @@ namespace Elements
     public const int ENEMY_COLOR_START = 1;
     public const int ENEMY_COLOR_LAST = 5;
     public const float HEAL_INTERVAL = 0.45f;
+    public const float GRAND_ARENA_WIN_OFFSET = 302f;
+    public const int BATTLE_UB_TIMELINE_MAX = 500;
+    public const float RESULT_CAMERA_DEFAULT_SCALE = 1f;
+    public const string FOOTER_SKILL_RESERVE_ANIMATION_NAME = "SkillReserveEffect_idle";
+    public const string HEADER_SKILL_RESERVE_LABEL_ANIMATION_NAME = "ReserveSkillIcon_disappear";
+    public const string ENVIRONMENT_APPEAR_ANIMATTION_NAME_L = "EnvironmentIcon_appear_l";
+    public const string ENVIRONMENT_DISAPPEAR_ANIMATTION_NAME_L = "EnvironmentIcon_disappear_l";
+    public const string ENVIRONMENT_APPEAR_ANIMATTION_NAME_R = "EnvironmentIcon_appear_r";
+    public const string ENVIRONMENT_DISAPPEAR_ANIMATTION_NAME_R = "EnvironmentIcon_disappear_r";
+    public const string TALENT_BONUS_BACKGROUND_SPRITE_NAME = "battle_talent_bonus_bg_{0}";
+    public const string TALENT_BONUS_BACKGROUND_RIGHT_SPRITE_NAME = "battle_talent_bonus_bg_r_{0}";
+    public const string TALENT_BONUS_SYMBOL_SPRITE_NAME = "battle_talent_bonus_{0}";
+    public const int BGM_ADDITIONAL_VOICE_PRIORITY = 10;
+    public const int COLUMN_VALUE_TO_SHOW_ABNORMAL_STATE_ICON = 0;
+    public const int EFFECT_SIZE_DEFAULT = 100;
+    public const float DEFAULT_DAMAGE_NUM_EFFECT_SCALE = 1f;
+    public const int DAMAGE_NUM_EFFECT_SIZE_HIDDEN = 0;
+    public const int DAMAGE_NUM_EFFECT_SIZE_DEFAULT = 100;
 
     public static eUnitRespawnPos GetUnitRespawnPos(int index, bool isEnemySide = false)
     {

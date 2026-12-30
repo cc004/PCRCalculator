@@ -693,7 +693,7 @@ false
 }
 },
 {
-eBattleCategory.KAISER_BATTLE_SUB,
+eBattleCategory.LEGION_BATTLE_SUB,
 new Dictionary<BattleHeaderController.eHeaderContents, bool>((IEqualityComparer<BattleHeaderController.eHeaderContents>) new BattleHeaderController.eHeaderContents_DictComparer())
 {
 {
@@ -1251,7 +1251,7 @@ false
                     EHPLBCOOOPK.APKIAPODBFI phdacaoaoma5 = Singleton<EHPLBCOOOPK>.Instance.PHDACAOAOMA;
                     dialogManager.OpenBattleMenu(phdacaoaoma5.PPOHCJIBJHM, phdacaoaoma5.EJBHPKDKLAE, this.battleManager.UnitUiCtrl.UnitCtrls, (System.Action)(() => dialogManager.OpenConfirm(DialogConfirm.eType.KAISER_MAIN_RETIRE, callbackRetireButton, false)), action, !TutorialManager.IsStartTutorial, true);
                     break;
-                case eBattleCategory.KAISER_BATTLE_SUB:
+                case eBattleCategory.LEGION_BATTLE_SUB:
                     EHPLBCOOOPK.APKIAPODBFI phdacaoaoma6 = Singleton<EHPLBCOOOPK>.Instance.PHDACAOAOMA;
                     dialogManager.OpenBattleMenu(phdacaoaoma6.PPOHCJIBJHM, phdacaoaoma6.EJBHPKDKLAE, this.battleManager.UnitUiCtrl.UnitCtrls, (System.Action)(() => dialogManager.OpenConfirm(DialogConfirm.eType.KAISER_SUB_RETIRE, callbackRetireButton, false)), action, !TutorialManager.IsStartTutorial, true);
                     break;
@@ -1351,6 +1351,7 @@ false
         {
             PAUSE_BUTTON,
             WAVE_NUM,
+            PARTY_NUM,
             GOLD,
             REWARD,
         }

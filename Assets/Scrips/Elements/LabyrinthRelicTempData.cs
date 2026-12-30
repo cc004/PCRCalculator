@@ -267,7 +267,7 @@ namespace Elements
             foreach (var relicId in relicIds)
             {
                 if (!relicDictionary.TryGetValue(relicId, out var relic) ||
-                    relic.relic_mark_id <= 0 ||
+                    relic.relic_mark_id <= LabyrinthDefine.RELIC_NO_MARK_ID ||
                     relic.relic_mark_count == 0)
                 {
                     continue;

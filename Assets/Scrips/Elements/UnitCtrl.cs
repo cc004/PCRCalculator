@@ -3670,11 +3670,11 @@ this.updateCurColor();
                     EnergyCharge += _value / 10.0;
                     break;
 
-                case eParamType.ADDITIONAL_WHOLE_DAMAGE_UP_PERMYRIAD:  // 112
+                case eParamType.WHOLE_DAMAGE_UP:  // 112
                     AdditionalWholeDamageUpPermyriad += _value;
                     break;
 
-                case eParamType.ADDITIONAL_WHOLE_DAMAGE_CUT_PERMYRIAD:  // 113
+                case eParamType.WHOLE_DAMAGE_CUT:  // 113
                     AdditionalWholeDamageCutPermyriad += _value;
                     break;
             }
@@ -7827,7 +7827,7 @@ this.updateCurColor();
                         break;
                     }
                     break;
-                case eBattleCategory.KAISER_BATTLE_SUB:
+                case eBattleCategory.LEGION_BATTLE_SUB:
                     _posY = 5000f + (float)(double)ManagerSingleton<MasterDataManager>.Instance.masterKaiserQuestData.Get(Singleton<OIDMCPKDDDM>.Instance.OIPDBCEJAPK).result_boss_position_y;
                     break;
                 default:
