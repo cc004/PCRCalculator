@@ -707,6 +707,7 @@ try
         values = new[] { .01d, .0001d, 0d, 2d, Math.BitDecrement(10d), 0d, 0d }
     };
     ex.Initialize(1, unit, exController, BattleManager.Instance);
+    Check(new MasterSkillAction.SkillAction(action_type: 902).action_type == 902, "master constructor keeps UInt16");
     Check(RegisterSkill(new MasterSkillData.SkillData(data)).ActionParameters.Single().ActionType ==
         eActionType.EX_CONDITION_PASSIVE, "normal skill dispatch keeps UInt16 action 902");
     var passive = ex.ExSkillConditionData[eExSkillCondition.DODGE];
