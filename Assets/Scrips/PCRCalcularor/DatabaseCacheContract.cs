@@ -36,7 +36,8 @@ namespace PCRCaculator
         // v31 could cache CN Djeeta's base skill IDs without their skill and action rows.
         // v32 lacks the Hunt schedule, event quest numbers and relic rarity.
         // v33 lacks story raid labels, real secondary targets and phase numbers.
-        public const int CurrentSchemaVersion = 34;
+        // v34 lacks five-star EX rank parameters and additional passive skills.
+        public const int CurrentSchemaVersion = 35;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class

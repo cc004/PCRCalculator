@@ -322,6 +322,8 @@ namespace PCRCaculator
                     var equip = MainManager.Instance.UnitExEquips[a.unitId][slot][a.exEquip[slot]];
                     var def = equip.GetDefaultBaseData();
                     bool isFiveStar = equip.rarity == 5;
+                    SQL.ex_equip_5_exceed_limit_status exceed = null;
+                    if (isFiveStar) equip.exceedStatus?.TryGetValue(a.ExceedRank(slot), out exceed);
                     var max = isFiveStar ? null : equip.GetMaxBaseData();
                     double levelRatio = isFiveStar ? 0d : equip.GetEnhanceRatio(a.exEquipLevel[slot]);
                     int[] subs = null;
@@ -331,7 +333,7 @@ namespace PCRCaculator
                     for (int j = 0; j < exBonus.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
-                        int value = (int)def.GetTruncatedParameter(type);
+                        int value = exceed?.GetValue(j + 1) ?? (int)def.GetTruncatedParameter(type);
                         if (!isFiveStar)
                         {
                             int maxValue = (int)max.GetTruncatedParameter(type);
@@ -624,6 +626,9 @@ namespace PCRCaculator
         public bool uniqueEq2Plus = false; // SP+
         public int[] exEquip = new int[] { 0, 0, 0 };
         public int[] exEquipLevel = new int[] { 0, 0, 0 };
+        public int[] exEquipExceedRank = new int[3];
+        public int ExceedRank(int slot) => exEquipExceedRank != null && slot >= 0 && slot < exEquipExceedRank.Length
+            ? Math.Max(0, Math.Min(5, exEquipExceedRank[slot])) : 0;
         public Dictionary<int, int[]> exEquipSubs = new Dictionary<int, int[]>        
         {
             { 0, new int[] { 0, 0, 0, 0, 0, 0, 0, 0 } },
@@ -827,6 +832,7 @@ namespace PCRCaculator
                 uniqueEq2Lv = MainManager.Instance.JudgeWeatherAllowUniqueEq2(unitId) ? 5 : -1;
                 uniqueEqPlus = CanEquipUniqueEqPlus();
                 MainManager.Instance.UnitExEquips.TryGetValue(unitId, out var temp);
+                if (ex_equip_full) exEquipExceedRank = new int[3];
                 //会战ex装备
                 if (battle_mode == 0 && ex_equip_full)
                 {
@@ -871,7 +877,9 @@ namespace PCRCaculator
                         for (int i = 0; i < 3; i++)
                         {
                             exEquip[i] = equipSource[i];
-                            exEquipLevel[i] = exEquip[i] != 0 ? (exEquip[i] == 4106402 ? 3 : 5) : 0;
+                            var selected = exEquip[i] == 0 ? null : temp[i][exEquip[i]];
+                            exEquipLevel[i] = selected?.levelMax ?? 0;
+                            exEquipExceedRank[i] = selected?.exceedStatus != null ? selected.SliderMax : 0;
                             //彩装
                             if (exEquip[i] / 100 % 10 == 5)
                             {
@@ -919,7 +927,9 @@ namespace PCRCaculator
                                 .FirstOrDefault();
 
                             exEquip[i] = validEquip.Value != null ? validEquip.Key : 0;
-                            exEquipLevel[i] = exEquip[i] != 0 ? (exEquip[i] == 4106402 ? 3 : 5) : 0;
+                            var selected = exEquip[i] == 0 ? null : temp[i][exEquip[i]];
+                            exEquipLevel[i] = selected?.levelMax ?? 0;
+                            exEquipExceedRank[i] = selected?.exceedStatus != null ? selected.SliderMax : 0;
                         }
                     }
                 }
@@ -949,6 +959,10 @@ namespace PCRCaculator
         {
             return new UnitData(unitId, level, rarity, love, rank, equipLevel, skillLevel, playLoveDic, uniqueEqLv, uniqueEq2Lv, uniqueEqPlus, uniqueEq2Plus, connectRank, connectRankLimit)
             {
+                exEquip = this.exEquip?.ToArray(),
+                exEquipLevel = this.exEquipLevel?.ToArray(),
+                exEquipExceedRank = new[] { ExceedRank(0), ExceedRank(1), ExceedRank(2) },
+                exEquipSubs = this.exEquipSubs?.ToDictionary(kv => kv.Key, kv => kv.Value?.ToArray()),
                 unlock_rarity_6_item = unlock_rarity_6_item?.Clone()
             };
         }
@@ -974,6 +988,7 @@ namespace PCRCaculator
                 uniqueEq2Plus = this.uniqueEq2Plus,
                 exEquip = this.exEquip?.ToArray(),
                 exEquipLevel = this.exEquipLevel?.ToArray(),
+                exEquipExceedRank = new[] { ExceedRank(0), ExceedRank(1), ExceedRank(2) },
                 exEquipSubs = this.exEquipSubs?.ToDictionary(kv => kv.Key, kv => kv.Value?.ToArray()),
                 name = this.name,
                 _prefabId = this._prefabId
@@ -1116,7 +1131,7 @@ namespace PCRCaculator
                 int currentLevel = exEquipLevel[i];
                 string exEquipStr = currentEquip.ToString();
                 string value = currentEquip == 0 ? "-" :
-                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '5' ? $"R{currentLevel}" :
+                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '5' ? $"R{ExceedRank(i)}" :
                     (exEquipStr.Length >= 3 && exEquipStr[^3] == '4' ? $"P{currentLevel}" :
                     (exEquipStr.Length >= 3 && exEquipStr[^3] == '3' ? $"G{currentLevel}" :
                     (exEquipStr.Length >= 3 && exEquipStr[^3] == '2' ? $"S{currentLevel}" : "-"))));
@@ -1219,6 +1234,7 @@ namespace PCRCaculator
                 hashCode = (hashCode * 397) ^ exEquipLevel[0];
                 hashCode = (hashCode * 397) ^ exEquipLevel[1];
                 hashCode = (hashCode * 397) ^ exEquipLevel[2];
+                for (int slot = 0; slot < 3; ++slot) hashCode = (hashCode * 397) ^ ExceedRank(slot);
                 foreach (var unit in playLoveDic.Keys.OrderBy(x => x))
                     hashCode = (hashCode * 397) ^ playLoveDic[unit];
                 return hashCode;

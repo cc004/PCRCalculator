@@ -49,7 +49,7 @@ namespace PCRCaculator
             //     numText.gameObject.SetActive(false);
             // }
         }
-        public void SetExEquipmentIcon(int unitId, int equipmentid, int exlevel, int[] exEquipSubs, int j = 0)
+        public void SetExEquipmentIcon(int unitId, int equipmentid, int exlevel, int[] exEquipSubs, int j = 0, int exceedRank = 0)
         {
             int category = 0;
             if (MainManager.Instance.UnitExEquips.TryGetValue(unitId, out var equipmentSlots)
@@ -60,7 +60,7 @@ namespace PCRCaculator
                 : null;
             ABExTool.SetSprite(equipmentIcon, ABExTool.SpriteType.EX装备, equipmentid, fallback);
             int exRarity = (equipmentid / 100) % 10;
-                levelIcon.sprite = levelIcons[exlevel];
+                if (exRarity < 5) levelIcon.sprite = levelIcons[exlevel];
 
                 // 根据exRarity决定显示模式：>=5时隐藏levelIcon，<5时显示levelIcon
                 levelIcon.SetActive(exRarity < 5);
@@ -187,6 +187,18 @@ namespace PCRCaculator
                         text.gameObject.SetActive(false);
                     }
                 }
+            if (equipmentid > 0 && exceedRank > 0 && subText.Count > 0)
+            {
+                var last = subText.LastOrDefault(t => t.gameObject.activeSelf);
+                var label = last ?? subText[0];
+                label.text = last != null ? $"{label.text}/R{exceedRank}" : $"R{exceedRank}";
+#if UNITY_5_3_OR_NEWER
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 1;
+                label.resizeTextMaxSize = label.fontSize;
+#endif
+                label.gameObject.SetActive(true);
+            }
         }
     }
 }

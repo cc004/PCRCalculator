@@ -837,6 +837,10 @@ namespace Elements
                 typeof(FollowUpDamageAction)
             },
             {
+                eActionType.CHANGE_SKILL_DAMAGE_RATE,
+                typeof(ChangeSkillDamageRateAction)
+            },
+            {
                 eActionType.ENCHANT_UB_TRIGGER_SEAL,
                 typeof(EnchantUbTriggerSealAction)
             }
@@ -965,6 +969,7 @@ namespace Elements
           { (eActionType)132, false },
           { (eActionType)133, false },
           { (eActionType)134, false },
+          { eActionType.CHANGE_SKILL_DAMAGE_RATE, false },
         };
 
         /*public static readonly Dictionary<int, eUbResponceVoiceType> UbResponceVoiceDictionary = new Dictionary<int, eUbResponceVoiceType>()

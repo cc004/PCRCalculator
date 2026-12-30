@@ -3049,7 +3049,7 @@ this.updateCurColor();
             {
                 AppendCoroutine(TPRecovery(), ePauseType.SYSTEM);
             }*/
-            List<int> list4 = new List<int>();
+            var equipmentSkills = new List<(int id, bool isExceed)>();
             for (int n = 0; n < unitData.exEquip.Length; n++)
             {
                 int exEquipId = unitData.exEquip[n];
@@ -3058,19 +3058,22 @@ this.updateCurColor();
                     continue;
                 }
                 var exEquipmentData = MainManager.Instance.UnitExEquips[unitData.unitId][n][exEquipId];
+                if (exEquipmentData.exceedSkills != null &&
+                    exEquipmentData.exceedSkills.TryGetValue(unitData.ExceedRank(n), out int exceedSkill) && exceedSkill > 0)
+                    equipmentSkills.Add((exceedSkill, true));
                 if (exEquipmentData.passive_skill_id_1 != 0)
                 {
-                    list4.Add(exEquipmentData.passive_skill_id_1);
+                    equipmentSkills.Add((exEquipmentData.passive_skill_id_1, false));
                 }
                 if (exEquipmentData.passive_skill_id_2 != 0)
                 {
-                    list4.Add(exEquipmentData.passive_skill_id_2);
+                    equipmentSkills.Add((exEquipmentData.passive_skill_id_2, false));
                 }
             }
-            foreach (int item2 in list4)
+            foreach (var (skillId, isExceed) in equipmentSkills)
             {
-                ExSkillData exSkillData = new ExSkillData();
-                exSkillData.Initialize(item2, this, unitActionController, battleManager);
+                var exSkillData = new ExSkillData { IsExceedSkill = isExceed };
+                exSkillData.Initialize(skillId, this, unitActionController, battleManager);
                 if (exSkillData.ExSkillConditionData.ContainsKey(eExSkillCondition.START))
                 {
                     startExSkillList.Add(exSkillData);
@@ -7557,6 +7560,7 @@ this.updateCurColor();
             ChargeEnergyByReceiveDamageDictionary.Clear();
             UbTriggerSealActionDictionary.Clear();
             ClearTranscendDamageData();
+            ClearChangeSkillDamageRateData();
 
             for (int index = LifeStealQueueList.Count - 1; index >= 0; --index)
             {
@@ -9287,6 +9291,52 @@ this.updateCurColor();
 
             TranscendDamageListForSkillAction.Clear();
             OnChangeState.Call(this, eStateIconType.TRANSCEND_DAMAGE, false);
+        }
+
+        public List<ChangeSkillDamageRateData> ChangeSkillDamageRateList { get; private set; } = new List<ChangeSkillDamageRateData>();
+
+        public void AddChangeSkillDamageRateData(ChangeSkillDamageRateData data)
+        {
+            if (data == null)
+                return;
+
+            if (!ChangeSkillDamageRateList.Exists(active => active.Icon == data.Icon))
+                OnChangeState?.Invoke(this, data.Icon, true);
+            ChangeSkillDamageRateList.Add(data);
+            data.StartTimer();
+        }
+
+        public void RemoveChangeSkillDamageRateData(ChangeSkillDamageRateData data)
+        {
+            if (data == null || ChangeSkillDamageRateList == null)
+                return;
+
+            if (ChangeSkillDamageRateList.Remove(data) && !ChangeSkillDamageRateList.Exists(active => active.Icon == data.Icon))
+                OnChangeState?.Invoke(this, data.Icon, false);
+        }
+
+        public void ClearChangeSkillDamageRateData()
+        {
+            if (ChangeSkillDamageRateList == null || ChangeSkillDamageRateList.Count == 0)
+                return;
+
+            while (ChangeSkillDamageRateList.Count > 0)
+                ChangeSkillDamageRateList[ChangeSkillDamageRateList.Count - 1].Disable();
+        }
+
+        public double GetSkillDamageRateMultiplier(Skill skill)
+        {
+            if (skill == null || skill.SkillId == 1 || ChangeSkillDamageRateList.Count == 0)
+                return 1.0;
+
+            int group = skill.SkillId == UnionBurstSkillId ? 1 : 2;
+            double multiplier = 1.0;
+            foreach (var data in ChangeSkillDamageRateList)
+            {
+                if (data.Timer > 0 && data.SkillGroup == group)
+                    multiplier += data.IsIncrease ? data.Rate : -data.Rate;
+            }
+            return Math.Max(0.0, multiplier);
         }
 
         public DoubleWithEx CalcTranscendDamageForSkillAction(DoubleWithEx damage, DoubleWithEx totalDamage)
