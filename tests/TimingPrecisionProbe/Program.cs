@@ -312,6 +312,7 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
 
 BattleFrameBoundaryCheck.Run();
 
+UbEffectSkipCheck.Run();
 var beforeAction = BattleManager.Instance;
 try
 {

@@ -1339,6 +1339,10 @@ namespace UnityEngine
                             var firearm = gameObject.AddComponent(componentType) as FirearmCtrl;
                             ApplyLightweightFirearmFields(firearm, componentField);
                         }
+                        else if (componentType == typeof(IgnoreUbSkipEffect))
+                        {
+                            gameObject.AddComponent<IgnoreUbSkipEffect>();
+                        }
                         else if (componentType != null &&
                                  typeof(SkillEffectCtrl).IsAssignableFrom(componentType))
                         {

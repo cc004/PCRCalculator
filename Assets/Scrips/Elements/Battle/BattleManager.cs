@@ -802,6 +802,10 @@ namespace Elements.Battle
         public bool stepping = false;
         public bool skipping = false;
         public bool skipUB = false;
+        public bool IsUbSkipMode { get; set; }
+        public bool IsEnemyUbOrAwakePlaying { get; set; }
+        public bool IsUbSkipModeTrueAndIsNotPlayingEnemyUb => !IsEnemyUbOrAwakePlaying && IsUbSkipMode;
+        public bool IsUbSkippingDuringBlackout => BlackOutUnitList?.Count > 0 && IsUbSkipModeTrueAndIsNotPlayingEnemyUb;
 
 #if ENABLE_THREADING
         public bool[][] IsSkillReadyFrames;
@@ -2585,6 +2589,7 @@ namespace Elements.Battle
             action(BlackoutUnitTargetList);
             //this.onEndFadeOut += (System.Action)(() => this.battleEffectManager.SetSortOrderBack());
             BlackOutUnitList.Clear();
+            IsEnemyUbOrAwakePlaying = false;
             BlackoutUnitTargetList.Clear();
             if (skipUB)
             {
@@ -4658,6 +4663,8 @@ namespace Elements.Battle
             stepping = false;
             skipping = false;
             skipUB = false;
+            IsEnemyUbOrAwakePlaying = false;
+            IsUbSkipMode = false;
             isUBExecing = false;
             isPrincessFormSkill = false;
             IsFramePause = false;
@@ -4889,6 +4896,8 @@ namespace Elements.Battle
             InitializeAbsorber(tempData);
             DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
+            IsUbSkipMode = BattleCategory != eBattleCategory.STORY && BattleCategory != eBattleCategory.TUTORIAL &&
+                           tempData.IsUbSkipMode;
 #if UNITY_5_3_OR_NEWER
             // 资源准备放到线程池上并发跑，主线程只轮询进度：不会再把整个战斗启动卡住。
             var prepareProgress = new ABExTool.BattleResourcePrepareProgress();

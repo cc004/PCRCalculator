@@ -569,6 +569,11 @@ namespace Elements
                 }
             }
             UpdateEffectRunTimeData(skill, skill.SkillEffects);
+            foreach (var effect in skill.SkillEffects)
+            {
+                if (effect.Prefab != null)
+                    effect.IgnoreUbSkip = effect.Prefab.GetComponent<IgnoreUbSkipEffect>() != null;
+            }
         }
 
         public void UpdateEffectRunTimeData(
