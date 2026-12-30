@@ -998,6 +998,40 @@ try
     turns.ClearAll();
     SpeedSwitchCheck.Run(battle, turns, Target);
     turns.ClearAll();
+    foreach (bool enable in new[] { false, true })
+    {
+        var actor = Target();
+        actor.UnionBurstSkillId = 7;
+        actor.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.FLIGHT, new AbnormalStateCategoryData());
+        var ctrl = actor.unitActionController = new UnitActionController
+        {
+            Owner = actor, SpecialSkillList = new(), SpecialSkillEvolutionList = new()
+        };
+        typeof(UnitCtrl).GetProperty("attackPatternDictionary", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(actor, new Dictionary<int, List<int>> { [1] = new() });
+        var mode = new ModeChangeAction
+        {
+            ActionDetail1 = (int)ModeChangeAction.eModeChangeType.TIME, ActionDetail2 = 1, ActionEffectList = new(),
+            MasterData = new(action_value_5: enable ? 0 : 1)
+        };
+        mode.Initialize();
+        var values = new ValueDictionary
+        {
+            [eValueNumber.VALUE_3] = enable ? Math.BitDecrement(12d) : 1e-17,
+            [eValueNumber.VALUE_4] = 0d,
+            [eValueNumber.VALUE_5] = enable ? Math.BitDecrement(1d) : 0.75d,
+            [eValueNumber.VALUE_6] = enable ? Math.BitDecrement(1d) : 0.75d
+        };
+        mode.ExecAction(actor, actor.DummyPartsData, 0, ctrl, new Skill { ActionParameters = new() }, 0, new(), values, _ => { });
+        Check(actor.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT) == enable, "mode change must apply the runtime flight flag");
+        actor.OnMotionPrefixChanged();
+        Check(actor.UnionBurstSkillId == (enable ? 12 : 7) && actor.IsSubUnionBurstMode == enable,
+            "mode change must compare the runtime UB ID to zero before converting it");
+        Check((actor.OnActiveUnableStateForModeChange != null) == enable &&
+            (actor.OnActiveCharmForModeChange != null) == enable && actor.OnMotionPrefixChanged == null,
+            "mode change must convert the cancel flag using DoubleToInt");
+    }
+    turns.ClearAll();
     CheckBuffExpiration(turns);
     {
         var healType = typeof(LongWithEx).IsValueType ? typeof(long) : typeof(LongWithEx);
