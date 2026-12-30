@@ -62,6 +62,20 @@ void CheckInvertedHeal()
             typeof(BattleManager).GetProperty("CoroutineManager")!.SetValue(battle, turns);
             BattleManager.Instance = battle;
             EnvironmentSlipCheck.Run(battle);
+            var marker = new UnitCtrl { IsOther = true };
+            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
+            marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
+            void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
+                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
+            Mark(null);
+            Check(!unit.SealDictionary.ContainsKey(eStateIconType.NONE), "damage without a skill adds no once-per-skill seal");
+            var marking = new Skill { AlreadyAddAttackSelfSeal = true };
+            Mark(marking);
+            Mark(marking);
+            Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 1 && marking.AlreadyAddAttackSealForAllEnemy,
+                "one seal per skill, independent of the caster's own seal");
+            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
+
             {
                 var target = new UnitCtrl();
                 typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, battle);
@@ -82,19 +96,6 @@ void CheckInvertedHeal()
                 Check(events.SequenceEqual(new[] { (0, true), (0, false), (204, true), (204, false) }),
                     "damage conversion disables the icon captured on each application");
             }
-            var marker = new UnitCtrl { IsOther = true };
-            typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(marker, battle);
-            marker.AttackSealDataDictionary[1] = new(eStateIconType.NONE, 9, true, AttackSealData.eExecConditionType.DAMAGE_ONCE, 90f, 90f);
-            void Mark(Skill skill) => unit.SetDamage(new DamageData { Source = marker, Target = unit.DummyPartsData,
-                ActionType = eActionType.RATIO_DAMAGE, Damage = 100, IgnoreDef = true, IgnoreLogBarrier = true }, false, 0, _skill: skill);
-            Mark(null);
-            Check(!unit.SealDictionary.ContainsKey(eStateIconType.NONE), "damage without a skill adds no once-per-skill seal");
-            var marking = new Skill { AlreadyAddAttackSelfSeal = true };
-            Mark(marking);
-            Mark(marking);
-            Check(unit.SealDictionary[eStateIconType.NONE].GetCurrentCount() == 1 && marking.AlreadyAddAttackSealForAllEnemy,
-                "one seal per skill, independent of the caster's own seal");
-            typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
             long beforeCounter = unit.Hp;
             new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
