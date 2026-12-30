@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using System.Reflection;
 using Elements;
 using Newtonsoft.Json;
 using PCRCaculator;
@@ -8,12 +10,83 @@ using UnitSkillData = PCRCaculator.UnitSkillData;
 
 internal static class ConversionCheck
 {
+    private static List<int> Pattern(UnitParameter parameter, int id)
+    {
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        var actor = new UnitCtrl();
+        var opening = new Dictionary<int, List<int>>();
+        var loop = new Dictionary<int, List<int>>();
+        typeof(UnitCtrl).GetProperty("attackPatternDictionary", hidden)!.SetValue(actor, opening);
+        typeof(UnitCtrl).GetProperty("attackPatternLoopDictionary", hidden)!.SetValue(actor, loop);
+        typeof(UnitCtrl).GetProperty("castTimeDictionary", hidden)!.SetValue(actor, new Dictionary<int, float>());
+        var set = typeof(UnitCtrl).GetMethod("SetSkill", hidden)!;
+        var data = parameter.SkillData;
+        foreach (var ids in new[] { data.MainSkillIds, data.MainSkillEvolutionIds, data.MainSkillRevolutionIdList })
+        {
+            foreach (int skill in ids.Where(x => x != 0))
+                MainManager.Instance.SkillDataDic[skill] = new PCRCaculator.SkillData { skillid = skill };
+            set.Invoke(actor, new object[] { ids, parameter.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, parameter });
+        }
+        actor.CreateAttackPattern(data, id);
+        if (!opening[id].SequenceEqual(loop[id]))
+            throw new InvalidOperationException("converted opening and repeating actions differ");
+        return loop[id];
+    }
+
+    private static void CheckAutomaticTraining(MainManager main, UnitRarityData stats)
+    {
+        var settings = new PlayerSetting { playerLevel = 364, playerProcess = 100, maxUniqueEqLv = 370 };
+        typeof(MainManager).GetField("playerSetting", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(main, settings);
+        main.databaseCache.uniqueEqLevelLimit = 370;
+        for (int i = 0; i < 6; i++)
+            stats.raritydatas.Add(new double[17]);
+        main.UniqueEquipmentDataDic[stats.unitId] = new PCRCaculator.SQL.unique_equip_enhance_rate[]
+            { new() { equipment_id = 130571, baseData = new() } };
+        main.ConnectRankChartDic[15] = new() { bonus_level = 6 };
+        var ranks = ConnectRankTempData.Instance;
+        var unit = new UnitData(stats.unitId, 100, 6, 7) { connectRankLimit = 15 };
+        void Expect(int level, bool special, int mode = 2)
+        {
+            unit.SetMax(mode, ex_equip_full: false);
+            if (unit.level != level || unit.skillLevel.Any(v => v != level) || unit.uniqueEqPlus != special ||
+                stats.GetSkillList(unit)[1] != (special ? 1703022 : 1703012))
+                throw new InvalidOperationException($"automatic training got level {unit.level}, specialization {unit.uniqueEqPlus}");
+        }
+        try
+        {
+            ranks.ClearCache();
+            Expect(374, false);
+            unit.uniqueEqPlus = true;
+            if (TempData.CreateUnitParameter(unit).UniqueData.MainSkill[0].SkillId != 1703022)
+                throw new InvalidOperationException("manual specialization must remain available");
+            main.ConnectRankBonusList.Add(new() { bonus_level = 1, bonus_type = 3, value_1 = 2 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 6, bonus_type = 3, value_1 = 1 });
+            main.ConnectRankBonusList.Add(new() { bonus_level = 6, bonus_type = 4, value_1 = 1 });
+            ranks.ClearCache();
+            Expect(377, false);
+            main.UniqueEquipmentDataDic[stats.unitId][0].baseData.specialization = new();
+            settings.maxUniqueEqLv = 369;
+            Expect(377, false);
+            settings.maxUniqueEqLv = 370;
+            Expect(377, true);
+            Expect(364, true, 0);
+            settings.enableGuildLevelBonus = true;
+            Expect(377, true, 0);
+            main.ConnectRankChartDic[15].bonus_level = 5;
+            Expect(376, false);
+        }
+        finally { ranks.ClearCache(); }
+    }
+
     public static void Run()
     {
         var previous = MainManager.Instance;
+        var previousGame = MyGameCtrl.Instance;
         try
         {
             var main = MainManager.Instance = new MainManager();
+            main.IsGuildBattle = false;
+            MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData() };
             var stats = new UnitRarityData { unitId = 105701, rankData = new UnitRankData() };
             main.UnitRarityDic.Add(stats.unitId, stats);
             // The CN row replaces both skills on top of a JP character cache.
@@ -48,15 +121,26 @@ internal static class ConversionCheck
                     throw new InvalidOperationException($"Djeeta skill table for rarity {rarity}");
             }
 
+            var pattern = new UnitAttackPattern { pattern_id = 10570101, loop_start = 3, loop_end = 4 };
+            pattern.atk_patterns[0] = pattern.atk_patterns[2] = 1001;
+            pattern.atk_patterns[1] = pattern.atk_patterns[3] = 1002;
+            main.AllUnitAttackPatternDic.Add(pattern.pattern_id, pattern);
             unit.rarity = 6;
             unit.skillLevel = new[] { 91, 83, 72, 61 };
-            unit.uniqueEqLv = 0;
-            foreach (var (specialized, second, firstId, secondId) in new[]
-                     { (false, -1, 1703012, 1703003), (true, 0, 1703022, 1703013) })
+            foreach (var (first, specialized, second, firstId, secondId) in new[]
+                     {
+                         (-1, false, -1, 1703012, 1703003), (0, false, -1, 1703012, 1703003),
+                         (1, false, -1, 1703012, 1703003), (1, true, -1, 1703022, 1703003),
+                         (1, true, 0, 1703022, 1703013), (-1, false, -1, 1703012, 1703003)
+                     })
             {
+                unit.uniqueEqLv = first;
                 unit.uniqueEqPlus = specialized;
                 unit.uniqueEq2Lv = second;
-                var data = TempData.CreateUnitParameter(unit).UniqueData;
+                var parameter = TempData.CreateUnitParameter(unit);
+                var data = parameter.UniqueData;
+                if (!Pattern(parameter, pattern.pattern_id).SequenceEqual(new[] { firstId, secondId }))
+                    throw new InvalidOperationException($"conversion attack pattern {first}/{specialized}/{second}");
                 var slots = data.UnionBurst.Concat(data.MainSkill).Concat(data.ExSkill).ToArray();
                 if (!slots.Select(s => s.SkillId).SequenceEqual(new[] { 1703011, firstId, secondId, 1703511 }) ||
                     !slots.Select(s => s.SkillId).SequenceEqual(stats.GetSkillList(unit)) ||
@@ -64,6 +148,8 @@ internal static class ConversionCheck
                     !slots.Select(s => s.SlotNumber).SequenceEqual(new[] { 0, 0, 1, 0 }))
                     throw new InvalidOperationException("conversion must change slot IDs without moving levels");
             }
+
+            CheckAutomaticTraining(main, stats);
 
             var manifest = PCRApi.CN.Content.FromLine("a/prefab,checksum,poolkey,tutorial1,12,", "AssetBundles/Android");
             var legacy = PCRApi.CN.Content.FromLine("a/prefab,checksum,tutorial1,12,", "AssetBundles/Android");
@@ -77,6 +163,10 @@ internal static class ConversionCheck
             if (DatabaseCacheContract.CurrentSchemaVersion <= 26)
                 throw new InvalidOperationException("Rebuild caches without Djeeta's original skills and actions");
         }
-        finally { MainManager.Instance = previous; }
+        finally
+        {
+            MyGameCtrl.Instance = previousGame;
+            MainManager.Instance = previous;
+        }
     }
 }

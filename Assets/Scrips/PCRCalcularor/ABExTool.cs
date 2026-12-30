@@ -543,20 +543,32 @@ namespace PCRCaculator
                 );
             }
 
-            // Match both sets of CN skill IDs to their actual action slots and hit times.
-            RegisterJitaBundles(UnitData.JitaUnitId);
-            RegisterJitaBundles(UnitData.JitaSixStarBattlePrefabId);
+            RegisterCnBattleBundles(UnitData.JitaUnitId);
+            RegisterCnBattleBundles(UnitData.JitaSixStarBattlePrefabId);
+            // 170101 is Kanna in CN and six-star Djeeta in JP. Their animation tracks also differ.
+            RegisterCnBattleBundles(170101, includeSpine: true);
             VerifyPersistentBundleCaches();
         }
 
-        private static void RegisterJitaBundles(int id)
+        private static void RegisterCnBattleBundles(int id, bool includeSpine = false)
         {
             var cn = mgrDataCN.registries;
             if (!cn.TryGetValue("a/" + GetBattleunitBundleName(id), out var unit) ||
                 !cn.TryGetValue($"a/all_battleunitprefab_{id}.unity3d", out var prefab))
                 return;
 
-            foreach (var bundle in new[] { unit, prefab })
+            Register(unit);
+            Register(prefab);
+            if (includeSpine)
+            {
+                if (cn.TryGetValue($"a/spine_{id}_battle.cysp.unity3d", out var motion))
+                    Register(motion);
+                foreach (int offset in new[] { 10, 30, 60 })
+                    if (cn.TryGetValue($"a/spine_sdnormal_{id + offset}.unity3d", out var skin))
+                        Register(skin);
+            }
+
+            void Register(PCRApi.CN.Content bundle) =>
                 mgrCharacter.RegisterContent(bundle.url, new Content
                 {
                     url = bundle.url, md5 = bundle.md5, path = bundle.path, size = bundle.size,

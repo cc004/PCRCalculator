@@ -803,7 +803,14 @@ namespace PCRCaculator
                 PlayerSetting playerSetting = MainManager.Instance.PlayerSetting;
                 connectRankLimit = GetConnectRankLimit();
                 connectRank = connectRankLimit;
-                int playerLevel = MainManager.Instance.GetLevelMax(battle_mode, connectRank);
+                // Automatic training follows released bonuses. Manual input still uses the editor's limits.
+                var ranks = ConnectRankTempData.Instance;
+                int bonusLevel = ranks.GetConnectRankBonusLevel(connectRank);
+                var bonuses = bonusLevel > 0 ? ranks.CreateRankBonusDictionary(bonusLevel) : null;
+                int playerLevel = MainManager.Instance.GetLevelMax(battle_mode);
+                if ((battle_mode != 0 || playerSetting.enableGuildLevelBonus) && bonuses != null &&
+                    bonuses.TryGetValue(ConnectRankDefine.eBonusType.UNIT_LEVEL_LIMIT_EXCEED, out var cap))
+                    playerLevel = unchecked(playerLevel + Convert.ToInt32(cap.PrimaryValue));
                 level = playerLevel;
                 skillLevel[0] = playerLevel;
                 skillLevel[1] = playerLevel;
@@ -830,7 +837,11 @@ namespace PCRCaculator
 
                 uniqueEqLv = MainManager.Instance.JudgeWeatherAllowUniqueEq(unitId) ? playerSetting.maxUniqueEqLv : -1;
                 uniqueEq2Lv = MainManager.Instance.JudgeWeatherAllowUniqueEq2(unitId) ? 5 : -1;
-                uniqueEqPlus = CanEquipUniqueEqPlus();
+                uniqueEqPlus = rank >= 7 && rarity >= 5 && uniqueEqLv > 0 &&
+                    uniqueEqLv >= MainManager.Instance.UniqueEqLevelLimit &&
+                    un.GetSkillData(rarity)?.skill_1_rev > 0 &&
+                    bonuses != null && bonuses.ContainsKey(ConnectRankDefine.eBonusType.UNLOCK_EX_UNIQUE_EQUIPMENT_1) &&
+                    ConnectRankTempData.IsExUniqueEquipment1Released(unitId);
                 MainManager.Instance.UnitExEquips.TryGetValue(unitId, out var temp);
                 if (ex_equip_full) exEquipExceedRank = new int[3];
                 //会战ex装备
