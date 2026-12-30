@@ -297,6 +297,15 @@ Check(!returnEnd.MoveNext() && interrupted.Cancel && !nextSkill.Cancel, "interru
             owner.IsOther = actor.IsOther = side;
             flags[(int)UnitCtrl.eAbnormalState.TAUNT] = false;
             Check(actor.IsSkillReady && actor.IsSkillReadyExceptEnergy, "expired taunt ignores the old source");
+            actor.UnionBurstCoolDownTime = (float)5.55d;
+            actor.SubtractCoolDownTime(1f, true);
+            Check(actor.UnionBurstCoolDownTime == (float)5.55d, "blackout freezes UB cooldown");
+            for (int frame = 0; frame < 332; ++frame)
+                actor.SubtractCoolDownTime(BattleManager.DeltaTime_60fps, false);
+            Check(!actor.IsSkillReady && !actor.IsSkillReadyExceptEnergy, "remaining cooldown blocks both UB gates");
+            actor.SubtractCoolDownTime(BattleManager.DeltaTime_60fps, false);
+            Check(actor.UnionBurstCoolDownTime == -1.7140060663223267e-05f && actor.IsSkillReady && actor.IsSkillReadyExceptEnergy,
+                "333 single-precision subtractions release both UB gates without clamping the remainder");
             flags[(int)UnitCtrl.eAbnormalState.TAUNT] = true;
             Check(!actor.IsSkillReady && !actor.IsSkillReadyExceptEnergy, "same-side taunt blocks both UB gates");
             owner.IsOther = !side;
@@ -582,6 +591,17 @@ try
     });
     var exController = new UnitActionController { Owner = unit };
     typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(exController, BattleManager.Instance);
+    main.databaseCache.masterUnitSkillDataRf = new MasterUnitSkillDataRf { dict = new() };
+    var timedSkill = new Skill { SkillMotionType = SkillMotionType.ATTACK };
+    var masterSkill = new MasterSkillData.SkillData(new PCRCaculator.SkillData
+    {
+        skillid = 3127001, casttime = Math.BitIncrement(1d), boss_ub_cool_time = 5.55d, areawidth = 100
+    });
+    typeof(UnitActionController).GetMethod("setSkillParameter", hidden)!
+        .Invoke(exController, new object[] { timedSkill, masterSkill, -1 });
+    Check(masterSkill.skill_cast_time == Math.BitIncrement(1d) && masterSkill.boss_ub_cool_time == 5.55d &&
+          timedSkill.CastTime == 1f && timedSkill.UnionBurstCoolDownTime == (float)5.55d,
+          "setSkillParameter narrows both Double timers to Single");
     var ex = new ExSkillData();
     ex.Initialize(1, unit, exController, BattleManager.Instance);
     var skillField = typeof(ExSkillData).GetField("skill", hidden)!;

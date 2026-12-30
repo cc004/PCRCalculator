@@ -4439,10 +4439,7 @@ this.updateCurColor();
             {
                 DestroyAndCoroutineRemove();
             }
-            if (UnionBurstCoolDownTime > 0f && battleManager.GetBlackOutUnitLength() == 0)
-            {
-                UnionBurstCoolDownTime -= BattleManager.DeltaTime_60fps;
-            }
+            SubtractCoolDownTime(battleManager.DeltaTime, battleManager.GetBlackOutUnitLength() != 0);
             /*else
             {
                 if ((double)this.sortOffsetResetTimer <= 0.0)
@@ -14800,6 +14797,14 @@ this.updateCurColor();
             get;
             set;
         }
+        public bool IsCoolDown => UnionBurstCoolDownTime > 0f;
+
+        public void SubtractCoolDownTime(float _subtractTime, bool _isBlackout)
+        {
+            if (!_isBlackout && UnionBurstCoolDownTime > 0f)
+                UnionBurstCoolDownTime -= _subtractTime;
+        }
+
         public int AnnihilationId { get; set; }
 
         public int UbCounter { get; set; }
@@ -15045,7 +15050,7 @@ this.updateCurColor();
                      battleManager.BattleCategory == eBattleCategory.TOWER_EX_REPLAY ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER ||
                      battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY) && !StandByDone ||
-                     IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
+                     IsCoolDown || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
                      battleManager.IsSpecialBattle && battleManager.ActionStartTimeCounter > 0.0 ||
                      battleManager.CountIsNotPartsBossReady > 0 ||
                      battleManager.IsTalentBonusEffectPlaying ||
@@ -15085,7 +15090,7 @@ this.updateCurColor();
                       battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER)
                         ? 1
                         : (battleManager.BattleCategory == eBattleCategory.TOWER_CLOISTER_REPLAY ? 1 : 0)) != 0 &&
-                    !StandByDone || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
+                    !StandByDone || IsCoolDown || IsUnbeatableForAutoRevival || IsAutoRevivalSkillExecuting ||
                     battleManager.IsSpecialBattle &&
                     battleManager.ActionStartTimeCounter > 0.0 ||
                     (battleManager.CountIsNotPartsBossReady > 0 || skillTargetList.Count == 0 || (battleManager.GameState != eBattleGameState.PLAY || !battleManager.GetAdvPlayed())) || ModeChangeEnd)
