@@ -364,8 +364,10 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
 
 {
     var saved = BattleManager.Instance;
+    var savedGame = MyGameCtrl.Instance;
     try
     {
+        MyGameCtrl.Instance = new MyGameCtrl { firearmPrefab = new GameObject() };
         var routines = new CoroutineManager();
         routines.Init(new());
         var battle = BattleManager.Instance = new BattleManager { skipping = true };
@@ -427,8 +429,70 @@ Check(shot.Test(0, 1, Move.HORIZONTAL), "horizontal contact");
         Check(pending.Count == 0 && hits == 1, "range expiry releases the target during hit delay");
         Tick(delayed);
         Check(hits == 2, "range expiry keeps the pending absolute hit");
+
+        var effects = new UnitActionController
+        {
+            Owner = source,
+            transform = new FixedTransformMonoBehavior.FixedTransform(new GameObject().transform)
+        };
+        typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(effects, battle);
+        var create = typeof(UnitActionController).GetMethod("createNormalEffectPrefab2", hidden)!;
+        void Fire(GameObject prefab)
+        {
+            var effect = new NormalSkillEffect
+            {
+                EffectBehavior = eEffectBehavior.FIREARM, EffectTarget = eEffectTarget.OWNER,
+                TargetBone = eTargetBone.BOTTOM, FireArmEndTargetBone = eTargetBone.BOTTOM,
+                Prefab = prefab, PrefabLeft = prefab
+            };
+            create.Invoke(effects, new object[] { effect, new Skill(), target, target, true, 0f, false, 0, false });
+        }
+
+        var visual = new GameObject("summon");
+        visual.AddComponent<SpineFireArm>().SetDatas(new FirearmCtrlData());
+        Fire(visual);
+        Check(pending.Count == 0, "SpineFireArm plays its own animation without reserving the target");
+
+        target.Position = new Vector3(0f, 1.75f, 0f);
+        foreach (bool left in new[] { false, true })
+        {
+            var prefab = new GameObject("cow");
+            var cow = prefab.AddComponent<SpineCowFireArm>();
+            typeof(SpineCowFireArm).GetField("isLeftDir", hidden)!.SetValue(cow, left);
+            cow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = left ? -2.5f : 2.5f, HitDelay = 0f });
+            Fire(prefab);
+            var fire = (FirearmCtrl2)pending.Single();
+            const float edge = 4.6296296f; // Client float table, 0x409425ed. Mono can keep inline division at higher precision.
+            Check(fire.position.x == (left ? edge : -edge) && fire.position.y == target.GetPosition().y,
+                "cow starts at the prefab's edge at target height");
+            int landed = 0;
+            fire.OnHitAction = _ => ++landed;
+            for (int i = 0; i < 80; ++i) Tick(fire);
+            Check(landed == 0 && pending.Count == 1, "cow must cross the stage before contact");
+            for (int i = 0; i < 40; ++i) Tick(fire);
+            Check(landed == 1 && pending.Count == 0, "cow hits once and releases its target");
+        }
+
+        var returning = new GameObject("cow");
+        var returningCow = returning.AddComponent<SpineCowFireArm>();
+        returningCow.SetDatas(new FirearmCtrlData { MoveType = Move.HORIZONTAL, MoveRate = 2.5f });
+        Fire(returning);
+        var flight = (FirearmCtrl2)pending.Single();
+        flight.OnHitAction = _ => throw new InvalidOperationException("returning cow must not hit");
+        for (int i = 0; i < 8; ++i) Tick(flight);
+        float atDeath = flight.position.x;
+        typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(victim, battle);
+        victim.IsDead = true;
+        Tick(flight);
+        Check(flight.position.x < atDeath, "cow turns back when its target dies before contact");
+        for (int i = 0; i < 12; ++i) Tick(flight);
+        Check(!flight.IsPlaying, "returning cow leaves the stage at the launch edge");
     }
-    finally { BattleManager.Instance = saved; }
+    finally
+    {
+        MyGameCtrl.Instance = savedGame;
+        BattleManager.Instance = saved;
+    }
 }
 
 {
@@ -716,7 +780,8 @@ Console.WriteLine("PASS TimingPrecisionProbe");
 sealed class Target : BasePartsData
 {
     public override Vector3 GetBottomTransformPosition() => Vector3.zero;
-    public override Vector3 GetPosition() => Vector3.zero;
+    public Vector3 Position;
+    public override Vector3 GetPosition() => Position;
     public override Vector3 GetColliderCenter() => Vector3.zero;
     public override Vector3 GetColliderSize() => new Vector3(2, 0, 0);
 }

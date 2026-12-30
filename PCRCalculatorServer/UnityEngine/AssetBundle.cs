@@ -695,6 +695,8 @@ namespace UnityEngine
                 SetInstanceField(firearm, typeof(FirearmCtrl), "startRotate", ReadFloatField(root, "startRotate", 60f));
                 SetInstanceField(firearm, typeof(FirearmCtrl), "endRotate", ReadFloatField(root, "endRotate", -60f));
                 SetInstanceField(firearm, typeof(FirearmCtrl), "ColliderBox", ReadBoundsField(root, "ColliderBox"));
+                if (firearm is SpineCowFireArm && TryGetChild(root, "isLeftDir", out var left))
+                    SetInstanceField(firearm, typeof(SpineCowFireArm), "isLeftDir", left.AsBool);
             }
 
             private static void ApplyLightweightRootComponentFields(Component component, GameObject gameObject, AssetTypeValueField root)

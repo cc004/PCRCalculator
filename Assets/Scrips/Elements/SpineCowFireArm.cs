@@ -68,7 +68,10 @@ namespace Elements
       base.onDestroy();
     }
 
-    protected override void setInitialPosition() => initialPosistion = new Vector3((float) ((isLeftDir ? -1.0 : 1.0) * -2500.0 / 540.0), FireTarget.GetPosition().y);
+    internal Vector3 GetInitialPosition(BasePartsData target) =>
+      new Vector3((isLeftDir ? 2500f : -2500f) / 540f, target.GetPosition().y);
+
+    protected override void setInitialPosition() => initialPosistion = GetInitialPosition(FireTarget);
 
     /*public override void Initialize(
       BasePartsData _target,

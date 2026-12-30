@@ -580,13 +580,16 @@ namespace Elements
                 case eEffectBehavior.FIREARM:
                 case eEffectBehavior.SERIES_FIREARM:
                     var prefab = Owner.IsLeftDir || Owner.IsForceLeftDirOrPartsBoss ? _skillEffect.PrefabLeft : _skillEffect.Prefab;
+                    var controller = prefab == null ? null : prefab.GetComponent<FirearmCtrl>();
+                    // SpineFireArm runs its own animation without base.Initialize or a hit callback.
+                    if (controller is SpineFireArm)
+                        return;
                     var firearmCtrl = battleManager.GetFirearmCtrl2FromPool(Owner, prefab == null ? "null" : prefab.name);
                     firearmCtrl.SetPossitionAppearanceType(_skillEffect, _target, Owner, _skill);
 #if UNITY_5_3_OR_NEWER
                     try
                     {
-                        firearmCtrl.data = prefab
-                            .GetComponent<FirearmCtrl>().GetPrefabData();
+                        firearmCtrl.data = controller.GetPrefabData();
                         firearmCtrl.position += firearmCtrl.data.initialPosition;
                         SetPrefabDataBySkillid(_skill.SkillId, firearmCtrl.data);
                     }
@@ -596,10 +599,11 @@ namespace Elements
                         firearmCtrl.data = GetPrefabDataBySkillid(_skill.SkillId);
                     }
 #else
-                    firearmCtrl.data = prefab
-                        .GetComponent<FirearmCtrl>().GetPrefabData();
+                    firearmCtrl.data = controller.GetPrefabData();
                     firearmCtrl.position += firearmCtrl.data.initialPosition;
 #endif
+                    if (controller is SpineCowFireArm cow)
+                        firearmCtrl.SetCowPosition(cow, _firearmEndTarget);
                     List<ActionParameter> _actions = new List<ActionParameter>();
                     if (_skillEffect.FireActionId != -1 & actionStart)
                         _actions.Add(_skillEffect.FireAction);
@@ -754,6 +758,16 @@ namespace Elements
 
         public bool _Update()
         {
+            if (isCow && !stopFlag)
+            {
+                if (initialPosistion.x > 0f ? position.x > initialPosistion.x : position.x < initialPosistion.x)
+                    timeToDie = true;
+                if (!turn && FireTarget.Owner.IsDead)
+                {
+                    turn = true;
+                    speed = new Vector3(-data.MoveRate, 0f, 0f);
+                }
+            }
             if (timeToDie)
             {
                 // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] firearm set to die @{GetHashCode():x}.");
@@ -815,6 +829,15 @@ namespace Elements
         }
 
         public bool activeSelf = true;
+
+        private bool isCow;
+        private bool turn;
+
+        internal void SetCowPosition(SpineCowFireArm cow, BasePartsData target)
+        {
+            isCow = true;
+            position = cow.GetInitialPosition(target);
+        }
 
         public FirearmCtrlData data;
         private GameObject obj;
@@ -891,6 +914,7 @@ namespace Elements
             IsPlaying = true;
             activeSelf = true;
             stopFlag = false;
+            isCow = turn = false;
             timeToDie = false;
             obj.transform.localPosition = MyGameCtrl.Instance.firearmPrefab.transform.localPosition;
             this._position = obj.transform.position;
