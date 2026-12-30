@@ -39,7 +39,7 @@ static class ExEquipmentRankChecks
             typeof(UnitActionController).GetField("staticBattleManager", hidden)!.SetValue(controller, battle);
             unit.SetMaxHp(10);
             unit.SetCurrentHp(1L);
-            var skill = controller.CreateExSkill(equip.exceedSkills[5], null, new ExSkillData());
+            var skill = controller.CreateExSkill(equip.exceedSkills[5], null, new ExSkillData { IsExceedSkill = true });
             var actions = skill.ActionParameters;
             Check(actions.Count == 4 && actions[2].DepenedActionId == actions[1].ActionId &&
                 actions[3].DepenedActionId == actions[2].ActionId, "rank passive conditional chain");
@@ -84,7 +84,7 @@ static class ExEquipmentRankChecks
             Check(Damage("calcTotalDamage") == 9 && Damage("calcDamage") == 6, "expired multiplier");
             unit.ClearChangeSkillDamageRateData();
             Check(unit.GetSkillDamageRateMultiplier(ub) == 1, "removed rank buff");
-            var next = controller.CreateExSkill(5000040, null, new ExSkillData());
+            var next = controller.CreateExSkill(5000040, null, new ExSkillData { IsExceedSkill = true });
             buff = next.ActionParameters[3];
             buff.SkipAppendIsAlreadyExeced = true;
             buff.ExecAction(unit, part, 0, controller, next, 0, new(), buff.Value, _ => { });

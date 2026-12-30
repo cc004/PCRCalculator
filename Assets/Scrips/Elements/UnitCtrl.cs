@@ -3049,7 +3049,7 @@ this.updateCurColor();
             {
                 AppendCoroutine(TPRecovery(), ePauseType.SYSTEM);
             }*/
-            List<int> list4 = new List<int>();
+            var equipmentSkills = new List<(int id, bool isExceed)>();
             for (int n = 0; n < unitData.exEquip.Length; n++)
             {
                 int exEquipId = unitData.exEquip[n];
@@ -3060,20 +3060,20 @@ this.updateCurColor();
                 var exEquipmentData = MainManager.Instance.UnitExEquips[unitData.unitId][n][exEquipId];
                 if (exEquipmentData.exceedSkills != null &&
                     exEquipmentData.exceedSkills.TryGetValue(unitData.ExceedRank(n), out int exceedSkill) && exceedSkill > 0)
-                    list4.Add(exceedSkill);
+                    equipmentSkills.Add((exceedSkill, true));
                 if (exEquipmentData.passive_skill_id_1 != 0)
                 {
-                    list4.Add(exEquipmentData.passive_skill_id_1);
+                    equipmentSkills.Add((exEquipmentData.passive_skill_id_1, false));
                 }
                 if (exEquipmentData.passive_skill_id_2 != 0)
                 {
-                    list4.Add(exEquipmentData.passive_skill_id_2);
+                    equipmentSkills.Add((exEquipmentData.passive_skill_id_2, false));
                 }
             }
-            foreach (int item2 in list4)
+            foreach (var (skillId, isExceed) in equipmentSkills)
             {
-                ExSkillData exSkillData = new ExSkillData();
-                exSkillData.Initialize(item2, this, unitActionController, battleManager);
+                var exSkillData = new ExSkillData { IsExceedSkill = isExceed };
+                exSkillData.Initialize(skillId, this, unitActionController, battleManager);
                 if (exSkillData.ExSkillConditionData.ContainsKey(eExSkillCondition.START))
                 {
                     startExSkillList.Add(exSkillData);

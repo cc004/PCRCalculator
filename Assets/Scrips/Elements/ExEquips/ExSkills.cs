@@ -187,6 +187,8 @@ namespace Elements
 
         private UnitCtrl owner;
 
+        public bool IsExceedSkill { get; set; }
+
         private ExSkillScriptable exSkillScriptable;
 
         private Skill skill;

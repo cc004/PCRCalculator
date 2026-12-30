@@ -44,7 +44,7 @@ namespace Elements
             actionParameter.ActionWeightSum = 1f;
             actionParameter.ExecTime = new float[1];
             // Older character bundles have no visual asset for the JP rank passives.
-            if (_exSkillScriptable != null)
+            if (_exSkillData?.IsExceedSkill != true || _exSkillScriptable != null)
             {
                 actionParameter.KnockAnimationCurve = _exSkillScriptable.KnockAnimationCurve;
                 actionParameter.KnockDownAnimationCurve = _exSkillScriptable.KnockDownAnimationCurve;
