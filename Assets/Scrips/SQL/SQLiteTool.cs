@@ -764,8 +764,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, WaveGroupDataBase> TalentQuestWaveGroupDataDic { get; private set; }
         public Dictionary<int, EnemyData> AbyssEnemyParameterDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> AbyssWaveGroupDataDic { get; private set; }
-        public Dictionary<int, int> AbyssQuestFilterDic { get; private set; }
-        public Dictionary<int, int> AbyssBossFilterDic { get; private set; }
+        public List<AbyssPeriod> AbyssPeriods { get; private set; }
         public Dictionary<int, EnemyData> LabyrinthEnemyParameterDic { get; private set; }
         public Dictionary<int, EnemyData> MirageEnemyParameterDic { get; private set; }
         public Dictionary<int, WaveGroupDataBase> MirageWaveGroupDataDic { get; private set; }
@@ -1178,9 +1177,7 @@ namespace PCRCaculator.SQL
             tasks.Add(
                 Task.Run(() => AbyssBattleEffectDic = GetOptionalDatasDic<abyss_battle_effect>(a => a.id)));
             tasks.Add(
-                Task.Run(() => AbyssQuestFilterDic = GetAbyssQuestFilteredDic()));
-            tasks.Add(
-                Task.Run(() => AbyssBossFilterDic = GetAbyssBossFilteredDic()));
+                Task.Run(() => AbyssPeriods = GetAbyssPeriods()));
             tasks.Add(
                 Task.Run(() => MirageBattleEffectDic = GetOptionalDatasDic<mirage_battle_effect>(a => a.id)));
             tasks.Add(
@@ -2453,43 +2450,28 @@ namespace PCRCaculator.SQL
             return UnitRoleMasterySlotEnhanceDataDic;
         }
 
-        private Dictionary<int, int> GetAbyssQuestFilteredDic()
+        private List<AbyssPeriod> GetAbyssPeriods()
         {
-            var abyssQuestDataList = GetOptionalDatas<abyss_quest_data>();
-
-            if (abyssQuestDataList == null || !abyssQuestDataList.Any())
-                return new Dictionary<int, int>();
-
-            return abyssQuestDataList
-                .GroupBy(x => x.abyss_id)
-                .Where(g =>
+            // A later schedule can reuse an earlier quest's wave. Keep the IDs from the stage rows.
+            var quests = GetOptionalDatas<abyss_quest_data>().ToLookup(q => q.abyss_id);
+            var bosses = GetOptionalDatas<abyss_boss_data>().ToLookup(b => b.abyss_id);
+            var display = GetOptionalDatas<abyss_boss_display_data>().ToDictionary(b => b.boss_id);
+            var periods = new List<AbyssPeriod>();
+            foreach (var schedule in GetOptionalDatas<abyss_schedule>().OrderBy(s => s.abyss_id))
+            {
+                int id = schedule.abyss_id;
+                var period = new AbyssPeriod
                 {
-                    var prefixes = g.Select(x => x.wave_group_id / 10000 * 10000) // 筛选wave_group_id前5个数字
-                                   .Distinct()
-                                   .Take(2)
-                                   .ToList();
-                    return prefixes.Count == 1;
-                })
-                .ToDictionary(g => g.Key, g => g.First().wave_group_id / 10000 * 10000);
-        }
-        private Dictionary<int, int> GetAbyssBossFilteredDic()
-        {
-            var abyssBossDataList = GetOptionalDatas<abyss_boss_data>();
-
-            if (abyssBossDataList == null || !abyssBossDataList.Any())
-                return new Dictionary<int, int>();
-
-            return abyssBossDataList
-                .GroupBy(x => x.abyss_id)
-                .Where(g =>
-                {
-                    var prefixes = g.Select(x => x.wave_group_id / 10000 * 10000)
-                                   .Distinct()
-                                   .Take(2)
-                                   .ToList();
-                    return prefixes.Count == 1;
-                })
-                .ToDictionary(g => g.Key, g => g.First().wave_group_id / 10000 * 10000);
+                    AbyssId = id,
+                    Quests = quests[id].OrderBy(q => q.difficulty).ToList(),
+                    Bosses = bosses[id].OrderBy(b => b.difficulty).ToList()
+                };
+                foreach (var boss in period.Bosses)
+                    if (display.TryGetValue(boss.boss_id, out var row))
+                        boss.PositionOnTopView = row.position;
+                periods.Add(period);
+            }
+            return periods;
         }
     }
 }

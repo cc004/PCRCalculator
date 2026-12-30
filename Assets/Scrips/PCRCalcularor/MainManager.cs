@@ -87,8 +87,7 @@ namespace PCRCaculator
             public List<EReduction> ereductionTable = new List<EReduction>();
             public Dictionary<int, talent_quest_battle_effect> talentQuestBattleEffectDic = new Dictionary<int, talent_quest_battle_effect>();
             public Dictionary<int, abyss_battle_effect> abyssBattleEffectDic = new Dictionary<int, abyss_battle_effect>();
-            public Dictionary<int, int> abyssQuestFilterDic = new Dictionary<int, int>();
-            public Dictionary<int, int> abyssBossFilterDic = new Dictionary<int, int>();
+            public List<AbyssPeriod> abyssPeriods = new List<AbyssPeriod>();
             public Dictionary<int, mirage_battle_effect> mirageBattleEffectDic = new Dictionary<int, mirage_battle_effect>();
             public Dictionary<int, mirage_nemesis_area> mirageNemesisAreaDic = new Dictionary<int, mirage_nemesis_area>();
             public Dictionary<int, extra_effect_data> extraEffectDataDic = new Dictionary<int, extra_effect_data>();
@@ -217,8 +216,7 @@ namespace PCRCaculator
         public List<EReduction> EreductionTable { get => databaseCache.ereductionTable; }
         public Dictionary<int, talent_quest_battle_effect> TalentQuestBattleEffectDic { get => databaseCache.talentQuestBattleEffectDic; }
         public Dictionary<int, abyss_battle_effect> AbyssBattleEffectDic { get => databaseCache.abyssBattleEffectDic; }
-        public Dictionary<int, int> AbyssQuestFilterDic { get => databaseCache.abyssQuestFilterDic; }
-        public Dictionary<int, int> AbyssBossFilterDic { get => databaseCache.abyssBossFilterDic; }
+        public List<AbyssPeriod> AbyssPeriods => databaseCache.abyssPeriods;
         public Dictionary<int, mirage_battle_effect> MirageBattleEffectDic { get => databaseCache.mirageBattleEffectDic; }
         public Dictionary<int, mirage_nemesis_area> MirageNemesisAreaDic { get => databaseCache.mirageNemesisAreaDic; }
         public Dictionary<int, extra_effect_data> ExtraEffectDataDic { get => databaseCache.extraEffectDataDic; }
@@ -838,8 +836,7 @@ namespace PCRCaculator
                                 databaseCache.extraEffectDataDic = dbTool.ExtraEffectDataDic ?? databaseCache.extraEffectDataDic;
                                 databaseCache.talentQuestBattleEffectDic = dbTool.TalentQuestBattleEffectDic ?? databaseCache.talentQuestBattleEffectDic;
                                 databaseCache.abyssBattleEffectDic = dbTool.AbyssBattleEffectDic ?? databaseCache.abyssBattleEffectDic;
-                                databaseCache.abyssQuestFilterDic = dbTool.AbyssQuestFilterDic ?? databaseCache.abyssQuestFilterDic;
-                                databaseCache.abyssBossFilterDic = dbTool.AbyssBossFilterDic ?? databaseCache.abyssBossFilterDic;
+                                databaseCache.abyssPeriods = dbTool.AbyssPeriods ?? databaseCache.abyssPeriods;
                                 databaseCache.mirageBattleEffectDic = dbTool.MirageBattleEffectDic ?? databaseCache.mirageBattleEffectDic;
                                 databaseCache.mirageNemesisAreaDic = dbTool.MirageNemesisAreaDic ?? databaseCache.mirageNemesisAreaDic;
                                 databaseCache.UnitRoleDataDic = dbTool.UnitRoleDataDic ?? databaseCache.UnitRoleDataDic;
