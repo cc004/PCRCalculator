@@ -839,11 +839,12 @@ namespace PCRCaculator
                                 databaseCache.UnitRoleSlotDataDic = dbTool3.UnitRoleSlotDataDic ?? databaseCache.UnitRoleSlotDataDic;
                                 databaseCache.UnitRoleMasterySlotEnhanceDataDic = dbTool3.UnitRoleMasterySlotEnhanceDataDic ?? databaseCache.UnitRoleMasterySlotEnhanceDataDic;
 
-                                var connectRankDb = dbTool;
+                                // The character resource DB can predate ConnectRank even on a CN battle release.
+                                var connectRankDb = dbTool.ConnectRankStatusDic.Count > 0 ? dbTool : masterRef;
                                 databaseCache.ConnectRankStatusDic = connectRankDb.ConnectRankStatusDic ?? databaseCache.ConnectRankStatusDic;
                                 databaseCache.ConnectRankChartDic = connectRankDb.ConnectRankChartDic ?? databaseCache.ConnectRankChartDic;
                                 databaseCache.ConnectRankBonusList = connectRankDb.ConnectRankBonusList ?? databaseCache.ConnectRankBonusList;
-                                databaseCache.ConnectRankBoostDic = connectRankDb.ConnectRankBoostDic ?? databaseCache.ConnectRankBoostDic;
+                                databaseCache.ConnectRankBoostDic = masterRef.ConnectRankBoostDic ?? databaseCache.ConnectRankBoostDic;
                                 databaseCache.ConnectRankLimitCommonDic = connectRankDb.ConnectRankLimitCommonDic ?? databaseCache.ConnectRankLimitCommonDic;
                                 databaseCache.ConnectRankLimitItemDic = connectRankDb.ConnectRankLimitItemDic ?? databaseCache.ConnectRankLimitItemDic;
                                 databaseCache.ConnectRankEnhanceDic = connectRankDb.ConnectRankEnhanceDic ?? databaseCache.ConnectRankEnhanceDic;

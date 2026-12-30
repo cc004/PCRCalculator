@@ -15,6 +15,23 @@ namespace PCRCaculator.SQL
         public int limit_time { get; set; }
     }
 
+    public class invasion_enemy_parameter : labyrinth_enemy_parameter { }
+    public class invasion_wave_group_data : labyrinth_wave_group_data { }
+    public class invasion_difficulty_enemy : labyrinth_difficulty_enemy_data { }
+    public class invasion_quest_data
+    {
+        public int quest_id { get; set; }
+        public int wave_group_id { get; set; }
+        public int limit_time { get; set; }
+    }
+
+    public class invasion_boss_difficulty
+    {
+        public int quest_id { get; set; }
+        public int position_id { get; set; }
+        public int difficulty { get; set; }
+    }
+
     // One configured encounter. Keep the lookup keys from the selected region together.
     public sealed class EventBattleStage
     {
@@ -24,6 +41,7 @@ namespace PCRCaculator.SQL
         public int LimitTime;
         public talentFormationData Formation;
         public extra_effect_data ExtraEffect;
+        public invasion_difficulty_enemy InvasionDifficulty;
 
         public long GetTalentBonusPermyriad(int talentId, int count)
         {
@@ -57,7 +75,25 @@ namespace PCRCaculator.SQL
                         eSystemId.HUNT, quest.wave_group_id, quest.limit_time));
             }
             AddEventEnemies<hunt_enemy_parameter>(data);
+            ReadInvasion(data);
             return data;
+        }
+
+        private void ReadInvasion(EventBattleData data)
+        {
+            var quests = GetOptionalDatasDic<invasion_quest_data>(row => row.wave_group_id);
+            var bosses = GetOptionalDatasDic<invasion_boss_difficulty>(row => row.quest_id);
+            var difficulty = GetOptionalDatasDic<invasion_difficulty_enemy>(row => row.difficulty);
+            foreach (var wave in GetOptionalDatas<invasion_wave_group_data>())
+            {
+                if (!quests.TryGetValue(wave.wave_group_id, out var quest)
+                    || !bosses.TryGetValue(quest.quest_id, out var boss)) continue;
+                var category = boss.position_id == 5 ? eBattleCategory.INVASION_TRIPLE : eBattleCategory.INVASION_SINGLE;
+                var stage = CreateStage(category, eSystemId.INVASION, quest.wave_group_id, quest.limit_time);
+                stage.InvasionDifficulty = difficulty[boss.difficulty];
+                data.Stages.Add(wave.enemy_id_1, stage);
+            }
+            AddEventEnemies<invasion_enemy_parameter>(data);
         }
 
         private void AddEventEnemies<T>(EventBattleData data) where T : labyrinth_enemy_parameter, new()

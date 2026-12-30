@@ -314,6 +314,13 @@ namespace Elements
                 }
             }
 
+            if (battleTempData?.EventStage?.InvasionDifficulty is { } invasion)
+            {
+                foreach (var slot in invasion.EnemySlots)
+                    result.Add(new ExtraEffectEnemySlot(slot.enemyId, slot.execTiming,
+                        ExtraEffectEnemySource.InvasionDifficulty, invasion.difficulty));
+            }
+
             if (battleTempData?.IsLabyrinthBattle == true)
             {
                 if (!MainManager.Instance.LabyrinthDifficultyEnemyDataDic.TryGetValue(
@@ -356,7 +363,7 @@ namespace Elements
                     string message = $"找不到环境Buff敌人: enemyId={slot.EnemyId}, source={slot.Source}, "
                         + $"sourceId={slot.SourceId}, questId={battleTempData.LabyrinthQuestId}, "
                         + $"difficulty={battleTempData.LabyrinthDifficulty}";
-                    if (battleTempData.IsLabyrinthBattle)
+                    if (battleTempData.IsLabyrinthBattle || battleTempData.EventStage != null)
                         throw new InvalidOperationException(message);
 
                     Debug.LogError(message);
@@ -430,6 +437,7 @@ namespace Elements
                 if (playerGroup.bossHpByEnemyId != null)
                     tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                 tempData.waveGroupId = playerGroup.waveGroupId;
+                tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                 ConfigureLabyrinthContext(
                     tempData,
                     playerGroup.labyrinthQuestId,
@@ -514,6 +522,7 @@ namespace Elements
                     if (playerGroup.bossHpByEnemyId != null)
                         tempData.bossHpOverrides = new Dictionary<int, long>(playerGroup.bossHpByEnemyId);
                     tempData.waveGroupId = playerGroup.waveGroupId;
+                    tempData.InvasionPartyIndex = playerGroup.invasionPartyIndex;
                     ConfigureLabyrinthContext(
                         tempData,
                         playerGroup.labyrinthQuestId,
@@ -625,6 +634,7 @@ namespace Elements
             tempData.bossHpOverrides = req.BossHpByEnemyId != null ? new Dictionary<int, long>(req.BossHpByEnemyId) : new Dictionary<int, long>();
             tempData.ShieldEffectList = req.ShieldEffectList;
             tempData.waveGroupId = req.WaveGroupId;
+            tempData.InvasionPartyIndex = req.InvasionPartyIndex;
 
             tempData.playerList = tempData.playerList
                 .OrderBy(u => mainManager.UnitRarityDic[u.unitId].detailData.searchAreaWidth)
@@ -1365,7 +1375,8 @@ namespace Elements
     public enum ExtraEffectEnemySource
     {
         ExtraEffectData,
-        LabyrinthDifficulty
+        LabyrinthDifficulty,
+        InvasionDifficulty
     }
 
     public sealed class ExtraEffectEnemySlot
@@ -1443,6 +1454,10 @@ namespace Elements
         public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList;
         public int waveGroupId;
         public EventBattleStage EventStage;
+        public int InvasionPartyIndex;
+        public bool ShouldStartWithIdleMotion =>
+            (EventStage?.Category is eBattleCategory.INVASION_TRIPLE or eBattleCategory.INVASION_TRIPLE_REHEARSAL)
+            && InvasionPartyIndex > 0;
         public bool IsLabyrinthBattle;
         public int LabyrinthQuestId;
         public int LabyrinthDifficulty;

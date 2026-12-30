@@ -12692,13 +12692,8 @@ this.updateCurColor();
                     SetLeftDirection(true);
                     PlayAnime(eSpineCharacterAnimeId.GAME_START, _isLoop: false, _quiet: true);
                     CurrentState = _state;
-                    eBattleCategory jiliicmhlch = battleManager.BattleCategory;
-                    /*if ((jiliicmhlch == eBattleCategory.TOWER_EX ? 1 : (jiliicmhlch == eBattleCategory.TOWER_EX_REPLAY ? 1 : 0)) != 0 && this.battleManager.GetCurrentTowerExPartyIndex() > 0)
-                    {
-                        this.AppendCoroutine(this.updateGameStartMotionIdle(), ePauseType.SYSTEM);
-                        break;
-                    }*/
-                    AppendCoroutine(updateGameStart(), ePauseType.SYSTEM);
+                    AppendCoroutine(battleManager.ShouldStartWithIdleMotion
+                        ? updateGameStartMotionIdle() : updateGameStart(), ePauseType.SYSTEM);
                     break;
             }
             if (flag)

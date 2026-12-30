@@ -336,6 +336,7 @@ namespace Elements.Battle
         public Dictionary<int, int> LabyrinthOwnedUnitRoleCounts { get; set; }
         public Dictionary<int, int> LabyrinthOwnedUnitTalentCounts { get; set; }
         public int LabyrinthAlphaRupee { get; set; }
+        public int InvasionPartyIndex { get; set; }
         public int LabyrinthQuestId { get; set; }
         public int LabyrinthDifficulty { get; set; }
         public int BattleTime { get; set; } = 90;
@@ -444,6 +445,7 @@ namespace Elements.Battle
                 LabyrinthOwnedUnitRoleCounts = this.LabyrinthOwnedUnitRoleCounts != null ? new Dictionary<int, int>(this.LabyrinthOwnedUnitRoleCounts) : null,
                 LabyrinthOwnedUnitTalentCounts = this.LabyrinthOwnedUnitTalentCounts != null ? new Dictionary<int, int>(this.LabyrinthOwnedUnitTalentCounts) : null,
                 LabyrinthAlphaRupee = this.LabyrinthAlphaRupee,
+                InvasionPartyIndex = this.InvasionPartyIndex,
                 LabyrinthQuestId = this.LabyrinthQuestId,
                 LabyrinthDifficulty = this.LabyrinthDifficulty,
             };
