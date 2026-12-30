@@ -774,6 +774,7 @@ namespace PCRCaculator.SQL
         public Dictionary<int, SkillData> Dic3 { get; private set; }
         public Dictionary<int, SkillAction> Dic4 { get; private set; }
         public Dictionary<int, UnitAttackPattern> Dic5 { get; private set; }
+        public Dictionary<int, int> SpSkillBaseIds { get; private set; }
         public Elements.MasterUnitSkillDataRf masterUnitSkillDataRf { get; private set; }
         public Dictionary<int, GuildEnemyData> Dic6 { get; private set; }
         public Dictionary<int, MasterEnemyMParts.EnemyMParts> Dic7 { get; private set; }
@@ -1246,6 +1247,8 @@ namespace PCRCaculator.SQL
             }));
             tasks.Add(Task.Run(() =>
             {
+                SpSkillBaseIds = GetOptionalDatas<spskill_lv_initialize_data>()
+                    .ToDictionary(row => row.initialize_skill_id, row => row.base_skill_id);
                 masterUnitSkillDataRf = new MasterUnitSkillDataRf();
                 masterUnitSkillDataRf.dict = GetOptionalDatas<MasterUnitSkillDataRf.UnitSkillDataRf>()
                     .GroupBy(x => x.skill_id)

@@ -355,6 +355,49 @@ try
 }
 finally { BattleManager.Instance = beforeAction; }
 
+{
+    var previous = PCRCaculator.MainManager.Instance;
+    try
+    {
+        var db = PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+        db.databaseCache.SpSkillBaseIds[21] = 11;
+        db.databaseCache.SpSkillBaseIds[22] = 99;
+        var data = new UnitParameter { SkillData = new MasterUnitSkillData.UnitSkillData(
+            union_burst: 1, union_burst_evolution: 2, main_skill_1: 11, main_skill_evolution_1: 12,
+            main_skill_revolution_1: 13, ex_skill_1: 31, ex_skill_evolution_1: 32,
+            sp_skill_1: 21, sp_skill_evolution_1: 23, sp_skill_revolution_1: 25,
+            sp_skill_2: 22, sp_skill_evolution_2: 24, sp_skill_revolution_2: 26) };
+        var actor = new UnitCtrl { SkillLevels = new()
+            { [1] = 1, [2] = 2, [11] = 11, [12] = 12, [13] = 13, [31] = 31, [32] = 32 } };
+        typeof(UnitCtrl).GetProperty("Level")!.SetValue(actor, 80);
+        var spLevel = typeof(UnitCtrl).GetMethod("searchSpSkillLevel", hidden)!
+            .CreateDelegate<Func<int, UnitParameter, int>>(actor);
+        Check(spLevel(1, data) == 2 && spLevel(31, data) == 32, "SP references UB and EX evolutions");
+        var levels = typeof(UnitCtrl).GetMethod("createSpSkillLevels", hidden)!
+            .CreateDelegate<Func<UnitParameter, List<SkillLevelInfo>>>(actor)(data);
+        Check(actor.LevelFixedSpSkillIdList.SequenceEqual(new[] { 25, 23, 21 }), "only mapped SP levels are fixed");
+        Skill Make(int id) => new Skill { SkillId = id, ActionParameters = new(),
+            Level = levels.Single(row => row.SkillId == id).SkillLevel };
+        var ctrl = actor.unitActionController = new UnitActionController
+        {
+            SpecialSkillList = new() { Make(21), Make(22) },
+            SpecialSkillEvolutionList = new() { Make(23), Make(24) },
+            SpecialSkillRevolutionList = new() { Make(25), Make(26) }
+        };
+        Check(ctrl.SpecialSkillRevolutionList[1].Level == 80, "missing base skill uses unit level");
+        typeof(UnitCtrl).GetProperty("attackPatternDictionary", hidden)!.SetValue(actor,
+            new Dictionary<int, List<int>> { [3] = new() });
+        actor.ChangeAttackPattern(3, 42);
+        foreach (var list in new[] { ctrl.SpecialSkillList, ctrl.SpecialSkillEvolutionList, ctrl.SpecialSkillRevolutionList })
+            Check(list[0].Level == 13 && list[1].Level == 42, "pattern changes only unfixed SP levels");
+        actor.SkillLevels[13] = 0;
+        Check(spLevel(11, data) == 12, "SP inherits main evolution when revolution is inactive");
+        actor.SkillLevels[12] = 0;
+        Check(spLevel(11, data) == 11, "SP inherits base skill when both upgrades are inactive");
+    }
+    finally { PCRCaculator.MainManager.Instance = previous; }
+}
+
 var shot = new Shot();
 Check(shot.Test(10, 1) && shot.Test(-10, -1), "linear pass-through");
 Check(!shot.Test(-10, 1) && !shot.Test(10, -1), "not reached");

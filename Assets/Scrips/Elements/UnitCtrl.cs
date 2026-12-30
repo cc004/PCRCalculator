@@ -1909,11 +1909,7 @@ namespace Elements
         private Dictionary<int, List<int>> attackPatternDictionary { get; set; }
 
         private Dictionary<int, List<int>> attackPatternLoopDictionary { get; set; }
-        private List<int> levelFixedSpSkillIdList
-        {
-            get;
-            set;
-        } = new List<int>();
+        public List<int> LevelFixedSpSkillIdList { get; private set; } = new List<int>();
         private LongWithEx openingHp = 0L;
         public long StartHpWithoutPassive { get => openingHp; private set => openingHp = value; }
 
@@ -2744,16 +2740,7 @@ this.updateCurColor();
             SetSkill(_data.SkillData.MainSkillEvolutionIds, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
             SetSkill(_data.SkillData.MainSkillRevolutionIdList, _data.UniqueData.MainSkill, eSpineCharacterAnimeId.SKILL, false, _data);
 
-            List<SkillLevelInfo> skillLevelInfoList1 = new List<SkillLevelInfo>();
-            for (int index = 0; index < _data.SkillData.SpSkillIds.Count; ++index)
-            {
-                SkillLevelInfo skillLevelInfo = new SkillLevelInfo();
-                skillLevelInfo.SetSkillId(_data.SkillData.SpSkillIds[index]);
-                skillLevelInfo.SetSkillLevel(Level);
-                skillLevelInfoList1.Add(skillLevelInfo);
-            }
-            //action(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
-            //action(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true);
+            var skillLevelInfoList1 = createSpSkillLevels(_data);
             SetSkill(_data.SkillData.SpSkillIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpSkillEvolutionIds, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
             SetSkill(_data.SkillData.SpecialSkillRevolutionIdList, skillLevelInfoList1, eSpineCharacterAnimeId.SPECIAL_SKILL, true, _data);
@@ -4630,6 +4617,71 @@ this.updateCurColor();
             GetCurrentSpineCtrl().Pause();
         }
 
+        private List<SkillLevelInfo> createSpSkillLevels(UnitParameter data)
+        {
+            var skills = data.SkillData;
+            var baseIds = MainManager.Instance.databaseCache.SpSkillBaseIds;
+            var levels = new List<SkillLevelInfo>();
+            for (int index = 0; index < skills.SpSkillIds.Count; index++)
+            {
+                int id = skills.SpSkillIds[index];
+                bool fixedLevel = baseIds.TryGetValue(id, out int baseId) && SkillLevels.ContainsKey(baseId);
+
+                void AddLevel(int skillId)
+                {
+                    if (fixedLevel)
+                        LevelFixedSpSkillIdList.Add(skillId);
+                    var info = new SkillLevelInfo();
+                    info.SetSkillId(skillId);
+                    info.SetSkillLevel(fixedLevel ? searchSpSkillLevel(baseId, data) : Level);
+                    levels.Add(info);
+                }
+
+                if (index < skills.SpecialSkillRevolutionIdList.Count)
+                    AddLevel(skills.SpecialSkillRevolutionIdList[index]);
+                if (index < skills.SpSkillEvolutionIds.Count)
+                    AddLevel(skills.SpSkillEvolutionIds[index]);
+                AddLevel(id);
+            }
+            return levels;
+        }
+
+        private int searchSpSkillLevel(int _baseSkillId, UnitParameter _unitParameter)
+        {
+            var skills = _unitParameter.SkillData;
+            int index = skills.UnionBurstIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.UnionBurstEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            index = skills.MainSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                if (index < skills.MainSkillRevolutionIdList.Count)
+                {
+                    int id = skills.MainSkillRevolutionIdList[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+                if (index < skills.MainSkillEvolutionIds.Count)
+                {
+                    int id = skills.MainSkillEvolutionIds[index];
+                    if (id != 0 && SkillLevels[id] != 0)
+                        return SkillLevels[id];
+                }
+            }
+            index = skills.ExSkillIds.FindIndex(id => id == _baseSkillId);
+            if (index >= 0)
+            {
+                int id = skills.ExSkillEvolutionIds[index];
+                if (id != 0 && SkillLevels[id] != 0)
+                    return SkillLevels[id];
+            }
+            return SkillLevels[_baseSkillId];
+        }
+
         public void ChangeAttackPattern(int _attackPatternId, int _spSkillLevel, float _limitTime = -1f)
         {
             // Debug.Log($"[{BattleHeaderController.CurrentFrameCount}] attack pattern changed to {_attackPatternId}");
@@ -4637,10 +4689,17 @@ this.updateCurColor();
             this.currentActionPatternId = _attackPatternId;
             attackPatternIndex = 0;
             attackPatternIsLoop = attackPatternDictionary[_attackPatternId].Count == 0;
-            for (int index = 0; index < unitActionController.SpecialSkillList.Count; ++index)
-                unitActionController.SpecialSkillList[index].SetLevel(_spSkillLevel);
-            foreach (Skill specialSkillEvolution in unitActionController.SpecialSkillEvolutionList)
-                specialSkillEvolution.SetLevel(_spSkillLevel);
+            var fixedIds = LevelFixedSpSkillIdList;
+            foreach (Skill skill in unitActionController.SpecialSkillList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            foreach (Skill skill in unitActionController.SpecialSkillEvolutionList)
+                if (!fixedIds.Contains(skill.SkillId))
+                    skill.SetLevel(_spSkillLevel);
+            if (unitActionController.SpecialSkillRevolutionList != null)
+                foreach (Skill skill in unitActionController.SpecialSkillRevolutionList)
+                    if (!fixedIds.Contains(skill.SkillId))
+                        skill.SetLevel(_spSkillLevel);
             if (_limitTime <= 0.0)
                 return;
             AppendCoroutine(updateChangeActionPattern(currentActionPatternId, _limitTime), ePauseType.SYSTEM, this);
