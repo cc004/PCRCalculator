@@ -1321,8 +1321,8 @@ namespace PCRCaculator.SQL
         public int bonus_level { get; set; }
         public int bonus_number { get; set; }
         public int bonus_type { get; set; }
-        public int value_1 { get; set; }
-        public int value_2 { get; set; }
+        public long value_1 { get; set; }
+        public long value_2 { get; set; }
         public int description_type { get; set; }
         public string description { get; set; }
     }

@@ -4,14 +4,25 @@ using System.Linq;
 using System.Threading;
 using PCRCaculator;
 using PCRCaculator.SQL;
+using static Elements.ConnectRankDefine;
 
 namespace Elements
 {
     public class ConnectRankBonusParameter
     {
-        public int MaxBonusLevel { get; set; }
-        public long PrimaryValue { get; set; }
-        public long SecondaryValue { get; set; }
+        public int MaxBonusLevel { get; private set; }
+        public long PrimaryValue { get; private set; }
+        public long SecondaryValue { get; private set; }
+
+        public ConnectRankBonusParameter(int _maxBonusLevel, long _primary, long _secondary)
+        {
+            MaxBonusLevel = _maxBonusLevel;
+            PrimaryValue = _primary;
+            SecondaryValue = _secondary;
+        }
+
+        public ConnectRankBonusParameter WithAddition(int _maxBonusLevel, long _primary, long _secondary)
+            => new(_maxBonusLevel, unchecked(PrimaryValue + _primary), unchecked(SecondaryValue + _secondary));
     }
 
     public class ConnectRankTempData
@@ -27,6 +38,7 @@ namespace Elements
         public static readonly ConnectRankTempData Instance = new ConnectRankTempData();
 #endif
 
+        private readonly Dictionary<int, IReadOnlyDictionary<eBonusType, ConnectRankBonusParameter>> bonusCache = new();
         private readonly Dictionary<(int rank, int attackType, int roleId), IReadOnlyDictionary<eParamType, long>> statusCache = new();
 #if ENABLE_THREADING
         private int localCacheGeneration;
@@ -36,11 +48,10 @@ namespace Elements
         {
 #if ENABLE_THREADING
             int currentGeneration = Interlocked.Increment(ref cacheGeneration);
-            statusCache.Clear();
             localCacheGeneration = currentGeneration;
-#else
-            statusCache.Clear();
 #endif
+            statusCache.Clear();
+            bonusCache.Clear();
         }
 
         public IReadOnlyDictionary<eParamType, long> CreateRankStatusDictionary(int roleId, int rank, int attackType)
@@ -127,40 +138,49 @@ namespace Elements
             return chart != null && chart.TryGetValue(connectRank, out var row) ? row.bonus_level : 0;
         }
 
-        public IReadOnlyDictionary<int, ConnectRankBonusParameter> CreateRankBonusDictionary(int targetBonusLevel)
+        public IReadOnlyDictionary<eBonusType, ConnectRankBonusParameter> CreateRankBonusDictionary(int targetBonusLevel)
         {
-            var result = new Dictionary<int, ConnectRankBonusParameter>();
+#if ENABLE_THREADING
+            EnsureCurrentCache();
+#endif
+            if (bonusCache.TryGetValue(targetBonusLevel, out var cached))
+                return cached;
+
+            var result = new Dictionary<eBonusType, ConnectRankBonusParameter>();
             var bonusList = MainManager.Instance?.ConnectRankBonusList;
             if (targetBonusLevel <= 0 || bonusList == null)
                 return result;
 
-            foreach (var bonus in bonusList.Where(x => x.bonus_level >= 1 && x.bonus_level <= targetBonusLevel)
-                .OrderBy(x => x.bonus_level).ThenBy(x => x.bonus_number))
+            for (int level = 1; level <= targetBonusLevel; level++)
             {
-                if (!result.TryGetValue(bonus.bonus_type, out var parameter))
+                if (bonusCache.TryGetValue(level, out var previous))
                 {
-                    parameter = new ConnectRankBonusParameter();
-                    result[bonus.bonus_type] = parameter;
+                    result = new Dictionary<eBonusType, ConnectRankBonusParameter>(previous);
+                    continue;
                 }
 
-                parameter.MaxBonusLevel = Math.Max(parameter.MaxBonusLevel, bonus.bonus_level);
-                parameter.PrimaryValue += bonus.value_1;
-                parameter.SecondaryValue += bonus.value_2;
+                foreach (var bonus in bonusList.Where(x => x.bonus_level == level).OrderBy(x => x.bonus_number))
+                {
+                    var type = (eBonusType)bonus.bonus_type;
+                    if (result.TryGetValue(type, out var parameter))
+                        result[type] = parameter.WithAddition(level, bonus.value_1, bonus.value_2);
+                    else
+                        result.Add(type, new ConnectRankBonusParameter(level, bonus.value_1, bonus.value_2));
+                }
+
+                bonusCache[level] = new Dictionary<eBonusType, ConnectRankBonusParameter>(result);
             }
 
             return result;
         }
 
-        public IReadOnlyDictionary<int, ConnectRankBonusParameter> CreateRankBonusDictionaryForUnit(
+        public IReadOnlyDictionary<eBonusType, ConnectRankBonusParameter> CreateRankBonusDictionaryForUnit(
             int unitId,
             int targetBonusLevel)
         {
-            var bonusDictionary = CreateRankBonusDictionary(targetBonusLevel);
-            if (IsExUniqueEquipment1Released(unitId))
-                return bonusDictionary;
-
-            return bonusDictionary
-                .Where(pair => pair.Key != 4)
+            bool isExUniqueEquipmentReleased = IsExUniqueEquipment1Released(unitId);
+            return CreateRankBonusDictionary(targetBonusLevel)
+                .Where(pair => isExUniqueEquipmentReleased || pair.Key != eBonusType.UNLOCK_EX_UNIQUE_EQUIPMENT_1)
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
         }
 
@@ -198,6 +218,7 @@ namespace Elements
                 return;
 
             statusCache.Clear();
+            bonusCache.Clear();
             localCacheGeneration = currentGeneration;
         }
 #endif
