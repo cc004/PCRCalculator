@@ -76,6 +76,27 @@ void CheckInvertedHeal()
                 "one seal per skill, independent of the caster's own seal");
             typeof(UnitCtrl).GetProperty("Hp")!.SetValue(unit, (LongWithEx)10000L);
 
+            {
+                var target = new UnitCtrl();
+                typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, battle);
+                var events = new List<(int, bool)>();
+                target.OnChangeState = (_, icon, enable) => events.Add(((int)icon, enable));
+                var convert = new ConvertDamageOverTimeAction { SkipAppendIsAlreadyExeced = true };
+                var values = new ValueDictionary
+                {
+                    [eValueNumber.VALUE_1] = 30d, [eValueNumber.VALUE_2] = 180d, [eValueNumber.VALUE_3] = 9d
+                };
+                foreach (int icon in new[] { 0, 204 })
+                {
+                    convert.ActionDetail1 = icon;
+                    convert.ExecAction(unit, new BasePartsData { Owner = target }, 0, null, new Skill(), 0f, null, values, null);
+                }
+                convert.ActionDetail1 = 1;
+                target.ConvertDamageOverTimeData.Disable(false);
+                Check(events.SequenceEqual(new[] { (0, true), (0, false), (204, true), (204, false) }),
+                    "damage conversion disables the icon captured on each application");
+            }
+
             long beforeCounter = unit.Hp;
             new StrikeBackData { Source = marker, Damage = -100 }.Exec(unit, marker, 0, () => { });
             Check(beforeCounter - unit.Hp == 1, "a negative counter still lands and is floored at one damage");
