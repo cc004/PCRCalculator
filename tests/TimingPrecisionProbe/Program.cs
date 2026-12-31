@@ -157,6 +157,15 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
         branch.ExecAction(unit, parts, 0, branchController, skill, 0, new(), branch.Value);
         Check(skill.EffectBranchId == (slow ? 11 : 22), "1501 follows SLOW, independent of skill count");
     }
+    var slipTarget = new UnitCtrl();
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(slipTarget, manager);
+    var extension = (ExtendSlipDamageAction)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ExtendSlipDamageAction));
+    extension.Value = new ValueDictionary { [eValueNumber.VALUE_1] = 8.02d, [eValueNumber.VALUE_2] = 3.25d };
+    extension.ExecAction(unit, new BasePartsData { Owner = slipTarget }, 0, branchController,
+        new Skill(), 0, new(), branch.Value, null);
+    Check(slipTarget.ExtendSlipDamageData.ExtendValue == (float)(8.02d + 100d) / 100f &&
+          slipTarget.ExtendSlipDamageData.Duration == 3.25d, "slip extension reads the action before narrowing");
+
     var protector = new UnitCtrl { ToadDatas = new() };
     typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(target, 1);
     typeof(UnitCtrl).GetProperty("AtkType")!.SetValue(protector, 2);
