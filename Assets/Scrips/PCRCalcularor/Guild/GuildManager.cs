@@ -3066,8 +3066,7 @@ namespace PCRCaculator.Guild
 
         public static void SaveSettingData(GuildSettingData settingData)
         {
-            SaveManager.Save(settingData);
-            SaveManager.Save(CreateOpeningHpBackup(settingData));
+            SaveManager.SaveTogether(settingData, CreateOpeningHpBackup(settingData));
         }
 
         private static void RestoreOpeningHpBackup(GuildSettingData settingData)
