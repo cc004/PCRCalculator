@@ -879,11 +879,11 @@ namespace Elements
                 
             _skill.ReadySkill();
 
-            _skill.AweValue = _parts.Owner.CalcAweValue(false, false);
+            _skill.AweValue = Owner.CalcAweValue(false, false);
             
             foreach (var actionParam in _skill.ActionParameters)
             {
-                actionParam.ReadyAction(_parts.Owner, this, _skill);
+                actionParam.ReadyAction(Owner, this, _skill);
                 
                 if (actionParam.ActionType == eActionType.IF_FOR_ALL) 
                 {
@@ -914,7 +914,7 @@ namespace Elements
                     
                 bool isParentAction = _skill.HasParentIndexes?.Contains(i) ?? false;
                 
-                if (!isParentAction && !actionParam.ReferencedByReflection && !actionParam.ReferencedByEffect)
+                if ((!isParentAction || actionParam.ReferencedByReflection) && !actionParam.ReferencedByEffect)
                 {
                     if (actionParam.TargetAssignment == eTargetAssignment.OTHER_SIDE)
                     {
