@@ -310,7 +310,7 @@ namespace Elements
                 {
                     Damage = BattleUtil.DoubleToLong(followUp),
 #if !DONT_USE_EX
-                    FollowUpActive = active,
+                    HitActive = active,
 #endif
                     DamageType = damageData.DamageType,
                     Source = _source,

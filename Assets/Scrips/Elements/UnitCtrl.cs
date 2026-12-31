@@ -10218,7 +10218,8 @@ this.updateCurColor();
             float random = BattleManager.DrawRoll(ref data);
 #else
             // Missing on this run: keep the alternate numeric result without consuming a roll.
-            float random = _damageData.IsReplayOnlyFollowUp ? 0f : BattleManager.DrawRoll(ref data);
+            if (_damageData.IsReplayOnly) _hasEffect = false;
+            float random = _damageData.IsReplayOnly ? 0f : BattleManager.DrawRoll(ref data);
 #endif
             bool _critical = BattleUtil.LessThanOrApproximately(random, _damageData.CriticalRate)
                 && !BattleUtil.Approximately(_damageData.CriticalDamageRate, 0d)
@@ -10271,7 +10272,7 @@ this.updateCurColor();
             }
 
 #if !DONT_USE_EX
-            if (!_damageData.IsReplayOnlyFollowUp)
+            if (!_damageData.IsReplayOnly)
 #endif
                 BattleManager.RecordCritical(data, _critical, data.criticalSegment);
             var num1 = setDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
@@ -10336,9 +10337,9 @@ this.updateCurColor();
                 }
             }
 #if !DONT_USE_EX
-            if (_damageData.IsReplayOnlyFollowUp)
+            if (_damageData.IsReplayOnly)
             {
-                _skill.TotalDamage += num1;
+                if (_skill != null) _skill.TotalDamage += num1;
                 return 0L;
             }
 #endif
@@ -10738,7 +10739,10 @@ this.updateCurColor();
             bool isNoDamageByResist = false;
             //if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.SHIELD && this.IsBoss)
             //    this.battleManager.SubstructEnemyPoint(1);
-            ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
+#if !DONT_USE_EX
+            if (!_damageData.IsReplayOnly)
+#endif
+                ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
             if (IsNoDamageMotion())
             {
 #if !REDUCE_ANALYSE
@@ -11066,7 +11070,7 @@ this.updateCurColor();
             if (tuple != null && !isNoDamageByResist)
             {
 #if !DONT_USE_EX
-                if (_damageData.IsReplayOnlyFollowUp)
+                if (_damageData.IsReplayOnly)
                 {
                     isHit = false;
                     return 0L;
@@ -11115,13 +11119,10 @@ this.updateCurColor();
                     _damageData.ActionType == eActionType.ATTACK_FIELD ||
                     _damageData.ActionType == eActionType.INHIBIT_HEAL ||
                     _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
-                if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
-                {
-                    var energy = BattleUtil.DamageEnergy(b, SkillStackValDmg);
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
-                }
-                else
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, SkillStackValDmg), isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                var energyGain = BattleUtil.DamageEnergy(MainManager.Instance.PlayerSetting.tpCalculationChanged ? b : num5, SkillStackValDmg);
+                chargeEnergyImpl(eSetEnergyType.BY_SET_DAMAGE, energyGain, isSlipAction, _skill, this,
+                    _hasNumberEffect: false, _useRecoveryRate: true, _multipleValue: _energyChargeMultiple,
+                    action: null, damage: _damageData);
             }
 
             if (BattleUtil.LessThanOrApproximately((double)num5, 0d) && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
@@ -11139,8 +11140,8 @@ this.updateCurColor();
 #else
             var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
             // Only an actual hit gets the one-damage minimum, even when its raw amount rounded to zero.
-            if (_damageData.FollowUpActive is { })
-                _fDamage = _damageData.FollowUpActive.SelectCritical(_fDamage, 0d);
+            if (_damageData.HitActive is { })
+                _fDamage = _damageData.HitActive.SelectCritical(_fDamage, 0d);
             // AddDamage omits a zero tick. The shared replay queue may still
             // contain this slot for another sample or a previous conversion.
             if (_damageData.ActionType == eActionType.CONVERT_DAMAGE_OVER_TIME)
@@ -11225,12 +11226,22 @@ this.updateCurColor();
                 num6 = Math.Max(0L, unchecked(hp - (long)Hp));
 #else
                 var aboveFloor = hp.Above(hpLowerLimit);
-                Hp = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+                var limited = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+                if (_damageData.IsReplayOnly) _hp = limited;
+                else Hp = limited;
                 num6 = (hp - Hp).Max(0L);
 #endif
                 hp2 = Hp;
             }
 
+#if !DONT_USE_EX
+            if (_damageData.IsReplayOnly)
+            {
+                _hp = Hp.Min(MaxHp);
+                OnDamage2?.Invoke(false, 0L, false, 0L, num6);
+                return num6;
+            }
+#endif
             if (!IsBoss)
             {
 #if !NO_PROB_EVENT
@@ -11377,13 +11388,6 @@ this.updateCurColor();
                     this.OnLifeAmmountChange.Call<float>(NormalizedHP);
                 }
             }*/
-#if !DONT_USE_EX
-            if (_damageData.IsReplayOnlyFollowUp)
-            {
-                OnDamage2?.Invoke(false, 0L, false, 0L, num6);
-                return num6;
-            }
-#endif
             OnDamage?.Invoke(_byAttack, num6, _critical);
 
             if (!battleManager.skipping)
@@ -11562,7 +11566,7 @@ this.updateCurColor();
                 var remaining = penetrates.SelectCritical(0d, capacity - (DoubleWithEx)absorbed);
                 var time = barrier.Time;
                 damage = penetrates.SelectCritical(excess, 0d);
-                if (!active || _damageData.IsReplayOnlyFollowUp)
+                if (!active || _damageData.IsReplayOnly)
                 {
                     if (active) barrier.MainValue = remaining;
                     else barrier.ReplayBarrier = remaining.StrictlyEquals(0d) ? null : remaining;
@@ -11806,7 +11810,11 @@ this.updateCurColor();
                 return;
             }
 
-
+#if !DONT_USE_EX
+            // The client tests both Int64 shares before applying healing modifiers.
+            var baseShare = _value;
+            var skillShare = _valueSkillLifeSteal;
+#endif
             double factor = getRecoveryFactor(_healDownValue, _inhibitHealType != eInhibitHealType.NO_EFFECT);
             _value = BattleUtil.DoubleToLong(factor * _value);
             _valueSkillLifeSteal = BattleUtil.DoubleToLong(factor * _valueSkillLifeSteal);
@@ -11817,10 +11825,22 @@ this.updateCurColor();
                 if (BattleUtil.Approximately(rate, 0d))
                     return;
                 var damage = BattleUtil.DoubleToLong(rate * (_value + _valueSkillLifeSteal));
+                if (IsAbnormalState(eAbnormalState.DISABLE_HEAL)) damage = 1L;
+#if !DONT_USE_EX
+                DoubleWithEx active = null;
+                if (_isLifeSteal)
+                {
+                    active = baseShare.NonZero().SelectCritical(1d, skillShare.NonZero());
+                    damage = LongWithEx.SelectCritical(active, damage, 0L);
+                }
+#endif
                 DamageData _damageData = new DamageData
                 {
                     Target = GetFirstParts((bool)(Object)this),
-                    Damage = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 1L : damage,
+                    Damage = damage,
+#if !DONT_USE_EX
+                    HitActive = active,
+#endif
                     DamageType = DamageData.eDamageType.NONE,
                     Source = GetCategoryDataSafe(eAbnormalStateCategory.INHIBIT_HEAL).Source,
                     DamageNumMagic = _inhibitHealType == eInhibitHealType.MAGIC,
@@ -11846,6 +11866,13 @@ this.updateCurColor();
                     _value = BattleUtil.CalcAttenuationForLifeSteal(previous, _value);
                 }
                 _value = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 0 : _value + _valueSkillLifeSteal;
+#if !DONT_USE_EX
+                if (_isLifeSteal && ((long)baseShare | (long)skillShare) == 0L)
+                {
+                    _hp = (Hp + _value).Min(MaxHp);
+                    return;
+                }
+#endif
                 Hp = (Hp + _value);
                 BattleLogIntreface battleLog = this.battleLog;
                 UnitCtrl unitCtrl1 = _source;
@@ -11984,6 +12011,14 @@ this.updateCurColor();
           double _multipleValue = 1f,
           Action<string> action = null)
         {
+            chargeEnergyImpl(_setEnergyType, _energy, _slipDamage, _skill, _source, _hasNumberEffect,
+                _useRecoveryRate, _multipleValue, action);
+        }
+
+        private void chargeEnergyImpl(eSetEnergyType _setEnergyType, DoubleWithEx _energy, bool _slipDamage,
+            Skill _skill, UnitCtrl _source, bool _hasNumberEffect, bool _useRecoveryRate, double _multipleValue,
+            Action<string> action, DamageData damage = null)
+        {
             if (IsAbnormalState(eAbnormalState.FEAR) && (_setEnergyType == eSetEnergyType.BY_ATK || _setEnergyType == eSetEnergyType.KILL_BONUS))
                 return;
             if (IsAbnormalState(eAbnormalState.ALL_FEAR))
@@ -12048,6 +12083,24 @@ this.updateCurColor();
                 }
                 num = BattleUtil.CalcAttenuationForEnergy(previous, num);
             }
+#if !DONT_USE_EX
+            if (damage?.HitActive is { IsConstant: false } active)
+            {
+                // A missing conversion neither dispatches SetEnergy nor re-rounds the old TP.
+                var before = Energy;
+                if (damage.IsReplayOnly)
+                {
+                    var after = (before + num).Select(x => BattleUtil.ClampEnergy(x, UnitDefine.MAX_ENERGY), "SetEnergy");
+                    energy = active.SelectCritical(after, before);
+                }
+                else
+                {
+                    SetEnergy(before + num, _setEnergyType, _source);
+                    energy = active.SelectCritical(Energy, before);
+                }
+                return;
+            }
+#endif
             SetEnergy(Energy + num, _setEnergyType, _source);
             if (_hasNumberEffect && !battleManager.skipping)
             {

@@ -19,7 +19,7 @@ namespace Elements
     public void Return()
     {
 #if !DONT_USE_EX
-        FollowUpActive = null;
+        HitActive = null;
 #endif
         Target = null;
         Source = null;
@@ -54,8 +54,9 @@ namespace Elements
     public eDamageSoundType DamageSoundType { get; set; }
     public DoubleWithEx critVar;
 #if !DONT_USE_EX
-    internal DoubleWithEx FollowUpActive;
-    internal bool IsReplayOnlyFollowUp => FollowUpActive is { } && (double)FollowUpActive == 0d;
+    // Conditional follow-ups and converted life steal can exist on only some rolls.
+    internal DoubleWithEx HitActive;
+    internal bool IsReplayOnly => HitActive is { } && (double)HitActive == 0d;
 #endif
     public BasePartsData Target { get; set; }
 

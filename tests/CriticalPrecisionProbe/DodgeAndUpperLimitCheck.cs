@@ -40,6 +40,8 @@ static class DodgeAndUpperLimitCheck
             CheckTriggeredCounter();
             CheckFollowUpDamage();
             CheckConditionalFollowUp();
+            CheckConditionalFollowUp(inhibitHeal: true);
+            CheckConditionalFollowUp(inhibitHeal: true, decreaseHeal: true);
             CheckLimitDamageReread();
             CheckBarrierConditions();
             CheckBarrierReplay();
@@ -140,8 +142,9 @@ static class DodgeAndUpperLimitCheck
         Check(part.UbFollowUpDamage.Count == 0, "blackout reset releases queued follow-ups");
     }
 
-    private static void CheckConditionalFollowUp()
+    private static void CheckConditionalFollowUp(bool inhibitHeal = false, bool decreaseHeal = false)
     {
+        const long startHp = InitialHp - 500;
         var outcomes = new HashSet<long>();
         for (int run = 1; run <= 32 && outcomes.Count < 3; ++run)
         {
@@ -153,11 +156,27 @@ static class DodgeAndUpperLimitCheck
             var part = new DodgePart(target, 0) { DodgeRate = 0f };
             var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d, 1d);
             var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
-            typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target });
+            typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target, source });
             typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
             States(target)[(int)State.REDUCTION_ATK_DAMAGE] = true;
             target.SetCategoryDataSafe(Category.REDUCTION_ATK_DAMAGE, new() { MainValue = 250, Source = source });
-            int actualHits = 0;
+            source.DummyPartsData = new DodgePart(source, 0);
+            target.DummyPartsData = part;
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(source, (LongWithEx)startHp);
+            var conversion = new Skill { ActionParameters = new(), AweValue = 1d, TotalDamage = 0L };
+            if (inhibitHeal)
+            {
+                States(source)[(int)State.INHIBIT_HEAL] = true;
+                source.SetCategoryDataSafe(Category.INHIBIT_HEAL, new() { MainValue = 1d, Source = target, Skill = conversion });
+            }
+            if (decreaseHeal)
+            {
+                States(source)[(int)State.DECREASE_HEAL] = true;
+                source.SetCategoryDataSafe(Category.DECREASE_HEAL, new() { MainValue = 1d, Source = target });
+            }
+            int actualHits = 0, convertedHits = 0, tpChanges = 0;
+            source.OnDamage += (_, _, _) => convertedHits++;
+            source.SemanOnTPChanged += (_, _) => tpChanges++;
             LongWithEx guildTotal = 0L;
             target.OnDamage += (_, _, _) => actualHits++;
             target.OnDamage2 += (_, _, _, _, amount) => guildTotal += amount;
@@ -166,7 +185,7 @@ static class DodgeAndUpperLimitCheck
             cast.Input = new DamageData
             {
                 Source = source, Target = part, ActionType = eActionType.ATTACK, DamageType = DamageData.eDamageType.ATK,
-                Damage = 100, TotalDamageForLogBarrier = 200, CriticalDamageRate = 1d,
+                LifeSteal = 100, Damage = 100, TotalDamageForLogBarrier = 200, CriticalDamageRate = 1d,
                 CriticalRateForLogBarrier = .5f, CriticalRate = .5f, IgnoreDef = true
             };
             for (int i = 0; i < 2; ++i)
@@ -176,6 +195,11 @@ static class DodgeAndUpperLimitCheck
             Check((long)skill.TotalDamage == expected && InitialHp - (long)target.Hp == expected, "scalar follow-up result");
             Check((double)target.Energy == total / 10d, "no follow-up damage TP on the observed run");
             Check(actualHits == (total > 0 ? 3 : 2), "no simulated-only hit notifications");
+            // The first hit cannot exhaust 250 reduction. Only a nonzero second hit and its follow-up steal HP.
+            int conversions = inhibitHeal && total > 0 ? 2 : 0;
+            Check(convertedHits == conversions && tpChanges == conversions, "only actual life steal can dispatch converted damage and TP");
+            Check(BattleManager.randomCounter == 6 + (total > 0 ? 1 : 0) + conversions, "no rolls for absent damage");
+            CheckSource(total, expected - total, source.Hp, source.Energy, conversion.TotalDamage);
             outcomes.Add(total);
             Check(part.UbFollowUpDamage.Count == (total > 0 ? 1 : 0), "only queue an actual follow-up");
             if (typeof(DoubleWithEx).IsValueType) continue;
@@ -189,11 +213,23 @@ static class DodgeAndUpperLimitCheck
                 Check(((LongWithEx)cast.TotalDamageDictionaryForFollowUpDamage[part]).Emulate(seed) == attack, "per-hit reduction");
                 Check(InitialHp - target.Hp.Emulate(seed) == attack + extra && skill.TotalDamage.Emulate(seed) == attack + extra,
                     $"follow-up after reduction, actual attack {total}, replay {attack}, extra {extra}, damage {InitialHp - target.Hp.Emulate(seed)}");
+                CheckSource(attack, extra, source.Hp.Emulate(seed), source.Energy.Emulate(seed), conversion.TotalDamage.Emulate(seed));
                 Check(guildTotal.Emulate(seed) == attack + extra, "guild damage retains the conditional follow-up");
                 Check(target.Energy.Emulate(seed) == attack / 10d, "follow-up does not grant damage TP");
             }
         }
         Check(outcomes.SetEquals(new long[] { 0, 50, 150 }), "exercise every representative hit total");
+
+        void CheckSource(long attack, long extra, long hp, double energy, long damage)
+        {
+            long recovery = attack / 2 + extra / 2;
+            // The client tests for zero before applying decrease-heal. A real conversion still hits for at least one.
+            long converted = inhibitHeal ? recovery : 0;
+            if (decreaseHeal && attack > 0) converted = 2;
+            Check(hp == startHp + (inhibitHeal ? -converted : recovery), "life steal and conversion HP per roll");
+            Check(damage == converted, "converted damage per roll");
+            Check(energy == (inhibitHeal && !decreaseHeal ? recovery / 10d : 0d), "converted TP per roll");
+        }
     }
 
     private static void CheckTriggeredCounter()
