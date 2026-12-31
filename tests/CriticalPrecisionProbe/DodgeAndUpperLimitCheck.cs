@@ -38,9 +38,15 @@ static class DodgeAndUpperLimitCheck
             CheckPartyEnhance();
             CheckRatioAndReference();
             CheckTriggeredCounter();
-        CheckFollowUpDamage();
+            CheckFollowUpDamage();
+            CheckConditionalFollowUp();
+            CheckConditionalFollowUp(inhibitHeal: true);
+            CheckConditionalFollowUp(inhibitHeal: true, decreaseHeal: true);
             CheckLimitDamageReread();
             CheckBarrierConditions();
+            CheckBarrierReplay();
+            CheckHpValueReplay();
+            CheckVariableEnergy();
             CheckHpFloor();
             CheckLifeStealSplit();
             CheckDamageReplay();
@@ -134,6 +140,96 @@ static class DodgeAndUpperLimitCheck
             "UB target total excludes follow-up while skill total includes it");
         part.ResetTotalDamage();
         Check(part.UbFollowUpDamage.Count == 0, "blackout reset releases queued follow-ups");
+    }
+
+    private static void CheckConditionalFollowUp(bool inhibitHeal = false, bool decreaseHeal = false)
+    {
+        const long startHp = InitialHp - 500;
+        var outcomes = new HashSet<long>();
+        for (int run = 1; run <= 32 && outcomes.Count < 3; ++run)
+        {
+            UnityEngine.Random.InitState(run);
+            BattleManager.randomCounter = 0;
+            var battle = NewBattle(0);
+            var source = NewUnit(battle);
+            var target = NewUnit(battle);
+            var part = new DodgePart(target, 0) { DodgeRate = 0f };
+            var cast = NewCast(new ProbeAttack(), battle, eActionType.ATTACK, 1d, 1d);
+            var skill = new Skill { ActionParameters = new() { cast }, AweValue = 1d };
+            typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl> { target, source });
+            typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+            States(target)[(int)State.REDUCTION_ATK_DAMAGE] = true;
+            target.SetCategoryDataSafe(Category.REDUCTION_ATK_DAMAGE, new() { MainValue = 250, Source = source });
+            source.DummyPartsData = new DodgePart(source, 0);
+            target.DummyPartsData = part;
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(source, (LongWithEx)startHp);
+            var conversion = new Skill { ActionParameters = new(), AweValue = 1d, TotalDamage = 0L };
+            if (inhibitHeal)
+            {
+                States(source)[(int)State.INHIBIT_HEAL] = true;
+                source.SetCategoryDataSafe(Category.INHIBIT_HEAL, new() { MainValue = 1d, Source = target, Skill = conversion });
+            }
+            if (decreaseHeal)
+            {
+                States(source)[(int)State.DECREASE_HEAL] = true;
+                source.SetCategoryDataSafe(Category.DECREASE_HEAL, new() { MainValue = 1d, Source = target });
+            }
+            int actualHits = 0, convertedHits = 0, tpChanges = 0;
+            source.OnDamage += (_, _, _) => convertedHits++;
+            source.SemanOnTPChanged += (_, _) => tpChanges++;
+            LongWithEx guildTotal = 0L;
+            target.OnDamage += (_, _, _) => actualHits++;
+            target.OnDamage2 += (_, _, _, _, amount) => guildTotal += amount;
+            source.PhysicalFollowUpDamageDataList.Add(new() { FollowUpDamageRate = .5, FollowUpDamageLimit = 20.75 });
+            source.PhysicalFollowUpDamageDataList.Add(new() { FollowUpDamageRate = .1 });
+            cast.Input = new DamageData
+            {
+                Source = source, Target = part, ActionType = eActionType.ATTACK, DamageType = DamageData.eDamageType.ATK,
+                LifeSteal = 100, Damage = 100, TotalDamageForLogBarrier = 200, CriticalDamageRate = 1d,
+                CriticalRateForLogBarrier = .5f, CriticalRate = .5f, IgnoreDef = true
+            };
+            for (int i = 0; i < 2; ++i)
+                cast.ExecAction(source, part, i, null, skill, 0, null, new ValueDictionary { [eValueNumber.VALUE_5] = 0d }, null);
+            long total = cast.TotalDamageDictionaryForFollowUpDamage[part];
+            long expected = total + BattleUtil.DoubleToLong(Math.Min(total * .5d, 20.75d) + total * .1d);
+            Check((long)skill.TotalDamage == expected && InitialHp - (long)target.Hp == expected, "scalar follow-up result");
+            Check((double)target.Energy == total / 10d, "no follow-up damage TP on the observed run");
+            Check(actualHits == (total > 0 ? 3 : 2), "no simulated-only hit notifications");
+            // The first hit cannot exhaust 250 reduction. Only a nonzero second hit and its follow-up steal HP.
+            int conversions = inhibitHeal && total > 0 ? 2 : 0;
+            Check(convertedHits == conversions && tpChanges == conversions, "only actual life steal can dispatch converted damage and TP");
+            Check(BattleManager.randomCounter == 6 + (total > 0 ? 1 : 0) + conversions, "no rolls for absent damage");
+            CheckSource(total, expected - total, source.Hp, source.Energy, conversion.TotalDamage);
+            outcomes.Add(total);
+            Check(part.UbFollowUpDamage.Count == (total > 0 ? 1 : 0), "only queue an actual follow-up");
+            if (typeof(DoubleWithEx).IsValueType) continue;
+            var rolls = cast.CriticalDataDictionary[part];
+            for (int seed = 101; seed <= 164; ++seed)
+            {
+                DoubleWithEx.SetState(seed);
+                int crits = rolls.Count(hit => hit.critVar.Emulate(seed) != 0d);
+                long attack = Math.Max(0, 200 + 100 * crits - 250);
+                long extra = BattleUtil.DoubleToLong(Math.Min(attack * .5d, 20.75d) + attack * .1d);
+                Check(((LongWithEx)cast.TotalDamageDictionaryForFollowUpDamage[part]).Emulate(seed) == attack, "per-hit reduction");
+                Check(InitialHp - target.Hp.Emulate(seed) == attack + extra && skill.TotalDamage.Emulate(seed) == attack + extra,
+                    $"follow-up after reduction, actual attack {total}, replay {attack}, extra {extra}, damage {InitialHp - target.Hp.Emulate(seed)}");
+                CheckSource(attack, extra, source.Hp.Emulate(seed), source.Energy.Emulate(seed), conversion.TotalDamage.Emulate(seed));
+                Check(guildTotal.Emulate(seed) == attack + extra, "guild damage retains the conditional follow-up");
+                Check(target.Energy.Emulate(seed) == attack / 10d, "follow-up does not grant damage TP");
+            }
+        }
+        Check(outcomes.SetEquals(new long[] { 0, 50, 150 }), "exercise every representative hit total");
+
+        void CheckSource(long attack, long extra, long hp, double energy, long damage)
+        {
+            long recovery = attack / 2 + extra / 2;
+            // The client tests for zero before applying decrease-heal. A real conversion still hits for at least one.
+            long converted = inhibitHeal ? recovery : 0;
+            if (decreaseHeal && attack > 0) converted = 2;
+            Check(hp == startHp + (inhibitHeal ? -converted : recovery), "life steal and conversion HP per roll");
+            Check(damage == converted, "converted damage per roll");
+            Check(energy == (inhibitHeal && !decreaseHeal ? recovery / 10d : 0d), "converted TP per roll");
+        }
     }
 
     private static void CheckTriggeredCounter()
@@ -550,6 +646,136 @@ static class DodgeAndUpperLimitCheck
         Check((double)prepared[eValueNumber.VALUE_1] == 16_777_217.125d &&
             (double)prepared[eValueNumber.VALUE_3] == 1.03076171875d,
             "upper-limit level values retain double precision through the real skill value reader");
+    }
+
+    private static void CheckBarrierReplay()
+    {
+        foreach (var (state, category, type, drain) in new[]
+        {
+            (State.GUARD_ATK, Category.DAMAGE_RESISTANCE_ATK, DamageData.eDamageType.ATK, false),
+            (State.GUARD_MGC, Category.DAMAGE_RESISTANCE_MGK, DamageData.eDamageType.MGC, false),
+            (State.GUARD_BOTH, Category.DAMAGE_RESISTANCE_BOTH, DamageData.eDamageType.ATK, false),
+            (State.DRAIN_ATK, Category.DAMAGE_RESISTANCE_ATK, DamageData.eDamageType.ATK, true),
+            (State.DRAIN_MGC, Category.DAMAGE_RESISTANCE_MGK, DamageData.eDamageType.MGC, true),
+            (State.DRAIN_BOTH, Category.DAMAGE_RESISTANCE_BOTH, DamageData.eDamageType.MGC, true)
+        })
+        foreach (bool broken in new[] { false, true })
+        {
+            var battle = NewBattle(0);
+            var source = NewUnit(battle);
+            var target = NewUnit(battle);
+            var part = new DodgePart(target, 0);
+            target.DummyPartsData = part;
+            typeof(BattleManager).GetProperty("BlackOutUnitList")!.SetValue(battle, new List<UnitCtrl>());
+            typeof(BattleManager).GetProperty("BlackoutUnitTargetList")!.SetValue(battle, new HashSet<UnitCtrl>());
+            typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(target, (LongWithEx)(InitialHp - 500L));
+            typeof(BattleManager).GetProperty("FieldDataDictionary", Private)!.SetValue(battle, new Dictionary<int, List<AbnormalStateDataBase>>());
+            States(target)[(int)state] = true;
+            target.SetCategoryDataSafe(category, new() { MainValue = 150.5d, Source = source, enable = true, Time = 5f, CurrentAbnormalState = state });
+            DoubleWithEx roll = typeof(DoubleWithEx).IsValueType ? (broken ? 1d : 0d) :
+                DoubleWithEx.Binomial(.5d, broken, "rnd:0:499", 0);
+            var skill = new Skill { ActionParameters = new(), AweValue = 1d };
+            target.SetDamage(new DamageData
+            {
+                Source = source, Target = part, ActionType = eActionType.RATIO_DAMAGE, DamageType = type,
+                Damage = BattleUtil.DoubleToLong(100d + 100d * roll), IgnoreDef = true, IgnoreLogBarrier = true
+            }, false, 0, _skill: skill, _noMotion: true);
+            Check((long)skill.TotalDamage == (broken ? 49 : 0), "representative barrier damage");
+            for (int seed = 301; seed <= 332; ++seed)
+            {
+                DoubleWithEx.SetState(seed);
+                bool breaks = roll.Emulate(seed) != 0d;
+                long dealt = breaks ? 49 : 0;
+                long healed = drain ? (breaks ? 150 : 100) : 0;
+                Check(skill.TotalDamage.Emulate(seed) == dealt, $"{state} replay damage on either side of the shield");
+                Check(target.Hp.Emulate(seed) == InitialHp - 500 + healed - dealt, $"{state} replay HP");
+                Check(target.Energy.Emulate(seed) == (breaks ? 20d : 10d), "damage TP is calculated before shielding");
+            }
+            target.SetDamage(new DamageData
+            {
+                Source = source, Target = part, ActionType = eActionType.RATIO_DAMAGE, DamageType = type,
+                Damage = 60L, IgnoreDef = true, IgnoreLogBarrier = true
+            }, false, 0, _skill: skill, _noMotion: true);
+            for (int seed = 501; seed <= 532; ++seed)
+            {
+                DoubleWithEx.SetState(seed);
+                long damage = roll.Emulate(seed) != 0d ? 49 + 60 : 9;
+                Check(skill.TotalDamage.Emulate(seed) == damage && target.Hp.Emulate(seed) == InitialHp - 500 + (drain ? 150 : 0) - damage,
+                    $"{state} carries the alternate capacity to the next hit");
+            }
+        }
+    }
+
+    private static void CheckVariableEnergy()
+    {
+        if (typeof(DoubleWithEx).IsValueType) return;
+        foreach (bool actual in new[] { true, false })
+        {
+            var battle = NewBattle(0);
+            var unit = NewUnit(battle);
+            var part = new DodgePart(unit, 0);
+            var roll = DoubleWithEx.Binomial(.5d, actual, "rnd:0:499", 0);
+            var charge = new ChargeEnergyAction
+            {
+                Value = new() { [eValueNumber.VALUE_1] = 120d },
+                DivideValue = new() { [eValueNumber.VALUE_1] = roll * 3d },
+                SkipAppendIsAlreadyExeced = true, ActionDetail1 = 1
+            };
+            charge.ExecAction(unit, part, 0, null, new Skill(), 0, null, charge.PrepareActionValue(unit), null);
+            var initial = unit.Energy;
+            var second = DoubleWithEx.Binomial(.5d, actual, "rnd:1:499", 1);
+            charge.DivideValue[eValueNumber.VALUE_1] = (roll + second) / 2d;
+            var scaled = charge.PrepareActionValue(unit)[eValueNumber.VALUE_1];
+            States(unit)[(int)State.ENERGY_DAMAGE_REDUCE] = true;
+            unit.SetCategoryDataSafe(Category.ENERGY_DAMAGE_REDUCE, new() { MainValue = .75d });
+            States(unit)[(int)State.ENERGY_DAMAGE_REDUCE_LIMIT] = true;
+            unit.SetCategoryDataSafe(Category.ENERGY_DAMAGE_REDUCE_LIMIT, new() { MainValue = 7.5d });
+            new ChargeEnergyFieldData
+            {
+                Source = unit, TargetList = new() { part, part }, Value = 5d - 17d * roll
+            }.OnRepeat();
+            var field = unit.Energy;
+            States(unit)[(int)State.ALL_FEAR] = true;
+            unit.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, 8d * roll - 4d, _multipleValue: 1.25d);
+            for (int seed = 601; seed <= 632; ++seed)
+            {
+                DoubleWithEx.SetState(seed);
+                bool high = roll.Emulate(seed) != 0d;
+                Check(initial.Emulate(seed) == (high ? 40d : 120d), "per-roll zero divisor fallback");
+                Check(scaled.Emulate(seed) == (roll.Emulate(seed) == second.Emulate(seed) ? 120d : 240d), "fractional divisor between zero and one");
+                Check(field.Emulate(seed) == (high ? 32.5d : 125d), "field TP reduces negative values, then caps, once per owner");
+                Check(unit.Energy.Emulate(seed) == (high ? 32.5d : 120d), "fear only suppresses gains");
+            }
+        }
+    }
+
+    private static void CheckHpValueReplay()
+    {
+        if (typeof(DoubleWithEx).IsValueType) return;
+        var unit = NewUnit(NewBattle(0));
+        var part = new DodgePart(unit, 0);
+        const long max = 9_007_199_254_740_993L;
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.MaxHp))!.SetValue(unit, max);
+        var roll = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+        var missing = BattleUtil.DoubleToLong(1d + 20000d * roll);
+        typeof(UnitCtrl).GetProperty(nameof(UnitCtrl.Hp))!.SetValue(unit, (LongWithEx)max - missing);
+        foreach (var action in new GiveValueAction[] { new GiveValueDivideAction(), new GiveValueMultipleAction() })
+        foreach (var kind in new[] { GiveValueAction.eAdditiveValueType.DAMAGE, GiveValueAction.eAdditiveValueType.HP, GiveValueAction.eAdditiveValueType.DAMAGE_RATE })
+        {
+            var values = new ValueDictionary { [eValueNumber.VALUE_1] = (int)kind, [eValueNumber.VALUE_2] = max / 3d };
+            var result = new ValueDictionary();
+            typeof(GiveValueAction).GetMethod("createValue", Private)!.Invoke(action,
+                new object[] { unit, null, values, result, eValueNumber.VALUE_1, part });
+            for (int seed = 401; seed <= 432; ++seed)
+            {
+                DoubleWithEx.SetState(seed);
+                long delta = missing.Emulate(seed);
+                long numerator = kind == GiveValueAction.eAdditiveValueType.HP ? max - delta : delta;
+                double expected = (double)numerator / (double)max * (max / 3d);
+                if (kind == GiveValueAction.eAdditiveValueType.DAMAGE_RATE) expected = BattleUtil.DoubleToPerMile(expected);
+                Check(result[eValueNumber.VALUE_1].Emulate(seed) == expected, $"{kind} retains Int64 subtraction before division");
+            }
+        }
     }
 
     private static void CheckBarrierConditions()

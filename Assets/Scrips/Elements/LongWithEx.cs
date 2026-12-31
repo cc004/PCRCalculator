@@ -311,6 +311,9 @@ namespace Elements
         internal DoubleWithEx Above(long threshold) =>
             Select(x => x > threshold ? 1d : 0d, $"aboveLong:{threshold}");
 
+        internal DoubleWithEx NonZero() =>
+            min >= 0L ? Above(0L) : Above(-1L).SelectCritical(Above(0L), 1d);
+
         internal LongWithEx MinWith(LongWithEx limit) =>
             limit.pure ? Min(limit.value) : Op(this, limit, Math.Min, "minOfLong");
 

@@ -8,7 +8,11 @@ namespace Elements
 
     public eEffectType EffectType { get; set; }
 
+#if DONT_USE_EX
     public double Value { get; set; }
+#else
+    public DoubleWithEx Value { get; set; } = 0d;
+#endif
 
     public bool IsMagic { get; set; }
 

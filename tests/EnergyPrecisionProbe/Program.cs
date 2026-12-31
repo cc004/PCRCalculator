@@ -32,12 +32,18 @@ void CheckEnergyOnHit()
             .GetUninitializedObject(typeof(ChargeEnergyByDamage));
         charge.SkipAppendIsAlreadyExeced = true;
         charge.ActionDetail1 = 1;
+        DoubleWithEx roll = typeof(DoubleWithEx).IsValueType ? 0d : DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
         charge.ExecAction(recipient, new BasePartsData { Owner = recipient }, 0, null, new Skill(), 0, null,
-            new ValueDictionary { [eValueNumber.VALUE_1] = 3.125, [eValueNumber.VALUE_3] = Math.BitDecrement(3d),
+            new ValueDictionary { [eValueNumber.VALUE_1] = 3.125d + roll * .25d, [eValueNumber.VALUE_3] = Math.BitDecrement(3d),
                 [eValueNumber.VALUE_4] = 5, [eValueNumber.VALUE_5] = 60 });
         var onDamage = recipient.ChargeEnergyByReceiveDamageDictionary.Values.Single();
         for (int i = 0; i < 4; ++i) onDamage();
         Check((double)recipient.Energy == 9.375d, "exactly three charge-on-hit stacks");
+        for (int seed = 201; seed <= 232; seed++)
+        {
+            DoubleWithEx.SetState(seed);
+            Check(recipient.Energy.Emulate(seed) == 9.375d + roll.Emulate(seed) * .75d, "charge-on-hit retains its input");
+        }
         var visibility = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         var advance = typeof(UnitCtrl).GetMethod("UpdateEnergyHealCombo", visibility)!.CreateDelegate<Action<float>>(recipient);
         var combo = typeof(UnitCtrl).GetField("energyHealComboCount", visibility)!;
@@ -85,6 +91,16 @@ var received = typeof(BattleUtil).GetMethod("DamageEnergy", BindingFlags.NonPubl
     .CreateDelegate<Func<DoubleWithEx, double, DoubleWithEx>>();
 Check((double)received(1.0029d, .5d) == .50145d, "unrounded damage gain");
 Check((double)received(0d, double.PositiveInfinity) == 0d, "virtual enemy with no damage");
+if (!typeof(DoubleWithEx).IsValueType)
+{
+    var hit = DoubleWithEx.Binomial(.5d, false, "rnd:0:499", 0);
+    var amount = received(hit, double.PositiveInfinity);
+    for (int seed = 401; seed <= 432; seed++)
+    {
+        DoubleWithEx.SetState(seed);
+        Check(amount.Emulate(seed) == (hit.Emulate(seed) == 0d ? 0d : int.MaxValue / 1000d), "virtual damage TP tests each roll");
+    }
+}
 double virtualGain = received(1d, double.PositiveInfinity);
 Check(double.IsFinite(virtualGain) && clamp(virtualGain, 1000d) == 1000d &&
     virtualGain * 0d == 0d, "virtual enemy with a disabled or ordinary gain");

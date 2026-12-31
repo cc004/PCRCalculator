@@ -283,23 +283,35 @@ namespace Elements
             if (ExecTime.Length - 1 != _num)
                 return;
             var effects = isPhysicalForTarget ? _source.PhysicalFollowUpDamageDataList : _source.MagicFollowUpDamageDataList;
-            if (!TotalDamageDictionaryForFollowUpDamage.TryGetValue(_target, out var accumulated) || (long)accumulated <= 0L)
+            if (effects.Count == 0 || !TotalDamageDictionaryForFollowUpDamage.TryGetValue(_target, out var accumulated))
                 return;
 #if DONT_USE_EX
+            if (accumulated <= 0L)
+                return;
             double followUp = 0.0;
             foreach (var effect in effects)
                 followUp += effect.CalcFollowUpDamage((double)accumulated);
+            if (followUp > 0.0)
 #else
+            // Apply each cap before summing. A positive fraction still generates a hit.
+            var followUpBase = (DoubleWithEx)accumulated.Max(0L);
             DoubleWithEx followUp = 0.0;
             foreach (var effect in effects)
-                followUp += ((DoubleWithEx)accumulated).Select(effect.CalcFollowUpDamage, "FollowUpDamage");
+            {
+                var amount = followUpBase * effect.FollowUpDamageRate;
+                followUp += effect.FollowUpDamageLimit <= 0d ? amount : amount.Min(effect.FollowUpDamageLimit);
+            }
+            var active = followUp.Above(0d);
+            if (!active.StrictlyEquals(0d))
 #endif
-            if ((double)followUp > 0.0)
             {
                 int blackOutCount = battleManager.GetBlackOutUnitLength();
                 var extra = new DamageData
                 {
                     Damage = BattleUtil.DoubleToLong(followUp),
+#if !DONT_USE_EX
+                    HitActive = active,
+#endif
                     DamageType = damageData.DamageType,
                     Source = _source,
                     ActionType = eActionType.FOLLOW_UP_DAMAGE,
@@ -308,9 +320,9 @@ namespace Elements
                     IgnoreDef = true,
                     LifeSteal = damageData.LifeSteal
                 };
-                long dealt = _target.Owner.SetDamage(extra, false, ActionId, null, blackOutCount == 0,
+                long dealt = _target.Owner.SetDamage(extra, false, ActionId, null, blackOutCount == 0 && (double)followUp > 0d,
                     _skill, false, OnDefeatEnemy, false, 1.0, 1.0, null, EnergyChargeMultiple, UsedChargeEnergyByReceiveDamage);
-                if (blackOutCount != 0)
+                if (blackOutCount != 0 && (double)followUp > 0d)
                     _target.UbFollowUpDamage.Add(dealt);
             }
             //if (_skill.AnimId != eSpineCharacterAnimeId.ATTACK)

@@ -231,7 +231,14 @@ namespace Elements
       // Zero-HP virtual enemies use Infinity in existing data. Keep the legacy
       // saturated gain finite so that a zero skill multiplier still gives zero.
       if (double.IsPositiveInfinity(ratio))
+      {
+#if DONT_USE_EX
         return (double)damage > 0d ? int.MaxValue / 1000d : (double)damage < 0d ? int.MinValue / 1000d : 0d;
+#else
+        var negative = damage.Select(x => x < 0d ? 1d : 0d, "lt:0");
+        return damage.Above(0d).SelectCritical(int.MaxValue / 1000d, negative.SelectCritical(int.MinValue / 1000d, 0d));
+#endif
+      }
       return damage * ratio;
     }
 

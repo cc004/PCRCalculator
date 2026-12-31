@@ -24,7 +24,11 @@ namespace Elements
 
 		public eFieldEffectType FieldEffectType;
 
+#if DONT_USE_EX
 		public double Value;
+#else
+		public DoubleWithEx Value = 0d;
+#endif
 
 		public override void StartField()
 		{
@@ -59,15 +63,7 @@ namespace Elements
 				UnitCtrl owner = base.TargetList[i].Owner;
 				if (!owner.IsDead && !((long)owner.Hp <= 0f) && !list.Contains(owner))
 				{
-					double val = Value;
-					if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE) && val < 0f)
-					{
-						val *= owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE);
-					}
-					if (owner.IsAbnormalState(UnitCtrl.eAbnormalState.ENERGY_DAMAGE_REDUCE_LIMIT) && val < 0f)
-					{
-						val = Math.Max(val, -owner.GetAbnormalStateMainValue(UnitCtrl.eAbnormalStateCategory.ENERGY_DAMAGE_REDUCE_LIMIT));
-					}
+					var val = ChargeEnergyAction.ApplyEnergyDamageReduction(owner, Value);
 					owner.ChargeEnergy(eSetEnergyType.BY_CHANGE_ENERGY, val, _hasEffect: ChargeType == eChargeType.INCREASE, _source: base.Source);
 					list.Add(owner);
 				}
@@ -87,7 +83,7 @@ namespace Elements
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			ChargeEnergyFieldData.eChargeType actionDetail = (ChargeEnergyFieldData.eChargeType)base.ActionDetail1;
-			double num = _valueDictionary[eValueNumber.VALUE_1];
+			var num = _valueDictionary[eValueNumber.VALUE_1];
 			if (actionDetail == ChargeEnergyFieldData.eChargeType.DECREASE)
 			{
 				num *= -1.0;

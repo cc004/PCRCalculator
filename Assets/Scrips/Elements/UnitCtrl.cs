@@ -6217,6 +6217,19 @@ this.updateCurColor();
                 }
                 yield return null;
             }
+#if !DONT_USE_EX
+            // Keep the original pause-aware lifetime without re-enabling the in-game state.
+            while (abnormalStateCategoryData.ReplayBarrier is { })
+            {
+                abnormalStateCategoryData.ReplayBarrierTime -= DeltaTimeForPause;
+                if (abnormalStateCategoryData.ReplayBarrierTime <= 0f || IsDead)
+                {
+                    abnormalStateCategoryData.ReplayBarrier = null;
+                    break;
+                }
+                yield return null;
+            }
+#endif
         }
 
         private void DestroyAbnormalEffect(
@@ -6291,6 +6304,9 @@ this.updateCurColor();
         {
             eAbnormalStateCategory abnormalStateCategory = GetAbnormalStateCategory(_abnormalState);
             AbnormalStateCategoryData abnormalStateCategoryData = GetCategoryDataSafe(abnormalStateCategory);
+#if !DONT_USE_EX
+            abnormalStateCategoryData.ReplayBarrier = null;
+#endif
             if (!_enable)
             {
                 DestroyAbnormalEffect(abnormalStateCategory);
@@ -10198,7 +10214,13 @@ this.updateCurColor();
           Action<string> callBack = null)
         {
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
+#if DONT_USE_EX
             float random = BattleManager.DrawRoll(ref data);
+#else
+            // Missing on this run: keep the alternate numeric result without consuming a roll.
+            if (_damageData.IsReplayOnly) _hasEffect = false;
+            float random = _damageData.IsReplayOnly ? 0f : BattleManager.DrawRoll(ref data);
+#endif
             bool _critical = BattleUtil.LessThanOrApproximately(random, _damageData.CriticalRate)
                 && !BattleUtil.Approximately(_damageData.CriticalDamageRate, 0d)
                 && !BattleUtil.Approximately(_damageData.CriticalRate, 0f);
@@ -10249,7 +10271,10 @@ this.updateCurColor();
                 _damageData.critVar = 0f;
             }
 
-            BattleManager.RecordCritical(data, _critical, data.criticalSegment);
+#if !DONT_USE_EX
+            if (!_damageData.IsReplayOnly)
+#endif
+                BattleManager.RecordCritical(data, _critical, data.criticalSegment);
             var num1 = setDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
                 _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId,
 #if !REDUCE_ANALYSE
@@ -10311,6 +10336,13 @@ this.updateCurColor();
                     }
                 }
             }
+#if !DONT_USE_EX
+            if (_damageData.IsReplayOnly)
+            {
+                if (_skill != null) _skill.TotalDamage += num1;
+                return 0L;
+            }
+#endif
             /*if ((_damageData.Source != null && _damageData.Source.IsOther != IsOther) || _damageData.StrikeBackSource != null)
             {
                 UnitCtrl unitCtrl = ((_damageData.Source != null) ? _damageData.Source : _damageData.StrikeBackSource);
@@ -10707,7 +10739,10 @@ this.updateCurColor();
             bool isNoDamageByResist = false;
             //if (this.battleManager.GetPurpose() == eHatsuneSpecialPurpose.SHIELD && this.IsBoss)
             //    this.battleManager.SubstructEnemyPoint(1);
-            ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
+#if !DONT_USE_EX
+            if (!_damageData.IsReplayOnly)
+#endif
+                ExecPassiveSeal(PassiveSealAction.ePassiveTiming.DAMAGED);
             if (IsNoDamageMotion())
             {
 #if !REDUCE_ANALYSE
@@ -11034,6 +11069,13 @@ this.updateCurColor();
             }*/
             if (tuple != null && !isNoDamageByResist)
             {
+#if !DONT_USE_EX
+                if (_damageData.IsReplayOnly)
+                {
+                    isHit = false;
+                    return 0L;
+                }
+#endif
                 StrikeBackData strikeBack = tuple.Item1;
                 List<StrikeBackData> strikeBackList = tuple.Item2;
                 strikeBack.Exec(_damageData.Source, this, BattleUtil.DoubleToLong(num5), delegate
@@ -11077,13 +11119,10 @@ this.updateCurColor();
                     _damageData.ActionType == eActionType.ATTACK_FIELD ||
                     _damageData.ActionType == eActionType.INHIBIT_HEAL ||
                     _damageData.ActionType == eActionType.DAMAGE_BY_ATTACK;
-                if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
-                {
-                    var energy = BattleUtil.DamageEnergy(b, SkillStackValDmg);
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
-                }
-                else
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, SkillStackValDmg), isSlipAction, _skill, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                var energyGain = BattleUtil.DamageEnergy(MainManager.Instance.PlayerSetting.tpCalculationChanged ? b : num5, SkillStackValDmg);
+                chargeEnergyImpl(eSetEnergyType.BY_SET_DAMAGE, energyGain, isSlipAction, _skill, this,
+                    _hasNumberEffect: false, _useRecoveryRate: true, _multipleValue: _energyChargeMultiple,
+                    action: null, damage: _damageData);
             }
 
             if (BattleUtil.LessThanOrApproximately((double)num5, 0d) && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
@@ -11100,6 +11139,9 @@ this.updateCurColor();
             double _fDamage = resisted ? num5 : Math.Max(num5, 1d);
 #else
             var _fDamage = resisted.SelectCritical(num5, num5.Max(1d));
+            // Only an actual hit gets the one-damage minimum, even when its raw amount rounded to zero.
+            if (_damageData.HitActive is { })
+                _fDamage = _damageData.HitActive.SelectCritical(_fDamage, 0d);
             // AddDamage omits a zero tick. The shared replay queue may still
             // contain this slot for another sample or a previous conversion.
             if (_damageData.ActionType == eActionType.CONVERT_DAMAGE_OVER_TIME)
@@ -11184,12 +11226,22 @@ this.updateCurColor();
                 num6 = Math.Max(0L, unchecked(hp - (long)Hp));
 #else
                 var aboveFloor = hp.Above(hpLowerLimit);
-                Hp = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+                var limited = LongWithEx.SelectCritical(aboveFloor, Hp.Max(hpLowerLimit), hp);
+                if (_damageData.IsReplayOnly) _hp = limited;
+                else Hp = limited;
                 num6 = (hp - Hp).Max(0L);
 #endif
                 hp2 = Hp;
             }
 
+#if !DONT_USE_EX
+            if (_damageData.IsReplayOnly)
+            {
+                _hp = Hp.Min(MaxHp);
+                OnDamage2?.Invoke(false, 0L, false, 0L, num6);
+                return num6;
+            }
+#endif
             if (!IsBoss)
             {
 #if !NO_PROB_EVENT
@@ -11474,253 +11526,98 @@ this.updateCurColor();
         public ProbEvent lastBarrier;
         private void execBarrier(DamageData _damageData, ref ReductionAmount _fDamage, ref StatAmount _overRecoverValue)
         {
-            //FloatWithEx _fDamage = __fDamage;
-            if (IsAbnormalState(eAbnormalState.GUARD_ATK) && _damageData.DamageType == DamageData.eDamageType.ATK)
+            // Physical/magic shields precede the shared shield. Each sees the previous remainder.
+            if (_damageData.DamageType == DamageData.eDamageType.ATK)
             {
-                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
-                if ((double)num > 0.0)
-                {
-                    EnableAbnormalState(eAbnormalState.GUARD_ATK, false);
-                    _fDamage = num;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) <= 0f,
-                        exp = hash => $"{num.ToExpression(hash)} <= 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
-#endif
-                }
-                else
-                {
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue -= (DoubleWithEx)BattleUtil.DoubleToLong(_fDamage);
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) > 0f,
-                        exp = hash => $"{num.ToExpression(hash)} > 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
-#endif
-                }
+                Apply(eAbnormalState.GUARD_ATK, eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK, false, ref _fDamage, ref _overRecoverValue);
+                Apply(eAbnormalState.DRAIN_ATK, eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK, true, ref _fDamage, ref _overRecoverValue);
             }
-            if (IsAbnormalState(eAbnormalState.GUARD_MGC) && _damageData.DamageType == DamageData.eDamageType.MGC)
+            if (_damageData.DamageType == DamageData.eDamageType.MGC)
             {
-                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
-                if ((double)num > 0.0)
-                {
-                    EnableAbnormalState(eAbnormalState.GUARD_MGC, false);
-                    _fDamage = num;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) <= 0f,
-                        exp = hash => $"{num.ToExpression(hash)} <= 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
-#endif
-                }
-                else
-                {
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue -= (DoubleWithEx)BattleUtil.DoubleToLong(_fDamage);
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) > 0f,
-                        exp = hash => $"{num.ToExpression(hash)} > 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
-#endif
-                }
+                Apply(eAbnormalState.GUARD_MGC, eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK, false, ref _fDamage, ref _overRecoverValue);
+                Apply(eAbnormalState.DRAIN_MGC, eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK, true, ref _fDamage, ref _overRecoverValue);
             }
-            if (IsAbnormalState(eAbnormalState.DRAIN_ATK) && _damageData.DamageType == DamageData.eDamageType.ATK)
+            if (_damageData.ActionType != eActionType.DESTROY)
             {
-                var num1 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue;
-                if ((double)num1 > 0.0)
-                {
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(BattleUtil.DoubleToLong(GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue), this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).Source);
-                    EnableAbnormalState(eAbnormalState.DRAIN_ATK, false);
-                    _fDamage = num1;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num1.Emulate(hash) <= 0f,
-                        exp = hash => $"{num1.ToExpression(hash)} <= 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
-#endif
-                }
-                else
-                {
-                    var num2 = BattleUtil.DoubleToLong(_fDamage);
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(num2, this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).Source);
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_ATK).MainValue -= (DoubleWithEx)num2;
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num1.Emulate(hash) > 0f,
-                        exp = hash => $"{num1.ToExpression(hash)} > 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
-#endif
-                }
-            }
-            if (IsAbnormalState(eAbnormalState.DRAIN_MGC) && _damageData.DamageType == DamageData.eDamageType.MGC)
-            {
-                var num1 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue;
-                if ((double)num1 > 0.0)
-                {
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(BattleUtil.DoubleToLong(GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue), this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).Source);
-                    EnableAbnormalState(eAbnormalState.DRAIN_MGC, false);
-                    _fDamage = num1;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num1.Emulate(hash) <= 0f,
-                        exp = hash => $"{num1.ToExpression(hash)} <= 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
-#endif
-                }
-                else
-                {
-                    var num2 = BattleUtil.DoubleToLong(_fDamage);
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(num2, this, _damageData.Target, _damageData.DamageType == DamageData.eDamageType.MGC, GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).Source);
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_MGK).MainValue -= (DoubleWithEx)num2;
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num1.Emulate(hash) > 0f,
-                        exp = hash => $"{num1.ToExpression(hash)} > 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
-#endif
-                }
-            }
-            if (IsAbnormalState(eAbnormalState.GUARD_BOTH) && _damageData.ActionType != eActionType.DESTROY)
-            {
-                var num = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).MainValue;
-                if ((double)num > 0.0)
-                {
-                    EnableAbnormalState(eAbnormalState.GUARD_BOTH, false);
-                    _fDamage = num;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) <= 0f,
-                        exp = hash => $"{num.ToExpression(hash)} <= 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
-#endif
-                }
-                else
-                {
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).MainValue -= (DoubleWithEx)BattleUtil.DoubleToLong(_fDamage);
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num.Emulate(hash) > 0f,
-                        exp = hash => $"{num.ToExpression(hash)} > 0",
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
-#endif
-                }
+                Apply(eAbnormalState.GUARD_BOTH, eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH, false, ref _fDamage, ref _overRecoverValue);
+                Apply(eAbnormalState.DRAIN_BOTH, eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH, true, ref _fDamage, ref _overRecoverValue);
             }
 
-            /*
-            // override the guard exec
-            _fDamage = __fDamage;
-            if (!barriers[eAbnormalState.GUARD_ATK].StrictlyEquals(0f) &&
-                _damageData.DamageType == DamageData.eDamageType.ATK)
+            void Apply(eAbnormalState state, eAbnormalStateCategory category, bool drain,
+                ref ReductionAmount damage, ref StatAmount overRecovery)
             {
-                var val = _fDamage;
-                _fDamage = (val - barriers[eAbnormalState.GUARD_ATK]).Max(0f);
-                barriers[eAbnormalState.GUARD_ATK] = (barriers[eAbnormalState.GUARD_ATK] - BattleUtil.FloatToInt(val)).Max(0f);
-            }
-            if (!barriers[eAbnormalState.GUARD_MGC].StrictlyEquals(0f) &&
-                _damageData.DamageType == DamageData.eDamageType.MGC)
-            {
-                var val = _fDamage;
-                _fDamage = (val - barriers[eAbnormalState.GUARD_MGC]).Max(0f);
-                barriers[eAbnormalState.GUARD_MGC] = (barriers[eAbnormalState.GUARD_MGC] - BattleUtil.FloatToInt(val)).Max(0f);
-            }
-            if (!barriers[eAbnormalState.GUARD_BOTH].StrictlyEquals(0f) &&
-                _damageData.ActionType != eActionType.DESTROY)
-            {
-                var val = _fDamage;
-                _fDamage = (val - barriers[eAbnormalState.GUARD_BOTH]).Max(0f);
-                barriers[eAbnormalState.GUARD_BOTH] = (barriers[eAbnormalState.GUARD_BOTH] - BattleUtil.FloatToInt(val)).Max(0f);
-            }
-
-            */
-            if (IsAbnormalState(eAbnormalState.DRAIN_BOTH) && _damageData.ActionType != eActionType.DESTROY)
-            {
-                var num3 = _fDamage - (ReductionAmount)GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)
-                    .MainValue;
-                if ((double) num3 > 0.0)
+                var barrier = GetCategoryDataSafe(category);
+#if DONT_USE_EX
+                if (!IsAbnormalState(state)) return;
+                double capacity = barrier.MainValue;
+#else
+                bool active = IsAbnormalState(state);
+                if (!active && (barrier?.ReplayBarrier is null || barrier.CurrentAbnormalState != state)) return;
+                var capacity = active ? barrier.MainValue : barrier.ReplayBarrier;
+#endif
+                var excess = damage - capacity;
+                bool broken = (double)excess > 0d;
+#if DONT_USE_EX
+                long absorbed = broken && !drain ? 0L : BattleUtil.DoubleToLong(broken ? capacity : damage);
+#else
+                // Decide penetration before truncating the absorbed amount, for each roll.
+                var penetrates = excess.Above(0d);
+                var absorbed = BattleUtil.DoubleToLong(penetrates.SelectCritical(capacity, damage));
+                var remaining = penetrates.SelectCritical(0d, capacity - (DoubleWithEx)absorbed);
+                var time = barrier.Time;
+                damage = penetrates.SelectCritical(excess, 0d);
+                if (!active || _damageData.IsReplayOnly)
                 {
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(
-                        BattleUtil.DoubleToLong(
-                            GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH)
-                                .MainValue), this, _damageData.Target,
-                        _damageData.DamageType == DamageData.eDamageType.MGC,
-                        GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).Source);
-                    EnableAbnormalState(eAbnormalState.DRAIN_BOTH, false);
-                    _fDamage = num3;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
+                    if (active) barrier.MainValue = remaining;
+                    else barrier.ReplayBarrier = remaining.StrictlyEquals(0d) ? null : remaining;
+                    if (drain && !IsClanBattleOrSekaiEnemy && !IsAbnormalState(eAbnormalState.INHIBIT_HEAL))
                     {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num3.Emulate(hash) <= 0f,
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}穿盾（实际未穿盾）"
-                    });
+                        // Numerical recovery only. This run did not trigger a drain.
+                        var excessHeal = Hp + absorbed - (LongWithEx)MaxHp;
+                        overRecovery += LongWithEx.SelectCritical(capacity.Above(0d), excessHeal, 0L);
+                        if (!IsAbnormalState(eAbnormalState.DISABLE_HEAL))
+                        {
+                            double factor = getRecoveryFactor(barrier.Source.GetHealDownValue(), true);
+                            _hp = (Hp + BattleUtil.DoubleToLong(factor * absorbed)).Min(MaxHp);
+                        }
+                    }
+                    return;
+                }
+#endif
+                if (drain)
+                    overRecovery += setRecoveryAndGetOverRecovery(absorbed, this, _damageData.Target,
+                        _damageData.DamageType == DamageData.eDamageType.MGC, barrier.Source);
+                if (broken)
+                {
+                    EnableAbnormalState(state, false);
+#if !DONT_USE_EX
+                    if (!barrier.enable && time > 0f && !remaining.StrictlyEquals(0d))
+                    {
+                        barrier.ReplayBarrier = remaining;
+                        barrier.ReplayBarrierTime = time;
+                    }
 #endif
                 }
-                else
-                {
-                    var num1 = BattleUtil.DoubleToLong(_fDamage);
-                    _overRecoverValue += setRecoveryAndGetOverRecovery(num1, this, _damageData.Target,
-                        _damageData.DamageType == DamageData.eDamageType.MGC,
-                        GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).Source);
-                    GetCategoryDataSafe(eAbnormalStateCategory.DAMAGE_RESISTANCE_BOTH).MainValue -=
-                        (DoubleWithEx)num1;
-                    _fDamage = 0.0f;
-#if !NO_PROB_EVENT
-                    GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
-                    {
-                        isProb = true,
-                        unit = UnitNameEx,
-                        predict = hash => num3.Emulate(hash) > 0f,
-                        description = $"({BattleHeaderController.CurrentFrameCount})被{(_damageData.Source != null ? $"{_damageData.Source.UnitNameEx}的" + $"{(_damageData.Source.CurrentSkillId == 1 ? "普攻" : $"{_damageData.Source.unitActionController.skillDictionary[_damageData.Source.CurrentSkillId].SkillName}技能({_damageData.Source.CurrentSkillId})")}" : "领域")}未穿盾（实际穿盾）"
-                    });
+#if DONT_USE_EX
+                else barrier.MainValue -= (DoubleWithEx)absorbed;
+                damage = broken ? excess : 0d;
+#else
+                else barrier.MainValue = remaining;
 #endif
-                }
+#if !NO_PROB_EVENT
+                var source = _damageData.Source;
+                var attack = source == null ? "领域" : $"{source.UnitNameEx}的" + (source.CurrentSkillId == 1
+                    ? "普攻" : $"{source.unitActionController.skillDictionary[source.CurrentSkillId].SkillName}技能({source.CurrentSkillId})");
+                GuildCalculator.Instance.dmglist.Add(lastBarrier = new ProbEvent
+                {
+                    isProb = true,
+                    unit = UnitNameEx,
+                    predict = hash => (excess.Emulate(hash) > 0d) != broken,
+                    exp = hash => $"{excess.ToExpression(hash)} {(broken ? "<=" : ">")} 0",
+                    description = $"({BattleHeaderController.CurrentFrameCount})被{attack}" +
+                        (broken ? "穿盾（实际未穿盾）" : "未穿盾（实际穿盾）")
+                });
+#endif
             }
         }
 
@@ -11881,6 +11778,13 @@ this.updateCurColor();
             return excess;
         }
 
+        private double getRecoveryFactor(double healDownValue, bool applyDecrease)
+        {
+            double decrease = applyDecrease && IsAbnormalState(eAbnormalState.DECREASE_HEAL)
+                ? Math.Min(GetAbnormalStateMainValue(eAbnormalStateCategory.DECREASE_HEAL), 1d) : 0d;
+            return healDownValue * (1d - decrease);
+        }
+
         public void SetRecovery(
           LongWithEx _value,
           LongWithEx _valueSkillLifeSteal,
@@ -11906,14 +11810,12 @@ this.updateCurColor();
                 return;
             }
 
-
-            double num = 0f;
-            if (IsAbnormalState(eAbnormalState.DECREASE_HEAL) && _inhibitHealType != eInhibitHealType.NO_EFFECT)
-            {
-                num = Math.Min(GetAbnormalStateMainValue(eAbnormalStateCategory.DECREASE_HEAL), 1.0);
-            }
-
-            double factor = _healDownValue * (1d - num);
+#if !DONT_USE_EX
+            // The client tests both Int64 shares before applying healing modifiers.
+            var baseShare = _value;
+            var skillShare = _valueSkillLifeSteal;
+#endif
+            double factor = getRecoveryFactor(_healDownValue, _inhibitHealType != eInhibitHealType.NO_EFFECT);
             _value = BattleUtil.DoubleToLong(factor * _value);
             _valueSkillLifeSteal = BattleUtil.DoubleToLong(factor * _valueSkillLifeSteal);
 
@@ -11923,10 +11825,22 @@ this.updateCurColor();
                 if (BattleUtil.Approximately(rate, 0d))
                     return;
                 var damage = BattleUtil.DoubleToLong(rate * (_value + _valueSkillLifeSteal));
+                if (IsAbnormalState(eAbnormalState.DISABLE_HEAL)) damage = 1L;
+#if !DONT_USE_EX
+                DoubleWithEx active = null;
+                if (_isLifeSteal)
+                {
+                    active = baseShare.NonZero().SelectCritical(1d, skillShare.NonZero());
+                    damage = LongWithEx.SelectCritical(active, damage, 0L);
+                }
+#endif
                 DamageData _damageData = new DamageData
                 {
                     Target = GetFirstParts((bool)(Object)this),
-                    Damage = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 1L : damage,
+                    Damage = damage,
+#if !DONT_USE_EX
+                    HitActive = active,
+#endif
                     DamageType = DamageData.eDamageType.NONE,
                     Source = GetCategoryDataSafe(eAbnormalStateCategory.INHIBIT_HEAL).Source,
                     DamageNumMagic = _inhibitHealType == eInhibitHealType.MAGIC,
@@ -11952,6 +11866,13 @@ this.updateCurColor();
                     _value = BattleUtil.CalcAttenuationForLifeSteal(previous, _value);
                 }
                 _value = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 0 : _value + _valueSkillLifeSteal;
+#if !DONT_USE_EX
+                if (_isLifeSteal && ((long)baseShare | (long)skillShare) == 0L)
+                {
+                    _hp = (Hp + _value).Min(MaxHp);
+                    return;
+                }
+#endif
                 Hp = (Hp + _value);
                 BattleLogIntreface battleLog = this.battleLog;
                 UnitCtrl unitCtrl1 = _source;
@@ -12090,15 +12011,40 @@ this.updateCurColor();
           double _multipleValue = 1f,
           Action<string> action = null)
         {
+            chargeEnergyImpl(_setEnergyType, _energy, _slipDamage, _skill, _source, _hasNumberEffect,
+                _useRecoveryRate, _multipleValue, action);
+        }
+
+        private void chargeEnergyImpl(eSetEnergyType _setEnergyType, DoubleWithEx _energy, bool _slipDamage,
+            Skill _skill, UnitCtrl _source, bool _hasNumberEffect, bool _useRecoveryRate, double _multipleValue,
+            Action<string> action, DamageData damage = null)
+        {
             if (IsAbnormalState(eAbnormalState.FEAR) && (_setEnergyType == eSetEnergyType.BY_ATK || _setEnergyType == eSetEnergyType.KILL_BONUS))
                 return;
-            if (IsAbnormalState(eAbnormalState.ALL_FEAR)
-                && (_setEnergyType == eSetEnergyType.BY_ATK
-                    || _setEnergyType == eSetEnergyType.BY_SET_DAMAGE
-                    || _setEnergyType == eSetEnergyType.KILL_BONUS
-                    || (_setEnergyType == eSetEnergyType.BY_CHANGE_ENERGY && (double)_energy > 0.0)))
+            if (IsAbnormalState(eAbnormalState.ALL_FEAR))
             {
-                return;
+                if (_setEnergyType == eSetEnergyType.BY_ATK || _setEnergyType == eSetEnergyType.BY_SET_DAMAGE
+                    || _setEnergyType == eSetEnergyType.KILL_BONUS)
+                    return;
+                if (_setEnergyType == eSetEnergyType.BY_CHANGE_ENERGY)
+                {
+#if !DONT_USE_EX
+                    var positive = _energy.Above(0d);
+                    if (!positive.IsConstant)
+                    {
+                        // A blocked gain does not dispatch SetEnergy. Other rolls can still lose TP.
+                        if ((double)_energy > 0d)
+                        {
+                            var reduced = (Energy + _energy * _multipleValue)
+                                .Select(x => BattleUtil.ClampEnergy(x, UnitDefine.MAX_ENERGY), "SetEnergy");
+                            energy = positive.SelectCritical(Energy, reduced);
+                            return;
+                        }
+                        _energy = positive.SelectCritical(0d, _energy);
+                    }
+#endif
+                    if ((double)_energy > 0d) return;
+                }
             }
             var num = _energy;
             if (_useRecoveryRate)
@@ -12137,6 +12083,24 @@ this.updateCurColor();
                 }
                 num = BattleUtil.CalcAttenuationForEnergy(previous, num);
             }
+#if !DONT_USE_EX
+            if (damage?.HitActive is { IsConstant: false } active)
+            {
+                // A missing conversion neither dispatches SetEnergy nor re-rounds the old TP.
+                var before = Energy;
+                if (damage.IsReplayOnly)
+                {
+                    var after = (before + num).Select(x => BattleUtil.ClampEnergy(x, UnitDefine.MAX_ENERGY), "SetEnergy");
+                    energy = active.SelectCritical(after, before);
+                }
+                else
+                {
+                    SetEnergy(before + num, _setEnergyType, _source);
+                    energy = active.SelectCritical(Energy, before);
+                }
+                return;
+            }
+#endif
             SetEnergy(Energy + num, _setEnergyType, _source);
             if (_hasNumberEffect && !battleManager.skipping)
             {

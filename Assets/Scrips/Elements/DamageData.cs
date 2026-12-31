@@ -18,6 +18,9 @@ namespace Elements
 
     public void Return()
     {
+#if !DONT_USE_EX
+        HitActive = null;
+#endif
         Target = null;
         Source = null;
         StrikeBackSource = null;
@@ -50,6 +53,11 @@ namespace Elements
 
     public eDamageSoundType DamageSoundType { get; set; }
     public DoubleWithEx critVar;
+#if !DONT_USE_EX
+    // Conditional follow-ups and converted life steal can exist on only some rolls.
+    internal DoubleWithEx HitActive;
+    internal bool IsReplayOnly => HitActive is { } && (double)HitActive == 0d;
+#endif
     public BasePartsData Target { get; set; }
 
     public LongWithEx TotalDamageForLogBarrier { get; set; }
