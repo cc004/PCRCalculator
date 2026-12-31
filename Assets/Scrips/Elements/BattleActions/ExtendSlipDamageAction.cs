@@ -15,17 +15,17 @@ namespace Elements
 
         public override void ExecAction(UnitCtrl _source, BasePartsData _target, int _num, UnitActionController _sourceActionController, Skill _skill, float _starttime, Dictionary<int, bool> _enabledChildAction, ValueDictionary _valueDictionary, Action<string> callBack = null)
         {
+            base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             if (_target.Owner.ExtendSlipDamageData != null)
             {
                 _target.Owner.ExtendSlipDamageData.Enable = false;
             }
             _target.Owner.ExtendSlipDamageData = new ExtendSlipDamageData
             {
-                Enable = true,
-                Target = _target.Owner,
-                ExtendValue = ((float)_valueDictionary[eValueNumber.VALUE_1] + 100.0f) / 100.0f,
                 EnvironmentId = this.EnvironmentId,
-                Duration = _valueDictionary[eValueNumber.VALUE_2]
+                Target = _target.Owner,
+                ExtendValue = (float)((double)Value[eValueNumber.VALUE_1] + 100.0) / 100.0f,
+                Duration = Value[eValueNumber.VALUE_2]
             };
             _target.Owner.ExtendSlipDamageData.Initialize();
         }
