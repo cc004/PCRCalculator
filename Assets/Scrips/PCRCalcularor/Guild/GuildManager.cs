@@ -236,20 +236,6 @@ namespace PCRCaculator.Guild
                 return MainManager.Instance.AbyssWaveGroupDataDic;
             }
         }
-        public static Dictionary<int, int> AbyssQuestFilterDic
-        {
-            get
-            {
-                return MainManager.Instance.AbyssQuestFilterDic;
-            }
-        }
-        public static Dictionary<int, int> AbyssBossFilterDic
-        {
-            get
-            {
-                return MainManager.Instance.AbyssBossFilterDic;
-            }
-        }
         public static Dictionary<int, WaveGroupDataBase> MirageWaveGroupDataDic
         {
             get
@@ -709,21 +695,12 @@ namespace PCRCaculator.Guild
         public void UpdateAbyssFirstDropdownOptions()
         {
             Dropdown firstDropdown = dropdowns_ChooseAbyssBoss[0];
+            int previous = firstDropdown.value;
+            var periods = MainManager.Instance.AbyssPeriods;
             firstDropdown.ClearOptions();
-
-            List<string> firstDropdownOptions = new List<string>();
-
-            if (AbyssWaveGroupDataDic != null)
-            {
-                int optionCount = Mathf.CeilToInt(AbyssWaveGroupDataDic.Count / 15.0f);
-
-                for (int i = 1; i <= optionCount; i++)
-                {
-                    firstDropdownOptions.Add($"第{i}期");
-                }
-            }
-
-            firstDropdown.AddOptions(firstDropdownOptions);
+            firstDropdown.AddOptions(periods.Select((_, i) => $"第{i + 1}期").ToList());
+            if (periods.Count > 0)
+                firstDropdown.value = Mathf.Clamp(previous, 0, periods.Count - 1);
         }
 
         public void UpdateAbyssThirdDropdownOptions()
@@ -751,45 +728,20 @@ namespace PCRCaculator.Guild
         }
         public void OnChooseAbyssDropDownChanged()
         {
-            int firstOption = dropdowns_ChooseAbyssBoss[0].value;
-            int secondOption = dropdowns_ChooseAbyssBoss[1].value;
-            int thirdOption = dropdowns_ChooseAbyssBoss[2].value + 1;
-
-            Dictionary<int, int> sourceDic;
-            if (secondOption == 0)
-            {
-                // 当 firstOption 为 0 时，使用 AbyssQuestFilterDic
-                sourceDic = AbyssQuestFilterDic;
-            }
-            else
-            {
-                // 当 firstOption 大于 0 时，使用 AbyssBossFilterDic
-                sourceDic = AbyssBossFilterDic;
-            }
-            var sortedAbyssIds = sourceDic.Keys
-                .OrderBy(x => x)
-                .ToArray();
-
-            int selectedAbyssId = sortedAbyssIds[firstOption];
-            int abyssWaveGroupIdPrefix = sourceDic[selectedAbyssId];
-
-            // 构造wave_group_id
-            // 格式: abyssWaveGroupIdPrefix(第1-5位) + secondOption(第6位) + thirdOption(第7位) + 00(最后2位)
-            int waveGroupId = abyssWaveGroupIdPrefix + secondOption * 1000 + thirdOption * 100;
-
-            WaveGroupId = waveGroupId;
-            var matchingData = AbyssWaveGroupDataDic?.Values
-                .FirstOrDefault(data => data.wave_group_id == waveGroupId);
-            if (matchingData != null)
-            {
-                specialEnemyid = matchingData.enemy_ids.ToArray();
-                SetBossImages(specialEnemyid, AbyssEnemyParameterDic);
-            }
-            else
-            {
-                Debug.LogError($"未找到匹配的wave group数据: {waveGroupId}");
-            }
+            var periods = MainManager.Instance.AbyssPeriods;
+            int index = dropdowns_ChooseAbyssBoss[0].value;
+            int position = dropdowns_ChooseAbyssBoss[1].value;
+            int difficulty = dropdowns_ChooseAbyssBoss[2].value + 1;
+            int? wave = index >= 0 && index < periods.Count
+                ? periods[index].GetWaveGroupId(position, difficulty) : null;
+            var group = wave.HasValue
+                ? AbyssWaveGroupDataDic?.Values.FirstOrDefault(data => data.wave_group_id == wave.Value)
+                : null;
+            WaveGroupId = group?.wave_group_id ?? 0;
+            specialEnemyid = group?.enemy_ids.ToArray() ?? Array.Empty<int>();
+            SetBossImages(specialEnemyid, AbyssEnemyParameterDic);
         }
+
         public void UpdateSecretDungeonFirstDropdownOptions()
         {
             Dropdown firstDropdown = dropdowns_ChooseSecretDungeonBoss[0];
@@ -1578,6 +1530,11 @@ namespace PCRCaculator.Guild
                 else if (toggles_ChooseType[2].isOn)
                 {
                     OnChooseAbyssDropDownChanged();
+                    if (specialEnemyid.Length == 0)
+                    {
+                        MainManager.Instance.WindowConfigMessage("当前期数没有对应的深渊关卡。", null);
+                        return;
+                    }
                 }
                 else if (toggles_ChooseType[4].isOn)
                 {

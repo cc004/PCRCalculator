@@ -1706,16 +1706,41 @@ namespace PCRCaculator.SQL
         public int enhance_value_1 { get; set; }
         public int enhance_value_2 { get; set; }
     }
-    public class abyss_quest_data : DbBaseData
+    public class abyss_schedule
     {
         public int abyss_id { get; set; }
-        public int wave_group_id { get; set; }
     }
-    public class abyss_boss_data : DbBaseData
+    public class abyss_quest_data
     {
         public int abyss_id { get; set; }
+        public int difficulty { get; set; }
         public int wave_group_id { get; set; }
     }
+    public class abyss_boss_data
+    {
+        public int abyss_id { get; set; }
+        public int boss_id { get; set; }
+        public int difficulty { get; set; }
+        public int wave_group_id { get; set; }
+        [Ignore] public int PositionOnTopView { get; set; }
+    }
+    public class abyss_boss_display_data
+    {
+        public int boss_id { get; set; }
+        public int position { get; set; }
+    }
+
+    public sealed class AbyssPeriod
+    {
+        public int AbyssId;
+        public List<abyss_quest_data> Quests;
+        public List<abyss_boss_data> Bosses;
+
+        public int? GetWaveGroupId(int position, int difficulty) => position == 0
+            ? Quests.FirstOrDefault(q => q.difficulty == difficulty)?.wave_group_id
+            : Bosses.FirstOrDefault(b => b.PositionOnTopView == position && b.difficulty == difficulty)?.wave_group_id;
+    }
+
     public class abyss_wave_group_data : DbBaseData
     {
         public int id { get; set; }
