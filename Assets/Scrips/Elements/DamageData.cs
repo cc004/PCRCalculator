@@ -47,6 +47,7 @@ namespace Elements
         CriticalRateForLogBarrier = 0f;
         CriticalDamageRate = 0.0;
         DamageType = eDamageType.NONE;
+        DamageBeforeShield = 0;
         ActionType = eActionType.ATTACK;
         DefPenetrate = 0;
         LifeSteal = 0;
@@ -80,6 +81,7 @@ namespace Elements
     public bool LogBarrierExpectedIsNoDamageByResist { get; set; }
 
     public LongWithEx Damage { get; set; }
+    public long DamageBeforeShield { get; set; }
 
     public UnitCtrl Source { get; set; }
         public UnitCtrl StrikeBackSource

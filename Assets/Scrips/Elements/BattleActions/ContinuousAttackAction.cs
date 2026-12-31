@@ -12,14 +12,27 @@ namespace Elements
 {
   public class ContinuousAttackAction : ActionParameter
   {
-    private bool continuousEnd { get; set; }
+    private int pendingDispatches;
+    private double continuousDeltaHp;
 
-    private double continuousDeltaHp { get; set; }
+    internal IEnumerator TrackDispatch(IEnumerator dispatch)
+    {
+      ++pendingDispatches;
+      return waitForDispatch(dispatch);
+    }
 
-    public override void ExecActionOnStart(
-      Skill _skill,
-      UnitCtrl _source,
-      UnitActionController _sourceActionController) => base.ExecActionOnStart(_skill, _source, _sourceActionController);
+    private IEnumerator waitForDispatch(IEnumerator dispatch)
+    {
+      try
+      {
+        while (dispatch.MoveNext())
+          yield return dispatch.Current;
+      }
+      finally
+      {
+        --pendingDispatches;
+      }
+    }
 
     public override void ExecAction(
       UnitCtrl _source,
@@ -31,162 +44,152 @@ namespace Elements
       Dictionary<int, bool> _enabledChildAction,
       ValueDictionary _valueDictionary)
     {
-            throw new Exception($"这个类鸽了！");
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
-      _sourceActionController.AppendCoroutine(updateContinuousAttack(_target, _skill, _source, _sourceActionController, ActionDetail2 == 0 ? null : _skill.ActionParameters.Find(e => e.ActionId == ActionDetail2)), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
+      var child = ActionDetail2 == 0 ? null : _skill.ActionParameters.Find(action => action.ActionId == ActionDetail2);
+      long? activeId = ActionDetail1 == (int)eContinuouAttackType.NONE
+        ? _sourceActionController.RegisterTargetedAction(this, _target)
+        : (long?)null;
+      ++ContinuousTargetCount;
+      _sourceActionController.AppendCoroutine(updateContinuousAttack(_target, _skill, _source, _sourceActionController, child, activeId),
+        ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? _source : null);
     }
 
     private IEnumerator updateContinuousAttack(
-      BasePartsData _target,
-      Skill _skill,
-      UnitCtrl _source,
-      UnitActionController _sourceActionController,
-      ActionParameter _childAction = null)
+      BasePartsData target,
+      Skill skill,
+      UnitCtrl source,
+      UnitActionController controller,
+      ActionParameter child,
+      long? activeId)
     {
-      ContinuousAttackAction continuousAttackAction = this;
-      continuousAttackAction.continuousDeltaHp = (double) (long) _source.MaxHp / continuousAttackAction.Value[eValueNumber.VALUE_3];
-      continuousAttackAction.ContinuousTargetCount++;
-      if (_childAction != null)
+      var type = (eContinuouAttackType)ActionDetail1;
+      double duration = Value[eValueNumber.VALUE_3];
+      double interval = Value[eValueNumber.VALUE_1];
+      float time = (float)interval;
+      float lastAttackTime = 0f;
+      if (type == eContinuouAttackType.HP_RESUCE)
+        continuousDeltaHp = duration > 0 ? source.MaxHp / duration : 0;
+
+      if (child != null)
       {
-        if (_childAction.OnActionEnd != null)
-          continuousAttackAction.OnActionEnd = _childAction.OnActionEnd;
-        if (continuousAttackAction.OnDamageHit != null)
-          _childAction.OnDamageHit = continuousAttackAction.OnDamageHit;
-      }
-      float time = (float)continuousAttackAction.Value[eValueNumber.VALUE_1];
-      float lastAttacktime = 0.0f;
-      while (true)
-      {
-        time += _source.DeltaTimeForPause;
-        if (time - (double) lastAttacktime > (double) continuousAttackAction.Value[eValueNumber.VALUE_1])
-        {
-          if ((long) _target.Owner.Hp > 0L)
-          {
-            if (_childAction != null)
-              _sourceActionController.ExecAction(_childAction, _skill, _target, 0, 0.0f);
-            lastAttacktime = time;
-          }
-          else
-            break;
-        }
-        switch (continuousAttackAction.ActionDetail1)
-        {
-          case 1:
-            if (continuousAttackAction.continuousDeltaHp != 0.0)
-              break;
-            goto label_20;
-          case 2:
-            if (time <= (double) continuousAttackAction.Value[eValueNumber.VALUE_3])
-              break;
-            goto label_26;
-          case 3:
-            if (time <= (double) continuousAttackAction.Value[eValueNumber.VALUE_3])
-              break;
-            goto label_29;
-        }
-        yield return null;
-      }
-      continuousAttackAction.ContinuousTargetCount--;
-      if (continuousAttackAction.ContinuousTargetCount <= 0)
-      {
-        if (continuousAttackAction.ActionDetail1 == 3)
-        {
-          if (continuousAttackAction.OnActionEnd != null && !_sourceActionController.ContinuousActionEndDone)
-          {
-            continuousAttackAction.OnActionEnd();
-            _sourceActionController.ContinuousActionEndDone = true;
-          }
-        }
-        else
-        {
-          continuousAttackAction.ContinuousTargetCount = 0;
-          continuousAttackAction.continuousEnd = true;
-        }
-      }
-      for (int index = 0; index < _skill.LoopEffectObjs.Count; ++index)
-      {
-        if (_skill.LoopEffectObjs[index] != null && _skill.LoopEffectObjs[index].GetComponent<SkillEffectCtrl>().SortTarget == _target.Owner)
-        {
-          _skill.LoopEffectObjs[index].SetTimeToDie(true);
-          _skill.LoopEffectObjs.RemoveAt(index);
-          --index;
-        }
-      }
-      if (continuousAttackAction.ActionDetail1 != 3)
-      {
-        yield break;
+        if (child.OnActionEnd != null)
+          OnActionEnd = child.OnActionEnd;
+        if (OnDamageHit != null)
+          child.OnDamageHit = OnDamageHit;
       }
 
-      long int64 = Convert.ToInt64(continuousAttackAction.ActionId);
-      _target.Owner.ActionsTargetOnMe.Remove(int64 * 100L + continuousAttackAction.IdOffsetDictionary[_target]);
-      continuousAttackAction.battleManager.CallbackActionEnd(int64 * 100L + continuousAttackAction.IdOffsetDictionary[_target]);
-      yield break;
-      label_20:
-      yield break;
-label_26:
-      yield break;
-label_29:
-      if (continuousAttackAction.OnActionEnd != null && !_sourceActionController.ContinuousActionEndDone)
+      try
       {
-        continuousAttackAction.OnActionEnd();
-        _sourceActionController.ContinuousActionEndDone = true;
+        while (!skill.Cancel && !CancelByIfForAll && (long)source.Hp > 0L)
+        {
+          time += source.DeltaTimeForPause;
+          if (time - lastAttackTime > interval)
+          {
+            if ((long)target.Owner.Hp <= 0L)
+              break;
+            if (child != null)
+            {
+              // A new tick gets fresh hit bookkeeping for this target.
+              if (!child.AlreadyExecedData.TryGetValue(target.Owner, out var hits) || !hits.TryGetValue(0, out var hit))
+                child.AppendTargetNum(target.Owner, 0);
+              else
+              {
+                hit.AlreadyExeced = false;
+                hit.ExecedPartsNumber = 0;
+                hit.TargetPartsNumber = 1;
+              }
+              controller.ExecAction(child, skill, target, 0, 0f);
+            }
+            lastAttackTime = time;
+          }
+          if (type == eContinuouAttackType.HP_RESUCE ? continuousDeltaHp == 0 : time > duration)
+            break;
+          yield return null;
+        }
       }
-      long int64_1 = Convert.ToInt64(continuousAttackAction.ActionId);
-      _target.Owner.ActionsTargetOnMe.Remove(int64_1 * 100L + continuousAttackAction.IdOffsetDictionary[_target]);
-      continuousAttackAction.battleManager.CallbackActionEnd(int64_1 * 100L + continuousAttackAction.IdOffsetDictionary[_target]);
+      finally
+      {
+        --ContinuousTargetCount;
+        if (ContinuousTargetCount == 0)
+          continuousDeltaHp = 0;
+        clearLoopEffects(skill, target.Owner);
+        try
+        {
+          if (type == eContinuouAttackType.NONE &&
+            (ContinuousTargetCount == 0 || time > duration) &&
+            OnActionEnd != null && !controller.ContinuousActionEndDone)
+          {
+            controller.ContinuousActionEndDone = true;
+            OnActionEnd();
+          }
+        }
+        finally
+        {
+          if (activeId.HasValue)
+          {
+            target.Owner.ActionsTargetOnMe?.Remove(activeId.Value);
+            battleManager.CallbackActionEnd(activeId.Value);
+          }
+        }
+      }
+    }
+
+    private static void clearLoopEffects(Skill skill, UnitCtrl target = null)
+    {
+      for (int index = skill.LoopEffectObjs.Count - 1; index >= 0; --index)
+      {
+        var effect = skill.LoopEffectObjs[index];
+        if (target != null && effect != null && effect.SortTarget != target)
+          continue;
+        if (effect != null)
+          effect.SetTimeToDie(true);
+        skill.LoopEffectObjs.RemoveAt(index);
+      }
     }
 
     public IEnumerator UpdateMotionRoopForContinuousDamage(
       Skill skill,
-      UnitCtrl _source,
-      UnitActionController _sourceActionController)
+      UnitCtrl source,
+      UnitActionController controller,
+      bool hasLoopMotion = true)
     {
-      ContinuousAttackAction continuousAttackAction = this;
-      bool flag = false;
-      while (true)
+      bool createdEffects = false;
+      while (!skill.Cancel && !CancelByIfForAll && (long)source.Hp > 0L &&
+        (pendingDispatches > 0 || ContinuousTargetCount > 0))
       {
-        if (continuousAttackAction.ActionDetail1 == 1)
+        float deltaTime = source.DeltaTimeForPause;
+        if (continuousDeltaHp > 0 && deltaTime > 0)
         {
-          if (continuousAttackAction.continuousDeltaHp > 0.0)
-            _source.SetDamage(new DamageData
-            {
-              Target = null,
-              Damage = (long) BattleUtil.DoubleToLong(Math.Max(continuousAttackAction.continuousDeltaHp * _source.DeltaTimeForPause, 1f)),
-              DamageType = DamageData.eDamageType.NONE,
-              ActionType = eActionType.CONTINUOUS_ATTACK
-            }, false, continuousAttackAction.ActionId, _hasEffect: false, _energyAdd: false, _energyChargeMultiple: EnergyChargeMultiple);
-          if ((long) _source.Hp <= 0L)
+          source.SetDamage(new DamageData
+          {
+            Target = null,
+            Damage = (long)BattleUtil.DoubleToLong(Math.Max(continuousDeltaHp * deltaTime, 1.0)),
+            DamageType = DamageData.eDamageType.NONE,
+            ActionType = eActionType.CONTINUOUS_ATTACK
+          }, false, ActionId, _hasEffect: false, _energyAdd: false, _energyChargeMultiple: EnergyChargeMultiple);
+          if ((long)source.Hp <= 0L)
             break;
         }
-        if (!_source.GetCurrentSpineCtrl().IsPlayAnimeBattle)
+
+        if (hasLoopMotion && source.GetCurrentSpineCtrl()?.IsPlayAnimeBattle == false)
         {
-          if (!flag)
+          if (!createdEffects)
           {
-            flag = true;
-            _sourceActionController.CreateNormalPrefabWithTargetMotion(skill, 1, false);
+            controller.CreateNormalPrefabWithTargetMotion(skill, 1, false);
+            createdEffects = true;
           }
-          _source.PlayAnime(skill.AnimId, skill.SkillNum, 1, _isLoop: false);
-        }
-        if (continuousAttackAction.continuousEnd)
-        {
-          for (int index = 0; index < skill.LoopEffectObjs.Count; ++index)
-            skill.LoopEffectObjs[index].SetTimeToDie(true);
-          skill.LoopEffectObjs.Clear();
-          if (continuousAttackAction.ContinuousTargetCount == 0)
-            goto label_18;
+          source.PlayAnime(skill.AnimId, skill.SkillNum, 1, _isLoop: false);
         }
         yield return null;
       }
-      for (int index = 0; index < skill.LoopEffectObjs.Count; ++index)
-        skill.LoopEffectObjs[index].SetTimeToDie(true);
-      skill.LoopEffectObjs.Clear();
-      continuousAttackAction.continuousDeltaHp = 0.0f;
-      continuousAttackAction.continuousEnd = false;
-      yield break;
-label_18:
-      continuousAttackAction.continuousDeltaHp = 0.0f;
-      continuousAttackAction.continuousEnd = false;
-      _source.SetState(UnitCtrl.ActionState.IDLE);
+
+      clearLoopEffects(skill);
+      continuousDeltaHp = 0;
+      if (hasLoopMotion && !skill.Cancel && !CancelByIfForAll && (long)source.Hp > 0L &&
+        source.CurrentSkillId == skill.SkillId &&
+        (source.CurrentState == UnitCtrl.ActionState.SKILL || source.CurrentState == UnitCtrl.ActionState.SKILL_1 ||
+         source.CurrentState == UnitCtrl.ActionState.ATK))
+        source.SetState(UnitCtrl.ActionState.IDLE);
     }
 
     public override void SetLevel(float _level)

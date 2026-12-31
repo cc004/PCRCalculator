@@ -272,15 +272,15 @@ namespace Elements
                         break;
                     case UnitCtrl.BuffParamKind.DODGE:
                         UnitCtrl owner6 = Owner;
-                        owner6.Dodge = (int)((int)owner6.Dodge + _value);
+                        owner6.Dodge += (long)_value;
                         break;
                     case UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL:
                         UnitCtrl owner7 = Owner;
-                        owner7.PhysicalCritical = (int)((int)owner7.PhysicalCritical + _value);
+                        owner7.PhysicalCritical += (long)_value;
                         break;
                     case UnitCtrl.BuffParamKind.MAGIC_CRITICAL:
                         UnitCtrl owner8 = Owner;
-                        owner8.MagicCritical = (int)((int)owner8.MagicCritical + _value);
+                        owner8.MagicCritical += (long)_value;
                         break;
                     case UnitCtrl.BuffParamKind.ENERGY_RECOVER_RATE:
                         UnitCtrl owner9 = Owner;
@@ -288,7 +288,7 @@ namespace Elements
                         break;
                     case UnitCtrl.BuffParamKind.LIFE_STEAL:
                         UnitCtrl owner10 = Owner;
-                        owner10.LifeSteal = (int)((int)owner10.LifeSteal + _value);
+                        owner10.LifeSteal += (long)_value;
                         break;
                     case UnitCtrl.BuffParamKind.MOVE_SPEED:
                         Owner.MoveSpeed += (float)_value;
@@ -303,7 +303,7 @@ namespace Elements
                         break;
                     case UnitCtrl.BuffParamKind.ACCURACY:
                         UnitCtrl owner13 = Owner;
-                        owner13.Accuracy = (int)((int)owner13.Accuracy + _value);
+                        owner13.Accuracy += (long)_value;
                         break;
                     case UnitCtrl.BuffParamKind.RECEIVE_CRITICAL_DAMAGE_RATE:
                         {

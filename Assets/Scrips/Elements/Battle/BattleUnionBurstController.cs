@@ -173,7 +173,7 @@ namespace Elements.Battle
                         GuildCalculator.Instance.dmglist.Add(new ProbEvent
                         {
                             unit = enemyCtrl.UnitNameEx,
-                            predict = hash => e.Emulate(hash) >= 1000f,
+                            predict = hash => EnergyPrecision.IsFull(e.Emulate(hash)),
                             exp = hash => $"{e.ToExpression(hash)} >= 1000",
                             description = $"({BattleHeaderController.CurrentFrameCount}){enemyCtrl.UnitNameEx}的UB提前开出"
                         });

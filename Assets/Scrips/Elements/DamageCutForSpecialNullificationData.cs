@@ -141,11 +141,15 @@ namespace Elements
                 float targetX = _target.transform.position.x;
                 float unitX = unit.transform.position.x;
                 if (_target.IsLeftDir)
+                {
                     if (targetX > unitX)
                         return false;
+                }
                 else
+                {
                     if (targetX < unitX)
                         return false;
+                }
             }
             return true;
         }

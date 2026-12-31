@@ -64,6 +64,15 @@ namespace PCRCaculator
             }
         }
 
+        public static void InvalidateVersionContext()
+        {
+            lock (Gate)
+            {
+                if (current != null)
+                    currentContext = null;
+            }
+        }
+
         public static void Shutdown()
         {
             lock (Gate)

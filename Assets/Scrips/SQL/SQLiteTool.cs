@@ -324,12 +324,20 @@ namespace PCRCaculator.SQL
             return ReadDatas(func, allowMissingSchema: true);
         }
 
-        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema) where T : new()
+        protected T[] ReadRecoveryTiers<T>() where T : RecoveryAttenuation, new()
+        {
+            // SELECT * silently maps absent columns to zero. A configured zero rate is valid.
+            return ReadDatas<T>(null, allowMissingSchema: true,
+                query: $"SELECT limit_value, correction_value FROM {typeof(T).Name} ORDER BY limit_value");
+        }
+
+        private T[] ReadDatas<T>(Func<T, bool> func, bool allowMissingSchema, string query = null) where T : new()
         {
             var conn = new SQLiteConnection(path, @readonly ? SQLiteOpenFlags.ReadOnly : SQLiteOpenFlags.ReadWrite);
             lock (connections) connections.Add(conn);
             try
             {
+                if (query != null) return conn.Query<T>(query).ToArray();
                 return func == null ? conn.Table<T>().ToArray() : conn.Table<T>().Where(func).ToArray();
             }
             catch (Exception ex)
@@ -865,6 +873,8 @@ namespace PCRCaculator.SQL
         public List<EReduction> eReductions { get; private set; }
         public Dictionary<int, Dictionary<int, ex_equipment_data>[]> unitExEquips { get; private set; }
         public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic { get; private set; }
+        public Dictionary<int, HashSet<int>> CharaTypeGroups { get; private set; }
+        public Dictionary<int, int[]> UnitCharaTypes { get; private set; }
         public Dictionary<int, TalentSkillNode> TalentSkillNodeDic { get; private set; }
         public Dictionary<int, team_skill_title> TalentSkillTitleDic { get; private set; }
         // public Dictionary<int, talent_skill_enhance_level> TalentSkillEnhanceLevelDic { get; private set; }
@@ -1013,6 +1023,12 @@ namespace PCRCaculator.SQL
                 limit = Math.Max(limit, process);
             }
             return limit;
+        }
+
+        internal void LoadRecoveryAttenuation()
+        {
+            TpRecoveryAttenuation = ReadRecoveryTiers<tp_recovery_at>();
+            LifeStealAttenuation = ReadRecoveryTiers<hp_drain_at>();
         }
 
         // TRAP: this method uses thread static field, so make sure not to run the method two times at once
@@ -1351,8 +1367,6 @@ namespace PCRCaculator.SQL
 
             tasks.Add(Task.Run(() =>
             {
-                TpRecoveryAttenuation = GetOptionalDatas<tp_recovery_at>().OrderBy(row => row.limit_value).ToArray();
-                LifeStealAttenuation = GetOptionalDatas<hp_drain_at>().OrderBy(row => row.limit_value).ToArray();
                 ResistVariationData = GetOptionalDatas<resist_variation_data>()
                     .ToDictionary(row => row.resist_variation_id,
                         row => new[] { row.value_1, row.value_2, row.value_3, row.value_4 });
@@ -1425,6 +1439,11 @@ namespace PCRCaculator.SQL
                 extraEffectUnitGroupDic = GetOptionalDatas<extra_effect_unit_group>()
                     .GroupBy(x => x.group_id)
                     .ToDictionary(g => g.Key, g => g.ToList());
+                CharaTypeGroups = GetOptionalDatas<reference_chara_type_group>()
+                    .GroupBy(row => row.group_id)
+                    .ToDictionary(group => group.Key, group => new HashSet<int>(group.Select(row => row.chara_type)));
+                UnitCharaTypes = GetOptionalDatas<chara_identity>()
+                    .ToDictionary(row => row.unit_id, row => new[] { row.chara_type, row.chara_type_2, row.chara_type_3 });
             }));
             return Task.WhenAll(tasks);
         }
@@ -1470,6 +1489,7 @@ namespace PCRCaculator.SQL
                         t4.search_area_width, t4.atk_type, (float)t4.normal_atk_cast_time, t4.guild_id, talent_id, unit_role_id)
                     {
                         moveSpeed = t4.move_speed,
+                        originalUnitId = t4.original_unit_id,
                         prefabIdBattle = t4.prefab_id_battle != 0 ? t4.prefab_id_battle : t4.prefab_id
                     };
                 }

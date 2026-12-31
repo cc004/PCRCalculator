@@ -353,30 +353,28 @@ namespace PCRApi
             if (!Directory.Exists(poolPath))
                 Directory.CreateDirectory(poolPath);
 
-            try
+            if (File.Exists(file))
             {
-                var json = await Task.Run(() => File.ReadAllText(file), cancellationToken).ConfigureAwait(false);
-                registries = JsonConvert.DeserializeObject<Dictionary<string, Content>>(json);
-
-                /* setup children */
-
-                foreach (var pair in registries)
-                    pair.Value.children = pair.Value.children.Select(c => registries[c.url]).ToList();
-
-                UnityEngine.Debug.Log($"manifest version {ver} loaded from cache");
-            }
-            catch (Exception e)
-            {
-                UnityEngine.Debug.Log($"asset manager load cache failed for manifest version {ver}");
-                UnityEngine.Debug.Log(e);
-
-                await AddRootAsync("AssetBundles", ver, "manifest/manifest_assetmanifest", cancellationToken)
-                    .ConfigureAwait(false);
-
-                var payload = JsonConvert.SerializeObject(registries);
-                await Task.Run(() => File.WriteAllText(file, payload), cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    var json = await Task.Run(() => File.ReadAllText(file), cancellationToken).ConfigureAwait(false);
+                    var cached = JsonConvert.DeserializeObject<Dictionary<string, Content>>(json);
+                    foreach (var content in cached.Values)
+                        content.children = content.children.Select(c => cached[c.url]).ToList();
+                    registries = cached;
+                    UnityEngine.Debug.Log($"manifest version {ver} loaded from cache");
+                    return;
+                }
+                catch (Exception e) when (!(e is OperationCanceledException))
+                {
+                    UnityEngine.Debug.LogWarning($"重新下载无法读取的资源清单 {ver}: {e.Message}");
+                }
             }
 
+            await AddRootAsync("AssetBundles", ver, "manifest/manifest_assetmanifest", cancellationToken)
+                .ConfigureAwait(false);
+            var payload = JsonConvert.SerializeObject(registries);
+            await Task.Run(() => File.WriteAllText(file, payload), cancellationToken).ConfigureAwait(false);
         }
 
         private static void WriteAllBytesAtomically(string file, byte[] bytes)

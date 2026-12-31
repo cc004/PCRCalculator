@@ -22,17 +22,12 @@ namespace PCRCaculator
                 {
                     //string equip_path = "equipments/icon_equipment_" + data.rewardEquips[i];
                     //Sprite sprite = MainManager.LoadSourceSprite(equip_path);
-                    Sprite sprite = ABExTool.GetSprites(ABExTool.SpriteType.装备图标, data.rewardEquips[i]);
-                    if(sprite == null)
-                    {
-                        sprite = ABExTool.GetSprites(ABExTool.SpriteType.装备图标, 999999);
-                    }
-                    equipmentIcons[i].sprite = sprite;
+                    ABExTool.SetSprite(equipmentIcons[i], ABExTool.SpriteType.装备图标, data.rewardEquips[i]);
                     oddTexts[i].text = data.odds[i] + "%";
                 }
                 else
                 {
-                    equipmentIcons[i].sprite = ABExTool.GetSprites(ABExTool.SpriteType.装备图标, 999999);
+                    ABExTool.SetSprite(equipmentIcons[i], ABExTool.SpriteType.装备图标, 999999);
                     oddTexts[i].text = "???";
                 }
             }

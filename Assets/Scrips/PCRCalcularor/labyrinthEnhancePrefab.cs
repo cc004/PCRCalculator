@@ -111,10 +111,16 @@ namespace PCRCaculator
 
             if (enhanceIcon != null)
             {
-                enhanceIcon.sprite = node == null
-                    ? null
-                    : ABExTool.GetSprites(ABExTool.SpriteType.黎明界科技树, node.icon_id);
-                enhanceIcon.enabled = enhanceIcon.sprite != null;
+                if (node == null)
+                {
+                    ABExTool.SetSprite(enhanceIcon, (Sprite)null);
+                    enhanceIcon.enabled = false;
+                }
+                else
+                {
+                    ABExTool.SetSprite(enhanceIcon, ABExTool.SpriteType.黎明界科技树, node.icon_id);
+                    enhanceIcon.enabled = true;
+                }
             }
         }
     }

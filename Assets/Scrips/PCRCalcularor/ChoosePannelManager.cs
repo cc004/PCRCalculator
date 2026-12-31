@@ -39,6 +39,8 @@ namespace PCRCaculator
                 var name = MainManager.Instance.databaseCache.exEquipmentName_cn.TryGetValue(equip_id, out var cnName) ? cnName : data.name;
                 text = $"{color}-{name}";
                 image = ABExTool.GetSprites(ABExTool.SpriteType.EX装备, equip_id);
+                if (image == null)
+                    ABExTool.RequestSprites(ABExTool.SpriteType.EX装备, equip_id, sprite => image = sprite);
             }
 
             private ExEquipOption()
@@ -629,8 +631,10 @@ namespace PCRCaculator
             if (selectedCharId.Count > buttonid)
             {
                 int id = selectedCharId[buttonid];
-                if (togglePerferbs.ContainsKey(id))
-                    togglePerferbs[id].isOn = false;
+                if (togglePerferbs.TryGetValue(id, out var toggle) && toggle != null && toggle.isOn)
+                    toggle.isOn = false;
+                else
+                    OnToggleSwitched(false, id);
             }
             else
             {
@@ -1283,13 +1287,14 @@ namespace PCRCaculator
                 }
             }
 
-            float to = 0;
-            foreach (UnitData a in playerData.playrCharacters)
+            int totalPower = 0;
+            foreach (UnitData character in playerData.playrCharacters)
             {
-                to += MainManager.Instance.UnitRarityDic[a.unitId].GetPowerValue(a, false, true);
+                UnitRarityData rarityData = MainManager.Instance.UnitRarityDic[character.unitId];
+                totalPower += Mathf.RoundToInt(rarityData.GetPowerValue(character));
             }
-            totalPointText_setting.text = (int)to + "";
-            playerData.totalpoint = (int)to;
+            totalPointText_setting.text = totalPower + "";
+            playerData.totalpoint = totalPower;
             isinstating = false;
 
             if (data.rank < 2) detailSliders_setting[4].maxValue = 0;

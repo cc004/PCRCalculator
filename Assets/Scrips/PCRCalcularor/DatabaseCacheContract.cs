@@ -24,8 +24,7 @@ namespace PCRCaculator
 
     public static class DatabaseCacheContract
     {
-        // 15: DatabaseCache 增加 talentLevelLimit / roleMasterySlotLevelLimit / roleMasteryEnhanceLevelLimit
-        public const int CurrentSchemaVersion = 26;
+        public const int CurrentSchemaVersion = 28;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -190,7 +189,9 @@ namespace PCRCaculator
                 if (orderedSources == null || orderedSources.Length == 0)
                     return Reject("没有可用于计算指纹的数据库来源", out reason);
 
-                var identityBuilder = new StringBuilder();
+                // Cached BaseData contains converted hundredths. Identical source files
+                // previously produced different integers through a float intermediate.
+                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\n");
                 foreach (var source in orderedSources)
                 {
                     if (string.IsNullOrWhiteSpace(source.Path) || !File.Exists(source.Path))

@@ -94,11 +94,11 @@ namespace Elements.Battle
         [SerializeField]
         private float energyStackValueDefeat = 200;//300f;
         [SerializeField]
-        private float energyStackRatioDamagedFront = 0.5F;//0.5f;
+        private double energyStackRatioDamagedFront = 0.5F;//0.5f;
         [SerializeField]
-        private float energyStackRatioDamagedMiddle = 0.5F;//0.75f;
+        private double energyStackRatioDamagedMiddle = 0.5F;//0.75f;
         [SerializeField]
-        private float energyStackRationDamageBack = 0.5f;
+        private double energyStackRationDamageBack = 0.5f;
         /*[SerializeField]
         private MotionBlur motionBlur;
         [SerializeField]
@@ -274,11 +274,11 @@ namespace Elements.Battle
 
         public float EnergyStackValueDefeat => energyStackValueDefeat;
 
-        public float EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
+        public double EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
 
-        public float EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
+        public double EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
 
-        public float EnergyStackRationDamageBack => energyStackRationDamageBack;
+        public double EnergyStackRationDamageBack => energyStackRationDamageBack;
 
         public float multiTargetEffectTime;
         public bool isShowMultiTarget;
@@ -327,7 +327,8 @@ namespace Elements.Battle
 
         public float BattleLeftTime { get; set; }
 
-        public int GetMiliLimitTime() => (int)(BattleLeftTime * 1000f);
+        // Force the product back to binary32 before Mono converts it to an integer.
+        public int GetMiliLimitTime() => (int)(float)(BattleLeftTime * 1000f);
 
         public int CurrentWave { get; set; }
 
@@ -395,6 +396,7 @@ namespace Elements.Battle
             public bool MainIsDead { get; set; }
             public int LimitFrames { get; set; }
             public bool SupportsSimpleGuildHpCheck { get; set; }
+            public List<EnemyHpSnapshot> EnemyHpSnapshots { get; } = new List<EnemyHpSnapshot>();
 
             public void Reset()
             {
@@ -407,7 +409,18 @@ namespace Elements.Battle
                 MainIsDead = false;
                 LimitFrames = 0;
                 SupportsSimpleGuildHpCheck = false;
+                EnemyHpSnapshots.Clear();
             }
+        }
+
+        public sealed class EnemyHpSnapshot
+        {
+            public int EnemyId { get; set; }
+            public int UnitId { get; set; }
+            public long InitialCurrentHp { get; set; }
+            public long InitialMaxHp { get; set; }
+            public long FinalHp { get; set; }
+            public bool IsDead { get; set; }
         }
 
         public BattleValidationSnapshot ValidationSnapshot { get; } = new BattleValidationSnapshot();
@@ -916,6 +929,8 @@ namespace Elements.Battle
                 if (BattleLeftTime <= 0.0f)
                 {
                     BattleLeftTime = 0.0f;
+                    // The timeout is recorded at the time limit, after the last playable frame.
+                    BattleHeaderController.CurrentFrameCount = (tempData.SettingData?.limitTime ?? 90) * 60;
                     isPauseTimeLimit = true;
                     BattleHeaderController.Instance.SetRestTime(BattleLeftTime);
                     GamePause(true);
@@ -996,30 +1011,6 @@ namespace Elements.Battle
                 semanubmanager.ProcessFrame();
                 BattleHeaderController.CurrentFrameCount++;
                 BattleHeaderController.Instance.SetRestTime(BattleLeftTime);
-                if (BattleLeftTime <= 0.0)
-                {
-                    BattleLeftTime = 0.0f;
-                    isPauseTimeLimit = true;
-                    //this.stopAllAbnormalEffect(this.UnitList);
-                    //this.stopAllAbnormalEffect(this.EnemyList);
-                    //this.appendWaveEndLog();
-                    BattleHeaderController.Instance.SetRestTime(BattleLeftTime);
-                    GamePause(true);
-                    if (targetFrameCount > 0)
-                        targetFrameCount = FrameCount;
-                    //BattleHeaderController.Instance.gameObject.SetActive(false);
-                    //this.UnitUiCtrl.HidePopUp();
-                    GameState = eBattleGameState.WAIT_WAVE_END;
-                    //this.Timer(0.5f, (System.Action)(() => this.battleProcessor.PlayTimeup((System.Action)(() => this.finishBattle(eBattleResult.TIME_OVER)))));
-                    finishBattle(eBattleResult.TIME_OVER);
-                    //BattleHeaderController.Instance.gameObject.SetActive(false);
-                    //this.UnitUiCtrl.HideSettingButtons();
-#if ENABLE_THREADING
-                    AllocOther += GC.GetAllocatedBytesForCurrentThread() - _allocSnapshot;
-                    RecordUpdateFrameDiagnosticsPhase(collectFrameDiagnostics, ref framePhaseStartTicks, ref UpdateFrameTimeTicks);
-#endif
-                    return;
-                }
             }
             ++FrameCount;
             if (BattleLeftTime <= 0.0 && battleResult != eBattleResult.WIN)
@@ -1687,7 +1678,10 @@ namespace Elements.Battle
             {
                 UnitCtrl DAFOBMOGLKA = EnemyList[index];
                 DAFOBMOGLKA.OnDieForZeroHp += onDieEnemy;
-                SetupEnemyStartProcess(DAFOBMOGLKA, index);
+                if ((long)DAFOBMOGLKA.Hp <= 0L && !DAFOBMOGLKA.IsDead)
+                    DAFOBMOGLKA.SetCurrentHp(0L);
+                else
+                    SetupEnemyStartProcess(DAFOBMOGLKA, index);
             }
         }
         private void SetupEnemyStartProcess(UnitCtrl unit, int index)
@@ -2283,12 +2277,15 @@ namespace Elements.Battle
             ? enemyEnvironment 
             : unitEnvironment;
 
-            if (currentEnv != null && currentEnv.EnvironmentType == env.EnvironmentType)
+            if (currentEnv != null && currentEnv.Enable)
             {
-                currentEnv.ResetTimer();
-                return;
+                if (currentEnv.EnvironmentType == env.EnvironmentType)
+                {
+                    currentEnv.ResetTimer();
+                    return;
+                }
+                currentEnv.StopEnvironmentImmediately();
             }
-            currentEnv?.StopEnvironmentImmediately();
 
             if (isEnemySide) enemyEnvironment = env;
             else             unitEnvironment  = env;
@@ -3971,15 +3968,6 @@ namespace Elements.Battle
 
         public void Awake()
         {
-#if UNITY_5_3_OR_NEWER
-            // preload fxsk bundles
-            foreach (var pair in ABExTool.mgrCharacter.registries)
-            {
-                if (!pair.Key.StartsWith("a/all_fxsk_")) continue;
-                ABExTool.TryGetAssetBundleByName(pair.Key.Split("/")[1], false);
-            }
-#endif
-
             Instance = this;
             isValid = true;
             //this.singletonTree = this.CreateSingletonTree<BattleManager>();
@@ -4647,6 +4635,20 @@ namespace Elements.Battle
             snapshot.MainFinalHp = snapshot.MainInitialCurrentHp;
             snapshot.MainIsDead = mainEnemy.IsDead || (long)mainEnemy.Hp <= 0L;
             snapshot.SupportsSimpleGuildHpCheck = tempData?.isGuildBattle == true && !mainEnemy.IsPartsBoss;
+            foreach (var enemy in EnemyList)
+            {
+                if (enemy == null || enemy.enemyId <= 0 || enemy.IsSummonOrPhantom)
+                    continue;
+                snapshot.EnemyHpSnapshots.Add(new EnemyHpSnapshot
+                {
+                    EnemyId = enemy.enemyId,
+                    UnitId = enemy.UnitId,
+                    InitialCurrentHp = Math.Max(0L, (long)enemy.Hp),
+                    InitialMaxHp = Math.Max(0L, (long)enemy.MaxHp),
+                    FinalHp = Math.Max(0L, (long)enemy.Hp),
+                    IsDead = enemy.IsDead || (long)enemy.Hp <= 0L,
+                });
+            }
         }
 
         public BattleValidationSnapshot RefreshBattleValidationSnapshot()
@@ -4661,6 +4663,15 @@ namespace Elements.Battle
 
             snapshot.MainFinalHp = Math.Max(0L, (long)mainEnemy.Hp);
             snapshot.MainIsDead = mainEnemy.IsDead || (long)mainEnemy.Hp <= 0L;
+            foreach (var enemySnapshot in snapshot.EnemyHpSnapshots)
+            {
+                var enemy = EnemyList.FirstOrDefault(unit => unit != null &&
+                    unit.enemyId == enemySnapshot.EnemyId && unit.UnitId == enemySnapshot.UnitId);
+                if (enemy == null)
+                    continue;
+                enemySnapshot.FinalHp = Math.Max(0L, (long)enemy.Hp);
+                enemySnapshot.IsDead = enemy.IsDead || (long)enemy.Hp <= 0L;
+            }
             return snapshot;
         }
 
@@ -5042,7 +5053,7 @@ namespace Elements.Battle
                 scale = (battleManager.resourceManager.LoadResourceImmediately(eResourceId.SPINE_MIDDLEGROUND_SCALE, (long) battleBackground) as SpineGroundScale).Scale
               }.coroutineStartProcessb__16));
             }*/
-            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime?? 90;// battleManager.tempData.PHDACAOAOMA.CAMIPEAOGNI;
+            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime ?? 90;
             // ISSUE: explicit non-virtual call
             BattleHeaderController.Instance.SetRestTime(battleManager.BattleLeftTime);
             battleManager.initializePassiveSkill();
@@ -5313,13 +5324,13 @@ namespace Elements.Battle
             try
             {
                 var start_tp = tempData.isGuildBattle && GuildManager.Instance.IsDungeonBossId(tempData.guildEnemy[0].enemy_id) ? "1,1,1,1,1" : GuildManager.Instance.SettingData.start_tp;
-                var st = start_tp.Split(',').Select(float.Parse).ToArray();
+                var st = start_tp.Split(',').Select(double.Parse).ToArray();
                 int up = Math.Min(st.Length, battleManager.UnitList.Count);
                 for (int i = 0; i < up; i++)
                 {
-                    battleManager.UnitList[i].energy = UnitDefine.MAX_ENERGY * st[i];
+                    battleManager.UnitList[i].energy = EnergyPrecision.Normalize(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
 #if UNITY_5_3_OR_NEWER
-                    battleManager.UnitList[i].unitUI.SetTP(st[i]);
+                    battleManager.UnitList[i].unitUI.SetTP(battleManager.UnitList[i].EnegryAmount);
 #endif
                 }
             }

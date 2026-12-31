@@ -47,7 +47,7 @@ namespace Elements
                 Debugger.Break();
             }*/
             if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1.0 - ActionDetail3 / 100.0;
             _target.IncrementUbAttackHitCount();
             eAttackType actionDetail1 = (eAttackType)ActionDetail1;
             if (_num == 0)
@@ -273,7 +273,7 @@ namespace Elements
             HitOnceProbDic[_target] = _target.Owner.lastBarrier;
 
             damageDealt.TryGetValue(_target, out long previous);
-            damageDealt[_target] = previous + dealt;
+            damageDealt[_target] = previous + damageData.DamageBeforeShield;
             if (_num == ActionExecTimeList.Count - 1 && damageDealt[_target] > 0)
             {
                 var effects = damageData.DamageType == DamageData.eDamageType.ATK ? _source.PhysicalFollowUp : _source.MagicFollowUp;

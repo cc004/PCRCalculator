@@ -111,7 +111,7 @@ namespace Elements
 #endif
                     };
                     //end add
-                    owner.SetDamage(_damageData, false, actionId, _skill: _skill, _noMotion: true, _energyChargeMultiple: ((float)energyChargeMultiple), callBack: action0);
+                    owner.SetDamage(_damageData, false, actionId, _skill: _skill, _noMotion: true, _energyChargeMultiple: energyChargeMultiple, callBack: action0);
                     }
                     finally { damageData.Return(); }
                 }

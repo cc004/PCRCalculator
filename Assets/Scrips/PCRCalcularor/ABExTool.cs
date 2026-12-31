@@ -4,6 +4,7 @@ using Org.BouncyCastle.Utilities;
 using PCRApi;
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -26,22 +27,50 @@ namespace PCRCaculator
 
     public class ABExTool
     {
-        // DMM 客户端数据目录的兜底默认值；实际优先取 PlayerSetting.dmmPath（见 GetDmmRoot）
-        // DMM 客户端数据目录的兜底默认值；实际优先取 PlayerSetting.dmmPath（见 GetDmmRoots）
-
-        // DMM 客户端数据目录的兜底默认值；实际优先取 PlayerSetting.dmmPath（见 GetDmmRoots）
-        // 指向 LocalLow\Cygames 这一级即可，GetDmmRoots 会自动往下找游戏子目录
-        public static string DMMpath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "AppData/LocalLow/Cygames/");
+        public static readonly string DMMpath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Cygames");
         //const string OUTpath = "F:/apk/DMMOut/"; 
         public static string OUTpath = ""; // 由 GetDmmOutPath() 决定
-        private static SHA1CryptoServiceProvider sha1 = null;
-        private static UTF8Encoding utf8 = null;
 
         static Dictionary<string, string> ABNameDic = new Dictionary<string, string>();
         public static Dictionary<string, AssetBundle> AssetBundleDic = new Dictionary<string, AssetBundle>();
         static Dictionary<string, Sprite> spriteDic = new Dictionary<string, Sprite>();
+        private static readonly ConcurrentDictionary<string, Lazy<Task<byte[]>>> bundleReadJobs
+            = new ConcurrentDictionary<string, Lazy<Task<byte[]>>>(StringComparer.Ordinal);
+
+        private static Task<byte[]> ReadBundleCacheCoalesced(string fullname, AssetManager manager)
+        {
+            string key = GetBundleCachePath(fullname, manager);
+            var job = bundleReadJobs.GetOrAdd(key, _ => new Lazy<Task<byte[]>>(
+                () => Task.Run(() => ReadOrRepairBundleCacheFile(fullname, manager))));
+            var task = job.Value;
+            task.ContinueWith(_ =>
+                ((ICollection<KeyValuePair<string, Lazy<Task<byte[]>>>>)bundleReadJobs)
+                    .Remove(new KeyValuePair<string, Lazy<Task<byte[]>>>(key, job)),
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return task;
+        }
+        private sealed class SpriteTargetVersion
+        {
+            public int Value;
+            public bool HasBinding;
+            public int Type;
+            public int Id;
+            public Sprite DirectSprite;
+        }
+        private static readonly ConditionalWeakTable<UnityEngine.UI.Image, SpriteTargetVersion> spriteTargetVersions
+            = new ConditionalWeakTable<UnityEngine.UI.Image, SpriteTargetVersion>();
+
+        private sealed class VerifiedBundleCacheFile
+        {
+            public string Md5;
+            public long ExpectedSize;
+            public long Length;
+            public long LastWriteTimeUtcTicks;
+        }
+
+        private static readonly ConcurrentDictionary<string, VerifiedBundleCacheFile>
+            verifiedBundleCacheFiles = new ConcurrentDictionary<string, VerifiedBundleCacheFile>(StringComparer.Ordinal);
 
 /*#if UNITY_EDITOR
         [MenuItem("PCRTools/DMM/从DMM客户端导出所有角色的.unity3d资源")]
@@ -438,20 +467,11 @@ namespace PCRCaculator
         }
         public static string ComputeSHA1(string fileName)
         {
-            if (sha1 == null)
-                sha1 = new SHA1CryptoServiceProvider();
-            if (utf8 == null)
-                utf8 = new UTF8Encoding();
             if (string.IsNullOrEmpty(fileName))
-                return "";
-            byte[] bytes = utf8.GetBytes(fileName);
-            byte[] hash = sha1.ComputeHash(bytes);
-            StringBuilder stringBuilder = new StringBuilder();
-            int length = hash.Length;
-            for (int index = 0; index < length; ++index)
-                stringBuilder.Append(Convert.ToString(hash[index], 16).PadLeft(2, '0'));
-            sha1.Initialize();
-            return stringBuilder.ToString();
+                return string.Empty;
+            using var sha1 = SHA1.Create();
+            return BitConverter.ToString(sha1.ComputeHash(Encoding.UTF8.GetBytes(fileName)))
+                .Replace("-", "").ToLowerInvariant();
         }
         public static int FindAll(string containStr, string[] removeStrs, out List<int> listInt, out List<string> listStr)
         {
@@ -926,15 +946,8 @@ namespace PCRCaculator
 
             try
             {
-                using var ms = new MemoryStream(raw);
-                var ab = am.LoadBundleFile(ms, fullname);
-                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-                var info = am.GetBaseField(assetsFileInstance,
-                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
-                foreach (var val in info["m_Dependencies"]["Array"])
+                foreach (var depName in ReadBundleDependencyNames(fullname, raw))
                 {
-                    var depName = val.AsString;
                     if (string.IsNullOrEmpty(depName))
                         continue;
 
@@ -1204,6 +1217,40 @@ namespace PCRCaculator
         }
 
 #if UNITY_5_3_OR_NEWER
+        // Keep only dependency names. AssetsManager retains files and their backing streams.
+        private static readonly Dictionary<string, string[]> dependencyNamesByHash =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        private static (string Hash, string[] Names) GetBundleDependencies(string fullname, byte[] raw, AssetManager mgr)
+        {
+            // Both callers validate manifest bytes first. Bundled overrides can lack a manifest entry.
+            var hash = TryGetManifestContent(fullname, mgr, out var content) ? content.md5 : Content.CalcMd5(raw);
+            if (dependencyNamesByHash.TryGetValue(hash, out var names))
+                return (hash, names);
+
+            names = ReadBundleDependencyNames(fullname, raw);
+            dependencyNamesByHash[hash] = names;
+            return (hash, names);
+        }
+
+        private static string[] ReadBundleDependencyNames(string fullname, byte[] raw)
+        {
+            using var stream = new MemoryStream(raw, writable: false);
+            var reader = new AssetsManager();
+            try
+            {
+                var bundle = reader.LoadBundleFile(stream, fullname);
+                var file = reader.LoadAssetsFileFromBundle(bundle, 0);
+                var info = reader.GetBaseField(file, file.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
+                return info["m_Dependencies"]["Array"].Children.Select(item => item.AsString).ToArray();
+            }
+            finally
+            {
+                // This reader owns only this scan, including partially loaded files on failure.
+                reader.UnloadAll();
+            }
+        }
+
         private static bool EnsureBundleDependenciesCachedStrict(
             string fullname,
             byte[] raw,
@@ -1216,16 +1263,9 @@ namespace PCRCaculator
 
             try
             {
-                using var ms = new MemoryStream(raw);
-                var ab = am.LoadBundleFile(ms, fullname);
-                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-                var info = am.GetBaseField(assetsFileInstance,
-                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
                 var success = true;
-                foreach (var val in info["m_Dependencies"]["Array"])
+                foreach (var depName in GetBundleDependencies(fullname, raw, mgr).Names)
                 {
-                    var depName = val.AsString;
                     if (string.IsNullOrEmpty(depName))
                         continue;
 
@@ -1259,8 +1299,10 @@ namespace PCRCaculator
         }
 #endif
 
+        // Bundle lookup, deserialization and compaction share one reentrant lock on the server.
+        internal static readonly object loadBundleLock = new();
+
 #if ENABLE_THREADING
-        private static object loadBundleLock = new();
         public static AssetBundle TryGetAssetBundleByNameWithLock(string fullname, bool useOldManifest)
         {
             lock (loadBundleLock)
@@ -1328,20 +1370,73 @@ namespace PCRCaculator
         {
             reason = null;
             var fileInfo = new FileInfo(file);
+            fileInfo.Refresh();
+            if (!fileInfo.Exists)
+            {
+                reason = "cache file does not exist";
+                return false;
+            }
+
             if (content.size > 0 && fileInfo.Length != content.size)
             {
                 reason = $"size mismatch, expected {content.size}, actual {fileInfo.Length}";
                 return false;
             }
 
+            string verificationKey = Path.GetFullPath(file);
+            long length = fileInfo.Length;
+            long lastWriteTimeUtcTicks = fileInfo.LastWriteTimeUtc.Ticks;
+            if (verifiedBundleCacheFiles.TryGetValue(verificationKey, out var verified)
+                && string.Equals(verified.Md5, content.md5, StringComparison.OrdinalIgnoreCase)
+                && verified.ExpectedSize == content.size
+                && verified.Length == length
+                && verified.LastWriteTimeUtcTicks == lastWriteTimeUtcTicks)
+            {
+                return true;
+            }
+
             var actualMd5 = CalcFileMd5(file);
             if (!string.Equals(actualMd5, content.md5, StringComparison.OrdinalIgnoreCase))
             {
+                verifiedBundleCacheFiles.TryRemove(verificationKey, out _);
                 reason = $"md5 mismatch, expected {content.md5}, actual {actualMd5}";
                 return false;
             }
 
+            fileInfo.Refresh();
+            if (!fileInfo.Exists || fileInfo.Length != length
+                || fileInfo.LastWriteTimeUtc.Ticks != lastWriteTimeUtcTicks)
+            {
+                verifiedBundleCacheFiles.TryRemove(verificationKey, out _);
+                reason = "cache file changed while its checksum was being verified";
+                return false;
+            }
+
+            RememberVerifiedBundleCacheFile(file, content, fileInfo);
+
             return true;
+        }
+
+        private static void RememberVerifiedBundleCacheFile(
+            string file,
+            Content content,
+            FileInfo fileInfo = null)
+        {
+            if (content == null)
+                return;
+
+            fileInfo ??= new FileInfo(file);
+            fileInfo.Refresh();
+            if (!fileInfo.Exists)
+                return;
+
+            verifiedBundleCacheFiles[Path.GetFullPath(file)] = new VerifiedBundleCacheFile
+            {
+                Md5 = content.md5,
+                ExpectedSize = content.size,
+                Length = fileInfo.Length,
+                LastWriteTimeUtcTicks = fileInfo.LastWriteTimeUtc.Ticks,
+            };
         }
 
         private static string CalcFileMd5(string file)
@@ -1355,6 +1450,7 @@ namespace PCRCaculator
         {
             try
             {
+                verifiedBundleCacheFiles.TryRemove(Path.GetFullPath(file), out _);
                 if (!File.Exists(file)) return true;
 
                 var cacheDir = Path.GetDirectoryName(file);
@@ -1405,6 +1501,8 @@ namespace PCRCaculator
                 if (File.Exists(file))
                     File.Delete(file);
                 File.Move(temp, file);
+                if (TryGetManifestContent(fullname, mgr, out var content))
+                    RememberVerifiedBundleCacheFile(file, content);
                 return true;
             }
             catch (Exception ex)
@@ -1435,9 +1533,17 @@ namespace PCRCaculator
 
             if (File.Exists(file))
             {
-                var existingBytes = File.ReadAllBytes(file);
-                if (IsExpectedBundleBytes(fullname, existingBytes, mgr, file))
-                    return existingBytes;
+                if (TryGetManifestContent(fullname, mgr, out var content))
+                {
+                    if (IsExpectedBundleFile(file, fullname, content, out _))
+                        return File.ReadAllBytes(file);
+                }
+                else
+                {
+                    var existingBytes = File.ReadAllBytes(file);
+                    if (IsExpectedBundleBytes(fullname, existingBytes, mgr, file))
+                        return existingBytes;
+                }
 
                 if (!QuarantineCorruptBundleFile(file, fullname))
                     return null;
@@ -1446,20 +1552,48 @@ namespace PCRCaculator
             // 本地来源按代价从低到高尝试，最后才联网
             var reusedBytes = TryReadFromDmmPath(fullname, mgr, file);
             if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
                 return reusedBytes;
+            }
 
             reusedBytes = TryReuseBundleFromOtherVersion(fullname, mgr, file);
             if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
                 return reusedBytes;
+            }
 
             reusedBytes = TryReuseFromPool(fullname, mgr, file);
             if (reusedBytes != null)
+            {
+                RememberCurrentBundleCacheFile(file, fullname, mgr);
                 return reusedBytes;
+            }
             var resolvedBytes = ResolveVerifiedBundleBytes(fullname, mgr);
             if (resolvedBytes == null)
                 return null;
 
             return TryWriteBundleCacheFile(file, fullname, resolvedBytes, mgr) ? resolvedBytes : null;
+        }
+
+        private static void RememberCurrentBundleCacheFile(string file, string fullname, AssetManager mgr)
+        {
+            if (TryGetManifestContent(fullname, mgr, out var content))
+                RememberVerifiedBundleCacheFile(file, content);
+        }
+
+        private static bool EnsureBundleCacheFile(string fullname, AssetManager mgr)
+        {
+            var file = GetBundleCachePath(fullname, mgr);
+            if (File.Exists(file)
+                && TryGetManifestContent(fullname, mgr, out var content)
+                && IsExpectedBundleFile(file, fullname, content, out _))
+            {
+                return true;
+            }
+
+            return ReadOrRepairBundleCacheFile(fullname, mgr) != null;
         }
 
         // ------------------------------------------------------------------
@@ -1742,8 +1876,10 @@ namespace PCRCaculator
         }
 
 #if UNITY_5_3_OR_NEWER
-        private static AssetsManager am = new AssetsManager();
-        private static HashSet<string> loadedDep = new HashSet<string>();
+        private static readonly HashSet<(string Version, string Hash)> loadedDep = new HashSet<(string, string)>();
+
+        // A cycle can point back to an effect whose Unity bundle has not been published yet.
+        private static readonly HashSet<string> resolvingBundles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// 运行期依赖预载。老实现是一条依赖一个来回地串行下载（主线程一等就是几百毫秒），
@@ -1754,8 +1890,12 @@ namespace PCRCaculator
         private static void LoadDependency(string path, byte[] raw, AssetManager mgr)
         {
             var wave = new List<KeyValuePair<string, byte[]>>();
+            var visitedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (raw != null)
+            {
                 wave.Add(new KeyValuePair<string, byte[]>(path, raw));
+                visitedNames.Add(path);
+            }
 
             while (wave.Count > 0)
             {
@@ -1764,17 +1904,37 @@ namespace PCRCaculator
 
                 foreach (var item in wave)
                 {
-                    if (!loadedDep.Add(item.Key))
+                    var (hash, dependencies) = GetBundleDependencies(item.Key, item.Value, mgr);
+                    if (!loadedDep.Add((mgr.Ver, hash)))
                         continue;
 
-                    var dependencies = ParseBundleDependencyNames(item.Key, item.Value);
-                    foreach (var depName in dependencies)
+                    resolvingBundles.Add(item.Key);
+                    try
                     {
-                        Debug.Log($"resolving asset bundle dependency: {item.Key} => {depName} " +
-                                  $"(layer={wave.Count} bundle(s), parallel={AssetDownloadUtil.DefaultConcurrency})");
-                        if (loadedDep.Contains(depName) || !seenThisRound.Add(depName))
-                            continue;
-                        nextNames.Add(depName);
+                        foreach (var depName in dependencies)
+                        {
+                            if (string.IsNullOrEmpty(depName) || resolvingBundles.Contains(depName))
+                                continue;
+
+                            Debug.Log($"resolving asset bundle dependency: {item.Key} => {depName} " +
+                                      $"(layer={wave.Count} bundle(s), parallel={AssetDownloadUtil.DefaultConcurrency})");
+
+                            if (depName.StartsWith("all_fxsk_", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var useOld = mgr != mgrCharacter && !TryGetManifestContent(depName, mgrCharacter, out _);
+                                if (TryGetAssetBundleByName(depName, useOld) == null &&
+                                    TryGetManifestContent(depName, useOld ? mgr : mgrCharacter, out _))
+                                    throw new InvalidDataException($"Failed to load effect dependency {item.Key} => {depName}");
+                                continue;
+                            }
+
+                            if (visitedNames.Add(depName) && seenThisRound.Add(depName))
+                                nextNames.Add(depName);
+                        }
+                    }
+                    finally
+                    {
+                        resolvingBundles.Remove(item.Key);
                     }
                 }
 
@@ -1796,35 +1956,6 @@ namespace PCRCaculator
             }
         }
 
-        /// <summary>只解析 bundle 里的依赖名，不做任何下载。</summary>
-        private static List<string> ParseBundleDependencyNames(string fullname, byte[] raw)
-        {
-            var dependencies = new List<string>();
-            if (raw == null)
-                return dependencies;
-
-            try
-            {
-                using var ms = new MemoryStream(raw);
-                var ab = am.LoadBundleFile(ms, fullname);
-                var assetsFileInstance = am.LoadAssetsFileFromBundle(ab, 0);
-                var info = am.GetBaseField(assetsFileInstance,
-                    assetsFileInstance.file.GetAssetsOfType(AssetClassID.AssetBundle).Single());
-
-                foreach (var val in info["m_Dependencies"]["Array"])
-                {
-                    var depName = val.AsString;
-                    if (!string.IsNullOrEmpty(depName))
-                        dependencies.Add(depName);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"failed to read bundle dependency list of {fullname}: {ex.Message}");
-            }
-
-            return dependencies;
-        }
 #else
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void LoadDependency(string path, byte[] raw, AssetManager mgr) { }
@@ -1882,7 +2013,7 @@ namespace PCRCaculator
                         Thread.Sleep(0);
                     }
 
-                    LoadDependency(fullname, www.bytes, mgr);
+                    LoadDependency(fullname, bytes, mgr);
 
                     asset = www.assetBundle;
                 }
@@ -1904,43 +2035,49 @@ namespace PCRCaculator
         public static T GetAssetBundleByName<T>(string fullname, string fit = "", bool useOldManifest = false) where T : Object
         {
             var key = (typeof(T), fullname, fit, useOldManifest);
-            if (GetAssetBundleByNameCache.TryGetValue(key, out var val))
-                return (T)val;
 #if ENABLE_THREADING
-            var asset = TryGetAssetBundleByNameWithLock(fullname, useOldManifest);
-#else
-            var asset = TryGetAssetBundleByName(fullname, useOldManifest);
+            if (GetAssetBundleByNameCache.TryGetValue(key, out var cached))
+                return (T)cached;
+            lock (loadBundleLock)
 #endif
-            T result = default;
-            if (asset != null)
             {
-                foreach (string path_0 in asset.GetAllAssetNames())
+                // A different worker may have populated the cache while we waited.
+                if (GetAssetBundleByNameCache.TryGetValue(key, out var val))
+                    return (T)val;
+                var asset = TryGetAssetBundleByName(fullname, useOldManifest);
+                T result = default;
+                if (asset != null)
                 {
-                    if (path_0.Contains(fit))
-                        result = asset.LoadAsset<T>(path_0);
-                    if (result != null) break;
+                    foreach (string path in asset.GetAllAssetNames())
+                    {
+                        if (path.Contains(fit))
+                            result = asset.LoadAsset<T>(path);
+                        if (result != null) break;
+                    }
                 }
+                GetAssetBundleByNameCache.Add(key, result);
+                return result;
             }
-            GetAssetBundleByNameCache.Add(key, result);
-            return result;
         }
+
         public static List<T> GetAllAssetBundleByName<T>(string fullname, string fit = "", bool useOldManifest = false) where T : Object
         {
 #if ENABLE_THREADING
-            var asset = TryGetAssetBundleByNameWithLock(fullname, useOldManifest);
-#else
-            var asset = TryGetAssetBundleByName(fullname, useOldManifest);
+            lock (loadBundleLock)
 #endif
-            List<T> result = new List<T>();
-            if (asset != null)
             {
-                foreach (string path_0 in asset.GetAllAssetNames())
+                var asset = TryGetAssetBundleByName(fullname, useOldManifest);
+                List<T> result = new List<T>();
+                if (asset != null)
                 {
-                    if (path_0.Contains(fit))
-                        result.Add(asset.LoadAsset<T>(path_0));
+                    foreach (string path in asset.GetAllAssetNames())
+                    {
+                        if (path.Contains(fit))
+                            result.Add(asset.LoadAsset<T>(path));
+                    }
                 }
+                return result;
             }
-            return result;
         }
         public enum SpriteType { 角色图标=0,角色长条=1,装备图标=2,技能图标=3,装备碎片=4,EX装备=5,EX装备类型=6,黎明界遗物=7,黎明界科技树=8,道具图标=9,道具图标无效=10 }
         /// <summary>
@@ -1986,28 +2123,13 @@ namespace PCRCaculator
 #if UNITY_5_3_OR_NEWER
             if (ids == null)
                 return;
-            var bundleNames = new HashSet<string>();
-            foreach (int id in ids)
-            {
-                string bundleName = GetSpriteBundleName(type, id);
-                if (!string.IsNullOrEmpty(bundleName))
-                    bundleNames.Add(bundleName);
-            }
-            if (bundleNames.Count == 0)
+            var host = MainManager.Instance;
+            if (host == null)
                 return;
-
-            var names = bundleNames.ToArray();
-            AssetManager manager = mgrCharacter;
-            AssetDownloadUtil.RunSync(() => AssetDownloadUtil.RunBoundedAsync(
-                names,
-                name => Task.Run(() =>
-                {
-                    if (!TryGetManifestContent(name, manager, out _))
-                        return false;
-                    ReadOrRepairBundleCacheFile(name, manager);
-                    return true;
-                }),
-                AssetDownloadUtil.DefaultConcurrency));
+            if (spriteWarmupCancellation == null || spriteWarmupCancellation.IsCancellationRequested)
+                spriteWarmupCancellation = new CancellationTokenSource();
+            var items = ids.Distinct().Select(id => new KeyValuePair<SpriteType, int>(type, id)).ToList();
+            host.StartCoroutine(WarmSpriteBundlesRoutine(items, null));
 #endif
         }
 
@@ -2039,6 +2161,14 @@ namespace PCRCaculator
 
 #if UNITY_5_3_OR_NEWER
         private static bool spriteWarmupStarted;
+        private static CancellationTokenSource spriteWarmupCancellation;
+        private static readonly HashSet<string> spriteBundleLoads = new HashSet<string>(StringComparer.Ordinal);
+
+        private static void CancelSpriteWarmupForDemand()
+        {
+            try { spriteWarmupCancellation?.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         /// <summary>预热阶段后台下载的总时限（秒）；超时就把剩下的留给按需加载。</summary>
         private const float MaxWarmupDownloadSeconds = 180f;
         /// <summary>单个 AB 包异步载入的超时（秒）。</summary>
@@ -2057,6 +2187,7 @@ namespace PCRCaculator
             if (host == null)
                 return;
             spriteWarmupStarted = true;
+            spriteWarmupCancellation = new CancellationTokenSource();
             host.StartCoroutine(WarmSpriteBundlesRoutine(BuildSpriteWarmupList(), null));
         }
 
@@ -2193,6 +2324,11 @@ namespace PCRCaculator
             var notDownloaded = new List<string>();
             for (int i = 0; i < names.Count; i++)
             {
+                if (spriteWarmupCancellation?.IsCancellationRequested == true)
+                {
+                    spriteWarmupStarted = false;
+                    yield break;
+                }
                 string name = names[i];
                 string path = GetBundleCachePath(name, mgrCharacter);
                 if (!File.Exists(path))
@@ -2213,22 +2349,25 @@ namespace PCRCaculator
             // 第二遍：本地没有的，在后台线程静默下载（不阻塞主线程），下完谁先到就先载谁；
             // 用户如果在这之前点开某个界面，GetSprites 仍会走原来的按需同步下载兜底。
             Debug.Log($"sprite bundle warmup: {notDownloaded.Count} bundles not cached yet, downloading silently in background");
-            var downloadTask = Task.Run(() => AssetDownloadUtil.RunBoundedAsync(
+            var warmupToken = spriteWarmupCancellation?.Token ?? CancellationToken.None;
+            var downloadTask = AssetDownloadUtil.RunBoundedAsync(
                 notDownloaded,
-                name => Task.Run(() =>
+                async name =>
                 {
+                    warmupToken.ThrowIfCancellationRequested();
                     try
                     {
                         if (TryGetManifestContent(name, mgrCharacter, out _))
-                            ReadOrRepairBundleCacheFile(name, mgrCharacter);
+                            await ReadBundleCacheCoalesced(name, mgrCharacter).ConfigureAwait(false);
                     }
+                    catch (OperationCanceledException) { throw; }
                     catch (Exception downloadException)
                     {
                         Debug.LogWarning($"sprite bundle warmup download failed for {name}: {downloadException.Message}");
                     }
                     return true;
-                }),
-                AssetDownloadUtil.DefaultConcurrency).GetAwaiter().GetResult());
+                },
+                Math.Min(2, AssetDownloadUtil.DefaultConcurrency), warmupToken);
 
             var loaded = new HashSet<string>();
             float downloadDeadline = Time.realtimeSinceStartup + MaxWarmupDownloadSeconds;
@@ -2252,12 +2391,23 @@ namespace PCRCaculator
                     break;
                 }
 
-                if (downloadTask.IsCompleted && !progressed)
+                if (warmupToken.IsCancellationRequested)
                     break;
+                if (downloadTask.IsCompleted && !progressed)
+                {
+                    try { downloadTask.GetAwaiter().GetResult(); }
+                    catch (OperationCanceledException) { }
+                    catch (Exception downloadException)
+                    {
+                        Debug.LogWarning($"sprite bundle warmup worker failed: {downloadException.Message}");
+                    }
+                    break;
+                }
                 if (Time.realtimeSinceStartup > downloadDeadline)
                 {
                     Debug.LogWarning($"sprite bundle warmup download phase exceeded {MaxWarmupDownloadSeconds}s, " +
                                      "剩下没下完的包留到下次启动或点开时再按需加载");
+                    CancelSpriteWarmupForDemand();
                     break;
                 }
                 if (!progressed)
@@ -2270,6 +2420,12 @@ namespace PCRCaculator
                 if (!AssetBundleDic.ContainsKey(notDownloaded[i]))
                     stillMissing.Add(notDownloaded[i]);
             }
+            if (warmupToken.IsCancellationRequested)
+            {
+                spriteWarmupStarted = false;
+                yield break;
+            }
+            spriteWarmupStarted = false;
             Debug.Log($"sprite bundle warmup finished: warmed={AssetBundleDic.Count}, listed={names.Count}, " +
                       $"downloaded={notDownloaded.Count - stillMissing.Count}, stillMissing={stillMissing.Count}");
             if (stillMissing.Count > 0)
@@ -2292,27 +2448,37 @@ namespace PCRCaculator
         {
             if (AssetBundleDic.ContainsKey(name))
                 yield break;
-            AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(path);
-            if (request == null)
-                yield break;
-            float deadline = Time.realtimeSinceStartup + SingleBundleLoadTimeoutSeconds;
-            while (!request.isDone)
+            if (!spriteBundleLoads.Add(name))
             {
-                if (Time.realtimeSinceStartup > deadline)
-                {
-                    Debug.LogWarning($"sprite bundle warmup load timeout: {name}");
+                while (spriteBundleLoads.Contains(name) && !AssetBundleDic.ContainsKey(name))
+                    yield return null;
+                yield break;
+            }
+
+            try
+            {
+                AssetBundleCreateRequest request = AssetBundle.LoadFromFileAsync(path);
+                if (request == null)
                     yield break;
+                float deadline = Time.realtimeSinceStartup + SingleBundleLoadTimeoutSeconds;
+                while (!request.isDone)
+                {
+                    if (Time.realtimeSinceStartup > deadline)
+                    {
+                        Debug.LogWarning($"sprite bundle load timeout: {name}");
+                        yield break;
+                    }
+                    yield return null;
                 }
+                AssetBundle bundle = request.assetBundle;
+                if (bundle != null && !AssetBundleDic.ContainsKey(name))
+                    AssetBundleDic.Add(name, bundle);
                 yield return null;
             }
-            AssetBundle bundle = request.assetBundle;
-            if (bundle == null)
-                yield break;
-            if (!AssetBundleDic.ContainsKey(name))
-                AssetBundleDic.Add(name, bundle);
-            else
-                bundle.Unload(false);
-            yield return null;
+            finally
+            {
+                spriteBundleLoads.Remove(name);
+            }
         }
 #endif
 
@@ -2320,56 +2486,187 @@ namespace PCRCaculator
         {
 #if UNITY_5_3_OR_NEWER
             string assetName = GetSpriteBundleName(type, id);
-            if (spriteDic.TryGetValue(assetName, out Sprite value))
-            {
+            if (spriteDic.TryGetValue(assetName, out Sprite value) && value != null)
                 return value;
-            }
-            Texture2D texture = GetAssetBundleByName<Texture2D>(assetName);
-            Sprite sprite = null;
-            if (texture != null)
+
+            if (AssetBundleDic.TryGetValue(assetName, out var bundle) && bundle != null)
             {
-                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                foreach (var path in bundle.GetAllAssetNames())
+                {
+                    var texture = bundle.LoadAsset<Texture2D>(path);
+                    if (texture == null)
+                        continue;
+                    var loaded = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                    spriteDic[assetName] = loaded;
+                    return loaded;
+                }
             }
-            else
-            {
-                sprite = Resources.Load<Sprite>("pictures/"+id + "_" + (int)type);
-        }
-        spriteDic.Add(assetName, sprite);
-            return sprite;
+
+            // Keep Unity UI callers non-blocking: bundle misses must never download synchronously.
+            return Resources.Load<Sprite>("pictures/" + id + "_" + (int)type);
 #else
             return null;
 #endif
-
         }
+
+        /// <summary>立即设置已缓存图标；缓存未命中时在资源异步加载完成后更新目标 Image。</summary>
+        public static void SetSprite(UnityEngine.UI.Image target, SpriteType type, int id)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == (int)type && versionState.Id == id)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = (int)type;
+            versionState.Id = id;
+            versionState.DirectSprite = null;
+            var version = Interlocked.Increment(ref versionState.Value);
+            var sprite = GetSprites(type, id);
+            target.sprite = sprite;
+            if (sprite != null)
+                return;
+
+            RequestSprites(type, id, loaded =>
+            {
+                if (target != null && loaded != null && versionState.Value == version)
+                    target.sprite = loaded;
+            });
+        }
+
+        public static void SetSprite(UnityEngine.UI.Image target, SpriteType type, int id, Sprite fallback)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == (int)type && versionState.Id == id)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = (int)type;
+            versionState.Id = id;
+            versionState.DirectSprite = null;
+            var version = Interlocked.Increment(ref versionState.Value);
+            var sprite = GetSprites(type, id);
+            target.sprite = sprite != null ? sprite : fallback;
+            if (sprite != null)
+                return;
+
+            RequestSprites(type, id, loaded =>
+            {
+                if (target != null && versionState.Value == version)
+                    target.sprite = loaded != null ? loaded : fallback;
+            });
+        }
+
+        public static void SetSprite(UnityEngine.UI.Image target, Sprite sprite)
+        {
+            if (target == null)
+                return;
+            var versionState = spriteTargetVersions.GetValue(target, _ => new SpriteTargetVersion());
+            if (versionState.HasBinding && versionState.Type == int.MinValue && versionState.DirectSprite == sprite)
+                return;
+            versionState.HasBinding = true;
+            versionState.Type = int.MinValue;
+            versionState.Id = 0;
+            versionState.DirectSprite = sprite;
+            Interlocked.Increment(ref versionState.Value);
+            target.sprite = sprite;
+        }
+        /// <summary>异步请求图标；缺失资源通过后台缓存读取和 Unity 异步 AB 加载完成后回调。</summary>
+        public static void RequestSprites(SpriteType type, int id, Action<Sprite> onLoaded)
+        {
+#if UNITY_5_3_OR_NEWER
+            var sprite = GetSprites(type, id);
+            if (sprite != null)
+            {
+                onLoaded?.Invoke(sprite);
+                return;
+            }
+
+            var bundleName = GetSpriteBundleName(type, id);
+            CancelSpriteWarmupForDemand();
+            var host = MainManager.Instance;
+            if (host == null || string.IsNullOrEmpty(bundleName))
+            {
+                onLoaded?.Invoke(null);
+                return;
+            }
+            host.StartCoroutine(LoadSpriteOnDemand(bundleName, type, id, onLoaded));
+#else
+            onLoaded?.Invoke(null);
+#endif
+        }
+
+#if UNITY_5_3_OR_NEWER
+        private static Task<bool> CheckLocalSpriteBundleAsync(string bundleName, string path, AssetManager manager)
+        {
+            return Task.Run(() =>
+            {
+                try
+                {
+                    return File.Exists(path)
+                        && IsExpectedBundleBytes(bundleName, File.ReadAllBytes(path), manager, path);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"failed to verify local sprite bundle {bundleName}: {ex.Message}");
+                    return false;
+                }
+            });
+        }
+
+        private static IEnumerator LoadSpriteOnDemand(string bundleName, SpriteType type, int id, Action<Sprite> onLoaded)
+        {
+            if (!AssetBundleDic.ContainsKey(bundleName))
+            {
+                var manager = mgrCharacter;
+                var localPath = Path.Combine(Application.streamingAssetsPath, "AB", bundleName);
+                var localCheck = CheckLocalSpriteBundleAsync(bundleName, localPath, manager);
+                while (!localCheck.IsCompleted)
+                    yield return null;
+
+                if (localCheck.Status == TaskStatus.RanToCompletion && localCheck.Result)
+                {
+                    yield return LoadSpriteBundleAsync(bundleName, localPath);
+                }
+                else
+                {
+                    var readTask = ReadBundleCacheCoalesced(bundleName, manager);
+                    while (!readTask.IsCompleted)
+                        yield return null;
+
+                    if (readTask.IsFaulted || readTask.IsCanceled || readTask.Result == null)
+                    {
+                        onLoaded?.Invoke(null);
+                        yield break;
+                    }
+
+                    yield return LoadSpriteBundleAsync(bundleName, GetBundleCachePath(bundleName, manager));
+                }
+            }
+
+            onLoaded?.Invoke(GetSprites(type, id));
+        }
+#endif
 
         private static ConcurrentCache<int, GameObject> prefabCache = new ConcurrentCache<int, GameObject>();
         public static GameObject LoadUnitPrefab(int unitid)
         {
+#if ENABLE_THREADING
+            if (prefabCache.TryGetValue(unitid, out var cached)) return cached;
+            lock (loadBundleLock)
+#endif
+                return LoadUnitPrefabCore(unitid);
+        }
+
+        private static GameObject LoadUnitPrefabCore(int unitid)
+        {
             if (prefabCache.TryGetValue(unitid, out var val)) return val;
-            //if (unitid >= 200000 && unitid <= 299999)
-            //    unitid = (int)(unitid / 100) * 100;
-            // preload battleunit
             var prefabId = GetPrefabId(unitid);
             var battleunitBundleName = GetBattleunitBundleName(prefabId);
             var fallbackBattleunitBundleName = GetFallbackBattleunitBundleName(prefabId);
             var loadedBattleunitBundleName = battleunitBundleName;
             var primaryBattleunitInManifest = TryGetManifestContent(battleunitBundleName, mgrCharacter, out _);
-#if ENABLE_THREADING
-            var battleunitBundle = TryGetAssetBundleByNameWithLock(battleunitBundleName, false);
-            if (battleunitBundle == null)
-            {
-                if (primaryBattleunitInManifest)
-                {
-                    Debug.LogError(
-                        $"asset bundle {battleunitBundleName} failed to load and will not fall back to {fallbackBattleunitBundleName}");
-                }
-                else
-                {
-                    loadedBattleunitBundleName = fallbackBattleunitBundleName;
-                    battleunitBundle = TryGetAssetBundleByNameWithLock(fallbackBattleunitBundleName, false);
-                }
-            }
-#else
             var battleunitBundle = TryGetAssetBundleByName(battleunitBundleName, false);
             if (battleunitBundle == null)
             {
@@ -2384,23 +2681,21 @@ namespace PCRCaculator
                     battleunitBundle = TryGetAssetBundleByName(fallbackBattleunitBundleName, false);
                 }
             }
-#endif
             var prefabBundleName = "all_battleunitprefab_" + prefabId + ".unity3d";
-            GameObject a = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", unitid > 200000);
-            /*if(a==null)
-            {
-                unitid = (int)(unitid / 100) * 100;
-                a = GetAssetBundleByName<GameObject>("all_battleunitprefab_" + unitid + ".unity3d", "prefab");
-            }*/
-            prefabCache[unitid] = a;
+            var prefab = GetAssetBundleByName<GameObject>(prefabBundleName, "prefab", unitid > 200000);
 #if DONT_USE_EX
-            if (a != null && battleunitBundle != null)
+            // Only fully materialized prefabs are safe to keep without the backing battleunit files.
+            if (prefab != null && battleunitBundle != null &&
+                AssetBundle.UseServerLightweightRootEffectPrefabs && AssetBundle.UseServerCompactBattleunitBundleData)
             {
-                CompactServerBattleunitDependencies(prefabBundleName);
-                CompactServerBattleunitBundleData(loadedBattleunitBundleName);
+                foreach (var name in AssetBundle.TryCompactServerBattleunitDependencies(prefabBundleName))
+                    AssetBundleDic.Remove(name);
+                if (AssetBundle.TryCompactServerBattleunitBundleData(loadedBattleunitBundleName))
+                    AssetBundleDic.Remove(loadedBattleunitBundleName);
             }
 #endif
-            return a;
+            prefabCache[unitid] = prefab;
+            return prefab;
         }
 
 #if DONT_USE_EX
@@ -2467,7 +2762,45 @@ namespace PCRCaculator
             {
                 return enemy.detailData.prefab_id;
             }
+            else if (TryGetEnemyPrefabId(unitid, out var enemyPrefabId))
+            {
+                return enemyPrefabId;
+            }
             return unitid;
+        }
+
+        private static bool TryGetEnemyPrefabId(int unitid, out int prefabId)
+        {
+            var main = MainManager.Instance;
+            return TryGetEnemyPrefabId(main.EnemyDataDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.LabyrinthEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.MirageEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.AbyssEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.TalentQuestEnemyParameterDic, unitid, out prefabId)
+                || TryGetEnemyPrefabId(main.TowerEnemyParameterDic, unitid, out prefabId);
+        }
+
+        private static bool TryGetEnemyPrefabId(
+            Dictionary<int, EnemyData> enemyDataDic,
+            int unitid,
+            out int prefabId)
+        {
+            if (enemyDataDic != null)
+            {
+                foreach (var enemyData in enemyDataDic.Values)
+                {
+                    if (enemyData?.unit_id == unitid
+                        && enemyData.detailData != null
+                        && enemyData.detailData.prefab_id > 0)
+                    {
+                        prefabId = enemyData.detailData.prefab_id;
+                        return true;
+                    }
+                }
+            }
+
+            prefabId = 0;
+            return false;
         }
 
         public static void FreeDeleteAndReset(int ver, int verold)
@@ -2476,6 +2809,11 @@ namespace PCRCaculator
             PlayerPrefs.Save();
             AssetBundleDic.Clear();
             spriteDic.Clear();
+            verifiedBundleCacheFiles.Clear();
+#if UNITY_5_3_OR_NEWER
+            dependencyNamesByHash.Clear();
+            loadedDep.Clear();
+#endif
             AssetBundle.UnloadAllAssetBundles(true);
             string path = Application.streamingAssetsPath + "/../.ABExt2";
             if (Application.platform == RuntimePlatform.Android)

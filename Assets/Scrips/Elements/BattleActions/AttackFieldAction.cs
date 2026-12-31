@@ -43,7 +43,7 @@ namespace Elements
         {
             base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
             if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1.0 - ActionDetail3 / 100.0;
             DamageData.eDamageType eDamageType;
             DoubleWithEx num;
             if (ActionDetail1 == 5)

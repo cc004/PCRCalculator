@@ -119,10 +119,16 @@ namespace PCRCaculator
 
             if (relicIcon != null)
             {
-                relicIcon.sprite = relic == null
-                    ? null
-                    : ABExTool.GetSprites(ABExTool.SpriteType.黎明界遗物, relic.relic_id);
-                relicIcon.enabled = relicIcon.sprite != null;
+                if (relic == null)
+                {
+                    ABExTool.SetSprite(relicIcon, (Sprite)null);
+                    relicIcon.enabled = false;
+                }
+                else
+                {
+                    ABExTool.SetSprite(relicIcon, ABExTool.SpriteType.黎明界遗物, relic.relic_id);
+                    relicIcon.enabled = true;
+                }
             }
         }
     }
