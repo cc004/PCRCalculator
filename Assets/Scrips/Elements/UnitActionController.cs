@@ -2588,7 +2588,18 @@ namespace Elements
             return false;
         }
 
-        public static int GetAttackSide(DirectionType _direction, UnitCtrl _owner) => _direction != DirectionType.FRONT ? 0 : (!_owner.IsLeftDir ? 1 : -1);
+        public static int GetAttackSide(DirectionType _direction, UnitCtrl _owner)
+        {
+            switch (_direction)
+            {
+                case DirectionType.FRONT:
+                case DirectionType.FRONT_INCLUDE_FLIGHT:
+                case DirectionType.FRONT_WITHOUT_SUMMON:
+                    return _owner.IsLeftDir ? -1 : 1;
+                default:
+                    return 0;
+            }
+        }
 
         private void sortTargetListByTargetPattern(
           ActionParameter _actionParameter,

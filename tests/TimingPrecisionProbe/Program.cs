@@ -14,6 +14,14 @@ static void Check(bool ok, string label)
 Check((int)UnitCtrl.ActionState.UNION_BURST == 2 && (int)UnitCtrl.ActionState.SUMMON == 6 &&
       (int)UnitCtrl.ActionState.DIE == 7 && (int)UnitCtrl.ActionState.GAME_START == 8, "battle action IDs");
 Check(BattleDefine.MAX_DAMAGE == 9_999_999d, "damage limit");
+foreach (DirectionType direction in Enum.GetValues<DirectionType>())
+{
+    bool front = direction is DirectionType.FRONT or DirectionType.FRONT_INCLUDE_FLIGHT or DirectionType.FRONT_WITHOUT_SUMMON;
+    Check(UnitActionController.GetAttackSide(direction, new UnitCtrl()) == (front ? 1 : 0) &&
+          UnitActionController.GetAttackSide(direction, new UnitCtrl { IsLeftDir = true }) == (front ? -1 : 0),
+          $"attack side {direction}");
+}
+
 {
     var color = new Skill().BlackoutColor;
     Check(color.r == 0f && color.g == 0f && color.b == 0f && BitConverter.SingleToInt32Bits(color.a) == 0x3F75F5F6,
