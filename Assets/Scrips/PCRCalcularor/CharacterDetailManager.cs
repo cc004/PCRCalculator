@@ -240,8 +240,8 @@ namespace PCRCaculator
             unitDetailTexts[13].text = b.Enerey_reduce_rate + compare[15];
             unitDetailTexts[14].text = b.Accuracy + compare[16];
             unitDetailTexts[15].text = data.love + BaseData.Compare_2(data.love,data_save.love);
-            int x = Mathf.RoundToInt(b.GetPowerValue(data));
-            int y = Mathf.RoundToInt(c.GetPowerValue(data_save));
+            int x = b.GetPowerValue(data, un.GetSkillList(data));
+            int y = c.GetPowerValue(data_save, un.GetSkillList(data_save));
             unitDetailTexts[16].text = x + BaseData.Compare_2(x, y);
         }
         public void SetSilders(UnitData unit)

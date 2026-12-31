@@ -1273,6 +1273,13 @@ namespace Elements
             return _subParameters[3] != 1.0 ? 0.0f : Mathf.Floor((float)(parameter2 + parameter3 * (double)parameter1 + (parameter4 + parameter5 * (double)parameter1) * (subParameter1 == 1.0 ? subParameter2 : (double)subParameter3)));
         }
 
+        public static eSkillEvolutionType CalcEvolutionSkillType(int _skillId)
+        {
+            var type = (eSkillEvolutionType)(_skillId / 10 % 10);
+            return type == eSkillEvolutionType.EVOLUTION || type == eSkillEvolutionType.REVOLUTION
+                ? type : eSkillEvolutionType.NORMAL;
+        }
+
         public static bool IsEvolutionSkill(int _skillId) => _skillId / 10 % 10 == 1;
 
         public enum eBarrierType

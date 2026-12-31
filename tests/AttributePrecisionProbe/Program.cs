@@ -18,6 +18,24 @@ static void Check(bool ok, string label)
 EventBattleChecks.Run();
 ExEquipmentRankChecks.Run();
 
+{
+    var powerPanel = new BaseData { Hp = 5 };
+    var character = new PCRCaculator.UnitData { skillLevel = new[] { 1, 17, 3, 4 }, rarity = 5, uniqueEq2Lv = -1 };
+    var skills = new UnitSkillData { UB = 1001001, UB_ev = 1001011, skill_1 = 1001002,
+        skill_1_ev = 1001012, skill_1_rev = 1001022, skill_2 = 1001003, skill_2_ev = 1001013 };
+    int Power() => powerPanel.GetPowerValue(character, skills.GetSkillList(character));
+    Check(Power() == 401, "round a half point per character");
+    character.uniqueEqLv = 1;
+    Check(Power() == 535, "first skill evolution");
+    character.uniqueEqPlus = true;
+    Check(Power() == 686, "SP+ replaces first skill evolution");
+    character.uniqueEq2Lv = 0;
+    character.rarity = 6;
+    Check(Power() == 2797, "SP+ with second skill and UB evolution");
+    skills.skill_1_rev = 0;
+    Check(Power() == 2646, "use the equipped skill when SP+ is unavailable");
+}
+
 var masterySlot = new UnitRoleMasterySlotEnhanceData
 {
     slot_level_info = new() { [5] = new SlotLevelInfo
