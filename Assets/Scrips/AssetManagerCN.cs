@@ -224,32 +224,30 @@ namespace PCRApi.CN
 
             var file = GetManifestJson();
 
-            try
+            if (File.Exists(file))
             {
-                var json = await Task.Run(() => File.ReadAllText(file)).ConfigureAwait(false);
-                registries = JsonConvert.DeserializeObject<Dictionary<string, Content>>(json);
-
-                // Older cached manifests discarded the pool key in six-column rows.
-                if (registries.Values.Any(c => c.IsAssets && c.path == null))
-                    throw new InvalidDataException("Cached CN manifest is missing bundle paths.");
-
-                /* setup children */
-
-                foreach (var pair in registries)
-                    pair.Value.children = pair.Value.children.Select(c => registries[c.url]).ToList();
-
-                UnityEngine.Debug.Log($"manifest version {ver} loaded from cache");
+                try
+                {
+                    var json = await Task.Run(() => File.ReadAllText(file)).ConfigureAwait(false);
+                    var cached = JsonConvert.DeserializeObject<Dictionary<string, Content>>(json);
+                    // Older cached manifests discarded the pool key in six-column rows.
+                    if (cached == null || cached.Count == 0 || cached.Values.Any(c => c.IsAssets && c.path == null))
+                        throw new InvalidDataException("Cached CN manifest is empty or missing bundle paths.");
+                    foreach (var content in cached.Values)
+                        content.children = content.children.Select(c => cached[c.url]).ToList();
+                    registries = cached;
+                    UnityEngine.Debug.Log($"manifest version {ver} loaded from cache");
+                    return;
+                }
+                catch (Exception e) when (!(e is OperationCanceledException))
+                {
+                    UnityEngine.Debug.LogWarning($"重新下载无法读取的国服资源清单 {ver}: {e.Message}");
+                }
             }
-            catch (Exception e)
-            {
-                UnityEngine.Debug.Log($"asset manager load cache failed for manifest version {ver}");
-                UnityEngine.Debug.Log(e);
 
-                await AddRoot("AssetBundles/Android", ver, "manifest/manifest_assetmanifest");
-
-                var payload = JsonConvert.SerializeObject(registries);
-                await Task.Run(() => File.WriteAllText(file, payload)).ConfigureAwait(false);
-            }
+            await AddRoot("AssetBundles/Android", ver, "manifest/manifest_assetmanifest");
+            var payload = JsonConvert.SerializeObject(registries);
+            await Task.Run(() => File.WriteAllText(file, payload)).ConfigureAwait(false);
         }
 
         public byte[] ResolveFile(string path) => ResolveFile(path, null);
