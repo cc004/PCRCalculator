@@ -122,6 +122,9 @@ namespace PCRCaculator.Battle
         {
             Instance = this;
             AbromalStateIconController.InitializeStatusIconIdSet(buffDebuffIcons);
+#if UNITY_5_3_OR_NEWER
+            BuffIconAtlasUpdater.ApplyTo(this);
+#endif
             /*if (MainManager.Instance.UseNewBattleSystem)
             {
                 NewManager.SetActive(true);
@@ -770,17 +773,11 @@ namespace PCRCaculator.Battle
         }
         public Sprite GetAbnormalIconSprite(eStateIconType stateIconType)
         {
-            int index;
-            try
-            {
-                index = int.Parse(stateIconType.GetDescription());
-                return buffDebuffIcons[index];
-            }
-            catch
-            {
-                LogMessage("未设置" + stateIconType.GetDescription() + "的技能图标！", eLogMessageType.ERROR, false);
-            }
-            return buffDebuffIcons[0];
+            if (buffDebuffIcons.Count == 0) return null;
+            if (!int.TryParse(stateIconType.GetDescription(), out int index))
+                index = (int)stateIconType;
+            return index >= 0 && index < buffDebuffIcons.Count && buffDebuffIcons[index] != null
+                ? buffDebuffIcons[index] : buffDebuffIcons[0];
         }
         public void SetDamageNumber(Vector3 pos, long value, eDamageType damageType, eDamageEffectType effectType, bool isCritical = false, bool isTotal = false)
         {
