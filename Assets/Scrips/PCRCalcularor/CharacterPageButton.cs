@@ -261,7 +261,7 @@ namespace PCRCaculator
                     levelText_B.gameObject.SetActive(true);
                     UnitRarityData rarityData = MainManager.Instance.UnitRarityDic[unitid];
                     //levelText_B.text = "lv:" + data.level;
-                    levelText_B.text = "" + Mathf.RoundToInt(rarityData.GetPowerValue(data));
+                    levelText_B.text = "" + rarityData.GetPowerValue(data);
                     if (showPosition)
                     {
                         if (rarityData.detailData.unit_role_id != 0)

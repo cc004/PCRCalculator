@@ -18,6 +18,47 @@ static void Check(bool ok, string label)
 EventBattleChecks.Run();
 ExEquipmentRankChecks.Run();
 
+{
+    var powerPanel = new BaseData { Hp = 5 };
+    var character = new PCRCaculator.UnitData { skillLevel = new[] { 1, 17, 3, 4 }, rarity = 5, uniqueEq2Lv = -1 };
+    var skills = new UnitSkillData { UB = 1001001, UB_ev = 1001011, skill_1 = 1001002,
+        skill_1_ev = 1001012, skill_1_rev = 1001022, skill_2 = 1001003, skill_2_ev = 1001013 };
+    int Power() => powerPanel.GetPowerValue(character, skills.GetSkillList(character));
+    Check(Power() == 401, "round a half point per character");
+    character.uniqueEqLv = 1;
+    Check(Power() == 535, "first skill evolution");
+    character.uniqueEqPlus = true;
+    Check(Power() == 686, "SP+ replaces first skill evolution");
+    character.uniqueEq2Lv = 0;
+    character.rarity = 6;
+    Check(Power() == 2797, "SP+ with second skill and UB evolution");
+    skills.skill_1_rev = 0;
+    Check(Power() == 2646, "use the equipped skill when SP+ is unavailable");
+
+    var original = MainManager.Instance;
+    try
+    {
+        var main = MainManager.Instance = new MainManager();
+        using var db = new SQLite4Unity3d.SQLiteConnection(":memory:");
+        db.Execute("CREATE TABLE ex_equipment_data (ex_equipment_id INTEGER, passive_skill_power INTEGER)");
+        db.Execute("INSERT INTO ex_equipment_data VALUES (11, 16777217), (33, 37)");
+        var equipment = db.Table<ex_equipment_data>().ToArray().ToDictionary(row => row.ex_equipment_id);
+        character.unitId = 100101;
+        main.UnitExEquips[character.unitId] = new Dictionary<int, ex_equipment_data>[]
+        {
+            new() { [11] = equipment[11] }, new(), new() { [33] = equipment[33] }
+        };
+        character.exEquip = new[] { 11, 0, 33 };
+        Check(Power() == 2646 + 16_777_217 + 37, "add each EX skill power as double outside the skill multiplier");
+        character.exEquip[0] = 99;
+        Check(Power() == 2646 + 37, "ignore unknown EX equipment without dropping other slots");
+    }
+    finally
+    {
+        MainManager.Instance = original;
+    }
+}
+
 var masterySlot = new UnitRoleMasterySlotEnhanceData
 {
     slot_level_info = new() { [5] = new SlotLevelInfo

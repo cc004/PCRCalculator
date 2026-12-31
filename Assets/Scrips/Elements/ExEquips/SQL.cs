@@ -145,7 +145,7 @@ namespace PCRCaculator.SQL
         public int max_accuracy { get; set; }
         public int passive_skill_id_1 { get; set; }
         public int passive_skill_id_2 { get; set; }
-        public int passive_skill_powerup { get; set; }
+        public int passive_skill_power { get; set; }
         public int group_id { get; set; }
         public Dictionary<eParamType, int[]> status { get; set; }
             = new Dictionary<eParamType, int[]>();

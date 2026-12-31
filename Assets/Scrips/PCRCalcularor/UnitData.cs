@@ -390,9 +390,9 @@ namespace PCRCaculator
         /// </summary>
         /// <param name="a">基础数据</param>
         /// <returns>战斗力</returns>
-        public float GetPowerValue(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
+        public int GetPowerValue(UnitData a, bool usedic_save = false, bool jjc_otherside = false)
         {
-            return GetBaseData(a, usedic_save, jjc_otherside).GetPowerValue(a);
+            return GetBaseData(a, usedic_save, jjc_otherside).GetPowerValue(a, GetSkillList(a));
         }
         public int[] GetRankEquipments(int rank)
         {
@@ -2369,40 +2369,55 @@ namespace PCRCaculator
                 Enerey_reduce_rate,Accuracy
             };
         }
-        public float GetPowerValue(UnitData unit)// int[] skillLevel, int rarity,bool hasUneq)
+        // 国服 unit_status_coefficient，按 eParamType.HP 到 ACCURACY 的顺序。
+        private static readonly double[] powerCoefficients =
         {
-            int[] skillLevel = unit.skillLevel;
-            float pow = Mathf.RoundToInt(Hp) * 0.1f;
-            pow += Mathf.RoundToInt(Atk) + Mathf.RoundToInt(Magic_str);
-            pow += (Mathf.RoundToInt(Def) + Mathf.RoundToInt(Magic_def)) * 4.5f;
-            pow += (Physical_critical + Magic_critical) * 0.5f;
-            pow += (Dodge + Physical_penetrate + Magic_penetrate) * 6;
-            pow += Wave_hp_recovery * 0.1f;
-            pow += Wave_energy_recovery * 0.3f;
-            pow += Life_steal * 4.5f;
-            pow += Hp_recovery_rate;
-            pow += Energy_recovery_rate * 1.5f;
-            pow += Enerey_reduce_rate * 3;
-            pow += Accuracy * 2;
-            pow += (skillLevel[0] + skillLevel[1] + skillLevel[2] + skillLevel[3]) * 10;
-            if (unit.rarity >= 5)
-            {
-                pow += 150;
-            }
-            if (unit.uniqueEqLv > 0)
-            {
-                pow += skillLevel[1] * 2 + 100;
-            }
-            if (unit.uniqueEq2Lv >= 0)
-            {
-                pow += skillLevel[2] * 2 + 100;
-            }
-            if (unit.rarity >= 6)
-            {
-                pow += skillLevel[0] * 5 + 2000;
-            }
-            return pow;
+            0.1, 1, 4.5, 1, 4.5, 0.5, 0.5, 6, 4.5, 0.1, 0.3, 6, 6, 1.5, 1, 3, 2
+        };
 
+        public int GetPowerValue(UnitData unit, int[] skillIds)
+        {
+            double power = 0d;
+            for (int i = 0; i < powerCoefficients.Length; i++)
+                power += GetRoundedParameter((eParamType)(i + 1)) * powerCoefficients[i];
+
+            int[] levels = unit.skillLevel;
+            bool evolvedUb = SkillDefine.IsEvolutionSkill(skillIds[0]);
+            double skillPower = levels[0] * (evolvedUb ? 1.5d : 1d);
+            if (evolvedUb)
+                skillPower += 200;
+
+            for (int i = 1; i <= 2; i++)
+            {
+                var type = SkillDefine.CalcEvolutionSkillType(skillIds[i]);
+                if (type == SkillDefine.eSkillEvolutionType.NORMAL)
+                {
+                    skillPower += levels[i];
+                    continue;
+                }
+
+                bool spPlus = i == 1 && type == SkillDefine.eSkillEvolutionType.REVOLUTION;
+                skillPower += levels[i] * (spPlus ? 1.5d : 1.2d);
+                skillPower += spPlus ? 20 : 10;
+            }
+
+            skillPower += levels[3];
+            if (unit.rarity >= 5 && levels[3] > 0)
+                skillPower += 15;
+
+            // 当前模拟器输入中 FreeSkill 的等级总和恒为 0，无需累加。
+            power += skillPower * 10d;
+
+            if (unit.exEquip != null && MainManager.Instance?.UnitExEquips.TryGetValue(unit.unitId, out var slots) == true)
+            {
+                for (int i = 0; i < unit.exEquip.Length && i < slots.Length; i++)
+                {
+                    int id = unit.exEquip[i];
+                    if (id != 0 && slots[i].TryGetValue(id, out var equip))
+                        power += (double)equip.passive_skill_power;
+                }
+            }
+            return UnitUtility.round(Math.Pow(power, 1d));
         }
         public static BaseData operator +(BaseData a, BaseData b)
         {
