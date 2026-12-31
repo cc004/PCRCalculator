@@ -501,6 +501,24 @@ try
         Check(trigger.Cancel && action.AlreadyExecedData.Count == expected &&
             action.IsAppendTargetNum(ground.Owner) == (expected > 0), "trigger target count and cancel");
     }
+    var awe = (List<AweAction.AweData>)typeof(UnitCtrl).GetProperty("aweDatas", hidden)!.GetValue(flying)!;
+    awe.Add(new AweAction.AweData { Value = .25d });
+    foreach (var (reflectionRef, effectRef, expected) in new[] { (true, false, true), (true, true, false), (false, false, false) })
+    {
+        var action = new PartsAction
+        {
+            ActionType = eActionType.ATTACK, ActionChildrenIndexes = new(), Value = new(),
+            ReferencedByReflection = reflectionRef, ReferencedByEffect = effectRef, TargetNum = 1,
+            TargetAssignment = eTargetAssignment.OTHER_SIDE, TargetList = new()
+        };
+        action.Initialize();
+        action.IsSearchAndSorted = true;
+        var trigger = new Skill { ActionParameters = new() { action }, HasParentIndexes = new() { 0 } };
+        reflectionController.ExecSkillWithTargetParts(trigger, ground);
+        Check(action.PreparedBy == flying && trigger.AweValue == .75d, "the caster supplies readiness and awe");
+        Check(action.IsAppendTargetNum(ground.Owner) == expected, "only reflection can activate a referenced child");
+    }
+    awe.Clear();
     foreach (bool normalStart in new[] { false, true })
     foreach (int center in new[] { 1, 4 })
     {
@@ -1235,6 +1253,17 @@ if (Environment.GetEnvironmentVariable("PCRCALC_COW_EFFECT_BUNDLE") is { Length:
 }
 
 Console.WriteLine("PASS TimingPrecisionProbe");
+
+sealed class PartsAction : ActionParameter
+{
+    public UnitCtrl PreparedBy;
+
+    public override void ReadyAction(UnitCtrl source, UnitActionController controller, Skill skill)
+    {
+        base.ReadyAction(source, controller, skill);
+        PreparedBy = source;
+    }
+}
 
 sealed class Target : BasePartsData
 {
