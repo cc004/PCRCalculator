@@ -967,6 +967,69 @@ namespace PCRCaculator.Guild
 #endif
         }
 
+#if UNITY_5_3_OR_NEWER
+        public void ExportAxisScript()
+        {
+            var parent = BaseBackManager.Instance != null && BaseBackManager.Instance.latestUIback != null
+                ? BaseBackManager.Instance.latestUIback.transform : transform;
+            var font = CurrentBossText != null ? CurrentBossText.font : null;
+            AxisScriptChooser.Show(parent, font, type =>
+            {
+                if (type == AxisScriptChooser.Atl)
+                    AxisScriptChooser.ShowAtlOptions(parent, font, SaveAxisScript);
+                else
+                    SaveAxisScript(null);
+            });
+        }
+
+        private void SaveAxisScript(AxisScriptChooser.AtlExportOptions options)
+        {
+            try
+            {
+                string name = CurrentBossText.text + "-" + CreateExcelName();
+                var path = PickAxisScriptPath(name, options == null ? "asm" : "py");
+                if (string.IsNullOrEmpty(path)) return;
+
+                var timeline = CreateTimeLineData();
+                if (options == null)
+                {
+                    ExcelHelper.ExcelHelper.WriteAsmScript(timeline, path + ".asm");
+                    MainManager.Instance.WindowConfigMessage("已导出 " + path + ".asm", null);
+                    return;
+                }
+
+                string[] modes = options.SpeedModes;
+                AutoTimelineLegacyScriptExporter.WriteScriptSet(timeline, path,
+                    GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
+                    GuildManager.Instance.GetFinalTeamSkillNodeDescription(),
+                    options.Debug, options.OffsetFrames, modes);
+                string files = string.Join("\n", modes.Select(mode => $"{path}.{mode}.py"));
+                MainManager.Instance.WindowConfigMessage("已导出\n" + files, null);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                MainManager.Instance.WindowConfigMessage("轴脚本导出失败。" + ex.Message, null);
+            }
+        }
+
+        private static string PickAxisScriptPath(string defaultName, string extension)
+        {
+#if PLATFORM_ANDROID
+            return Application.persistentDataPath + "/" + defaultName;
+#else
+            string path = StandaloneFileBrowser.SaveFilePanel("导出轴脚本", string.Empty, defaultName, extension);
+            if (string.IsNullOrEmpty(path)) return null;
+            path = path.Replace("\\", "/");
+            if (path.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase))
+            {
+                path = path.Substring(0, path.Length - extension.Length - 1);
+            }
+            return path;
+#endif
+        }
+#endif
+
         private void CallExcelHelper()
         {
             string fileName = CurrentBossText.text + "-" + CreateExcelName();

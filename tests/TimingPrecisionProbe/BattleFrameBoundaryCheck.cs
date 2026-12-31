@@ -9,6 +9,7 @@ internal static class BattleFrameBoundaryCheck
     public static void Run()
     {
         CheckTimelineExport();
+        CheckAtlExport();
         CheckTimelinePauseOrder();
         CheckAnimationPause();
 
@@ -75,6 +76,58 @@ internal static class BattleFrameBoundaryCheck
             GuildManager.Instance = savedGuild;
             settingsField.SetValue(null, savedSettings);
             BattleHeaderController.CurrentFrameCount = savedFrame;
+        }
+    }
+
+    private static void CheckAtlExport()
+    {
+        var main = PCRCaculator.MainManager.Instance;
+        var game = MyGameCtrl.Instance;
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            PCRCaculator.MainManager.Instance = new PCRCaculator.MainManager();
+            MyGameCtrl.Instance = new MyGameCtrl { tempData = new TempData { SettingData = new GuildSettingData { limitTime = 60 } } };
+            var player = new PCRCaculator.UnitData { unitId = 100101, level = 310, rarity = 5, rank = 32, connectRank = 7 };
+            var data = new GuildTimelineData
+            {
+                currentRandomSeed = 678,
+                playerGroupData = new GuildPlayerGroupData { playerData = new PCRCaculator.AddedPlayerData { playrCharacters = new() { player } } },
+                UBExecTime = new() { new() { 1.25f } }
+            };
+            data.allUnitStateChangeDic[player.unitId] = new()
+            {
+                new UnitStateChangeData { currentFrameCount = 188, realFrameCount = 200,
+                    changStateTo = UnitCtrl.ActionState.UNION_BURST, operation = "AUTO(容错3帧)" },
+                new UnitStateChangeData { currentFrameCount = 787, realFrameCount = 806,
+                    changStateTo = UnitCtrl.ActionState.UNION_BURST, operation = "AUTO(容错60帧)" }
+            };
+            string path = Path.Combine(folder.FullName, "axis");
+            ExcelHelper.AutoTimelineLegacyScriptExporter.WriteScriptSet(data, path, debug: true,
+                autoOffsetFrames: 20, speedModes: new[] { "x1", "x4" });
+            string script = path + ".x4.py";
+            string text = File.ReadAllText(script);
+            Check(File.Exists(path + ".x1.py") && !File.Exists(path + ".x2.py"), "only selected ATL speeds");
+            Check(text.Contains("waitFrame(200); minitouch.press") && text.Contains("waitFrame(806 - 20)"),
+                "low tolerance uses direct tap and normal AUTO respects the selected offset");
+            Check(text.Contains("60.0 - autopcr.getTime()") && text.Contains("debugFrame(188,"), "short ATL countdown and debug");
+            File.AppendAllText(script, "\\nraise RuntimeError('data only')\\n");
+            Check(ExcelHelper.ExcelHelper.ReadExcelTimeLineData(out var restored, path0: script) &&
+                  restored.currentRandomSeed == 678 && restored.UBExecTime[0][0] == 1.25f &&
+                  restored.playerGroupData.playerData.playrCharacters[0].connectRank == 7, "read the embedded save only");
+            File.WriteAllText(script, text.Split("mzq导入用结束")[0]);
+            try
+            {
+                ExcelHelper.AutoTimelineLegacyScriptExporter.ReadTimeline(script);
+                throw new InvalidOperationException("an incomplete ATL save must not be imported");
+            }
+            catch (InvalidDataException) { }
+        }
+        finally
+        {
+            MyGameCtrl.Instance = game;
+            PCRCaculator.MainManager.Instance = main;
+            folder.Delete(true);
         }
     }
 

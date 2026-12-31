@@ -111,10 +111,9 @@ namespace ExcelHelper
             return AndroidTool.GetExcelPath();
 #else
             var str = StandaloneFileBrowser.OpenFilePanel(
-                "打开Excel", string.Empty, new ExtensionFilter[]
+                "打开存档或轴脚本", string.Empty, new ExtensionFilter[]
                 {
-                    new ExtensionFilter("", "xlsx"),
-                    new ExtensionFilter("", "json"),
+                    new ExtensionFilter("存档或轴脚本", "xlsx", "json", "py"),
                 }, false);
             if (str.Length > 0)
             {
@@ -287,7 +286,21 @@ namespace ExcelHelper
             //打开windows框
             if (!string.IsNullOrEmpty(path))
             {
-                if (path.EndsWith(".json"))
+                if (path.EndsWith(".py", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        guildTimelineData = AutoTimelineLegacyScriptExporter.ReadTimeline(path);
+                        return true;
+                    }
+                    catch (Exception e)
+                    {
+                        guildTimelineData = null;
+                        MainManager.Instance.WindowConfigMessage("轴脚本导入失败。" + e.Message, failedAction);
+                        return false;
+                    }
+                }
+                if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
                     return ReadJsonTimeLineData(path, out guildTimelineData, failedAction);
                 }
@@ -388,6 +401,21 @@ namespace ExcelHelper
                 return BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
             }
         }
+        internal static void WriteAsmScript(GuildTimelineData timeline, string path)
+        {
+            int bossId = timeline.playerGroupData.selectedEnemyIDs[0];
+            var context = AsmTimelineScriptExporter.CreateContext(
+                timeline,
+                bossId,
+                GuildCalculator.Instance.PrimaryBossUnitIds,
+                timeline.playerGroupData.playerData.playrCharacters,
+                GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
+                GuildManager.Instance.GetFinalTeamSkillNodeDescription());
+            int battleTime = MyGameCtrl.Instance?.tempData?.SettingData?.limitTime ??
+                BattleManager.DefaultBattleTimeSeconds;
+            File.WriteAllText(path, AsmTimelineScriptExporter.CreateContent(context, battleTime));
+        }
+
         public static bool AsmExportEnabled
         {
             get
@@ -485,24 +513,8 @@ namespace ExcelHelper
                 MainManager.Instance.WindowConfigMessage("EXCEL保存路径为：" + filePath + "\n是否打开？",()=> AndroidTool.ShowExcelFile(filePath));
 #endif
 
-            // Script Export
-
-            //if (File.Exists("patch_asm_exportaabbabab"))
-            //    File.WriteAllText(filePath + ".asm", CreateAsmString());
             if (AsmExportEnabled)
-            {
-                int bossId = TimelineData.playerGroupData.selectedEnemyIDs[0];
-                var context = AsmTimelineScriptExporter.CreateContext(
-                    TimelineData,
-                    bossId,
-                    GuildCalculator.Instance.PrimaryBossUnitIds,
-                    TimelineData.playerGroupData.playerData.playrCharacters,
-                    GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
-                    GuildManager.Instance.GetFinalTeamSkillNodeDescription());
-                int battleTime = MyGameCtrl.Instance?.tempData?.SettingData?.limitTime ??
-                    BattleManager.DefaultBattleTimeSeconds;
-                File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context, battleTime));
-            }
+                WriteAsmScript(TimelineData, filePath + ".asm");
             if (PyExportEnabled)
                 AutoTimelineLegacyScriptExporter.WriteScriptSet(TimelineData, filePath);
         }
