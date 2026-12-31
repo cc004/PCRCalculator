@@ -45,6 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       value: ${{ steps.version.outputs.value }}
+      unity: ${{ steps.version.outputs.unity }}
+      revision: ${{ steps.version.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,6 +61,13 @@ jobs:
             exit 1
           fi
           echo "value=$version" >> "$GITHUB_OUTPUT"
+          read -r unity revision < <(sed -n 's/^m_EditorVersionWithRevision: //p' ProjectSettings/ProjectVersion.txt | tr -d '()\r')
+          if [[ ! "$unity" =~ ^[0-9]+\.[0-9]+\.[0-9]+[abfp][0-9]+$ || ! "$revision" =~ ^[0-9a-f]{12}$ ]]; then
+            echo "Invalid Unity Editor version or changeset" >&2
+            exit 1
+          fi
+          echo "unity=$unity" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
   server:
     name: Package Linux .NET server
@@ -109,18 +118,36 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: Library
-          key: Library-${{ github.ref_name }}-project-mono-burst-off-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('ProjectSettings/ProjectVersion.txt') }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-${{ github.ref_name }}-project-mono-burst-off-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('ProjectSettings/ProjectVersion.txt') }}-
-      # Both desktop targets use Mono without Burst; macOS retains Apple Silicon architecture.
-      - name: Inspect Windows build host
+          key: Library-${{ matrix.target }}-${{ needs.version.outputs.unity }}
+      - uses: actions/setup-dotnet@v4
+        if: matrix.target == 'windows'
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install Unity Editor for Windows Mono
         if: matrix.target == 'windows'
         shell: pwsh
+        env:
+          UNITY_VERSION: ${{ needs.version.outputs.unity }}
+          UNITY_REVISION: ${{ needs.version.outputs.revision }}
         run: |
-          Get-PSDrive C | Select-Object Name, Used, Free
-          docker version
-          & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/Include" -Directory | Select-Object Name
+          $installer = Join-Path $env:RUNNER_TEMP 'UnitySetup64.exe'
+          $url = "https://download.unity3d.com/download_unity/$env:UNITY_REVISION/Windows64EditorInstaller/UnitySetup64-$env:UNITY_VERSION.exe"
+          curl.exe --fail --location --silent --show-error --retry 3 --output $installer $url
+          if ($LASTEXITCODE -ne 0) { throw 'Unity download failed' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Unity Technologies') {
+            throw 'Unexpected Unity installer signature'
+          }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$env:RUNNER_TEMP\Unity" -WindowStyle Hidden -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Unity setup exited with $($setup.ExitCode)" }
+      - name: Build Windows player and server
+        if: matrix.target == 'windows'
+        shell: pwsh
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: ./scripts/build_windows.ps1
       - name: Inspect Mac build host
         if: matrix.target == 'macos'
         run: |
@@ -147,16 +174,17 @@ jobs:
           trap 'hdiutil detach "$mount_dir"' EXIT
           ditto "$mount_dir/Unity Hub.app" "/Applications/Unity Hub.app"
       - uses: game-ci/unity-builder@v4
+        if: matrix.target == 'macos'
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: auto
-          cacheUnityInstallationOnMac: ${{ matrix.target == 'macos' }}
-          targetPlatform: ${{ matrix.target == 'macos' && 'StandaloneOSX' || 'StandaloneWindows64' }}
-          buildMethod: ${{ matrix.target == 'macos' && 'BuildScript.BuildMacMonoFromCommandLine' || 'BuildScript.BuildWindowsMonoFromCommandLine' }}
-          customParameters: -pcrBuildTarget ${{ matrix.target }} -pcrOutputRoot Builds --burst-disable-compilation
+          cacheUnityInstallationOnMac: false
+          targetPlatform: StandaloneOSX
+          buildMethod: BuildScript.BuildMacMonoFromCommandLine
+          customParameters: -pcrBuildTarget macos -pcrOutputRoot Builds --burst-disable-compilation
           versioning: None
       - uses: actions/upload-artifact@v4
         with:
