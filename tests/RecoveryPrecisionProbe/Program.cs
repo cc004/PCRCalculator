@@ -224,6 +224,20 @@ void CheckInvertedHeal()
         flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = true;
         unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CUT_ATK_DAMAGE, new() { MainValue = 50 });
         BarrierHit(34, .346d); // 50 damage, but the shield still reads 100.
+        snapshot.ActionType = eActionType.FOLLOW_UP_DAMAGE;
+        snapshot.IgnoreLogBarrier = true;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ALL_DAMAGE] = true;
+        unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CUT_ALL_DAMAGE, new() { MainValue = 25 });
+        BarrierHit(100, 1d);
+        snapshot.DamageType = DamageData.eDamageType.MGC;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_MGC_DAMAGE] = true;
+        unit.SetCategoryDataSafe(UnitCtrl.eAbnormalStateCategory.CUT_MGC_DAMAGE, new() { MainValue = 50 });
+        BarrierHit(100, 1d);
+        unit.AdditionalWholeDamageCutPermyriad = 2500;
+        BarrierHit(75, .75d); // The independent whole-damage rate still applies.
+        unit.AdditionalWholeDamageCutPermyriad = 0;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_MGC_DAMAGE] = false;
+        flags[(int)UnitCtrl.eAbnormalState.CUT_ALL_DAMAGE] = false;
         flags[(int)UnitCtrl.eAbnormalState.CUT_ATK_DAMAGE] = false;
         battle.allLogBarrierStartValue = 10000000;
 

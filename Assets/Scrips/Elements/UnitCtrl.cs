@@ -10800,20 +10800,20 @@ this.updateCurColor();
                 a = (ReductionAmount)_damageData.LogBarrierExpectedDamage;
                 b = (ReductionAmount)_damageData.LogBarrierExpectedDamageForEnergyCalc;
             }
-            if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
+            bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
+            if (!ignore_damage_cut_action && _damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.CUT_ATK_DAMAGE))
             {
                 double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_ATK_DAMAGE) / -100d + 1d;
                 a *= rate;
                 b *= rate;
             }
-            else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.CUT_MGC_DAMAGE))
+            else if (!ignore_damage_cut_action && _damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.CUT_MGC_DAMAGE))
             {
                 double rate = GetAbnormalStateMainValue(eAbnormalStateCategory.CUT_MGC_DAMAGE) / -100d + 1d;
                 a *= rate;
                 b *= rate;
             }
 
-            bool ignore_damage_cut_action = SkillDefine.IGNORE_DAMAGE_CUT_ACTION.Contains(_damageData.ActionType);
             bool cutAllDamage = IsAbnormalState(eAbnormalState.CUT_ALL_DAMAGE);
             if (cutAllDamage && !ignore_damage_cut_action)
             {
