@@ -46,7 +46,7 @@ namespace Elements
             {
                 yield return null;
                 time -= owner.DeltaTimeForPause;
-            } while (time >= 0 && !owner.IsDead);
+            } while (time >= 0 && !owner.IsDead && !owner.IdleOnly);
             if (effects.Remove(this) && effects.Count == 0)
                 owner.OnChangeState?.Invoke(owner, icon, false);
         }

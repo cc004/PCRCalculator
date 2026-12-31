@@ -103,12 +103,14 @@ namespace PCRCaculator.Update
             if (!TryParseVersion(verBossCN, out databaseVersion, RegionName + "数据库版本")) return;
 
             var version = MainManager.Instance.Version;
+            MainManager.Instance.RememberCurrentDatabaseVersion();
             version.JpDatabaseSource = selectedMirror;
             version.DatabaseVersion = databaseVersion;
             if (jp != null) version.useJP = jp.isOn;
             if (newab != null) version.newAB = newab.isOn;
             version.useLatestProd = false;
             SaveManager.Save(version);
+            OfflineServerManager.InvalidateVersionContext();
 
             RefreshSourceButtons();
             gameObject.SetActive(false);
@@ -279,10 +281,12 @@ namespace PCRCaculator.Update
                 Debug.Log($"数据库已保存: {destination} ({bytes.Length} 字节)");
 
                 var settings = MainManager.Instance.Version;
+                MainManager.Instance.RememberCurrentDatabaseVersion();
                 settings.JpDatabaseSource = (int)mirror;
                 settings.DatabaseVersion = version;
                 settings.useLatestProd = false;
                 SaveManager.Save(settings);
+                OfflineServerManager.InvalidateVersionContext();
 
                 if (verBossCN != null) verBossCN.text = version.ToString();
 

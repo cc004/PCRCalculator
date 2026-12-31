@@ -43,23 +43,26 @@ namespace PCRCaculator.DataSources
             => mirror == JpDatabaseMirror.Taiwan ? "台服 CialloWorld" :
                 mirror == JpDatabaseMirror.Roboninon ? "来源2 roboninon（英文文本）" : "来源1 CialloWorld";
 
-        private static async Task<JToken> TaiwanReleaseAsync(long version, CancellationToken cancellationToken)
+        private static async Task<JToken> CialloReleaseAsync(string region, long version, CancellationToken cancellationToken)
         {
             var bytes = await AssetDownloadUtil.DownloadAsync(CialloWorldApiPrefix, null, cancellationToken).ConfigureAwait(false);
             var catalog = JObject.Parse(Encoding.UTF8.GetString(bytes));
-            var latest = catalog["latest"]?["tw"];
+            var latest = catalog["latest"]?[region];
             var entry = version <= 0 || (long?)latest?["version"] == version ? latest :
                 (catalog["history"] as JArray)?.FirstOrDefault(row =>
-                    (string)row["region"] == "tw" && (long?)row["version"] == version);
-            if ((string)entry?["region"] != "tw" || !long.TryParse((string)entry["version"], out var found) || found <= 0)
-                throw new InvalidDataException($"台服数据库列表中没有请求的版本（{version}）。");
+                    (string)row["region"] == region && (long?)row["version"] == version);
+            if ((string)entry?["region"] != region || !long.TryParse((string)entry["version"], out var found) || found <= 0)
+                throw new InvalidDataException($"{region} 数据库列表中没有请求的版本（{version}）。");
             return entry;
         }
 
         public static async Task<long> FetchLatestVersionAsync(JpDatabaseMirror mirror, CancellationToken cancellationToken = default)
         {
-            if (mirror == JpDatabaseMirror.Taiwan)
-                return (long)(await TaiwanReleaseAsync(0, cancellationToken).ConfigureAwait(false))["version"];
+            if (mirror != JpDatabaseMirror.Roboninon)
+            {
+                var region = mirror == JpDatabaseMirror.Taiwan ? "tw" : "jp";
+                return (long)(await CialloReleaseAsync(region, 0, cancellationToken).ConfigureAwait(false))["version"];
+            }
             return await FetchLatestVersionAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -91,19 +94,17 @@ namespace PCRCaculator.DataSources
         public static async Task<byte[]> DownloadAsync(JpDatabaseMirror mirror, long version,
             AssetDownloadUtil.ByteProgress progress = null, CancellationToken cancellationToken = default)
         {
-            byte[] payload;
+            byte[] database;
             string origin;
             if (mirror == JpDatabaseMirror.Taiwan)
             {
-                var release = await TaiwanReleaseAsync(version, cancellationToken).ConfigureAwait(false);
+                var release = await CialloReleaseAsync("tw", version, cancellationToken).ConfigureAwait(false);
                 var compressed = (string)release["br_url"];
                 var urls = new[] { string.IsNullOrEmpty(compressed) ? null : GitHubProxyPrefix + compressed,
                         compressed, (string)release["url"], (string)release["urls"]?["github"] }
                     .Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToArray();
-                payload = await DownloadFirstAvailableAsync(urls, progress, cancellationToken).ConfigureAwait(false);
                 origin = $"cialloworld database-tw-{release["version"]}";
-                var databaseBytes = DecompressIfNeeded(payload, origin);
-                ValidateDatabase(databaseBytes, origin, (long)release["version"]);
+                var databaseBytes = await DownloadFirstAvailableAsync(urls, origin, (long)release["version"], progress, cancellationToken).ConfigureAwait(false);
                 using (var sha = SHA256.Create())
                 {
                     string hash = BitConverter.ToString(sha.ComputeHash(databaseBytes)).Replace("-", "");
@@ -118,21 +119,21 @@ namespace PCRCaculator.DataSources
                 if (version > 0 && version != published)
                     throw new InvalidOperationException($"roboninon 当前提供版本 {published}，请求的版本为 {version}。");
                 origin = "roboninon";
-                payload = await DownloadFirstAvailableAsync(new[] { RoboninonCompressedUrl, RoboninonRawUrl },
-                    progress, cancellationToken).ConfigureAwait(false);
+                database = await DownloadFirstAvailableAsync(new[] { RoboninonCompressedUrl, RoboninonRawUrl },
+                    origin, version, progress, cancellationToken).ConfigureAwait(false);
                 if (published != await FetchLatestVersionAsync(cancellationToken).ConfigureAwait(false))
                     throw new InvalidDataException("下载期间 roboninon 数据库已更新，请重新获取版本。");
             }
             else
             {
                 if (version <= 0)
-                    version = await FetchLatestVersionAsync(cancellationToken).ConfigureAwait(false);
+                    version = await FetchLatestVersionAsync(mirror, cancellationToken).ConfigureAwait(false);
                 origin = $"cialloworld database-jp-{version}";
                 try
                 {
-                    payload = await DownloadFirstAvailableAsync(
+                    database = await DownloadFirstAvailableAsync(
                         new[] { CialloWorldDownloadUrl(version, true), CialloWorldDownloadUrl(version, false) },
-                        progress, cancellationToken).ConfigureAwait(false);
+                        origin, version, progress, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -143,13 +144,11 @@ namespace PCRCaculator.DataSources
                     Note($"CialloWorld 镜像下载失败，回退 GitHub Release: {cialloError.Message}");
                     origin = $"github database-jp-{version}";
                     var assetUrl = await ResolveGitHubAssetUrlAsync(version, cancellationToken).ConfigureAwait(false);
-                    payload = await DownloadFirstAvailableAsync(
-                        new[] { GitHubProxyPrefix + assetUrl, assetUrl }, progress, cancellationToken).ConfigureAwait(false);
+                    database = await DownloadFirstAvailableAsync(
+                        new[] { GitHubProxyPrefix + assetUrl, assetUrl }, origin, version, progress, cancellationToken).ConfigureAwait(false);
                 }
             }
 
-            var database = DecompressIfNeeded(payload, origin);
-            ValidateDatabase(database, origin, version);
             return database;
         }
 
@@ -169,7 +168,7 @@ namespace PCRCaculator.DataSources
             return builder.ToString();
         }
 
-        private static async Task<byte[]> DownloadFirstAvailableAsync(string[] urls,
+        private static async Task<byte[]> DownloadFirstAvailableAsync(string[] urls, string origin, long version,
             AssetDownloadUtil.ByteProgress progress, CancellationToken cancellationToken)
         {
             Exception lastError = null;
@@ -180,9 +179,9 @@ namespace PCRCaculator.DataSources
                     progress?.Reset();
                     var bytes = await AssetDownloadUtil.DownloadAsync(url, progress, cancellationToken)
                         .ConfigureAwait(false);
-                    if (bytes != null && bytes.Length > 0)
-                        return bytes;
-                    lastError = new InvalidDataException($"下载内容为空: {url}");
+                    var database = DecompressIfNeeded(bytes, origin);
+                    ValidateDatabase(database, origin, version);
+                    return database;
                 }
                 catch (OperationCanceledException)
                 {

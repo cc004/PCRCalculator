@@ -130,11 +130,6 @@ namespace Elements
         [JsonIgnore]
         public bool IsLifeStealEnabled { get; set; } = true;
         [JsonIgnore]
-        public Dictionary<UnitCtrl, double> AccumulatedTpRecovery { get; } = new Dictionary<UnitCtrl, double>();
-        [JsonIgnore]
-        public long AccumulatedLifeSteal { get; set; }
-        public bool UseAccumulatedDamage = true;
-        [JsonIgnore]
         public long AbsorberValue { get; set; }
         public int BonusId
         {
@@ -148,11 +143,34 @@ namespace Elements
                 actionParameters[index].SetLevel(_level);
         }
 
+        [JsonIgnore] public bool UseAccumulatedDamage { get; set; } = true;
+        private Dictionary<UnitCtrl, DoubleWithEx> accumulatedTp;
+        private LongWithEx accumulatedDrain = 0;
+
+        internal DoubleWithEx PreviousTp(UnitCtrl target, DoubleWithEx amount)
+        {
+            if (!UseAccumulatedDamage) return 0d;
+            accumulatedTp ??= new Dictionary<UnitCtrl, DoubleWithEx>();
+            if (!accumulatedTp.TryGetValue(target, out var previous)) previous = 0d;
+            accumulatedTp[target] = previous + amount;
+            return previous;
+        }
+
+        internal LongWithEx PreviousDrain(LongWithEx amount)
+        {
+            if (!UseAccumulatedDamage) return 0;
+            var previous = accumulatedDrain;
+            accumulatedDrain += amount;
+            return previous;
+        }
+
         public void ReadySkill()
         {
             TotalDamage = 0;
-            AccumulatedTpRecovery.Clear();
-            AccumulatedLifeSteal = 0;
+            // CN 11.7.2 resets the Skill in place. A delayed hit accepted after
+            // reuse still holds this Skill and sees the counters at hit time.
+            accumulatedTp?.Clear();
+            accumulatedDrain = 0;
             DamagedPartsList.Clear();
             ProtectParts.Clear();
             for (int index1 = 0; index1 < SkillEffects.Count; ++index1)

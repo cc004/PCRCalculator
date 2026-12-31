@@ -293,45 +293,46 @@ namespace PCRCaculator
 
                 result += BaseData.Round(d1);
 
-                var temp = result;
-
-                var ex_param = new BaseData();
-                for (int i = 0; i < 3; ++i)
+                var exParam = new BaseData();
+                for (int slot = 0; slot < 3; ++slot)
                 {
-                    if (a.exEquip[i] == 0) continue;
-                    var equip = MainManager.Instance.UnitExEquips[a.unitId][i][a.exEquip[i]];
+                    if (a.exEquip[slot] == 0) continue;
+                    var equip = MainManager.Instance.UnitExEquips[a.unitId][slot][a.exEquip[slot]];
                     var def = equip.GetDefaultBaseData();
                     var max = equip.GetMaxBaseData();
-
-                    SQL.ex_equip_5_exceed_limit_status exceed = null;
-                    equip.exceedStatus?.TryGetValue(a.ExceedRank(i), out exceed);
+                    var levelRatio = equip.levelMax > 0 ? (double)a.exEquipLevel[slot] / equip.levelMax : 0.0;
                     var types = equip.status.Keys.ToArray();
                     int[] subs = null;
-                    a.exEquipSubs?.TryGetValue(i, out subs);
-                    for (int j = 0; j < 17; ++j)
+                    a.exEquipSubs?.TryGetValue(slot, out subs);
+
+                    SQL.ex_equip_5_exceed_limit_status exceed = null;
+                    equip.exceedStatus?.TryGetValue(a.ExceedRank(slot), out exceed);
+                    for (int j = 0; j < exParam.dataint.Length; ++j)
                     {
                         var type = (eParamType)(j + 1);
-                        int value = exceed != null ? exceed.GetValue(j + 1) : (int)Math.Ceiling(
-                            (def.dataint[j] + (equip.levelMax > 0 ? (max.dataint[j] - def.dataint[j])
-                                * (double)a.exEquipLevel[i] / equip.levelMax : 0)) / 100.0);
-                        for (int k = 0; subs != null && k + 1 < subs.Length; k += 2)
+                        var initialValue = def.dataint[j] / 100.0;
+                        var maxValue = max.dataint[j] / 100.0;
+                        long value = exceed != null ? exceed.GetValue(j + 1) :
+                            (long)Math.Ceiling(initialValue + (maxValue - initialValue) * levelRatio);
+                        for (int k = 0; subs != null && k < 8 && k + 1 < subs.Length; k += 2)
                         {
-                            int index = subs[k], level = subs[k + 1];
-                            if (index >= 0 && index < types.Length && types[index] == type
-                                && level >= 0 && level < equip.status[type].Length)
-                                value += equip.status[type][level];
+                            int statusIndex = subs[k];
+                            int statusLevel = subs[k + 1];
+                            if (statusIndex >= 0 && statusIndex < types.Length && types[statusIndex] == type &&
+                                statusLevel >= 0 && statusLevel < equip.status[type].Length)
+                            {
+                                value += equip.status[type][statusLevel];
+                            }
                         }
 
-                        // 同槽属性合并后按槽结算。
-                        int bonus = ExtraEquipDefine.IsRateParam(type)
-                            ? (int)Math.Ceiling((double)temp.dataint[j] * value / 1000000.0)
+                        // Combine this slot's rates before rounding its contribution.
+                        long bonus = ExtraEquipDefine.IsRateParam(type)
+                            ? BaseData.DivideRoundingUp(result.dataint[j] * value, 1_000_000)
                             : value;
-                        ex_param.dataint[j] += bonus * 100;
+                        exParam.dataint[j] += bonus * 100;
                     }
                 }
-                temp += ex_param;
-                // ex slot
-                return temp;
+                return result + exParam;
             }
 #if UNITY_EDITOR
             catch(NotImplementedException e)
@@ -1066,11 +1067,18 @@ namespace PCRCaculator
                 int currentEquip = exEquip[i];
                 int currentLevel = exEquipLevel[i];
                 string exEquipStr = currentEquip.ToString();
-                string value = currentEquip == 0 ? "-" :
-                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '5' ? $"R{ExceedRank(i)}" :
-                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '4' ? $"P{currentLevel}" :
-                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '3' ? $"G{currentLevel}" :
-                    (exEquipStr.Length >= 3 && exEquipStr[^3] == '2' ? $"S{currentLevel}" : "-"))));
+                string value = "-";
+                if (currentEquip != 0 && exEquipStr.Length >= 3)
+                {
+                    switch (exEquipStr[^3])
+                    {
+                        case '6':
+                        case '5': value = $"R{ExceedRank(i)}"; break;
+                        case '4': value = $"P{currentLevel}"; break;
+                        case '3': value = $"G{currentLevel}"; break;
+                        case '2': value = $"S{currentLevel}"; break;
+                    }
+                }
                 result.Add(value);
             }
             return string.Join("/", result);
@@ -1482,47 +1490,30 @@ namespace PCRCaculator
         public string GetSkillDetails(int pos, UnitData data)
         {
             float atk = MainManager.Instance.UnitRarityDic[data.unitId].GetAtk(data);
-            string detail = "释放时间：" + casttime + "s\n";
-            int i = 0;
-            foreach (int action in skillactions)
-            {
-                if (action != 0)
-                {
-                    string acdetail = MainManager.Instance.SkillActionDic[action].GetDetail(data.skillLevel[pos], atk);
-                    if (acdetail != "")
-                    {
-                        detail += num[i] + acdetail + "\n";
-                        i++;
-                    }
-                }
-            }
-            return detail;
+            return GetSkillDetails(data.skillLevel[pos], atk, false);
         }
-        /// <summary>
-        /// 获取技能描述文字
-        /// </summary>
-        /// <param name="lv">技能等级</param>
-        /// <returns>描述字符串</returns>
+
         public string GetSkillDetailsEnemy(int lv, float atk)
         {
+            return GetSkillDetails(lv, atk, true);
+        }
+
+        private string GetSkillDetails(int level, float atk, bool isEnemy)
+        {
+            int[] parents = dependactions ?? Array.Empty<int>();
+            var context = new ActionDescriptionContext(skillactions.Select((actionId, slot) =>
+                (actionId, slot < parents.Length ? parents[slot] : 0)));
             string detail = "释放时间：" + casttime + "s\n";
-            int i = 0;
-            foreach (int action in skillactions)
+            for (int slot = 0; slot < skillactions.Length; slot++)
             {
-                if (action != 0)
-                {
-                    string acdetail = MainManager.Instance.SkillActionDic[action].GetDetail(lv, atk, dependactions[i]);
-                    if (dependactions[i] > 0)
-                    {
-                        List<int> list = new List<int>(skillactions);
-                        acdetail = $"依赖{num[list.FindIndex(a => a == dependactions[i])]}" + acdetail;
-                    }
-                    if (acdetail != "")
-                    {
-                        detail += num[i] + acdetail + "\n";
-                        i++;
-                    }
-                }
+                int actionId = skillactions[slot];
+                if (actionId == 0)
+                    continue;
+
+                int parentId = slot < parents.Length ? parents[slot] : 0;
+                string actionDetail = MainManager.Instance.SkillActionDic[actionId].GetDetail(level, atk, parentId, context, isEnemy);
+                if (!string.IsNullOrEmpty(actionDetail))
+                    detail += num[slot] + actionDetail + "\n";
             }
             return detail;
         }
@@ -1660,15 +1651,15 @@ namespace PCRCaculator
         /// <param name="skilllevel">技能等级</param>
         /// <param name="atk">角色攻击力（物理/魔法）</param>
         /// <returns>技能详情描述字符串</returns>
-        public string GetDetail(int skilllevel, float atk, int depend = 0)
+        public string GetDetail(int skilllevel, float atk, int depend = 0, ActionDescriptionContext context = null, bool isEnemy = false)
         {
             var param = ActionParameterSerializer.Actions.ActionParameter.type(this.type);
-            param.init(false, actionid, depend, classid, type, details[0],
+            param.init(isEnemy, actionid, depend, classid, type, details[0],
                 details[1], details[2], values[0], values[1], values[2], values[3],
                 values[4], values[5], values[6], target_assigment, target_area, target_range,
-                target_type, target_number, target_count, null, new List<ActionParameterSerializer.SkillAction>());
+                target_type, target_number, target_count, context);
             UserSettings.expression = UserSettings.EXPRESSION_VALUE;
-            return param.localizedDetail(skilllevel, new Property()
+            return param.describe(skilllevel, new Property()
             {
                 atk = atk,
                 magicStr = atk
@@ -2161,6 +2152,7 @@ namespace PCRCaculator
     public class UnitDetailData
     {
         public int unitid;
+        public int originalUnitId;
         public int prefabIdBattle;
         public string name;
         public int minrarity;//初始星级
@@ -2218,13 +2210,26 @@ namespace PCRCaculator
         public long[] dataint;//数据为*100后的整数，计算升级数据等时用整数计算避免浮点数误差累积。(用decimal不就好了）
         public long realhp = 0;
         [JsonIgnore]
+        public long RealHp => realhp == 0 ? GetRoundedParameter(eParamType.HP) : realhp;
+        [JsonIgnore]
         public long CurrentHp
         {
-            get => dataint[0] / 100;
-            set => dataint[0] = checked(value * 100);
+            get => GetTruncatedParameter(eParamType.HP);
+            set => SetWholeParameter(eParamType.HP, value);
         }
-        [JsonIgnore]
-        public long RealHp => realhp == 0 ? Mathf.RoundToInt(Hp) : realhp;
+
+        internal void SetWholeParameter(eParamType type, long value) => dataint[(int)type - 1] = checked(value * 100);
+
+        internal long GetTruncatedParameter(eParamType type) => dataint[(int)type - 1] / 100;
+
+        internal long GetRoundedParameter(eParamType type)
+        {
+            long whole = Math.DivRem(dataint[(int)type - 1], 100, out long fraction);
+            long distance = Math.Abs(fraction);
+            return distance > 50 || (distance == 50 && (whole & 1) != 0)
+                ? whole + Math.Sign(fraction)
+                : whole;
+        }
         [JsonIgnore]
         public float Hp
         {
@@ -2282,12 +2287,16 @@ namespace PCRCaculator
             double k, double l, double m, double n,
             double o, double p, double q)
         {
-            dataint = new long[17] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-            dataint[0] = (long)Math.Round(a * 100); Atk = (float)b; Def = (float)c; Magic_str = (float)d; Magic_def = (float)e; Physical_critical = (float)f;
-            Magic_critical = (float)g; Dodge = (float)h; Life_steal = (float)i; Wave_hp_recovery = (float)j;
-            Wave_energy_recovery = (float)k; Physical_penetrate = (float)l; Magic_penetrate = (float)m; Energy_recovery_rate = (float)n;
-            Hp_recovery_rate = (float)o; Enerey_reduce_rate = (float)p; Accuracy = (float)q;
+            dataint = new long[17]
+            {
+                ToHundredths(a), ToHundredths(b), ToHundredths(c), ToHundredths(d), ToHundredths(e),
+                ToHundredths(f), ToHundredths(g), ToHundredths(h), ToHundredths(i), ToHundredths(j),
+                ToHundredths(k), ToHundredths(l), ToHundredths(m), ToHundredths(n), ToHundredths(o),
+                ToHundredths(p), ToHundredths(q)
+            };
         }
+        private static long ToHundredths(double value) => (long)Math.Round(value * 100.0);
+
         /*public BaseData(int[] data)
         {
             dataint = data;
@@ -2337,6 +2346,10 @@ namespace PCRCaculator
             if (unit.uniqueEqLv > 0)
             {
                 pow += skillLevel[1] * 2 + 100;
+                if (unit.uniqueEqPlus)
+                {
+                    pow += skillLevel[1] * 3 + 100;
+                }
             }
             if (unit.uniqueEq2Lv >= 0)
             {
@@ -2420,10 +2433,16 @@ namespace PCRCaculator
         {
             for (int i = 1; i < a.dataint.Length; i++)
             {
-                a.dataint[i] = 100 * Mathf.CeilToInt(a.dataint[i] / 100.0f);
+                a.dataint[i] = 100 * DivideRoundingUp(a.dataint[i], 100);
             }
             return a;
         }
+        internal static long DivideRoundingUp(long value, long divisor)
+        {
+            long quotient = Math.DivRem(value, divisor, out long remainder);
+            return quotient + (remainder > 0 ? 1 : 0);
+        }
+
         public static BaseData Round(BaseData a)
         {
             for (int i = 0; i < a.dataint.Length; i++)
@@ -2474,15 +2493,24 @@ namespace PCRCaculator
         public bool exDivisionFixed = true;
         public int playerLevel; // Initialized from the database after loading.
         public int playerProcess; // 0 selects the database maximum after loading.
-        public bool enableGuildLevelBonus = false;
+        public bool enableGuildLevelBonus = true;
         //public int maxLove = 8;
         public int maxUniqueEqLv; // Initialized from the database after loading.
         //public float bodyWidth = 100;
         public bool allowRarity6 = true;
         public bool showAllUnits = true;
         public int pixFix = 0;
-        public bool useDMMpath = false;
+        public bool useDMMpath = true;
         public string dmmPath = "";
+
+        [OnDeserialized]
+        private void RestoreDmmDefault(StreamingContext context)
+        {
+            // Older versions saved the untouched default as false and an empty path.
+            if (!useDMMpath && dmmPath == string.Empty)
+                useDMMpath = true;
+        }
+
         public bool ignoreLogBarrierCritical = false;
         public int maxTPUpValue = 250;//TP上限
         public Dictionary<int, int> talentLevel = new();

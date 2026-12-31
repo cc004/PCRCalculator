@@ -80,6 +80,7 @@ namespace PCRCalculatorServer
                     var battleFrames = BattleHeaderController.CurrentFrameCount;
                     var battleStats = MyGameCtrl.Instance.BattleStats;
                     battleStats.CaptureActionProgressSnapshot(battleFrames);
+                    var validation = BattleManager.Instance.RefreshBattleValidationSnapshot();
 
                     var currentSeed = MyGameCtrl.Instance.CurrentSeedForSave;
                     var playerList = MyGameCtrl.Instance.tempData.playerList;
@@ -128,6 +129,7 @@ namespace PCRCalculatorServer
                         PlayerList = playerList,
                         EnemyList = enemyList,
                         Success = true,
+                        SupportsBossHpByEnemyId = true,
                         Message = "战斗模拟完成",
                         Stats = request.CalcStats != 0 || battleStats.NeedsActionProgressSnapshots()
                             ? battleStats.ToBattleStatsData()
@@ -139,7 +141,34 @@ namespace PCRCalculatorServer
                         TeamSkill = GuildManager.Instance.GetFinalTeamSkillNodeDescription(),
                         Result = battleResult,
                         OnceResult = onceResult,
-                        OptimizationFitness = GetOptimizationFitness(request)
+                        OptimizationFitness = GetOptimizationFitness(request),
+                        Validation = new BattleResponseValidationData
+                        {
+                            Checked = validation.Captured,
+                            Ok = true,
+                            TotalDamage = totalDamage,
+                            BattleFrames = battleFrames,
+                            LimitFrames = validation.LimitFrames,
+                            CurrentSeed = currentSeed,
+                            RequestFixedSeed = request.Settings?.UseFixedRandomSeed ?? false,
+                            RequestSeed = request.Settings?.RandomSeed ?? 0,
+                            MainEnemyId = validation.MainEnemyId,
+                            MainUnitId = validation.MainUnitId,
+                            MainInitialCurrentHp = validation.MainInitialCurrentHp,
+                            MainInitialMaxHp = validation.MainInitialMaxHp,
+                            MainFinalHp = validation.MainFinalHp,
+                            MainIsDead = validation.MainIsDead,
+                            SupportsSimpleGuildHpCheck = validation.SupportsSimpleGuildHpCheck,
+                            EnemyHpSnapshots = validation.EnemyHpSnapshots.Select(enemy => new EnemyHpSnapshotData
+                            {
+                                EnemyId = enemy.EnemyId,
+                                UnitId = enemy.UnitId,
+                                InitialCurrentHp = enemy.InitialCurrentHp,
+                                InitialMaxHp = enemy.InitialMaxHp,
+                                FinalHp = enemy.FinalHp,
+                                IsDead = enemy.IsDead
+                            }).ToList()
+                        }
                     };
 
                     if (request.IsGuildBattle && request.IsSemanMode)
@@ -267,6 +296,7 @@ namespace PCRCalculatorServer
                     PlayerList = first.PlayerList,
                     EnemyList = first.EnemyList,
                     Success = allSuccess,
+                    SupportsBossHpByEnemyId = first.SupportsBossHpByEnemyId,
                     Message = allSuccess ? $"战斗模拟完成（重复 {runs.Count} 次）" : (errors.Count > 0 ? string.Join(" | ", errors) : "部分重复模拟失败。"),
                     Stats = first.Stats,
                     BattleFrames = first.BattleFrames,

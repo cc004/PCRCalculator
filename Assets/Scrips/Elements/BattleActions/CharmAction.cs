@@ -15,7 +15,11 @@ namespace Elements
         public override void ExecActionOnStart(
           Skill _skill,
           UnitCtrl _source,
-          UnitActionController _sourceActionController) => base.ExecActionOnStart(_skill, _source, _sourceActionController);
+          UnitActionController _sourceActionController)
+        {
+            base.ExecActionOnStart(_skill, _source, _sourceActionController);
+            IgnoreProtect = IsIgnoreDebuffImmune();
+        }
 
         public override void ExecAction(
           UnitCtrl _source,

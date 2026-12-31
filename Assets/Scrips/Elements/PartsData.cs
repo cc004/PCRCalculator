@@ -139,9 +139,9 @@ namespace Elements
             // MasterEnemyParameter.EnemyParameter fromAllKind = ManagerSingleton<MasterDataManager>.Instance.masterEnemyParameter.GetFromAllKind(unit_id);
             var data = MyGameCtrl.Instance.tempData.MPartsDataDic == null ? GuildManager.EnemyDataDic[EnemyId == 100000001 ? Index + 400000000 : EnemyId]
                 : MyGameCtrl.Instance.tempData.MPartsDataDic[unit_id]; 
-            Dodge = StartDodge = (int)data.baseData.Dodge;
-            LifeSteal = StartLifeSteal = (int)data.baseData.Life_steal;
-            HpRecoveryRate = (int)data.baseData.Hp_recovery_rate;
+            Dodge = StartDodge = data.baseData.GetTruncatedParameter(eParamType.DODGE);
+            LifeSteal = StartLifeSteal = data.baseData.GetTruncatedParameter(eParamType.LIFE_STEAL);
+            HpRecoveryRate = data.baseData.GetTruncatedParameter(eParamType.HP_RECOVERY_RATE);
             SetAbnormalResistId(data.resist_status_id, _isInit: true);
             SetDebuffResistId(data.resist_variation_id, _isInit: true);
             EnemyId = unit_id;
@@ -162,17 +162,17 @@ namespace Elements
             }
             else
             {*/
-            Atk = StartAtk = (long)data.baseData.Atk;
-            Def = StartDef = (long)data.baseData.Def;
+            Atk = StartAtk = data.baseData.GetTruncatedParameter(eParamType.ATK);
+            Def = StartDef = data.baseData.GetTruncatedParameter(eParamType.DEF);
             DefForDamagedEnergy = Def;
-            MagicStr = StartMagicStr = (long)data.baseData.Magic_str;
-            MagicDef = StartMagicDef = (long)data.baseData.Magic_def;
+            MagicStr = StartMagicStr = data.baseData.GetTruncatedParameter(eParamType.MAGIC_ATK);
+            MagicDef = StartMagicDef = data.baseData.GetTruncatedParameter(eParamType.MAGIC_DEF);
             MagicDefForDamagedEnergy = MagicDef;
-            PhysicalCritical = StartPhysicalCritical = (int)data.baseData.Physical_critical;
-            MagicCritical = StartMagicCritical = (int)data.baseData.Magic_critical;
-            Accuracy = (int)data.baseData.Accuracy;
+            PhysicalCritical = StartPhysicalCritical = data.baseData.GetTruncatedParameter(eParamType.PHYSICAL_CRITICAL);
+            MagicCritical = StartMagicCritical = data.baseData.GetTruncatedParameter(eParamType.MAGIC_CRITICAL);
+            Accuracy = data.baseData.GetTruncatedParameter(eParamType.ACCURACY);
             Level = data.level;
-            BreakPoint = MaxBreakPoint = (int)data.baseData.RealHp;
+            BreakPoint = MaxBreakPoint = data.baseData.RealHp;
             //}
 
             BattleManager.Instance.SetPartsTalentWeakness(unit_id, this);

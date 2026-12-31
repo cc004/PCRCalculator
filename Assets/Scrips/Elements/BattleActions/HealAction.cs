@@ -38,7 +38,7 @@ namespace Elements
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       long baseHeal = 0;
       bool flag = ActionDetail1 == 1;
-      switch ((eValueType)(float)_valueDictionary[eValueNumber.VALUE_1])
+      switch ((eValueType)BattleUtil.DoubleToInt(_valueDictionary[eValueNumber.VALUE_1]))
       {
         case eValueType.FIXED:
           long attack = _source.IsPartsBoss ? (flag ? parts.GetAtkZero() : parts.GetMagicStrZero()) : (long)(flag ? _source.AtkZero : _source.MagicStrZero);
@@ -46,18 +46,18 @@ namespace Elements
               + BattleUtil.DoubleToLong(attack * (double)_valueDictionary[eValueNumber.VALUE_4]);
           break;
         case eValueType.PERCENTAGE:
-          baseHeal = BattleUtil.DoubleToLong(_target.Owner.MaxHp * (double)_valueDictionary[eValueNumber.VALUE_2] / 100.0);
+          baseHeal = BattleUtil.DoubleToLong((double)_target.Owner.MaxHp * (double)_valueDictionary[eValueNumber.VALUE_2] / 100.0);
           break;
       }
 
       long healEnhance = 0;
-      if (!IsExEquipSkillAction) 
+      if (!IsExEquipSkillAction)
       {
         healEnhance = _source.HealEnhanceZero;
       }
       long recoveryRate = _source.IsPartsBoss ? parts.GetHpRecoverRateZero() : _source.HpRecoveryRateZero;
       long totalHeal = BattleUtil.DoubleToLong((recoveryRate + 100.0) * baseHeal * (healEnhance + 10000.0) / 100.0 / 10000.0);
-      long healPerHit = BattleUtil.DoubleToLong((totalHeal / ExecTime.Length) * _skill.AweValue);
+      long healPerHit = BattleUtil.DoubleToLong((totalHeal / ExecTime.Length) * (double)_skill.AweValue);
       _target.Owner.SetRecovery(healPerHit, 0, flag ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC, _source, UnitCtrl.GetHealDownValue(_source), EffectType == eEffectType.COMMON, _target: _target, _releaseToad: true, action: action);
 
     }

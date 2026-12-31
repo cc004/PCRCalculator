@@ -183,14 +183,18 @@ namespace Elements
           Skill _skill,
           float _velocity)
         {
+            if (!IsMoveSkillActive(_source, _skill))
+                yield break;
             if (endAction != null)
             {
                 endAction.CancelByIfForAll = false;
                 _sourceActionController.ExecUnitActionWithDelay(endAction, _skill, false, false);
             }
             _sourceActionController.CreateNormalPrefabWithTargetMotion(_skill, 2, false);
-            while (_source.UnitSpineCtrl.IsPlayAnimeBattle)
+            while (_source.UnitSpineCtrl.IsPlayAnimeBattle && IsMoveSkillActive(_source, _skill))
                 yield return null;
+            if (!IsMoveSkillActive(_source, _skill))
+                yield break;
             if (_source.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 3))
             {
                 _source.PlayAnimeNoOverlap(_skill.AnimId, _skill.SkillNum, 3, _isLoop: true);
@@ -209,7 +213,7 @@ namespace Elements
             MoveAction moveAction = this;
             FixedTransformMonoBehavior.FixedTransform sourceTransform = _sourceActionController.transform;
             bool isRight = sourceTransform.localPosition.x < (double)_skill.OwnerReturnPosition.x;
-            while (true)
+            while (IsMoveSkillActive(_source, _skill))
             {
                 sourceTransform.localPosition += new Vector3((!isRight ? -_velocity : _velocity) * BattleManager.DeltaTime_60fps, 0.0f, 0.0f);
                 if ((_skill.OwnerReturnPosition.x - (double)sourceTransform.localPosition.x) * (isRight ? 1.0 : -1.0) >= 0.0 && !BattleUtil.Approximately(_skill.OwnerReturnPosition.x, sourceTransform.localPosition.x))
@@ -217,6 +221,8 @@ namespace Elements
                 else
                     break;
             }
+            if (!IsMoveSkillActive(_source, _skill))
+                yield break;
             Vector3 localPosition = sourceTransform.localPosition;
             localPosition.x = _skill.OwnerReturnPosition.x;
             sourceTransform.localPosition = localPosition;
@@ -227,11 +233,21 @@ namespace Elements
         private IEnumerator moveType4ReturnEnd(UnitCtrl _source, Skill _skill)
         {
             MoveAction moveAction = this;
-            while (_source.UnitSpineCtrl.IsPlayAnimeBattle)
+            while (_source.UnitSpineCtrl.IsPlayAnimeBattle && IsMoveSkillActive(_source, _skill))
                 yield return null;
+            if (!IsMoveSkillActive(_source, _skill))
+                yield break;
             _source.SkillEndProcess();
             if (_skill.BlackoutEndWithMotion)
                 moveAction.battleManager.SetBlackoutTimeZero();
+        }
+
+        private static bool IsMoveSkillActive(UnitCtrl source, Skill skill)
+        {
+            bool isUnionBurst = skill.SkillId == source.UnionBurstSkillId;
+            return !skill.Cancel && source.CurrentSkillId == skill.SkillId &&
+                source.CurrentState == (isUnionBurst ? UnitCtrl.ActionState.SKILL_1 : UnitCtrl.ActionState.SKILL) &&
+                !source.IsCancelActionState(isUnionBurst, skill.SkillId);
         }
 
         private IEnumerator resetPositionY(Skill _skill, UnitCtrl _source)

@@ -44,7 +44,7 @@ namespace Elements
 
             if (this.ActionDetail2 != 0)
             {
-                var groupList = MainManager.Instance.GetListWithGroupId(this.ActionDetail1);
+                var groupList = MainManager.Instance.GetListWithGroupId(this.ActionDetail2);
                 if (groupList != null)
                 {
                     foreach (var group in groupList)

@@ -35,7 +35,7 @@ namespace Elements
 		{
 			base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
 			if (ActionDetail3 != 0)
-                EnergyChargeMultiple = 1f - ActionDetail3 / 100f;
+                EnergyChargeMultiple = 1.0 - ActionDetail3 / 100.0;
 			double pp = BattleUtil.CalcDodgeByLevelDiffUseParam(_skill.Level, _source, _target, IsExEquipSkillAction, 1.0f);
 			var randomData = new PCRCaculator.Guild.RandomData(_source,_target.Owner,ActionId,79,0);
 			if (BattleManager.Random(0f, 1f, ref randomData) < pp)

@@ -133,6 +133,9 @@ namespace Elements
                 case eIfType.MULTI_BOSS:
                     flag = _target.Owner.IsPartsBoss;
                     break;
+                case eIfType.TARGET_HP:
+                    flag = _target.Owner.Hp == _target.Owner.MaxHp;
+                    break;
                 case eIfType.BARRIER_COUNT:
                 case eIfType.BARRIER_ATK:
                 case eIfType.BARRIER_MGC:

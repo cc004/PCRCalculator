@@ -917,6 +917,20 @@ namespace PCRCaculator.SQL
         public int group_id { get; }
         public int unit_id { get; }
     }
+    public class reference_chara_type_group
+    {
+        public int group_id { get; set; }
+        public int chara_type { get; set; }
+    }
+
+    public class chara_identity
+    {
+        public int unit_id { get; set; }
+        public int chara_type { get; set; }
+        public int chara_type_2 { get; set; }
+        public int chara_type_3 { get; set; }
+    }
+
     public class unit_talent
     {
         public int setting_id { get; set; }

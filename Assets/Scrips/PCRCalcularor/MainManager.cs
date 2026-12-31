@@ -89,6 +89,8 @@ namespace PCRCaculator
             public Dictionary<int, EquipmentData> equipmentDic = new Dictionary<int, EquipmentData>();//装备类与装备id的对应字典
             public Dictionary<int, UnitRarityData> unitRarityDic = new Dictionary<int, UnitRarityData>();//角色基础数据与角色id的对应字典 
             public Dictionary<int, List<extra_effect_unit_group>> extraEffectUnitGroupDic = new Dictionary<int, List<extra_effect_unit_group>>();//特别角色组(技能角色存在判断)
+            public Dictionary<int, HashSet<int>> charaTypeGroups = new Dictionary<int, HashSet<int>>();
+            public Dictionary<int, int[]> unitCharaTypes = new Dictionary<int, int[]>();
             public Dictionary<int, UnitStoryData> unitStoryDic = new Dictionary<int, UnitStoryData>();//角色羁绊奖励列表
             public Dictionary<int, List<int>> unitStoryEffectDic = new Dictionary<int, List<int>>();//角色的马甲列表
             public Dictionary<int, Dictionary<int, promotion_bonus>> rbs = new Dictionary<int, Dictionary<int, promotion_bonus>>();
@@ -370,7 +372,7 @@ namespace PCRCaculator
 
                 try
                 {
-                    Version = SaveManager.Load<VersionData>();
+                    Version = SaveManager.Load<VersionData>() ?? new VersionData();
                 }
                 catch
                 {
@@ -389,6 +391,8 @@ namespace PCRCaculator
             public long JpDatabaseVersion = 0;
             public int JpDatabaseSource = 1;
             public long TwDatabaseVersion = 0;
+            public long LastSuccessfulDatabaseVersion = 0;
+            public int LastSuccessfulDatabaseSource = 0;
             [Newtonsoft.Json.JsonIgnore]
             public long DatabaseVersion
             {
@@ -485,6 +489,15 @@ namespace PCRCaculator
             //Thread thread = new Thread(() => LoadAsync());
             //await Task.Run(LoadAsync);
             LoadAsync(wait);
+        }
+
+        public void RememberCurrentDatabaseVersion()
+        {
+            if (!LoadFinished || Version == null || Version.DatabaseVersion <= 0)
+                return;
+
+            Version.LastSuccessfulDatabaseVersion = Version.DatabaseVersion;
+            Version.LastSuccessfulDatabaseSource = Version.JpDatabaseSource;
         }
 
         private string cacheKey
@@ -619,7 +632,7 @@ namespace PCRCaculator
                 wait.SetMessage("正在下载数据库");
         }
 
-        private async void LoadAsync(WaitUI wait)
+        private async void LoadAsync(WaitUI wait, bool allowVersionFallback = true)
         {
             // 计时开始
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -648,7 +661,7 @@ namespace PCRCaculator
                     skillActionDescribe_cn = allData.skillActionDescribe_cn;
                 }
                 */
-                if (Version.DatabaseVersion == 0 || Version.useLatestProd)
+                if (Version.DatabaseVersion <= 0 || Version.useLatestProd)
                 {
                     // 更新 UI：正在获取远端版本
                     try { wait?.SetMessage("正在获取数据库版本..."); } catch { }
@@ -663,9 +676,9 @@ namespace PCRCaculator
 
                         Debug.Log($"数据库版本: {Version.DatabaseVersion}, 来源: {Version.JpDatabaseSource}");
                     }
-                    catch (Exception versionException)
+                    catch (Exception versionException) when (Version.DatabaseVersion > 0)
                     {
-                        Debug.LogError(
+                        Debug.LogWarning(
                             $"获取数据库最新版本号失败，沿用本地版本 {Version.DatabaseVersion}: {versionException.Message}");
                     }
                 }
@@ -788,9 +801,12 @@ namespace PCRCaculator
 
                     // 数据库数据加载计时
                     var dbDataStopwatch = System.Diagnostics.Stopwatch.StartNew();
+                    // The JP mirror supplies the master tables and recovery rules.
+                    var masterRef = dbTool;
                     var dbDataTask = DatabaseCacheContract.RunAfterSuccessAsync(
                         Task.WhenAll(
-                            dbTool.ParallelGetAll()),
+                            dbTool.ParallelGetAll(),
+                            Task.Run(masterRef.LoadRecoveryAttenuation)),
                         () =>
                             {
                                 dbDataStopwatch.Stop();
@@ -809,13 +825,13 @@ namespace PCRCaculator
                                 databaseCache.ailmentDataDic = dbTool.AilmentDataDic ?? databaseCache.ailmentDataDic;
                                 databaseCache.resistDataDic = dbTool.resistDataDic ?? databaseCache.resistDataDic;
                                 databaseCache.resistVariationData = dbTool.ResistVariationData;
-                                databaseCache.tpRecoveryAttenuation = dbTool.TpRecoveryAttenuation;
-                                databaseCache.lifeStealAttenuation = dbTool.LifeStealAttenuation;
                                 databaseCache.equipmentDic = dbTool.Dic8 ?? databaseCache.equipmentDic;
                                 if (databaseCache.equipmentDic != null && !databaseCache.equipmentDic.ContainsKey(999999))
                                     databaseCache.equipmentDic.Add(999999, EquipmentData.EMPTYDATA);
                                 databaseCache.unitRarityDic = dbTool.Dic1 ?? databaseCache.unitRarityDic;
                                 databaseCache.extraEffectUnitGroupDic = dbTool.extraEffectUnitGroupDic ?? databaseCache.extraEffectUnitGroupDic;
+                                databaseCache.charaTypeGroups = dbTool.CharaTypeGroups;
+                                databaseCache.unitCharaTypes = dbTool.UnitCharaTypes;
                                 if (dbTool.Pair.Item1 != null) (databaseCache.unitStoryDic, databaseCache.unitStoryEffectDic, databaseCache.unitStoryLoveDic) = dbTool.Pair;
                                 databaseCache.skillDataDic = dbTool.Dic3 ?? databaseCache.skillDataDic;
                                 databaseCache.skillActionDic = dbTool.Dic4 ?? databaseCache.skillActionDic;
@@ -884,10 +900,11 @@ namespace PCRCaculator
                                 databaseCache.skillNameAndDescribe_cn = dbTool3.Dic11 ?? databaseCache.skillNameAndDescribe_cn;
                                 databaseCache.skillActionDescribe_cn = dbTool3.Dic12 ?? databaseCache.skillActionDescribe_cn;
 
-                                var masterRef = (Version.useJP ? dbTool2 : dbTool3);
                                 databaseCache.masterUnitSkillDataRf = masterRef.masterUnitSkillDataRf ?? databaseCache.masterUnitSkillDataRf;
                                 databaseCache.unitStoryEffectDic2 = (masterRef.Pair.Item2 ?? databaseCache.unitStoryEffectDic2);
                                 databaseCache.ereductionTable = masterRef.eReductions ?? databaseCache.ereductionTable;
+                                databaseCache.tpRecoveryAttenuation = masterRef.TpRecoveryAttenuation ?? Array.Empty<RecoveryAttenuation>();
+                                databaseCache.lifeStealAttenuation = masterRef.LifeStealAttenuation ?? Array.Empty<RecoveryAttenuation>();
                                 databaseCache.rbs = masterRef.rbs ?? databaseCache.rbs;
 
                                 try
@@ -1069,6 +1086,16 @@ namespace PCRCaculator
                 CreateShowUnitIDS();
                 wait?.Close();
 
+                RememberCurrentDatabaseVersion();
+                try
+                {
+                    SaveManager.Save(Version);
+                }
+                catch (Exception saveException)
+                {
+                    Debug.LogWarning($"保存最近成功的数据库版本失败: {saveException.Message}");
+                }
+
                 // 数据就绪后开始后台预热图标 AB 包：每帧只载一个包（异步），预热完再点角色 / EX 装备 / BOSS 列表就不会卡
 #if UNITY_5_3_OR_NEWER
                 try { ABExTool.StartSpriteWarmup(); } catch (Exception warmException) { Debug.LogWarning($"启动图标预取失败: {warmException.Message}"); }
@@ -1087,6 +1114,43 @@ namespace PCRCaculator
                 stopwatch.Stop();
                 var elapsedTime = stopwatch.ElapsedMilliseconds;
                 Debug.LogError($"LoadAsync 执行失败，耗时: {elapsedTime}ms，错误: {e}");
+
+                if (allowVersionFallback && Version != null &&
+                    Version.LastSuccessfulDatabaseVersion > 0 &&
+                    (Version.LastSuccessfulDatabaseVersion != Version.DatabaseVersion ||
+                     Version.LastSuccessfulDatabaseSource != Version.JpDatabaseSource))
+                {
+                    var failedVersion = Version.DatabaseVersion;
+                    var failedSource = Version.JpDatabaseSource;
+                    Version.JpDatabaseSource = Version.LastSuccessfulDatabaseSource;
+                    Version.DatabaseVersion = Version.LastSuccessfulDatabaseVersion;
+                    Version.useLatestProd = false;
+                    jpDatabaseManager = null;
+                    databaseCache = new DatabaseCache();
+                    LoadFinished = false;
+
+                    try
+                    {
+                        SaveManager.Save(Version);
+                    }
+                    catch (Exception saveException)
+                    {
+                        Debug.LogError($"保存数据库版本回退设置失败: {saveException}");
+                    }
+
+                    Debug.LogWarning(
+                        $"数据库版本 {failedVersion} (来源 {failedSource}) 启动失败，回退到最近成功版本 " +
+                        $"{Version.DatabaseVersion} (来源 {Version.JpDatabaseSource}) 并重试一次。");
+                    try
+                    {
+                        wait?.SetMessage(
+                            $"数据库版本加载失败，正在回退到可用版本 {Version.DatabaseVersion} 并重试...");
+                    }
+                    catch { }
+
+                    LoadAsync(wait, false);
+                    return;
+                }
                 
                 try { wait?.SetMessage($"加载时发生致命错误:{e}，请重新打开！"); } catch { }
                 throw;
@@ -1499,9 +1563,12 @@ namespace PCRCaculator
         public string LoadJsonDatas(string path, bool forceStreaming = true)
         {
             // 优化：添加文件内容缓存，避免重复读取相同文件
-            if (_dataCache.TryGetValue(path, out object cachedContent))
+            lock (_dataCache)
             {
-                return (string)cachedContent;
+                if (_dataCache.TryGetValue(path, out object cachedContent))
+                {
+                    return (string)cachedContent;
+                }
             }
 
             string filePath = GetSaveDataPath() + "/" + path + ".json";

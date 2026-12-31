@@ -112,7 +112,8 @@ namespace ExcelHelper
             var str = StandaloneFileBrowser.OpenFilePanel(
                 "打开Excel", string.Empty, new ExtensionFilter[]
                 {
-                    new ExtensionFilter("存档 / 脚本", "xlsx", "json", "py"),
+                    new ExtensionFilter("", "xlsx"),
+                    new ExtensionFilter("", "json"),
                 }, false);
             if (str.Length > 0)
             {
@@ -280,83 +281,6 @@ namespace ExcelHelper
             }
         }
         
-        private static readonly Regex MzqPayloadRegex = new Regex("[A-Za-z0-9+/]{40,}={0,2}", RegexOptions.Compiled);
-
-        // 从 atl 导出的 .py 里读阵容：数据放在「mzq导入用」与「mzq导入用结束」之间的一行 base64
-        // （= gzip + base64 的 GuildTimelineData，与 xlsx 的 savePage 同一种编码）。
-        public static bool ReadPyTimeLineData(string path, out GuildTimelineData guildTimelineData,
-            SystemWindowMessage.configDelegate failedAction = null)
-        {
-            guildTimelineData = null;
-
-            string text;
-            try
-            {
-                text = File.ReadAllText(path);
-            }
-            catch (Exception e)
-            {
-                MainManager.Instance.WindowConfigMessage("导入失败：读不到这个 py 文件\n" + e.Message + "\n请手动输入存档数据！",
-                    failedAction);
-                return false;
-            }
-
-            if (string.IsNullOrEmpty(text))
-            {
-                MainManager.Instance.WindowConfigMessage("导入失败：py 文件是空的\n请手动输入存档数据！", failedAction);
-                return false;
-            }
-
-            int startIndex = text.IndexOf("mzq导入用", StringComparison.Ordinal);
-            int endIndex = text.LastIndexOf("mzq导入用结束", StringComparison.Ordinal);
-            if (startIndex < 0 || endIndex <= startIndex)
-            {
-                MainManager.Instance.WindowConfigMessage(
-                    "导入失败：这个 py 里没有 mzq 导入数据（找不到 base64 段）\n请手动输入存档数据！", failedAction);
-                return false;
-            }
-
-            string body = text.Substring(startIndex, endIndex - startIndex);
-            string payload = null;
-            foreach (Match match in MzqPayloadRegex.Matches(body))
-            {
-                if (payload == null || match.Value.Length > payload.Length)
-                    payload = match.Value;
-            }
-
-            if (string.IsNullOrEmpty(payload))
-            {
-                MainManager.Instance.WindowConfigMessage(
-                    "导入失败：这个 py 里的 base64 段是空的\n请手动输入存档数据！", failedAction);
-                return false;
-            }
-
-            try
-            {
-                string jsonStr = MainManager.DecryptDES(payload);
-                if (string.IsNullOrEmpty(jsonStr) || !jsonStr.Contains("playerGroupData"))
-                {
-                    MainManager.Instance.WindowConfigMessage(
-                        "导入失败：base64 解出来的不是阵容数据\n请手动输入存档数据！", failedAction);
-                    return false;
-                }
-
-                guildTimelineData = JsonConvert.DeserializeObject<GuildTimelineData>(jsonStr);
-                if (guildTimelineData == null || guildTimelineData.playerGroupData == null)
-                {
-                    MainManager.Instance.WindowConfigMessage("导入失败：存档内容无效\n请手动输入存档数据！", failedAction);
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception e)
-            {
-                MainManager.Instance.WindowConfigMessage("导入失败：" + e.Message + "\n请手动输入存档数据！", failedAction);
-                return false;
-            }
-        }
-
         public static bool ReadExcelTimeLineData(out GuildTimelineData guildTimelineData,SystemWindowMessage.configDelegate failedAction = null,string path0=null)
         {
             string path = string.IsNullOrEmpty(path0) ? GetExcelPath() : path0;
@@ -367,11 +291,6 @@ namespace ExcelHelper
                 if (path.EndsWith(".json"))
                 {
                     return ReadJsonTimeLineData(path, out guildTimelineData, failedAction);
-                }
-
-                if (path.EndsWith(".py"))
-                {
-                    return ReadPyTimeLineData(path, out guildTimelineData, failedAction);
                 }
                 
                 FileStream stream = null;
@@ -584,9 +503,7 @@ namespace ExcelHelper
                 File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context));
             }
             if (PyExportEnabled)
-                AutoTimelineLegacyScriptExporter.WriteScriptSet(TimelineData, filePath,
-                    GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
-                    GuildManager.Instance.GetFinalTeamSkillNodeDescription());
+                AutoTimelineLegacyScriptExporter.WriteScriptSet(TimelineData, filePath);
         }
 
         private static void CreateUnitExecTimeExcel(FileInfo newFile)
@@ -876,10 +793,10 @@ namespace ExcelHelper
                 worksheet0.Cells[1, 2, 2, 2].Merge = true;
                 worksheet0.MySetValue(1, 2,
                     MainManager.Instance.GuildBattleData.SettingData.GetCurrentBossDes(), 16, blod: true, backColor: backColotInt_1);
-                worksheet0.Cells[1, 3, 2, 10].Merge = true;
+                worksheet0.Cells[1, 3, 2, 11].Merge = true;
                 // TimelineData.timeLineName= TimelineData.timeLineName.Substring(2, 1) == "#" ? TimelineData.timeLineName[4..] : TimelineData.timeLineName[3..];
                 worksheet0.MySetValue(1, 3, TimelineData.timeLineName, 16, blod: true, backColor: backColotInt_1);
-                worksheet0.Cells[1, 3, 2, 10].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                worksheet0.Cells[1, 3, 2, 11].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                 worksheet0.Cells[3, 2, 5, 2].Merge = true;
                 worksheet0.MySetValue(3, 2, TimelineData.exceptDamage + "w", 14, blod: true, fontColor: new int[3] { 26, 36, 242 }, backColor: backColotInt_1);
                 worksheet0.InsertImage(TimelineData.charImages.Last(), 2, 1, false, 1, 3);
@@ -952,10 +869,10 @@ namespace ExcelHelper
                     currentLineNum = 5;
                 }
                 currentLineNum = titleCurrentLineNum + (GuildManager.Instance.IsGuildBoss ? 0 : 9);
-                worksheet0.Cells[3, 8, 3, 10].Merge = true;
+                worksheet0.Cells[3, 8, 3, 11].Merge = true;
                 worksheet0.MySetValue(3, 8, "备注", blod: true, backColor: backColotInt_2);
-                worksheet0.Cells[4, 8, currentLineNum - 1, 10].Merge = true;
-                worksheet0.Cells[4, 8, 10, 10].Style.VerticalAlignment = ExcelVerticalAlignment.Top;
+                worksheet0.Cells[4, 8, currentLineNum - 1, 11].Merge = true;
+                worksheet0.Cells[4, 8, 10, 11].Style.VerticalAlignment = ExcelVerticalAlignment.Top;
                 // worksheet0.InsertImage(TimelineData.charImages.Last(), 2, 7, false,3,8);//boss头像
                 worksheet0.MySetValue(currentLineNum, 1, "帧数");
                 worksheet0.MySetValue(currentLineNum, 2, "秒数", blod: true, backColor: backColotInt_2);
@@ -964,8 +881,10 @@ namespace ExcelHelper
                 worksheet0.MySetValue(currentLineNum, 4, "操作", blod: true, backColor: backColotInt_2);
                 worksheet0.MySetValue(currentLineNum, 7, "伤害", blod: true, backColor: backColotInt_2);
                 worksheet0.MySetValue(currentLineNum, 8, "ub总伤", blod: true, backColor: backColotInt_2);
-                worksheet0.Cells[currentLineNum, 9, currentLineNum, 10].Merge = true;
-                worksheet0.MySetValue(currentLineNum, 9, "说明", blod: true, backColor: backColotInt_2);
+                worksheet0.MySetValue(currentLineNum, 9, "总伤害", blod: true, backColor: backColotInt_2);
+                worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
+                worksheet0.MySetValue(currentLineNum, 10, "说明", blod: true, backColor: backColotInt_2);
+                worksheet0.Column(9).Width = 12;
                 currentLineNum++;
                 List<UBDetail> UBList = TimelineData.uBDetails;
                 //UBList.Sort((a, b) => a.UBTime - b.UBTime);
@@ -1050,12 +969,13 @@ namespace ExcelHelper
                         worksheet0.MySetValue(currentLineNum, 2, second);
                     if (a.isBossUB)
                     {
-                        worksheet0.Cells[currentLineNum, 3, currentLineNum, 10].Merge = true;
+                        worksheet0.Cells[currentLineNum, 3, currentLineNum, 9].Merge = true;
+                        worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 3, a.enemyData.name, backColor:backColotInt_1);
                     }
                     else
                     {
-                        worksheet0.Cells[currentLineNum, 9, currentLineNum, 10].Merge = true;
+                        worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 3, a.unitData.GetNicName());
                         worksheet0.Cells[currentLineNum, 4, currentLineNum, 6].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 4, a.description);
@@ -1063,11 +983,18 @@ namespace ExcelHelper
                         worksheet0.MySetValue(currentLineNum, 7, a.Damage , fontColor: a.Critical ? new int[3] { 255, 0, 0 } : new int[3] { 0, 0, 0 }, blod: a.Critical);
                         worksheet0.MySetValue(currentLineNum, 8, a.totalDamage, fontColor:  new int[3] { 102, 0, 204 }, blod:true);
           }
+                    long cumulativeDamage = TimelineData.playerUnitDamageDic != null &&
+                                            TimelineData.playerUnitDamageDic.TryGetValue(0, out var allPlayerDamages)
+                        ? allPlayerDamages
+                        .Where(damage => damage.xValue <= a.UBTime)
+                        .Sum(damage => (long)damage.yValue)
+                        : 0;
+                    worksheet0.MySetValue(currentLineNum, 9, cumulativeDamage);
           currentLineNum++;
                 }
-                worksheet0.Cells[currentLineNum, 2, currentLineNum, 10].Merge = true;
+                worksheet0.Cells[currentLineNum, 2, currentLineNum, 11].Merge = true;
                 worksheet0.MySetValue(currentLineNum, 2, "TIME UP", backColor: backColotInt_1);
-                using (ExcelRange r = worksheet0.Cells[1, 2, currentLineNum, 10])
+                using (ExcelRange r = worksheet0.Cells[1, 2, currentLineNum, 11])
                 {
                     r.Style.Border.Top.Style = ExcelBorderStyle.Thin;
                     r.Style.Border.Bottom.Style = ExcelBorderStyle.Thin;
@@ -1437,19 +1364,19 @@ namespace ExcelHelper
                     //detailAlong = 1;
                     //detailBlong = 2;
                     worksheet3.Cells[lineNum, 1].Value = "逻辑帧";
-                    worksheet3.Cells[lineNum, 2].Value = "渲染帧";
-                    worksheet3.Cells[lineNum, 3, lineNum, 3 + charLong0 - 1].Merge = true;
-                    worksheet3.Cells[lineNum, 3].Value = enemyData.detailData.unit_name;
-                    worksheet3.Cells[lineNum, 3].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                    // worksheet3.Cells[lineNum, 2].Value = "渲染帧";
+                    worksheet3.Cells[lineNum, 2, lineNum, 2 + charLong0 - 1].Merge = true;
+                    worksheet3.Cells[lineNum, 2].Value = enemyData.detailData.unit_name;
+                    worksheet3.Cells[lineNum, 2].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                     if (detailType < 4||detailType==6)
                     {
                         for (int i = 0; i < 5; i++)
                         {
                             if (i < playerDatas.playrCharacters.Count)
                             {
-                                worksheet3.Cells[lineNum, 3 + charLong0 * (i + 1), lineNum, 3 + charLong0 * (i + 2) - 1].Merge = true;
-                                worksheet3.Cells[lineNum, 3 + charLong0 * (i + 1)].Value = playerDatas.playrCharacters[i].GetUnitName();
-                                worksheet3.Cells[lineNum, 3 + charLong0 * (i + 1)].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                                worksheet3.Cells[lineNum, 2 + charLong0 * (i + 1), lineNum, 2 + charLong0 * (i + 2) - 1].Merge = true;
+                                worksheet3.Cells[lineNum, 2 + charLong0 * (i + 1)].Value = playerDatas.playrCharacters[i].GetUnitName();
+                                worksheet3.Cells[lineNum, 2 + charLong0 * (i + 1)].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                             }
                         }
                     }
@@ -1458,13 +1385,13 @@ namespace ExcelHelper
                     int currentFream0 = 0;
                     foreach (var timeData in timedata)
                     {
-                        int pos = 3 + charLong0 * timeData.idx;
+                        int pos = 2 + charLong0 * timeData.idx;
                         //if (timeData.frame != currentFream0)
                         //{
                             lineNum++;
                             currentFream0 = timeData.frame;
                             worksheet3.Cells[lineNum, 1].Value = timeData.frame;
-                            worksheet3.Cells[lineNum, 2].Value = timeData.realFrameCount;
+                            // worksheet3.Cells[lineNum, 2].Value = timeData.realFrameCount;
                         //}
                         //worksheet2.Cells[lineNum, pos].Value = timeData.describeA;//.Replace(/<[^>] +>/ g, "");
                         worksheet3.Cells[lineNum, pos].Value = (detailType==2||detailType==6)?timeData.valueA:timeData.valueB;

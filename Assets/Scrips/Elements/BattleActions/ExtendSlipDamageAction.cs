@@ -23,9 +23,9 @@ namespace Elements
             {
                 Enable = true,
                 Target = _target.Owner,
-                ExtendValue = ((float)_valueDictionary[eValueNumber.VALUE_1] + 100.0f) / 100.0f,
+                ExtendValue = (float)((double)Value[eValueNumber.VALUE_1] + 100.0) / 100.0f,
                 EnvironmentId = this.EnvironmentId,
-                Duration = _valueDictionary[eValueNumber.VALUE_2]
+                Duration = Value[eValueNumber.VALUE_2]
             };
             _target.Owner.ExtendSlipDamageData.Initialize();
         }
