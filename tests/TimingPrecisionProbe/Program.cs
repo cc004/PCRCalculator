@@ -238,6 +238,13 @@ Check(unit.CalcAbnormalStateSpeed() == (float)(1d - .123456789d), "one final flo
     Child(2001, false, 2);
     child.Value[eValueNumber.VALUE_3] = Math.BitDecrement(2d);
     Child(2001, false, Math.BitDecrement(2d));
+    typeof(UnitCtrl).GetField("staticBattleManager", hidden)!.SetValue(target, manager);
+    const long full = (1L << 54) + 1;
+    typeof(UnitCtrl).GetProperty("MaxHp")!.SetValue(target, full);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(target, (LongWithEx)full);
+    Child(900, true);
+    typeof(UnitCtrl).GetProperty("Hp")!.SetValue(target, (LongWithEx)(full - 1));
+    Child(900, false);
     Check(failures.Count == 0, string.Join(", ", failures));
 }
 
