@@ -146,7 +146,7 @@ namespace PCRCaculator
 #if UNITY_5_3_OR_NEWER
             // The companion's own save file may select a different database version.
             if (MainManager.Instance != null && MainManager.Instance.Version != null)
-                info.EnvironmentVariables["PCRCALC_VERSION_DATA"] = JsonConvert.SerializeObject(MainManager.Instance.Version);
+                info.EnvironmentVariables["PCRCALC_VERSION_DATA"] = JsonConvert.SerializeObject(MainManager.Instance.Version.ForOfflineServer());
             info.EnvironmentVariables["PCRCALC_PERSISTENT_DATA_PATH"] = UnityEngine.Application.persistentDataPath;
 #endif
             return info;
