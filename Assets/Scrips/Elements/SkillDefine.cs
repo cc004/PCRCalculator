@@ -40,7 +40,8 @@ namespace Elements
     {
             eActionType.DESTROY,
             eActionType.FORCE_HP_CHANGE,
-            eActionType.CONVERT_DAMAGE_OVER_TIME
+            eActionType.CONVERT_DAMAGE_OVER_TIME,
+            eActionType.FOLLOW_UP_DAMAGE
     };
 
           public static readonly List<eActionType> CONVERT_DAMAGE_OVER_TIME_TARGET_ACTION = new List<eActionType>
