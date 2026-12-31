@@ -440,25 +440,23 @@ namespace Elements.Battle
 
         public sealed class BattleValidationSnapshot
         {
-            public bool Captured { get; set; }
-            public int MainEnemyId { get; set; }
-            public int MainUnitId { get; set; }
-            public long MainInitialCurrentHp { get; set; }
-            public long MainInitialMaxHp { get; set; }
-            public long MainFinalHp { get; set; }
-            public bool MainIsDead { get; set; }
+            internal readonly List<(UnitCtrl Unit, EnemyHpSnapshotData Hp)> Enemies =
+                new List<(UnitCtrl, EnemyHpSnapshotData)>();
+            internal EnemyHpSnapshotData MainEnemy;
+            public bool Captured => MainEnemy != null;
+            public int MainEnemyId => MainEnemy?.EnemyId ?? 0;
+            public int MainUnitId => MainEnemy?.UnitId ?? 0;
+            public long MainInitialCurrentHp => MainEnemy?.InitialCurrentHp ?? 0;
+            public long MainInitialMaxHp => MainEnemy?.InitialMaxHp ?? 0;
+            public long MainFinalHp => MainEnemy?.FinalHp ?? 0;
+            public bool MainIsDead => MainEnemy?.IsDead ?? false;
             public int LimitFrames { get; set; }
             public bool SupportsSimpleGuildHpCheck { get; set; }
 
             public void Reset()
             {
-                Captured = false;
-                MainEnemyId = 0;
-                MainUnitId = 0;
-                MainInitialCurrentHp = 0;
-                MainInitialMaxHp = 0;
-                MainFinalHp = 0;
-                MainIsDead = false;
+                Enemies.Clear();
+                MainEnemy = null;
                 LimitFrames = 0;
                 SupportsSimpleGuildHpCheck = false;
             }
@@ -4846,64 +4844,56 @@ namespace Elements.Battle
             }
         }
 
-        private UnitCtrl FindMainValidationEnemy()
-        {
-            if (EnemyList == null || EnemyList.Count == 0)
-                return null;
-
-            var mainUnitId = ValidationSnapshot.MainUnitId;
-            if (mainUnitId != 0)
-            {
-                var matched = EnemyList.FirstOrDefault(unit => unit != null && unit.UnitId == mainUnitId);
-                if (matched != null)
-                    return matched;
-            }
-
-            return EnemyList.FirstOrDefault(unit => unit != null && !unit.IsSummonOrPhantom);
-        }
-
         private void CaptureBattleValidationSnapshot()
         {
-            ValidationSnapshot.Reset();
             var snapshot = ValidationSnapshot;
+            snapshot.Reset();
             snapshot.LimitFrames = Math.Max(0, (MyGameCtrl.Instance.tempData?.SettingData?.limitTime ?? 90) * 60);
 
-            var mainEnemyData = tempData?.guildEnemy != null && tempData.guildEnemy.Count > 0
-                ? tempData.guildEnemy[0]
-                : null;
-            if (mainEnemyData != null)
+            int mainId = tempData?.guildEnemy?.FirstOrDefault()?.enemy_id ?? 0;
+            for (int slot = 0; slot < EnemyList.Count; slot++)
             {
-                snapshot.MainEnemyId = mainEnemyData.enemy_id;
-                snapshot.MainUnitId = mainEnemyData.unit_id;
+                var unit = EnemyList[slot];
+                if (unit == null || unit.IsSummonOrPhantom)
+                    continue;
+
+                var hp = new EnemyHpSnapshotData
+                {
+                    Slot = slot,
+                    EnemyId = unit.enemyId,
+                    UnitId = unit.UnitId,
+                    InitialCurrentHp = Math.Max(0L, (long)unit.Hp),
+                    InitialMaxHp = Math.Max(0L, unit.MaxHp),
+                    FinalHp = Math.Max(0L, (long)unit.Hp),
+                    IsDead = unit.IsDead || (long)unit.Hp <= 0L
+                };
+                snapshot.Enemies.Add((unit, hp));
             }
 
-            var mainEnemy = FindMainValidationEnemy();
-            if (mainEnemy == null)
+            if (snapshot.Enemies.Count == 0)
                 return;
 
-            snapshot.Captured = true;
-            if (snapshot.MainUnitId == 0)
-                snapshot.MainUnitId = mainEnemy.UnitId;
-            snapshot.MainInitialCurrentHp = Math.Max(0L, (long)mainEnemy.Hp);
-            snapshot.MainInitialMaxHp = Math.Max(0L, (long)mainEnemy.MaxHp);
-            snapshot.MainFinalHp = snapshot.MainInitialCurrentHp;
-            snapshot.MainIsDead = mainEnemy.IsDead || (long)mainEnemy.Hp <= 0L;
-            snapshot.SupportsSimpleGuildHpCheck = tempData?.isGuildBattle == true && !mainEnemy.IsPartsBoss;
+            var main = snapshot.Enemies[0];
+            if (mainId != 0)
+            {
+                int index = snapshot.Enemies.FindIndex(entry => entry.Hp.EnemyId == mainId);
+                if (index >= 0)
+                    main = snapshot.Enemies[index];
+            }
+            snapshot.MainEnemy = main.Hp;
+            snapshot.SupportsSimpleGuildHpCheck = tempData?.isGuildBattle == true &&
+                snapshot.Enemies.Count == 1 && !main.Unit.IsPartsBoss;
         }
 
         public BattleValidationSnapshot RefreshBattleValidationSnapshot()
         {
-            var snapshot = ValidationSnapshot;
-            if (!snapshot.Captured)
-                return snapshot;
-
-            var mainEnemy = FindMainValidationEnemy();
-            if (mainEnemy == null)
-                return snapshot;
-
-            snapshot.MainFinalHp = Math.Max(0L, (long)mainEnemy.Hp);
-            snapshot.MainIsDead = mainEnemy.IsDead || (long)mainEnemy.Hp <= 0L;
-            return snapshot;
+            // Match the opening instance even if another enemy shares its IDs or the list has changed.
+            foreach (var entry in ValidationSnapshot.Enemies)
+            {
+                entry.Hp.FinalHp = Math.Max(0L, (long)entry.Unit.Hp);
+                entry.Hp.IsDead = entry.Unit.IsDead || entry.Hp.FinalHp == 0;
+            }
+            return ValidationSnapshot;
         }
 
         private bool AreAllCurrentBattleEnemiesDead()

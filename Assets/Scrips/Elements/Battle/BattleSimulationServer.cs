@@ -191,6 +191,18 @@ namespace Elements.Battle
     }
 
     [Serializable]
+    public sealed class EnemyHpSnapshotData
+    {
+        public int Slot { get; set; }
+        public int EnemyId { get; set; }
+        public int UnitId { get; set; }
+        public long InitialCurrentHp { get; set; }
+        public long InitialMaxHp { get; set; }
+        public long FinalHp { get; set; }
+        public bool IsDead { get; set; }
+    }
+
+    [Serializable]
     public class BattleResponseValidationData
     {
         public bool Checked { get; set; }
@@ -211,6 +223,7 @@ namespace Elements.Battle
         public long MainFinalHp { get; set; }
         public bool MainIsDead { get; set; }
         public bool SupportsSimpleGuildHpCheck { get; set; }
+        public List<EnemyHpSnapshotData> EnemyHpSnapshots { get; set; }
     }
 
     [Serializable]
@@ -245,6 +258,7 @@ namespace Elements.Battle
         public OnceResultData OnceResult { get; set; }
         public long? OptimizationFitness { get; set; }
         public BattleResponseValidationData Validation { get; set; }
+        public List<BattleResponseValidationData> ValidationList { get; set; }
     }
 
     public class BattleTask
