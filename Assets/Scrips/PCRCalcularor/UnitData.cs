@@ -2405,7 +2405,18 @@ namespace PCRCaculator
             if (unit.rarity >= 5 && levels[3] > 0)
                 skillPower += 15;
 
+            // 当前模拟器输入中 FreeSkill 的等级总和恒为 0，无需累加。
             power += skillPower * 10d;
+
+            if (unit.exEquip != null && MainManager.Instance?.UnitExEquips.TryGetValue(unit.unitId, out var slots) == true)
+            {
+                for (int i = 0; i < unit.exEquip.Length && i < slots.Length; i++)
+                {
+                    int id = unit.exEquip[i];
+                    if (id != 0 && slots[i].TryGetValue(id, out var equip))
+                        power += (double)equip.passive_skill_power;
+                }
+            }
             return UnitUtility.round(Math.Pow(power, 1d));
         }
         public static BaseData operator +(BaseData a, BaseData b)

@@ -38,7 +38,8 @@ namespace PCRCaculator
         // v33 lacks story raid labels, real secondary targets and phase numbers.
         // v34 lacks five-star EX rank parameters and additional passive skills.
         // v35 stores only wave prefixes, losing shared waves and the per-stage mapping.
-        public const int CurrentSchemaVersion = 36;
+        // v36 did not load passive_skill_power for EX equipment.
+        public const int CurrentSchemaVersion = 37;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
