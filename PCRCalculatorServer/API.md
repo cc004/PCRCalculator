@@ -293,7 +293,11 @@ curl --fail-with-body \
 | `OnceResult` | `NeedOnceResult=true` 时提供单场摘要，伤害读 `currentDamage` |
 | `OptimizationFitness` | `OptimizationTarget` 对应的单场评分，默认 `null` |
 | `TalentLevel`、`TalentSkill`、`TeamSkill` | 运行时强化信息描述 |
-| `Validation` | 当前 DTO 的预留字段，此控制器未填充 |
+| `Validation` | 本场请求种子、实际种子、伤害、帧数、主敌和逐敌血量快照 |
+
+`Validation.EnemyHpSnapshots` 记录开战时的非召唤、非幻影敌人。`Slot` 是从 0 开始的开战敌方列表下标，同一场内即使 `EnemyId` 或 `UnitId` 重复，也按开战实例记录 `InitialCurrentHp`、`InitialMaxHp`、`FinalHp` 和 `IsDead`。`RequestFixedSeed`、`RequestSeed` 来自请求，`CurrentSeed` 是实际种子。
+
+`Checked` 表示已采集敌人并检查开战当前 HP 是否超过最大 HP。单敌、非多部位公会战还检查胜利时主敌是否死亡。`Ok` 只表示上述检查通过，失败原因见 `FailureCode` 和 `FailureMessage`。这些诊断不影响 `Success`。
 
 `OnceResult.backTime` 按实际战斗倒计时向上取整，超时为 0。只有公会战 Boss 胜利时额外增加 20 秒，`backTimeText` 显示“返”。竞技场和其他战斗显示“剩”。开启摘要不改变战斗时长。
 
@@ -369,7 +373,7 @@ curl --fail-with-body \
 
 `RepeatCount>1` 时，服务端会按同一配置展开多场模拟，但返回数组的长度仍与顶层输入请求数量相同。每个聚合结果有 `ResultList`、`BattleFramesList`、`CurrentSeedList`，分别保存各场结果、帧数和种子。
 
-顶层的 `Stats`、`OnceResult`、`OptimizationFitness` 和进度采样取自首个成功场。若全部失败，则取首项。`Success` 表示全部重复是否成功。希望读取各场伤害时，应提交多个顶层请求对象，并将各项 `RepeatCount` 设为 `1`。固定种子配置会重复使用同一个种子。
+`ValidationList` 按运行顺序保留各场诊断，失败项为 `null`。顶层的 `Validation`、`Stats`、`OnceResult`、`OptimizationFitness` 和进度采样取自首个成功场。若全部失败，则取首项。`Success` 表示全部重复是否成功。希望读取各场伤害时，应提交多个顶层请求对象，并将各项 `RepeatCount` 设为 `1`。固定种子配置会重复使用同一个种子。
 
 ### 5.2 单场 OptimizationFitness
 

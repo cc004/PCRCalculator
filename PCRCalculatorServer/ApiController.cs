@@ -136,7 +136,8 @@ namespace PCRCalculatorServer
                         CurrentSeed = currentSeed,
                         Result = battleResult,
                         OnceResult = onceResult,
-                        OptimizationFitness = GetOptimizationFitness(request)
+                        OptimizationFitness = GetOptimizationFitness(request),
+                        Validation = GetValidation(request, battleResult, totalDamage, battleFrames, currentSeed)
                     };
                     MyGameCtrl.Instance.tempData.RequestEnhancements.Describe(response[index]);
 
@@ -177,6 +178,38 @@ namespace PCRCalculatorServer
                     sema.WaitOne();
             });
             return AggregateResponses(battleRequest.Length, groupSizes, requestMap, response);
+        }
+
+        private static BattleResponseValidationData GetValidation(BattleSimulationRequest request,
+            eBattleResult result, long damage, int frames, int seed)
+        {
+            var snapshot = BattleManager.Instance.RefreshBattleValidationSnapshot();
+            var enemies = snapshot.Enemies.Select(entry => entry.Hp).ToList();
+            bool validOpening = enemies.All(hp => hp.InitialCurrentHp <= hp.InitialMaxHp);
+            bool validWin = !snapshot.SupportsSimpleGuildHpCheck || result != eBattleResult.WIN || snapshot.MainIsDead;
+            return new BattleResponseValidationData
+            {
+                Checked = snapshot.Captured,
+                Ok = snapshot.Captured && validOpening && validWin,
+                WinConsistencyOk = validWin,
+                FailureCode = !snapshot.Captured ? "NO_ENEMY" : !validOpening ? "OPENING_HP" : !validWin ? "WIN_HP" : "",
+                FailureMessage = !snapshot.Captured ? "未采集到开战敌人" : !validOpening ? "开战血量超过最大值" :
+                    !validWin ? "单体公会战胜利时主敌仍存活" : "",
+                TotalDamage = damage,
+                BattleFrames = frames,
+                LimitFrames = snapshot.LimitFrames,
+                CurrentSeed = seed,
+                RequestFixedSeed = request.Settings?.UseFixedRandomSeed ?? false,
+                RequestSeed = request.Settings?.RandomSeed ?? 0,
+                MainEnemyId = snapshot.MainEnemyId,
+                MainUnitId = snapshot.MainUnitId,
+                MainInitialCurrentHp = snapshot.MainInitialCurrentHp,
+                MainInitialMaxHp = snapshot.MainInitialMaxHp,
+                MainFinalHp = snapshot.MainFinalHp,
+                MainIsDead = snapshot.MainIsDead,
+                SupportsSimpleGuildHpCheck = snapshot.SupportsSimpleGuildHpCheck,
+                EnemyHpSnapshots = enemies
+            };
         }
 
         private static (List<BattleSimulationRequest> ExpandedRequests, List<int> RequestMap, int[] GroupSizes) ExpandRequests(BattleSimulationRequest[] battleRequest)
@@ -277,6 +310,8 @@ namespace PCRCalculatorServer
                     Result = first.Result,
                     OnceResult = first.OnceResult,
                     OptimizationFitness = first.OptimizationFitness,
+                    Validation = first.Validation,
+                    ValidationList = runs.Select(r => r?.Validation).ToList(),
                     ResultList = runs.Select(r => r?.Result ?? first.Result).ToList(),
                     BattleFramesList = runs.Select(r => r?.BattleFrames ?? first.BattleFrames).ToList(),
                     CurrentSeedList = runs.Select(r => r?.CurrentSeed ?? first.CurrentSeed).ToList()
