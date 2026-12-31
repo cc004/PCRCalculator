@@ -74,5 +74,16 @@ namespace PCRCaculator
             objDict[typeof(T).FullName ?? nameof(T)] = JsonConvert.SerializeObject(t);
             SaveAll();
         }
+
+        public static void SaveTogether<TFirst, TSecond>(TFirst first, TSecond second)
+        {
+            if (objDict == null) LoadAll();
+
+            string firstJson = JsonConvert.SerializeObject(first);
+            string secondJson = JsonConvert.SerializeObject(second);
+            objDict[typeof(TFirst).FullName ?? nameof(TFirst)] = firstJson;
+            objDict[typeof(TSecond).FullName ?? nameof(TSecond)] = secondJson;
+            SaveAll();
+        }
     }
 }
