@@ -395,6 +395,19 @@ namespace PCRCaculator
             public bool newAB = false;
             public bool useLatestProd = true;
 
+            [JsonProperty]
+            private Dictionary<string, long> successfulProdVersions = new Dictionary<string, long>();
+
+            private string ProdKey => $"{CharacterVersionJP}_{BossVersionJP}_{useJP}_{newAB}";
+            internal long LastSuccessfulProd => successfulProdVersions.TryGetValue(ProdKey, out var ver) ? ver : 0;
+            internal void RememberProdVersion() => successfulProdVersions[ProdKey] = BossVersionCN;
+
+            internal VersionData ForOfflineServer()
+            {
+                var resolved = (VersionData)MemberwiseClone();
+                resolved.useLatestProd = false;
+                return resolved;
+            }
         }
 
         public VersionData Version;
@@ -612,59 +625,120 @@ namespace PCRCaculator
             
             try
             {
+                bool resolveVersion = Version.useLatestProd || Version.BossVersionCN == 0;
+                await Task.WhenAll(LoadDatabaseAsync(wait, resolveVersion), LoadBuiltinJsonAsync());
 
-                //           execTimePatch = JsonConvert.DeserializeObject<Dictionary<int, float[]>>(LoadJsonDatas("Datas/ExecTimes"));
-                //string jsonStr = db.text;
-                //string jsonStr = Resources.Load<TextAsset>("Datas/AllData").text;
-                /*string jsonStr = LoadJsonDatas("Datas/AllData");
+                // 角色数据加载计时
+                try { wait?.SetMessage("加载角色数据..."); } catch { }
+                LoadUnitData();
 
-                if (jsonStr != "")
+                ApplyPlayerSettingLimits(setLevelsToMaximum: true);
+                CreateShowUnitIDS();
+                // A pinned companion process must not overwrite its own settings with the client's.
+                bool remember = resolveVersion;
+#if UNITY_5_3_OR_NEWER
+                remember |= !Version.useQA && Version.BossVersionCN != Version.LastSuccessfulProd;
+#endif
+                if (remember)
                 {
-                    AllData allData = JsonConvert.DeserializeObject<AllData>(jsonStr);
-                    //equipmentDic = allData.equipmentDic;
-                    //unitRarityDic = allData.unitRarityDic;
-                    //unitStoryEffectDic = allData.unitStoryEffectDic;
-                    //unitStoryDic = allData.unitStoryDic;
-                    //equipmentDic.Add(999999, EquipmentData.EMPTYDATA);
-                    //skillDataDic = allData.skillDataDic;
-                    //skillActionDic = allData.skillActionDic;
-                    unitName_cn = allData.unitName_cn;
-                    skillNameAndDescribe_cn = allData.skillNameAndDescribe_cn;
-                    skillActionDescribe_cn = allData.skillActionDescribe_cn;
+                    Version.RememberProdVersion();
+                    try { SaveManager.Save(Version); }
+                    catch (Exception ex) { Debug.LogWarning($"保存可用版本失败: {ex.Message}"); }
                 }
-                */
-                if (Version.BossVersionCN == 0 || Version.useLatestProd == true)
+                LoadFinished = true;
+                wait?.Close();
+
+                // 数据就绪后开始后台预热图标 AB 包：每帧只载一个包（异步），预热完再点角色 / EX 装备 / BOSS 列表就不会卡
+#if UNITY_5_3_OR_NEWER
+                try { ABExTool.StartSpriteWarmup(); } catch (Exception warmException) { Debug.LogWarning($"启动图标预取失败: {warmException.Message}"); }
+                Battle.BuffIconAtlasUpdater.StartPrefetch(this);
+#endif
+
+                // 计时结束并输出
+                stopwatch.Stop();
+                var elapsedTime = stopwatch.ElapsedMilliseconds;
+                Debug.Log($"LoadAsync 执行完成，耗时: {elapsedTime}ms ({elapsedTime / 1000.0:F2}s)");
+            }
+            catch (Exception e)
+            {
+                // 异常情况下也要停止计时并输出
+                stopwatch.Stop();
+                var elapsedTime = stopwatch.ElapsedMilliseconds;
+                Debug.LogError($"LoadAsync 执行失败，耗时: {elapsedTime}ms，错误: {e}");
+
+                if (wait == null)
+                    throw;
+                wait.SetMessage($"数据初始化失败，已保留版本设置。请检查指定版本和网络后重新打开。{e.Message}");
+            }
+        }
+
+        private async Task LoadBuiltinJsonAsync()
+        {
+            var jsonLoadStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            // 更新 UI：开始加载 JSON 数据
+            var jsonLoadTasks = new[]
+            {
+                // Task.Run(() => new { Key = "skillTime", Data = LoadJsonDatas("Datas/unitSkillTimeDic") }),
+                Task.Run(() => new { Key = "nickName", Data = LoadJsonDatas("Datas/UnitNickNameDic") }),
+                Task.Run(() => new { Key = "nickName2", Data = LoadJsonDatas("Datas/nickname") }),
+                Task.Run(() => new { Key = "firearm", Data = LoadJsonDatas("Datas/AllUnitFirearmData") })
+            };
+
+            var jsonResults = await Task.WhenAll(jsonLoadTasks);
+
+            // JSON反序列化计时
+            var deserializationTasks = new List<Task>();
+
+            foreach (var result in jsonResults)
+            {
+                switch (result.Key)
                 {
-                    // 更新 UI：正在获取远端版本
+                    case "skillTime":
+                        deserializationTasks.Add(Task.Run(() =>
+                            allUnitSkillTimeDataDic = JsonConvert.DeserializeObject<Dictionary<int, UnitSkillTimeData>>(result.Data)));
+                        break;
+                    case "nickName":
+                        deserializationTasks.Add(Task.Run(() =>
+                            unitNickNameDic = JsonConvert.DeserializeObject<Dictionary<int, string>>(result.Data)));
+                        break;
+                    case "nickName2":
+                        deserializationTasks.Add(Task.Run(() =>
+                            unitNickNameDic2 = JsonConvert.DeserializeObject<Dictionary<int, string>>(result.Data)));
+                        break;
+                    case "firearm":
+                        if (!string.IsNullOrEmpty(result.Data))
+                        {
+                            deserializationTasks.Add(Task.Run(() =>
+                                firearmData = JsonConvert.DeserializeObject<AllUnitFirearmData>(result.Data)));
+                        }
+                        break;
+                }
+            }
+            await Task.WhenAll(deserializationTasks);
+            Debug.Log($"加载json完成，耗时: {jsonLoadStopwatch.ElapsedMilliseconds}ms");
+        }
+
+        private async Task LoadDatabaseAsync(WaitUI wait, bool resolveVersion)
+        {
+            long fallback = resolveVersion && Version.useLatestProd ? Version.LastSuccessfulProd : 0;
+            try
+            {
+                if (resolveVersion)
+                {
                     try { wait?.SetMessage("正在获取版本信息..."); } catch { }
-                    await SendPostRequestAsync(() =>
-                    {
-                        Version.useQA = false;
-                        Version.BossVersionCN = long.Parse(truthVersion);
-                        SaveManager.Save(Version);
-                    });
+                    await SendPostRequestAsync(null);
+                    if (!long.TryParse(truthVersion, out long latest) || latest <= 0)
+                        throw new InvalidDataException("无法获取国服正式服版本。");
+                    Version.useQA = false;
+                    Version.BossVersionCN = latest;
+                    if (latest == fallback)
+                        fallback = 0;
                 }
-
-                var tasks = new List<Task>();
 
                 var abStopwatch = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    // 更新 UI：初始化 AB 资源
-                    try { wait?.SetMessage("初始化 AB 资源"); } catch { }
-                    await ABExTool.StaticInitialize();
-                    abStopwatch.Stop();
-                    Debug.Log($"AB资源初始化完成，耗时: {abStopwatch.ElapsedMilliseconds}ms");
-                }
-                catch (Exception ex)
-                {
-                    abStopwatch.Stop();
-                    Debug.LogError($"AB资源初始化失败");
-                    Debug.LogError(ex.ToString());
-                    try { wait?.SetMessage($"数据初始化失败：{ex}。已保留版本设置；请检查指定版本和网络后重新打开。"); } catch { }
-                    return;
-                }
-
+                try { wait?.SetMessage("初始化 AB 资源"); } catch { }
+                await ABExTool.StaticInitialize();
+                Debug.Log($"AB资源初始化完成，耗时: {abStopwatch.ElapsedMilliseconds}ms");
                 string sourceFingerprint = null;
                 string fingerprintStatus = null;
                 var databaseSources = GetDatabaseSources();
@@ -720,6 +794,13 @@ namespace PCRCaculator
                         () => SQLData.OpenDB(ABExTool.mgrDataJP),
                         ReferenceEquals(ABExTool.mgrDataJP, ABExTool.mgrCharacter));
                     var dbTool2ForCleanup = dbTool2;
+                    void CloseDatabases()
+                    {
+                        dbTool.CloseDB();
+                        if (!ReferenceEquals(dbTool2ForCleanup, dbTool))
+                            dbTool2ForCleanup.CloseDB();
+                        dbTool3.CloseDB();
+                    }
                     dbInitStopwatch.Stop();
                     Debug.Log($"数据库打开完成，耗时: {dbInitStopwatch.ElapsedMilliseconds}ms");
 
@@ -743,8 +824,13 @@ namespace PCRCaculator
                         await Task.Yield();
                     }
 
-                    await dbPrepareTask;
-                    try { wait?.ClearProgress(); } catch { }
+                    try { await dbPrepareTask; }
+                    catch
+                    {
+                        CloseDatabases();
+                        throw;
+                    }
+                    finally { try { wait?.ClearProgress(); } catch { } }
                     dbPrepareStopwatch.Stop();
                     Debug.Log($"数据库准备完成，耗时: {dbPrepareStopwatch.ElapsedMilliseconds}ms");
 
@@ -757,7 +843,10 @@ namespace PCRCaculator
                                 out preparedSourceFingerprint,
                                 out fingerprintStatus));
                         if (!preparedFingerprintAvailable)
+                        {
+                            CloseDatabases();
                             throw new InvalidDataException($"数据库已准备，但无法确认来源: {fingerprintStatus}");
+                        }
                     }
 
                     // 数据库数据加载计时
@@ -1040,89 +1129,9 @@ namespace PCRCaculator
                                     databaseCache.extraEffectDataDic.Remove(pair.Key);
                                 databaseCache.extraEffectDataDic.OverrideWith(dimensionFaultExtraEffects);
                             },
-                        () =>
-                        {
-                            dbTool.CloseDB();
-                            if (!ReferenceEquals(dbTool2ForCleanup, dbTool))
-                                dbTool2ForCleanup.CloseDB();
-                            if (!ReferenceEquals(dbTool3, dbTool) && !ReferenceEquals(dbTool3, dbTool2ForCleanup))
-                                dbTool3.CloseDB();
-                        });
-                    tasks.Add(dbDataTask);
+                        CloseDatabases);
+                    await dbDataTask;
                 }
-
-                /*string attackPatternStr = LoadJsonDatas("Datas/UnitAtttackPatternDic");
-                allUnitAttackPatternDic = JsonConvert.DeserializeObject<Dictionary<int, UnitAttackPattern>>(attackPatternStr);
-
-                string guildenemyDatasStr = MainManager.Instance.LoadJsonDatas("Datas/GuildEnemyDatas");
-                if (!string.IsNullOrEmpty(guildenemyDatasStr))
-                {
-                    gm.guildEnemyDatas = JsonConvert.DeserializeObject<Dictionary<int, Guild.GuildEnemyData>>(guildenemyDatasStr);
-                }
-                string enemyMParts = MainManager.Instance.LoadJsonDatas("Datas/EnemyMPartsDic");
-                gm.EnemyMPartsDic = JsonConvert.DeserializeObject<Dictionary<int, Elements.MasterEnemyMParts.EnemyMParts>>(enemyMParts);
-
-                string enemyDataDicTxt = MainManager.Instance.LoadJsonDatas("Datas/EnemyDataDic");
-                //Guild.GuildManager.EnemyDataDic = JsonConvert.DeserializeObject<Dictionary<int, EnemyData>>(enemyDataDicTxt);
-
-                Debug.LogError($"读取DB失败！{ex.Message}");*/
-
-
-                //LoadPlayerSettings();
-                //string prefabData = unitPrefabData.text;
-                //AllUnitPrefabData allUnitPrefabData = JsonConvert.DeserializeObject<AllUnitPrefabData>(prefabData);
-                //allUnitFirearmDatas = allUnitPrefabData.allUnitFirearmDatas;
-                //Debugtext.text += "\n成功加载" + allUnitFirearmDatas.Count + "个技能特效数据！";
-                //allUnitActionControllerDatas = allUnitPrefabData.allUnitActionControllerDatas;
-                //Debugtext.text += "\n成功加载" + allUnitActionControllerDatas.Count + "个角色预制体数据！";
-
-                // JSON数据加载计时
-                var jsonLoadStopwatch = System.Diagnostics.Stopwatch.StartNew();
-                // 更新 UI：开始加载 JSON 数据
-                var jsonLoadTasks = new[]
-                {
-                    // Task.Run(() => new { Key = "skillTime", Data = LoadJsonDatas("Datas/unitSkillTimeDic") }),
-                    Task.Run(() => new { Key = "nickName", Data = LoadJsonDatas("Datas/UnitNickNameDic") }),
-                    Task.Run(() => new { Key = "nickName2", Data = LoadJsonDatas("Datas/nickname") }),
-                    Task.Run(() => new { Key = "firearm", Data = LoadJsonDatas("Datas/AllUnitFirearmData") })
-                };
-
-                var jsonResults = await Task.WhenAll(jsonLoadTasks);
-
-                // JSON反序列化计时
-                var deserializationTasks = new List<Task>();
-
-                foreach (var result in jsonResults)
-                {
-                    switch (result.Key)
-                    {
-                        case "skillTime":
-                            deserializationTasks.Add(Task.Run(() =>
-                                allUnitSkillTimeDataDic = JsonConvert.DeserializeObject<Dictionary<int, UnitSkillTimeData>>(result.Data)));
-                            break;
-                        case "nickName":
-                            deserializationTasks.Add(Task.Run(() =>
-                                unitNickNameDic = JsonConvert.DeserializeObject<Dictionary<int, string>>(result.Data)));
-                            break;
-                        case "nickName2":
-                            deserializationTasks.Add(Task.Run(() =>
-                                unitNickNameDic2 = JsonConvert.DeserializeObject<Dictionary<int, string>>(result.Data)));
-                            break;
-                        case "firearm":
-                            if (!string.IsNullOrEmpty(result.Data))
-                            {
-                                deserializationTasks.Add(Task.Run(() =>
-                                    firearmData = JsonConvert.DeserializeObject<AllUnitFirearmData>(result.Data)));
-                            }
-                            break;
-                    }
-                }
-
-                tasks.AddRange(deserializationTasks);
-
-                jsonLoadStopwatch.Stop();
-                await Task.WhenAll(tasks);
-                Debug.Log($"加载json完成，耗时: {jsonLoadStopwatch.ElapsedMilliseconds}ms");
 
                 if (!loadedCache)
                 {
@@ -1158,37 +1167,15 @@ namespace PCRCaculator
                     else
                         Debug.LogWarning("数据库已在内存中完整加载，但因原坏缓存无法保留，本次跳过新缓存发布");
                 }
-
-
-                // 角色数据加载计时
-                try { wait?.SetMessage("加载角色数据..."); } catch { }
-                LoadUnitData();
-
-                ApplyPlayerSettingLimits(setLevelsToMaximum: true);
-                LoadFinished = true;
-                CreateShowUnitIDS();
-                wait?.Close();
-
-                // 数据就绪后开始后台预热图标 AB 包：每帧只载一个包（异步），预热完再点角色 / EX 装备 / BOSS 列表就不会卡
-#if UNITY_5_3_OR_NEWER
-                try { ABExTool.StartSpriteWarmup(); } catch (Exception warmException) { Debug.LogWarning($"启动图标预取失败: {warmException.Message}"); }
-                Battle.BuffIconAtlasUpdater.StartPrefetch(this);
-#endif
-                
-                // 计时结束并输出
-                stopwatch.Stop();
-                var elapsedTime = stopwatch.ElapsedMilliseconds;
-                Debug.Log($"LoadAsync 执行完成，耗时: {elapsedTime}ms ({elapsedTime / 1000.0:F2}s)");
             }
-            catch (Exception e)
+            catch (Exception ex) when (fallback > 0 && !(ex is OperationCanceledException))
             {
-                // 异常情况下也要停止计时并输出
-                stopwatch.Stop();
-                var elapsedTime = stopwatch.ElapsedMilliseconds;
-                Debug.LogError($"LoadAsync 执行失败，耗时: {elapsedTime}ms，错误: {e}");
-                
-                try { wait?.SetMessage($"加载时发生致命错误:{e}，请重新打开！"); } catch { }
-                throw;
+                Debug.LogWarning($"国服自动更新失败，回退到可用版本 {fallback} 重试一次: {ex.Message}");
+                try { wait?.SetMessage($"正在回退到可用版本 {fallback}..."); } catch { }
+                Version.useQA = false;
+                Version.BossVersionCN = fallback;
+                databaseCache = new DatabaseCache();
+                await LoadDatabaseAsync(wait, false);
             }
         }
 

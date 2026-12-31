@@ -201,6 +201,22 @@ internal static class CurrentEnemyCheck
                 CharacterVersionJP = 101, BossVersionJP = 102, BossVersionCN = 103,
                 useQA = false, useJP = true, newAB = false
             } };
+            typeof(MainManager.VersionData).GetMethod("RememberProdVersion", Hidden)!.Invoke(main.Version, null);
+            var version = Newtonsoft.Json.JsonConvert.DeserializeObject<MainManager.VersionData>(
+                Newtonsoft.Json.JsonConvert.SerializeObject(main.Version))!;
+            long LastProd() => (long)typeof(MainManager.VersionData).GetProperty("LastSuccessfulProd", Hidden)!.GetValue(version)!;
+            Check(LastProd() == 103, "keep the last confirmed production version across restarts");
+            version.BossVersionJP++;
+            Check(LastProd() == 0, "never fall back across boss data versions");
+            version.BossVersionJP--;
+            version.useJP = false;
+            Check(LastProd() == 0, "never fall back across regions");
+            version.useJP = true;
+            var resolved = (MainManager.VersionData)typeof(MainManager.VersionData)
+                .GetMethod("ForOfflineServer", Hidden)!.Invoke(version, null)!;
+            Check(!resolved.useLatestProd && version.useLatestProd && resolved.BossVersionCN == 103,
+                "only the companion uses a pinned copy of the resolved version");
+
             const string key = "101_102_103_False_True_False.json";
             string legacy = Path.Combine(folder, "cache_" + key);
             string other = Path.Combine(folder, $"cache_v{DatabaseCacheContract.CurrentSchemaVersion - 1}_{key}");
