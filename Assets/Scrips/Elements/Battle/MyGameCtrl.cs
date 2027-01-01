@@ -479,7 +479,7 @@ namespace Elements
                         playerGroup.labyrinthOwnedUnitsCount, playerGroup.labyrinthOwnedUnitRoleCounts,
                         playerGroup.labyrinthOwnedUnitTalentCounts);
                     tempData.LabyrinthAlphaRupee = playerGroup.labyrinthAlphaRupee;
-                    tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
+                    tempData.LabyrinthRelicBattleSkillGroups = LabyrinthRelicTempData.Instance.CreateBattleSkillGroups(
                         playerGroup.labyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                         playerGroup.labyrinthRelicIds);
@@ -573,7 +573,7 @@ namespace Elements
                             playerGroup.labyrinthOwnedUnitsCount, playerGroup.labyrinthOwnedUnitRoleCounts,
                             playerGroup.labyrinthOwnedUnitTalentCounts);
                         tempData.LabyrinthAlphaRupee = playerGroup.labyrinthAlphaRupee;
-                        tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
+                        tempData.LabyrinthRelicBattleSkillGroups = LabyrinthRelicTempData.Instance.CreateBattleSkillGroups(
                             playerGroup.labyrinthRelicIds);
                         tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                             playerGroup.labyrinthRelicIds);
@@ -741,7 +741,7 @@ namespace Elements
                         LabyrinthRelicTempData.Instance.CreatePassiveParameterDictionary(
                             req.LabyrinthRelicIds,
                             tempData.LabyrinthOwnedUnits, tempData.LabyrinthAlphaRupee));
-                    tempData.LabyrinthRelicBattleSkillSpecs = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(
+                    tempData.LabyrinthRelicBattleSkillGroups = LabyrinthRelicTempData.Instance.CreateBattleSkillGroups(
                         req.LabyrinthRelicIds);
                     tempData.LabyrinthRelicMarkCounts = LabyrinthRelicTempData.Instance.CreateRelicMarkCountDictionary(
                         req.LabyrinthRelicIds);
@@ -1542,7 +1542,7 @@ namespace Elements
         public int LabyrinthDifficulty;
         public int LabyrinthExtraEffectContentType;
         public ContentEnhanceParameter ContentEnhanceParameter;
-        public IReadOnlyList<LabyrinthRelicBattleSkillSpec> LabyrinthRelicBattleSkillSpecs = Array.Empty<LabyrinthRelicBattleSkillSpec>();
+        public IReadOnlyList<IReadOnlyList<LabyrinthRelicBattleSkillSpec>> LabyrinthRelicBattleSkillGroups = Array.Empty<IReadOnlyList<LabyrinthRelicBattleSkillSpec>>();
         public IReadOnlyDictionary<int, int> LabyrinthRelicMarkCounts = new Dictionary<int, int>();
         public IReadOnlyList<PCRCaculator.UnitData> LabyrinthOwnedUnits = Array.Empty<PCRCaculator.UnitData>();
         public int LabyrinthAlphaRupee;

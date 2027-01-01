@@ -16,6 +16,7 @@ static void Check(bool ok, string label)
 }
 
 EventBattleChecks.Run();
+RelicQueueCheck.Run();
 ExEquipmentRankChecks.Run();
 
 {
@@ -525,7 +526,7 @@ foreach (var propertyName in new[]
         new() { exec_time = 181 },
         new() { exec_time = 182, repeat_count = -1, repeat_interval = 1 }
     };
-    var timings = LabyrinthRelicTempData.Instance.CreateBattleSkillSpecs(new[] { 1 }).Single().ExecTimes;
+    var timings = LabyrinthRelicTempData.Instance.CreateBattleSkillGroups(new[] { 1 }).Single().Single().ExecTimes;
     Check(timings.SequenceEqual(new[] { 1f, 1.1f, 1.2f, MathF.BitIncrement(1.3f),
         179.9f, 180f, 179.5f, 179.75f, 180f, 181f, 182f }), "relic first cast, float additions and 180s repeat cap");
 
