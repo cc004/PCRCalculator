@@ -416,6 +416,7 @@ BattleFrameBoundaryCheck.Run();
 SpineTrackCheck.Run();
 
 UbEffectSkipCheck.Run();
+AwakeUbSkipCheck.Run();
 var beforeAction = BattleManager.Instance;
 var flying = new UnitCtrl();
 var flyingBattle = typeof(UnitCtrl).GetField("staticBattleManager", hidden)!;

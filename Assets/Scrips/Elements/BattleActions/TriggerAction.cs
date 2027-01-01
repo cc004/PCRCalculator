@@ -121,6 +121,8 @@ namespace Elements
                                 if (_skill.BlackOutTime > 0.0)
                                 {
                                     battleManager.GamePause(true);
+                                    if (_source.IsOther || _source.IsGuest)
+                                        battleManager.IsEnemyUbOrAwakePlaying = true;
                                     battleManager.SetSkillExeScreen(_source, _skill.BlackOutTime, _skill.BlackoutColor, _skill.BlackoutEndWithMotion);
                                     _source.SetSortOrderFront();
                                 }
@@ -210,6 +212,8 @@ namespace Elements
                         if (_skill.BlackOutTime > 0f)
                         {
                             battleManager.GamePause(true);
+                            if (_source.IsOther || _source.IsGuest)
+                                battleManager.IsEnemyUbOrAwakePlaying = true;
                             battleManager.SetSkillExeScreen(_source, _skill.BlackOutTime, _skill.BlackoutColor, _skill.BlackoutEndWithMotion);
                             _source.SetSortOrderFront();
                         }
@@ -396,6 +400,8 @@ namespace Elements
                                                         // _sourceActionController.StopSlowEffect();
                                                         //base.battleManager.SetSkillEffectSortOrderBack();
                                                         base.battleManager.GamePause(true, false);
+                                                        if (_source.IsOther || _source.IsGuest)
+                                                            base.battleManager.IsEnemyUbOrAwakePlaying = true;
                                                         base.battleManager.SetSkillExeScreen(_source, skill.BlackOutTime, skill.BlackoutColor, skill.BlackoutEndWithMotion);
                                                         _source.SetSortOrderFront();
                                                     }
