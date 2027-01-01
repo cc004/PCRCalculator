@@ -71,6 +71,7 @@ namespace Elements
             int sealCount = double.IsPositiveInfinity(rawCount) ? int.MinValue : BattleUtil.DoubleToInt(rawCount);
             SealData sealData = new SealData
             {
+                SourceForMonitorAlive = _source,
                 Max = sealCount,
                 DisplayCount = !double.IsPositiveInfinity(rawCount) && BattleUtil.DoubleToInt(rawCount) > 1
             };

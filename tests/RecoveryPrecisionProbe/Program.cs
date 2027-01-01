@@ -1012,6 +1012,7 @@ try
     turns.ClearAll();
     SpeedSwitchCheck.Run(battle, turns, Target);
     turns.ClearAll();
+    UbTriggerSealCheck.Run(turns, Target);
     foreach (bool enable in new[] { false, true })
     {
         var actor = Target();
