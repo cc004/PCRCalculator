@@ -898,7 +898,8 @@ try
         int changes = 0, counts = 0;
         owner.OnChangeState += (_, _, _) => changes++;
         owner.OnChangeStateNum += (_, _, _) => counts++;
-        var seal = new SealAction { ActionDetail1 = 1, ActionDetail3 = 1 };
+        var seal = new SealAction { ActionDetail1 = 1, ActionDetail3 = 1,
+            Value = new ValueDictionary { [eValueNumber.VALUE_5] = Math.BitDecrement(3d) } };
         seal.Initialize();
         seal.AppendTargetNum(owner, 0);
         void ApplySeal(double amount, double flag) => seal.ExecAction(owner, new BasePartsData { Owner = owner },
@@ -907,7 +908,8 @@ try
                 [eValueNumber.VALUE_1] = 4, [eValueNumber.VALUE_2] = (int)icon, [eValueNumber.VALUE_3] = 30,
                 [eValueNumber.VALUE_4] = amount, [eValueNumber.VALUE_5] = flag
             });
-        ApplySeal(1, Math.BitDecrement(3d));
+        // The release count comes from the action, not from the modified values of this cast.
+        ApplySeal(1, 9);
         var data = owner.SealDictionary[icon];
         var cancel = (SealDamageCountCancelData)data.SealCancelData;
         cancel.OnDamage();

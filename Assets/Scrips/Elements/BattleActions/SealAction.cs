@@ -53,7 +53,7 @@ namespace Elements
                 _target.Owner.SealDictionary.Add(eStateIconType, sealData);
                 if (ActionDetail3 == (int)eCancelTriggerType.DAMAGED_COUNT)
                 {
-                    int releaseCount = (int)(double)_valueDictionary[eValueNumber.VALUE_5];
+                    int releaseCount = (int)(double)Value[eValueNumber.VALUE_5];
                     var cancelData = new SealDamageCountCancelData(releaseCount, () => sealData.RemoveSeal(1, true));
                     var cancelDict = _target.Owner.SealCancelDictionary;
                     if (!cancelDict.ContainsKey(eCancelTriggerType.DAMAGED_COUNT))
