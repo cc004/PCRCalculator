@@ -181,6 +181,7 @@ namespace Elements
 		} = new Dictionary<int, IEnumerator>();
 
 		public SealCancelData SealCancelData { get; set; }
+		public UnitCtrl SourceForMonitorAlive { get; set; }
 		public Action<int, bool> OnAddAction { get; set; }
 		public Action<int, bool> OnRemoveAction { get; set; }
 
@@ -254,7 +255,8 @@ namespace Elements
 		private IEnumerator updateData(float _limitTime, UnitCtrl _target, eStateIconType _iconType, int _sealId)
 		{
 			var total = _limitTime;
-			while (_limitTime > 0f && !_target.IdleOnly && !_target.IsDead && enableSealIdList.Contains(_sealId))
+			UnitCtrl source = SourceForMonitorAlive;
+			while (_limitTime > 0f && !_target.IdleOnly && !_target.IsDead && !(source != null && source.IsDead) && enableSealIdList.Contains(_sealId))
 			{
 				_limitTime -= _target.DeltaTimeForPause;
 
