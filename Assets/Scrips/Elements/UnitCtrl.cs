@@ -11433,7 +11433,7 @@ this.updateCurColor();
             OnDamageForSpecialSleepRelease.Call(_byAttack);
             foreach (KeyValuePair<int, Action<bool>> keyValuePair in OnDamageListForChangeSpeedDisableByAttack)
                 keyValuePair.Value.Call(_byAttack);
-            if (num5 > 0)
+            if (num6 > 0)
             {
                 foreach (KeyValuePair<int, Action<bool>> item2 in OnDamageListForSpyDisableByAttack)
                 {
