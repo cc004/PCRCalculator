@@ -130,7 +130,7 @@ Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
         var main = MainManager.Instance = new MainManager();
         using var db = new SQLite4Unity3d.SQLiteConnection(path);
         db.Execute("CREATE TABLE connect_rank_bonus (bonus_level INTEGER, bonus_number INTEGER, bonus_type INTEGER, value_1 INTEGER, value_2 INTEGER)");
-        db.Execute("INSERT INTO connect_rank_bonus VALUES (3,1,2,2,4), (1,1,2,9007199254740993,4294967299), (0,1,2,99,99)");
+        db.Execute("INSERT INTO connect_rank_bonus VALUES (3,1,2,2,4), (1,1,0,5,5), (1,2,2,9007199254740993,4294967299), (0,1,2,99,99)");
         main.ConnectRankBonusList.AddRange(db.Table<connect_rank_bonus>().ToArray());
         var data = new ConnectRankTempData();
         const ConnectRankDefine.eBonusType type = ConnectRankDefine.eBonusType.TRANSCEND_DAMAGE;
@@ -140,6 +140,7 @@ Check(enemyParameter.hp == 5_000_000_000L, "enemy master HP fits Int64");
             last.MaxBonusLevel == 3, "rank bonus SQLite columns accumulate as Int64");
         Check(first.PrimaryValue == 9_007_199_254_740_993L && data.CreateRankBonusDictionary(2)[type].MaxBonusLevel == 1,
             "adding a higher bonus does not mutate a cached lower level");
+        Check(data.CreateRankBonusDictionary(1).Keys.Single() == type, "rows without a bonus type are skipped");
 
         main.ConnectRankBoostDic[401] = new() { coefficient = 50 };
         main.ConnectRankChartDic[3] = new() { bonus_level = 3 };

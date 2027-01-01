@@ -167,6 +167,8 @@ namespace Elements
                 foreach (var bonus in bonusList.Where(x => x.bonus_level == level).OrderBy(x => x.bonus_number))
                 {
                     var type = (eBonusType)bonus.bonus_type;
+                    if (type == eBonusType.NONE)
+                        continue;
                     if (result.TryGetValue(type, out var parameter))
                         result[type] = parameter.WithAddition(level, bonus.value_1, bonus.value_2);
                     else
