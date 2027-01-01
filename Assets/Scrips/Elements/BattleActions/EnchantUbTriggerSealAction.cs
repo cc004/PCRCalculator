@@ -68,17 +68,17 @@ namespace Elements
             }
 
             double rawCount = _valueDictionary[eValueNumber.VALUE_3];
-            int sealCount = double.IsPositiveInfinity(rawCount) ? int.MinValue : BattleUtil.DoubleToInt(rawCount);
+            int maxCount = BattleUtil.TruncateToInt32(rawCount);
             SealData sealData = new SealData
             {
                 SourceForMonitorAlive = _source,
-                Max = sealCount,
-                DisplayCount = !double.IsPositiveInfinity(rawCount) && BattleUtil.DoubleToInt(rawCount) > 1
+                Max = maxCount,
+                DisplayCount = maxCount > 1
             };
 
             targetUnit.SealDictionary[iconType] = sealData;
             targetUnit.OnChangeState.Call(targetUnit, iconType, true);
-            sealData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_4], targetUnit, iconType, sealCount);
+            sealData.AddSeal((float)_valueDictionary[eValueNumber.VALUE_4], targetUnit, iconType, BattleUtil.DoubleToInt(rawCount));
 
             targetUnit.UbTriggerSealActionDictionary[iconType] = () =>
             {
