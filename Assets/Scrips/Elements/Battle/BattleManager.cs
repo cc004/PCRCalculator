@@ -4520,8 +4520,8 @@ namespace Elements.Battle
 
         private void InitializeLabyrinthRelicBattleSkills()
         {
-            var specs = tempData?.LabyrinthRelicBattleSkillSpecs;
-            if (tempData?.Invasion == null && (specs == null || specs.Count == 0))
+            var groups = tempData?.LabyrinthRelicBattleSkillGroups;
+            if (tempData?.Invasion == null && (groups == null || groups.Count == 0))
             {
                 labyrinthRelicBattleSkillExecutor.Clear();
                 return;
@@ -4536,16 +4536,13 @@ namespace Elements.Battle
                     .FirstOrDefault(unit => unit != null && unit.enemyId == relicEnemyId);
             }
 
-            if (tempData.Invasion != null)
-                labyrinthRelicBattleSkillExecutor.InitializeInvasion(relicSource, tempData.Invasion);
-            else
-                labyrinthRelicBattleSkillExecutor.Initialize(relicSource, specs);
+            labyrinthRelicBattleSkillExecutor.Initialize(relicSource, tempData.Invasion?.ListUpRelicSkills() ?? groups);
         }
 
         private void TryExecLabyrinthRelicBattleSkills()
         {
-            var specs = tempData?.LabyrinthRelicBattleSkillSpecs;
-            if (tempData?.Invasion == null && (specs == null || specs.Count == 0))
+            var groups = tempData?.LabyrinthRelicBattleSkillGroups;
+            if (tempData?.Invasion == null && (groups == null || groups.Count == 0))
                 return;
 
             float limitTime = tempData.SettingData?.limitTime ?? 90f;

@@ -124,9 +124,9 @@ namespace Elements
             return result;
         }
 
-        public IReadOnlyList<LabyrinthRelicBattleSkillSpec> CreateBattleSkillSpecs(IEnumerable<int> relicIds)
+        public IReadOnlyList<IReadOnlyList<LabyrinthRelicBattleSkillSpec>> CreateBattleSkillGroups(IEnumerable<int> relicIds)
         {
-            var result = new List<LabyrinthRelicBattleSkillSpec>();
+            var result = new List<IReadOnlyList<LabyrinthRelicBattleSkillSpec>>();
             var manager = MainManager.Instance;
             if (manager == null || relicIds == null)
                 return result;
@@ -148,17 +148,21 @@ namespace Elements
             if (normalizedRelicIds.Count == 0)
                 return result;
 
+            // Each relic and each reached mark count owns a queue, even when two share an effect group.
+            void AddGroup(int effectGroupId)
+            {
+                var specs = new List<LabyrinthRelicBattleSkillSpec>();
+                AddBattleSkillSpecs(specs, effectGroupId, effectGroupDictionary, effectDictionary, relicSkillExecTimeDictionary);
+                if (specs.Count > 0)
+                    result.Add(specs);
+            }
+
             foreach (var relicId in normalizedRelicIds)
             {
                 if (!relicDictionary.TryGetValue(relicId, out var relic))
                     continue;
 
-                AddBattleSkillSpecs(
-                    result,
-                    relic.effect_group_id,
-                    effectGroupDictionary,
-                    effectDictionary,
-                    relicSkillExecTimeDictionary);
+                AddGroup(relic.effect_group_id);
             }
 
             if (markEffectDictionary == null)
@@ -175,12 +179,7 @@ namespace Elements
                     if (markCount < markEffect.trigger_count)
                         continue;
 
-                    AddBattleSkillSpecs(
-                        result,
-                        markEffect.effect_group_id,
-                        effectGroupDictionary,
-                        effectDictionary,
-                        relicSkillExecTimeDictionary);
+                    AddGroup(markEffect.effect_group_id);
                 }
             }
 
@@ -434,16 +433,7 @@ namespace Elements
 
         public int ExecSkillRemainCount => execSkillQueue.Count;
 
-        public static bool TryCreate(
-            UnitCtrl unitController,
-            LabyrinthRelicBattleSkillSpec spec,
-            out LabyrinthRelicBattleSkillData skillData)
-        {
-            skillData = null;
-            return spec != null && TryCreateGroup(unitController, new[] { spec }, out skillData);
-        }
-
-        internal static bool TryCreateGroup(
+        public static bool TryCreateGroup(
             UnitCtrl unitController,
             IReadOnlyList<LabyrinthRelicBattleSkillSpec> specs,
             out LabyrinthRelicBattleSkillData skillData)
@@ -493,27 +483,18 @@ namespace Elements
             execSkillList.Clear();
         }
 
-        public void Initialize(UnitCtrl unitController, IReadOnlyList<LabyrinthRelicBattleSkillSpec> specs)
+        public void Initialize(UnitCtrl unitController, IReadOnlyList<IReadOnlyList<LabyrinthRelicBattleSkillSpec>> groups)
         {
             Clear();
-            if (unitController == null || specs == null || specs.Count == 0)
+            if (unitController == null || groups == null || groups.Count == 0)
                 return;
 
-            foreach (var spec in specs)
+            foreach (var group in groups)
             {
-                if (LabyrinthRelicBattleSkillData.TryCreate(unitController, spec, out var skillData))
+                if (LabyrinthRelicBattleSkillData.TryCreateGroup(unitController, group, out var skillData))
                     relicSkillList.Add(skillData);
             }
 
-            ResetExecedFlag();
-        }
-
-        public void InitializeInvasion(UnitCtrl unitController, InvasionTempData invasion)
-        {
-            Clear();
-            foreach (var group in invasion.ListUpRelicSkills())
-                if (LabyrinthRelicBattleSkillData.TryCreateGroup(unitController, group, out var skillData))
-                    relicSkillList.Add(skillData);
             ResetExecedFlag();
         }
 

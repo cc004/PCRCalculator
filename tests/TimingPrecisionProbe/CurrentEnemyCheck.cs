@@ -83,7 +83,7 @@ internal static class CurrentEnemyCheck
                     LabyrinthExtraEffectContentType = id
                 };
                 if (expected == 0)
-                    stage.LabyrinthRelicBattleSkillSpecs = new[] { new LabyrinthRelicBattleSkillSpec(1, 2, 3, 4, new float[] { 0 }) };
+                    stage.LabyrinthRelicBattleSkillGroups = new[] { new[] { new LabyrinthRelicBattleSkillSpec(1, 2, 3, 4, new float[] { 0 }) } };
                 append(stage);
                 Check(stage.extra_effect_cnt == (expected == 0 ? 0 : 1) &&
                     stage.LabyrinthRelicSkillEnemyId == (expected == 0 ? 0 : relicEnemy) &&

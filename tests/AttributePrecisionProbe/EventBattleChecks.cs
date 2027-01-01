@@ -104,11 +104,11 @@ static class EventBattleChecks
         {
             BattleManager.Instance = new BattleManager();
             StartProbe.Initialized = 0;
-            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var empty) &&
+            Check(LabyrinthRelicBattleSkillData.TryCreateGroup(owner, new[] { spec }, out var empty) &&
                 empty.ExecSkillRemainCount == 0 && controller.skillDictionary.Count == 0 && StartProbe.Initialized == 1,
                 "missing timings still initialize the relic and retain an empty queue");
             master.Timings[502] = new();
-            Check(LabyrinthRelicBattleSkillData.TryCreate(owner, spec, out var timed) &&
+            Check(LabyrinthRelicBattleSkillData.TryCreateGroup(owner, new[] { spec }, out var timed) &&
                 timed.ExecSkillRemainCount == 1, "lookup uses the created SkillId after SetLevel");
         }
         finally
