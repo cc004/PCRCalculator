@@ -269,7 +269,12 @@ namespace Spine
 		{
 			if (skeleton == null)
 				throw new ArgumentNullException(nameof(skeleton));
+#if ENABLE_THREADING && !UNITY_5_3_OR_NEWER
+			// Keep the dirty flag until a visual pass needs the timeline mixing data.
+			if (animationsChanged && needVisual)
+#else
 			if (animationsChanged)
+#endif
 				AnimationsChanged();
 
 			bool applied = false;
